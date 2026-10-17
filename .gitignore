@@ -1,0 +1,15 @@
+# Wird im Build von XcodeGen neu erzeugt.
+Ridiverse.xcodeproj/
+
+# Build-Ausgaben / Xcode-Nutzerdaten
+build/
+DerivedData/
+Payload/
+*.ipa
+build.log
+.DS_Store
+xcuserdata/
+*.xcuserstate
+
+# Bewusst NICHT ignoriert: Ridiverse/Resources/GoogleService-Info.plist
+# (der Build braucht sie; sie enthält nur öffentliche Client-Kennungen, keine geheimen Schlüssel.)

@@ -1,0 +1,183 @@
+import SwiftUI
+
+@MainActor
+final class UserProfileViewModel: ObservableObject {
+    let uid: String
+
+    @Published var user: User?
+    @Published var isLoading = true
+    @Published var loadError: String?
+    @Published var shorts: [ShortVideo] = []
+    @Published var posts: [Post] = []
+    @Published var isFollowing = false
+    @Published var isBlocked = false
+    @Published var toast: String?
+
+    private let auth = AuthRepository()
+    private let social = SocialRepository()
+    private let feed = FeedRepository()
+
+    init(uid: String) {
+        self.uid = uid
+    }
+
+    func load() async {
+        isLoading = true
+        loadError = nil
+        do {
+            user = try await auth.getUserById(uid: uid)
+        } catch {
+            loadError = error.localizedDescription
+        }
+        isLoading = false
+        shorts = (try? await feed.getShortsByAuthor(uid: uid)) ?? []
+        posts = (try? await feed.getPostsByAuthor(uid: uid)) ?? []
+        isFollowing = (try? await social.isFollowing(targetUid: uid)) ?? false
+        isBlocked = ((try? await social.getBlockedUids()) ?? []).contains(uid)
+    }
+
+    func toggleFollow() async {
+        let was = isFollowing
+        isFollowing = !was
+        do {
+            if was {
+                try await social.unfollow(targetUid: uid)
+            } else {
+                try await social.follow(targetUid: uid)
+            }
+            if var current = user {
+                current.followerCount = max(0, current.followerCount + (was ? -1 : 1))
+                user = current
+            }
+        } catch {
+            isFollowing = was
+            toast = "Folgen konnte nicht gespeichert werden."
+        }
+    }
+
+    func toggleBlock() async {
+        let was = isBlocked
+        isBlocked = !was
+        do {
+            if was {
+                try await social.unblockUser(blockedUid: uid)
+                toast = "Blockierung aufgehoben."
+            } else {
+                try await social.blockUser(blockedUid: uid)
+                toast = "Nutzer blockiert."
+            }
+        } catch {
+            isBlocked = was
+            toast = "Aktion fehlgeschlagen: \(error.localizedDescription)"
+        }
+    }
+}
+
+/// Profilseite eines ANDEREN Nutzers (erreichbar per Tipp auf Name/Profilbild).
+struct UserProfileView: View {
+    @StateObject private var vm: UserProfileViewModel
+
+    init(uid: String) {
+        _vm = StateObject(wrappedValue: UserProfileViewModel(uid: uid))
+    }
+
+    var body: some View {
+        ZStack {
+            AppColor.backgroundDark.ignoresSafeArea()
+            if vm.isLoading && vm.user == nil {
+                ProgressView().tint(AppColor.volt)
+            } else if let error = vm.loadError {
+                ErrorStateView(message: error) { Task { await vm.load() } }
+            } else if let user = vm.user {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        header(user)
+                        VStack(alignment: .leading, spacing: 10) {
+                            if !vm.shorts.isEmpty {
+                                sectionTitle("Videos")
+                                ForEach(vm.shorts) { short in
+                                    contentRow(icon: "play.rectangle.fill", title: short.caption.isEmpty ? "Video" : short.caption, likes: short.likeCount, comments: short.commentCount)
+                                }
+                            }
+                            if !vm.posts.isEmpty {
+                                sectionTitle("Beiträge")
+                                ForEach(vm.posts) { post in
+                                    contentRow(icon: post.type == .image ? "photo" : "text.alignleft", title: post.text.isEmpty ? "Bild-Beitrag" : post.text, likes: post.likeCount, comments: post.commentCount)
+                                }
+                            }
+                        }
+                        .padding(16)
+                    }
+                }
+                .ignoresSafeArea(edges: .top)
+            } else {
+                EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toast($vm.toast)
+        .task { await vm.load() }
+    }
+
+    private func header(_ user: User) -> some View {
+        VStack(spacing: 12) {
+            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
+            UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title2.bold(), color: .white, prefix: "")
+            HStack(spacing: 28) {
+                VStack(spacing: 2) {
+                    Text("\(user.followerCount)").font(.headline).foregroundColor(.white)
+                    Text("Follower").font(.caption).foregroundColor(Color.white.opacity(0.7))
+                }
+                VStack(spacing: 2) {
+                    Text("\(user.followingCount)").font(.headline).foregroundColor(.white)
+                    Text("Gefolgt").font(.caption).foregroundColor(Color.white.opacity(0.7))
+                }
+            }
+            if !user.vehicleCategories.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(user.vehicleCategories) { VehicleCategoryChip(category: $0) }
+                }
+            }
+            HStack(spacing: 10) {
+                if vm.isFollowing {
+                    RidiverseSecondaryButton(title: "Folge ich") { Task { await vm.toggleFollow() } }
+                } else {
+                    RidiversePrimaryButton(title: "Folgen") { Task { await vm.toggleFollow() } }
+                }
+                RidiverseSecondaryButton(title: vm.isBlocked ? "Entblocken" : "Blockieren", isDestructive: !vm.isBlocked) {
+                    Task { await vm.toggleBlock() }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 90)
+        .padding(.bottom, 24)
+        .background(AppColor.heroGradientDark)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+            .foregroundColor(AppColor.onDark)
+            .padding(.top, 10)
+    }
+
+    private func contentRow(icon: String, title: String, likes: Int, comments: Int) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .foregroundColor(AppColor.cyan)
+                .frame(width: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).lineLimit(2).font(.subheadline).foregroundColor(AppColor.onDark)
+                Text("\(likes) Likes · \(comments) Kommentare").font(.caption).foregroundColor(AppColor.onDarkMuted)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(AppColor.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}

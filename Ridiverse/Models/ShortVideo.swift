@@ -1,0 +1,100 @@
+import Foundation
+
+/// Firestore-Dokument: shorts/{shortId} — ein Video im "ScooterShorts"-Feed.
+/// Spiegelt data/model/ShortVideo.kt.
+struct ShortVideo: Identifiable, Equatable {
+    static let freeMaxDurationSeconds = 15
+    static let plusMaxDurationSeconds = 90
+
+    var id: String
+    var authorUid: String
+    var authorUsername: String
+    var authorAvatarUrl: String?
+    var authorIsVerified: Bool
+    var vehicleCategory: VehicleCategory
+    var videoUrl: String
+    var thumbnailUrl: String?
+    var caption: String
+    var durationSeconds: Int
+    var likeCount: Int
+    var commentCount: Int
+    var viewCount: Int64
+    var likedUids: [String]
+    var createdAtEpochMillis: Int64
+    var isPlusOnlyLength: Bool
+
+    init(
+        id: String = "",
+        authorUid: String = "",
+        authorUsername: String = "",
+        authorAvatarUrl: String? = nil,
+        authorIsVerified: Bool = false,
+        vehicleCategory: VehicleCategory = .eScooter,
+        videoUrl: String = "",
+        thumbnailUrl: String? = nil,
+        caption: String = "",
+        durationSeconds: Int = 0,
+        likeCount: Int = 0,
+        commentCount: Int = 0,
+        viewCount: Int64 = 0,
+        likedUids: [String] = [],
+        createdAtEpochMillis: Int64 = 0,
+        isPlusOnlyLength: Bool = false
+    ) {
+        self.id = id
+        self.authorUid = authorUid
+        self.authorUsername = authorUsername
+        self.authorAvatarUrl = authorAvatarUrl
+        self.authorIsVerified = authorIsVerified
+        self.vehicleCategory = vehicleCategory
+        self.videoUrl = videoUrl
+        self.thumbnailUrl = thumbnailUrl
+        self.caption = caption
+        self.durationSeconds = durationSeconds
+        self.likeCount = likeCount
+        self.commentCount = commentCount
+        self.viewCount = viewCount
+        self.likedUids = likedUids
+        self.createdAtEpochMillis = createdAtEpochMillis
+        self.isPlusOnlyLength = isPlusOnlyLength
+    }
+
+    init(id: String, data: [String: Any]) {
+        self.id = id
+        self.authorUid = data["authorUid"] as? String ?? ""
+        self.authorUsername = data["authorUsername"] as? String ?? ""
+        self.authorAvatarUrl = data["authorAvatarUrl"] as? String
+        self.authorIsVerified = data["authorIsVerified"] as? Bool ?? false
+        self.vehicleCategory = VehicleCategory(rawValue: data["vehicleCategory"] as? String ?? "") ?? .eScooter
+        self.videoUrl = data["videoUrl"] as? String ?? ""
+        self.thumbnailUrl = data["thumbnailUrl"] as? String
+        self.caption = data["caption"] as? String ?? ""
+        self.durationSeconds = (data["durationSeconds"] as? NSNumber)?.intValue ?? 0
+        self.likeCount = (data["likeCount"] as? NSNumber)?.intValue ?? 0
+        self.commentCount = (data["commentCount"] as? NSNumber)?.intValue ?? 0
+        self.viewCount = (data["viewCount"] as? NSNumber)?.int64Value ?? 0
+        self.likedUids = data["likedUids"] as? [String] ?? []
+        self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
+        self.isPlusOnlyLength = data["isPlusOnlyLength"] as? Bool ?? false
+    }
+
+    var asFirestoreData: [String: Any] {
+        [
+            "authorUid": authorUid,
+            "authorUsername": authorUsername,
+            "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
+            "authorIsVerified": authorIsVerified,
+            "vehicleCategory": vehicleCategory.rawValue,
+            "videoUrl": videoUrl,
+            "thumbnailUrl": thumbnailUrl ?? NSNull(),
+            "caption": caption,
+            "durationSeconds": durationSeconds,
+            "likeCount": likeCount,
+            "commentCount": commentCount,
+            "viewCount": viewCount,
+            "likedUids": likedUids,
+            "createdAtEpochMillis": createdAtEpochMillis,
+            "isPlusOnlyLength": isPlusOnlyLength,
+        ]
+    }
+}

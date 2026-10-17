@@ -1,0 +1,61 @@
+import Foundation
+
+/// Firestore-Dokument: shorts/{id}/comments/{id} ODER posts/{id}/comments/{id}.
+struct Comment: Identifiable, Equatable {
+    var id: String = ""
+    var parentId: String = ""
+    var authorUid: String = ""
+    var authorUsername: String = ""
+    var authorAvatarUrl: String? = nil
+    var authorIsVerified: Bool = false
+    var text: String = ""
+    var createdAtEpochMillis: Int64 = 0
+    var editedAtEpochMillis: Int64? = nil
+    var heartedByAuthor: Bool = false
+
+    init(
+        id: String = "",
+        parentId: String = "",
+        authorUid: String = "",
+        authorUsername: String = "",
+        authorAvatarUrl: String? = nil,
+        authorIsVerified: Bool = false,
+        text: String = "",
+        createdAtEpochMillis: Int64 = 0
+    ) {
+        self.id = id
+        self.parentId = parentId
+        self.authorUid = authorUid
+        self.authorUsername = authorUsername
+        self.authorAvatarUrl = authorAvatarUrl
+        self.authorIsVerified = authorIsVerified
+        self.text = text
+        self.createdAtEpochMillis = createdAtEpochMillis
+    }
+
+    init(id: String, data: [String: Any]) {
+        self.id = id
+        self.parentId = data.string("parentId")
+        self.authorUid = data.string("authorUid")
+        self.authorUsername = data.string("authorUsername")
+        self.authorAvatarUrl = data.str("authorAvatarUrl")
+        self.authorIsVerified = data.bool("authorIsVerified")
+        self.text = data.string("text")
+        self.createdAtEpochMillis = data.int64("createdAtEpochMillis")
+        self.editedAtEpochMillis = data.optInt64("editedAtEpochMillis")
+        self.heartedByAuthor = data.bool("heartedByAuthor")
+    }
+
+    var asFirestoreData: [String: Any] {
+        [
+            "parentId": parentId,
+            "authorUid": authorUid,
+            "authorUsername": authorUsername,
+            "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
+            "authorIsVerified": authorIsVerified,
+            "text": text,
+            "createdAtEpochMillis": createdAtEpochMillis,
+            "heartedByAuthor": false,
+        ]
+    }
+}

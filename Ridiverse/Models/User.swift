@@ -1,0 +1,106 @@
+import Foundation
+
+/// Firestore-Dokument: users/{uid}. Spiegelt data/model/User.kt. Manuelles Dictionary-Mapping
+/// statt Codable/@DocumentID, damit das Modell unabhängig von der jeweiligen
+/// FirebaseFirestoreSwift-Codable-API-Version bleibt und fehlende Felder exakt wie auf Android
+/// (Kotlin-Default-Parameter) auf einen Default zurückfallen, statt den ganzen Decode fehlschlagen
+/// zu lassen.
+struct User: Identifiable, Equatable {
+    var uid: String
+    var username: String
+    var usernameLower: String
+    var email: String
+    var birthDateEpochDay: Int64
+    var ageMode: AgeMode
+    /// Mehrfachauswahl möglich. Leer = noch nicht gewählt (siehe User.kt-Kommentar: Altnutzer
+    /// werden bewusst NICHT automatisch auf eine Kategorie gesetzt).
+    var vehicleCategories: [VehicleCategory]
+    var isPlus: Bool
+    var role: UserRole
+    var isVerified: Bool
+    var avatarUrl: String?
+    var isBanned: Bool
+    var fcmToken: String?
+    var followerCount: Int64
+    var followingCount: Int64
+    var createdAtEpochMillis: Int64
+
+    var id: String { uid }
+
+    init(
+        uid: String = "",
+        username: String = "",
+        usernameLower: String = "",
+        email: String = "",
+        birthDateEpochDay: Int64 = 0,
+        ageMode: AgeMode = .select,
+        vehicleCategories: [VehicleCategory] = [],
+        isPlus: Bool = false,
+        role: UserRole = .member,
+        isVerified: Bool = false,
+        avatarUrl: String? = nil,
+        isBanned: Bool = false,
+        fcmToken: String? = nil,
+        followerCount: Int64 = 0,
+        followingCount: Int64 = 0,
+        createdAtEpochMillis: Int64 = 0
+    ) {
+        self.uid = uid
+        self.username = username
+        self.usernameLower = usernameLower
+        self.email = email
+        self.birthDateEpochDay = birthDateEpochDay
+        self.ageMode = ageMode
+        self.vehicleCategories = vehicleCategories
+        self.isPlus = isPlus
+        self.role = role
+        self.isVerified = isVerified
+        self.avatarUrl = avatarUrl
+        self.isBanned = isBanned
+        self.fcmToken = fcmToken
+        self.followerCount = followerCount
+        self.followingCount = followingCount
+        self.createdAtEpochMillis = createdAtEpochMillis
+    }
+
+    init(uid: String, data: [String: Any]) {
+        self.uid = uid
+        self.username = data["username"] as? String ?? ""
+        self.usernameLower = data["usernameLower"] as? String ?? ""
+        self.email = data["email"] as? String ?? ""
+        self.birthDateEpochDay = (data["birthDateEpochDay"] as? NSNumber)?.int64Value ?? 0
+        self.ageMode = AgeMode(rawValue: data["ageMode"] as? String ?? "") ?? .select
+        self.vehicleCategories = (data["vehicleCategories"] as? [String])?.compactMap {
+            VehicleCategory(rawValue: $0)
+        } ?? []
+        self.isPlus = data["isPlus"] as? Bool ?? false
+        self.role = UserRole(rawValue: data["role"] as? String ?? "") ?? .member
+        self.isVerified = data["isVerified"] as? Bool ?? false
+        self.avatarUrl = data["avatarUrl"] as? String
+        self.isBanned = data["isBanned"] as? Bool ?? false
+        self.fcmToken = data["fcmToken"] as? String
+        self.followerCount = (data["followerCount"] as? NSNumber)?.int64Value ?? 0
+        self.followingCount = (data["followingCount"] as? NSNumber)?.int64Value ?? 0
+        self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
+    }
+
+    var asFirestoreData: [String: Any] {
+        [
+            "username": username,
+            "usernameLower": usernameLower,
+            "email": email,
+            "birthDateEpochDay": birthDateEpochDay,
+            "ageMode": ageMode.rawValue,
+            "vehicleCategories": vehicleCategories.map { $0.rawValue },
+            "isPlus": isPlus,
+            "role": role.rawValue,
+            "isVerified": isVerified,
+            "avatarUrl": avatarUrl ?? NSNull(),
+            "isBanned": isBanned,
+            "fcmToken": fcmToken ?? NSNull(),
+            "followerCount": followerCount,
+            "followingCount": followingCount,
+            "createdAtEpochMillis": createdAtEpochMillis,
+        ]
+    }
+}

@@ -1,0 +1,251 @@
+import Foundation
+import FirebaseAuth
+import FirebaseFirestore
+import FirebaseStorage
+
+enum AuthRepositoryError: LocalizedError {
+    case profileNotFound
+    case accountBanned
+    case tooYoung(minAge: Int)
+    case notSignedIn
+    case reauthenticationRequired
+
+    var errorDescription: String? {
+        switch self {
+        case .profileNotFound: return "Nutzerprofil nicht gefunden."
+        case .accountBanned: return "Dieses Konto wurde gesperrt."
+        case .tooYoung(let minAge): return "Registrierung erst ab \(minAge) Jahren möglich."
+        case .notSignedIn: return "Nicht angemeldet."
+        case .reauthenticationRequired:
+            return "Aus Sicherheitsgründen musst du dich zum Löschen kurz neu anmelden. Bitte melde dich ab, logge dich wieder ein und lösche das Konto dann direkt erneut."
+        }
+    }
+}
+
+/// Firebase Auth + das zugehörige users/{uid}-Dokument (Pendant zu AuthRepositoryImpl.kt).
+final class AuthRepository {
+    /// Muss mit AdminConfig.kt und den Firestore-Regeln übereinstimmen.
+    private let adminEmails: Set<String> = ["s60560925@gmail.com"]
+
+    private var auth: Auth { Auth.auth() }
+    private var db: Firestore { Firestore.firestore() }
+    private var storage: Storage { Storage.storage() }
+
+    var currentUserId: String? { auth.currentUser?.uid }
+
+    private func isAdminEmail(_ email: String) -> Bool {
+        adminEmails.contains(email.lowercased())
+    }
+
+    // MARK: - Registrierung / Login
+
+    func register(
+        email: String,
+        password: String,
+        username: String,
+        birthDateEpochDay: Int64,
+        vehicleCategories: [VehicleCategory]
+    ) async throws -> User {
+        let birthDate = Date(timeIntervalSince1970: TimeInterval(birthDateEpochDay) * 86400)
+        let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 0
+        guard let ageMode = AgeMode.fromAge(age) else {
+            throw AuthRepositoryError.tooYoung(minAge: AgeMode.minRegistrationAge)
+        }
+
+        let result = try await auth.createUser(withEmail: email, password: password)
+        let uid = result.user.uid
+
+        let user = User(
+            uid: uid,
+            username: username,
+            usernameLower: username.lowercased(),
+            email: email,
+            birthDateEpochDay: birthDateEpochDay,
+            ageMode: ageMode,
+            vehicleCategories: vehicleCategories,
+            isPlus: false,
+            role: isAdminEmail(email) ? .admin : .member,
+            createdAtEpochMillis: .nowMillis
+        )
+        try await db.collection("users").document(uid).setData(user.asFirestoreData)
+        return user
+    }
+
+    func login(email: String, password: String) async throws -> User {
+        let result = try await auth.signIn(withEmail: email, password: password)
+        guard let user = try await fetchUser(uid: result.user.uid, healAdminRole: true) else {
+            throw AuthRepositoryError.profileNotFound
+        }
+        if user.isBanned {
+            try? auth.signOut()
+            throw AuthRepositoryError.accountBanned
+        }
+        return user
+    }
+
+    func logout() {
+        try? auth.signOut()
+    }
+
+    func getCurrentUser() async throws -> User? {
+        guard let uid = currentUserId else { return nil }
+        let user = try await fetchUser(uid: uid, healAdminRole: true)
+        if user?.isBanned == true {
+            try? auth.signOut()
+            return nil
+        }
+        return user
+    }
+
+    /// Live-Beobachtung des eigenen Profils (Snapshot-Listener).
+    func observeCurrentUser(onChange: @escaping (User?) -> Void) -> ListenerRegistration? {
+        guard let uid = currentUserId else {
+            onChange(nil)
+            return nil
+        }
+        return db.collection("users").document(uid).addSnapshotListener { snapshot, error in
+            guard error == nil, let data = snapshot?.data() else { return }
+            onChange(User(uid: uid, data: data))
+        }
+    }
+
+    func getUserById(uid: String) async throws -> User? {
+        let snapshot = try await db.collection("users").document(uid).getDocument()
+        guard let data = snapshot.data() else { return nil }
+        return User(uid: uid, data: data)
+    }
+
+    // MARK: - Profil
+
+    func updateVehicleCategories(uid: String, categories: [VehicleCategory]) async throws {
+        try await db.collection("users").document(uid)
+            .updateData(["vehicleCategories": categories.map { $0.rawValue }])
+    }
+
+    func updateAvatar(uid: String, jpegData: Data) async throws -> String {
+        let ref = storage.reference().child("users/\(uid)/avatar.jpg")
+        let metadata = StorageMetadata()
+        metadata.contentType = "image/jpeg"
+        _ = try await ref.putDataAsync(jpegData, metadata: metadata)
+        let url = try await ref.downloadURL().absoluteString
+        try await db.collection("users").document(uid).updateData(["avatarUrl": url])
+        // Bereits veröffentlichte Videos/Posts zeigen sonst weiterhin das alte Profilbild
+        // (authorAvatarUrl ist denormalisiert) – best-effort nachziehen.
+        await fanOut(uid: uid, collection: "shorts", field: "authorAvatarUrl", value: url)
+        await fanOut(uid: uid, collection: "posts", field: "authorAvatarUrl", value: url)
+        return url
+    }
+
+    private func fanOut(uid: String, collection: String, field: String, value: Any) async {
+        guard let docs = try? await db.collection(collection).whereField("authorUid", isEqualTo: uid).getDocuments().documents else { return }
+        var index = 0
+        while index < docs.count {
+            let chunk = docs[index..<min(index + 400, docs.count)]
+            let batch = db.batch()
+            for doc in chunk { batch.updateData([field: value], forDocument: doc.reference) }
+            try? await batch.commit()
+            index += 400
+        }
+    }
+
+    // MARK: - Konto löschen
+
+    /// (1) Eigene Inhalte aufräumen (best-effort), (2) users/{uid} löschen, (3) Auth-Konto löschen.
+    /// Braucht Firebase eine frische Anmeldung, wird VOR jeder Löschung
+    /// `reauthenticationRequired` geworfen – so entsteht kein halb gelöschter Zustand.
+    func deleteAccount(uid: String) async throws {
+        guard let firebaseUser = auth.currentUser, firebaseUser.uid == uid else {
+            throw AuthRepositoryError.notSignedIn
+        }
+
+        if let tokenResult = try? await firebaseUser.getIDTokenResult(),
+           Date().timeIntervalSince(tokenResult.authDate) > 270 {
+            throw AuthRepositoryError.reauthenticationRequired
+        }
+
+        await cleanUpOwnContent(uid: uid)
+
+        try await db.collection("users").document(uid).delete()
+
+        do {
+            try await firebaseUser.delete()
+        } catch {
+            // 17014 = FIRAuthErrorCodeRequiresRecentLogin (versionsunabhängig über den NSError-Code).
+            if (error as NSError).code == 17014 {
+                throw AuthRepositoryError.reauthenticationRequired
+            }
+            throw error
+        }
+    }
+
+    private func cleanUpOwnContent(uid: String) async {
+        for collection in ["shorts", "posts"] {
+            if let docs = try? await db.collection(collection).whereField("authorUid", isEqualTo: uid).getDocuments().documents {
+                for doc in docs {
+                    if collection == "shorts" {
+                        try? await storage.reference().child("shorts/\(doc.documentID)/video.mp4").delete()
+                    } else {
+                        try? await storage.reference().child("posts/\(doc.documentID)/image.jpg").delete()
+                    }
+                    try? await doc.reference.delete()
+                }
+            }
+        }
+        if let comments = try? await db.collectionGroup("comments").whereField("authorUid", isEqualTo: uid).getDocuments().documents {
+            for doc in comments {
+                let parent = doc.reference.parent.parent
+                try? await doc.reference.delete()
+                if let parent {
+                    try? await parent.updateData(["commentCount": FieldValue.increment(Int64(-1))])
+                }
+            }
+        }
+        try? await storage.reference().child("users/\(uid)/avatar.jpg").delete()
+
+        if let following = try? await db.collection("users").document(uid).collection("following").getDocuments().documents {
+            for doc in following {
+                let target = doc.documentID
+                try? await db.collection("users").document(target).collection("followers").document(uid).delete()
+                try? await db.collection("users").document(target).updateData(["followerCount": FieldValue.increment(Int64(-1))])
+                try? await doc.reference.delete()
+            }
+        }
+        if let followers = try? await db.collection("users").document(uid).collection("followers").getDocuments().documents {
+            for doc in followers {
+                let follower = doc.documentID
+                try? await db.collection("users").document(follower).collection("following").document(uid).delete()
+                try? await db.collection("users").document(follower).updateData(["followingCount": FieldValue.increment(Int64(-1))])
+                try? await doc.reference.delete()
+            }
+        }
+        if let garage = try? await db.collection("users").document(uid).collection("garage").getDocuments().documents {
+            for doc in garage { try? await doc.reference.delete() }
+        }
+        if let blocks = try? await db.collection("blockedUsers").whereField("currentUserId", isEqualTo: uid).getDocuments().documents {
+            for doc in blocks { try? await doc.reference.delete() }
+        }
+    }
+
+    // MARK: - Intern
+
+    private func fetchUser(uid: String, healAdminRole: Bool) async throws -> User? {
+        let docRef = db.collection("users").document(uid)
+        let snapshot = try await docRef.getDocument()
+        guard let data = snapshot.data() else { return nil }
+        var user = User(uid: uid, data: data)
+
+        if healAdminRole {
+            let shouldBeAdmin = isAdminEmail(user.email)
+            if user.role != .admin && shouldBeAdmin {
+                if (try? await docRef.updateData(["role": UserRole.admin.rawValue])) != nil {
+                    user.role = .admin
+                }
+            } else if user.role == .admin && !shouldBeAdmin {
+                if (try? await docRef.updateData(["role": UserRole.member.rawValue])) != nil {
+                    user.role = .member
+                }
+            }
+        }
+        return user
+    }
+}

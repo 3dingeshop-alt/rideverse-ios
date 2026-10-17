@@ -1,0 +1,125 @@
+import SwiftUI
+
+/// Beitragsliste für den "Feed"-Tab (Text-/Bild-Posts, z.B. für Treffen). [topInset] schiebt den
+/// ersten Beitrag unter die Kopfleiste, damit er nicht verdeckt wird.
+struct PostListView: View {
+    let items: [FeedItem]
+    let user: User
+    @ObservedObject var vm: FeedViewModel
+    let topInset: CGFloat
+    let onAuthorTap: (String) -> Void
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 12) {
+                ForEach(items) { item in
+                    if case .post(let post) = item {
+                        PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, topInset + 4)
+            .padding(.bottom, 16)
+        }
+        .refreshable {
+            await vm.load(user: user)
+        }
+    }
+}
+
+private struct PostCard: View {
+    let post: Post
+    let user: User
+    @ObservedObject var vm: FeedViewModel
+    let onAuthorTap: (String) -> Void
+
+    private var isOwn: Bool { post.authorUid == user.uid }
+    private var liked: Bool { post.likedUids.contains(user.uid) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Button {
+                    onAuthorTap(post.authorUid)
+                } label: {
+                    HStack(spacing: 10) {
+                        AuthorAvatar(avatarUrl: post.authorAvatarUrl, username: post.authorUsername, size: 38)
+                        UsernameLabel(username: post.authorUsername, isVerified: post.authorIsVerified, font: .subheadline.weight(.bold))
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 8)
+
+                if !isOwn {
+                    FollowPill(following: vm.followingUids.contains(post.authorUid)) {
+                        Task { await vm.toggleFollow(authorUid: post.authorUid, user: user) }
+                    }
+                }
+
+                ItemMenu(
+                    isOwn: isOwn,
+                    canDelete: isOwn || user.role == .admin,
+                    onDelete: { Task { await vm.deleteItem(.post(post), user: user) } },
+                    onBlock: { Task { await vm.blockUser(post.authorUid, user: user) } },
+                    authorName: post.authorUsername
+                ) {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(AppColor.onDarkMuted)
+                        .frame(width: 32, height: 32)
+                }
+            }
+
+            if post.type == .image, let imageUrl = post.imageUrl, let url = URL(string: imageUrl) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    default:
+                        Rectangle().fill(AppColor.surfaceDarkAlt)
+                    }
+                }
+                .frame(height: 320)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+
+            if !post.text.isEmpty {
+                Text(post.text)
+                    .font(post.type == .text ? .title3.weight(.medium) : .body)
+                    .foregroundColor(AppColor.onDark)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(spacing: 22) {
+                Button {
+                    Task { await vm.toggleLike(.post(post), user: user) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: liked ? "heart.fill" : "heart")
+                            .foregroundColor(liked ? AppColor.magenta : AppColor.onDark)
+                        Text("\(post.likeCount)").foregroundColor(AppColor.onDarkMuted)
+                    }
+                }
+                Button {
+                    Task { await vm.openComments(.post(post)) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bubble.right").foregroundColor(AppColor.onDark)
+                        Text("\(post.commentCount)").foregroundColor(AppColor.onDarkMuted)
+                    }
+                }
+                ShareLink(item: "Schau dir diesen Beitrag auf Ridiverse an: @\(post.authorUsername)") {
+                    Image(systemName: "square.and.arrow.up").foregroundColor(AppColor.onDark)
+                }
+                Spacer()
+            }
+            .font(.subheadline)
+        }
+        .padding(14)
+        .background(AppColor.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}

@@ -1,0 +1,74 @@
+name: Build iOS IPA
+
+# Baut die native SwiftUI-App "Ridiverse" auf einem GitHub-Mac und legt eine UNSIGNIERTE .ipa als
+# Download ("Artifact") ab. Signiert wird erst beim Installieren – mit Sideloadly und deiner
+# Apple-ID. Deshalb braucht dieser Workflow keine Apple-Zertifikate oder Secrets.
+#
+# Voraussetzung: Ridiverse/Resources/GoogleService-Info.plist liegt im Repo (aus der Firebase
+# Console, iOS-App mit Bundle-ID com.scootverse.app).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Prüfen, ob die Firebase-Konfiguration vorhanden ist
+        run: |
+          if [ ! -f "Ridiverse/Resources/GoogleService-Info.plist" ]; then
+            echo "::error title=GoogleService-Info.plist fehlt::Lege die Datei aus der Firebase Console nach Ridiverse/Resources/GoogleService-Info.plist und committe sie. Ohne sie startet die App nicht."
+            exit 1
+          fi
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode-Projekt erzeugen
+        run: xcodegen generate
+
+      - name: App bauen (unsigniert, für ein echtes iPhone)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Ridiverse.xcodeproj \
+            -scheme Ridiverse \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build.log
+
+      - name: Unsignierte .ipa packen
+        run: |
+          APP_PATH=$(find build/Build/Products -maxdepth 2 -name "Ridiverse.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::Ridiverse.app wurde nicht gefunden – der Build ist fehlgeschlagen."
+            exit 1
+          fi
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry Ridiverse.ipa Payload
+          ls -lh Ridiverse.ipa
+
+      - name: .ipa als Download bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ridiverse-IPA
+          path: Ridiverse.ipa
+          retention-days: 30
+
+      - name: Build-Log bei Fehlern bereitstellen
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log

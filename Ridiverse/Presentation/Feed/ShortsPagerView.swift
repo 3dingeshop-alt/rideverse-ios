@@ -1,0 +1,311 @@
+import SwiftUI
+import AVFoundation
+
+private struct PageFramesKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+private struct PagingBehavior: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.scrollTargetBehavior(.paging)
+        } else {
+            content
+        }
+    }
+}
+
+private struct PagingLayout: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.scrollTargetLayout()
+        } else {
+            content
+        }
+    }
+}
+
+/// Vollbild-Pager (TikTok-Stil): jede Seite ist ein Video; die Seite, die der Bildschirmmitte am
+/// nächsten ist, spielt ab. Ab iOS 17 rastet das Scrollen seitenweise ein.
+struct ShortsPagerView: View {
+    let items: [FeedItem]
+    let user: User
+    @ObservedObject var vm: FeedViewModel
+    let onAuthorTap: (String) -> Void
+
+    @State private var activeId: String?
+
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 0) {
+                    ForEach(items) { item in
+                        ShortPage(
+                            item: item,
+                            user: user,
+                            vm: vm,
+                            isActive: activeId == item.id,
+                            onAuthorTap: onAuthorTap
+                        )
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: PageFramesKey.self,
+                                    value: [item.id: proxy.frame(in: .named("shortsPager"))]
+                                )
+                            }
+                        )
+                    }
+                }
+                .modifier(PagingLayout())
+            }
+            .modifier(PagingBehavior())
+            .coordinateSpace(name: "shortsPager")
+            .onPreferenceChange(PageFramesKey.self) { frames in
+                let center = geo.size.height / 2
+                guard let best = frames.min(by: { abs($0.value.midY - center) < abs($1.value.midY - center) }) else { return }
+                if activeId != best.key {
+                    activeId = best.key
+                    vm.onVideoViewed(best.key)
+                }
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+    }
+}
+
+/// Eine Seite des Shorts-Pagers: Video, Autor/Beschreibung links unten, Aktionsleiste rechts.
+private struct ShortPage: View {
+    let item: FeedItem
+    let user: User
+    @ObservedObject var vm: FeedViewModel
+    let isActive: Bool
+    let onAuthorTap: (String) -> Void
+
+    @State private var paused = false
+
+    private var isOwn: Bool { item.authorUid == user.uid }
+
+    var body: some View {
+        ZStack {
+            Color.black
+
+            if case .video(let short) = item, let url = URL(string: short.videoUrl), !short.videoUrl.isEmpty {
+                ShortVideoPlayer(url: url, isActive: isActive && !paused)
+            }
+
+            LinearGradient(
+                colors: [Color.black.opacity(0), Color.black.opacity(0.85)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 260)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(false)
+
+            if paused {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 34))
+                    .foregroundColor(.white)
+                    .frame(width: 72, height: 72)
+                    .background(Color.black.opacity(0.45))
+                    .clipShape(Circle())
+                    .allowsHitTesting(false)
+            }
+
+            HStack(alignment: .bottom) {
+                infoColumn
+                Spacer(minLength: 12)
+                actionRail
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 20)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { paused.toggle() }
+        .clipped()
+    }
+
+    private var infoColumn: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Button {
+                    onAuthorTap(item.authorUid)
+                } label: {
+                    UsernameLabel(username: item.authorUsername, isVerified: item.authorIsVerified, font: .headline.weight(.bold), color: .white)
+                }
+                if !isOwn {
+                    FollowPill(following: vm.followingUids.contains(item.authorUid)) {
+                        Task { await vm.toggleFollow(authorUid: item.authorUid, user: user) }
+                    }
+                }
+            }
+            if case .video(let short) = item {
+                if !short.caption.isEmpty {
+                    Text(short.caption)
+                        .font(.subheadline)
+                        .foregroundColor(.white)
+                        .lineLimit(3)
+                }
+                if short.viewCount > 0 {
+                    Label("\(short.viewCount) Aufrufe", systemImage: "eye")
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.7))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var actionRail: some View {
+        VStack(spacing: 18) {
+            Button {
+                onAuthorTap(item.authorUid)
+            } label: {
+                AuthorAvatar(avatarUrl: item.authorAvatarUrl, username: item.authorUsername, size: 46)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+            }
+
+            RailButton(
+                systemImage: item.isLiked(by: user.uid) ? "heart.fill" : "heart",
+                tint: item.isLiked(by: user.uid) ? AppColor.magenta : .white,
+                count: item.likeCount
+            ) {
+                Task { await vm.toggleLike(item, user: user) }
+            }
+
+            RailButton(systemImage: "bubble.right.fill", tint: .white, count: item.commentCount) {
+                Task { await vm.openComments(item) }
+            }
+
+            ShareLink(item: "Schau dir dieses Video auf Ridiverse an: @\(item.authorUsername)") {
+                RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)
+            }
+
+            ItemMenu(
+                isOwn: isOwn,
+                canDelete: isOwn || user.role == .admin,
+                onDelete: { Task { await vm.deleteItem(item, user: user) } },
+                onBlock: { Task { await vm.blockUser(item.authorUid, user: user) } },
+                authorName: item.authorUsername
+            ) {
+                RailIcon(systemImage: "ellipsis", tint: .white, count: nil)
+            }
+        }
+    }
+}
+
+// MARK: - Aktionsleiste
+
+struct RailIcon: View {
+    let systemImage: String
+    let tint: Color
+    let count: Int?
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: systemImage)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundColor(tint)
+                .frame(width: 46, height: 46)
+                .background(Color.black.opacity(0.35))
+                .clipShape(Circle())
+            if let count {
+                Text("\(count)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.white)
+            }
+        }
+    }
+}
+
+struct RailButton: View {
+    let systemImage: String
+    let tint: Color
+    let count: Int?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            RailIcon(systemImage: systemImage, tint: tint, count: count)
+        }
+    }
+}
+
+struct FollowPill: View {
+    let following: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(following ? "Folge ich" : "Folgen")
+                .font(.caption.weight(.bold))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundColor(following ? .white : AppColor.onBrand)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(following ? AnyShapeStyle(Color.white.opacity(0.18)) : AnyShapeStyle(AppColor.brandGradient))
+                .clipShape(Capsule())
+        }
+    }
+}
+
+// MARK: - Video-Player
+
+final class PlayerContainerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
+/// Endlos-Schleife ohne Bedienelemente (wie bei TikTok); spielt nur, solange [isActive] gilt.
+struct ShortVideoPlayer: UIViewRepresentable {
+    let url: URL
+    let isActive: Bool
+
+    final class Coordinator {
+        var player: AVQueuePlayer?
+        var looper: AVPlayerLooper?
+        var currentURL: URL?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> PlayerContainerView {
+        let view = PlayerContainerView()
+        view.backgroundColor = .black
+        view.playerLayer.videoGravity = .resizeAspectFill
+        attach(to: view, coordinator: context.coordinator)
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerContainerView, context: Context) {
+        if context.coordinator.currentURL != url {
+            attach(to: uiView, coordinator: context.coordinator)
+        }
+        if isActive {
+            context.coordinator.player?.play()
+        } else {
+            context.coordinator.player?.pause()
+        }
+    }
+
+    static func dismantleUIView(_ uiView: PlayerContainerView, coordinator: Coordinator) {
+        coordinator.player?.pause()
+        uiView.playerLayer.player = nil
+    }
+
+    private func attach(to view: PlayerContainerView, coordinator: Coordinator) {
+        let item = AVPlayerItem(url: url)
+        let player = AVQueuePlayer()
+        coordinator.looper = AVPlayerLooper(player: player, templateItem: item)
+        coordinator.player = player
+        coordinator.currentURL = url
+        view.playerLayer.player = player
+    }
+}

@@ -1,0 +1,81 @@
+import Foundation
+
+/// Firestore-Dokument: posts/{postId}. Spiegelt data/model/Post.kt.
+struct Post: Identifiable, Equatable {
+    var id: String
+    var authorUid: String
+    var authorUsername: String
+    var authorAvatarUrl: String?
+    var authorIsVerified: Bool
+    var vehicleCategory: VehicleCategory
+    var type: PostType
+    var text: String
+    var imageUrl: String?
+    var likeCount: Int
+    var commentCount: Int
+    var likedUids: [String]
+    var createdAtEpochMillis: Int64
+
+    init(
+        id: String = "",
+        authorUid: String = "",
+        authorUsername: String = "",
+        authorAvatarUrl: String? = nil,
+        authorIsVerified: Bool = false,
+        vehicleCategory: VehicleCategory = .eScooter,
+        type: PostType = .text,
+        text: String = "",
+        imageUrl: String? = nil,
+        likeCount: Int = 0,
+        commentCount: Int = 0,
+        likedUids: [String] = [],
+        createdAtEpochMillis: Int64 = 0
+    ) {
+        self.id = id
+        self.authorUid = authorUid
+        self.authorUsername = authorUsername
+        self.authorAvatarUrl = authorAvatarUrl
+        self.authorIsVerified = authorIsVerified
+        self.vehicleCategory = vehicleCategory
+        self.type = type
+        self.text = text
+        self.imageUrl = imageUrl
+        self.likeCount = likeCount
+        self.commentCount = commentCount
+        self.likedUids = likedUids
+        self.createdAtEpochMillis = createdAtEpochMillis
+    }
+
+    init(id: String, data: [String: Any]) {
+        self.id = id
+        self.authorUid = data["authorUid"] as? String ?? ""
+        self.authorUsername = data["authorUsername"] as? String ?? ""
+        self.authorAvatarUrl = data["authorAvatarUrl"] as? String
+        self.authorIsVerified = data["authorIsVerified"] as? Bool ?? false
+        self.vehicleCategory = VehicleCategory(rawValue: data["vehicleCategory"] as? String ?? "") ?? .eScooter
+        self.type = PostType(rawValue: data["type"] as? String ?? "") ?? .text
+        self.text = data["text"] as? String ?? ""
+        self.imageUrl = data["imageUrl"] as? String
+        self.likeCount = (data["likeCount"] as? NSNumber)?.intValue ?? 0
+        self.commentCount = (data["commentCount"] as? NSNumber)?.intValue ?? 0
+        self.likedUids = data["likedUids"] as? [String] ?? []
+        self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
+    }
+
+    var asFirestoreData: [String: Any] {
+        [
+            "authorUid": authorUid,
+            "authorUsername": authorUsername,
+            "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
+            "authorIsVerified": authorIsVerified,
+            "vehicleCategory": vehicleCategory.rawValue,
+            "type": type.rawValue,
+            "text": text,
+            "imageUrl": imageUrl ?? NSNull(),
+            "likeCount": likeCount,
+            "commentCount": commentCount,
+            "likedUids": likedUids,
+            "createdAtEpochMillis": createdAtEpochMillis,
+        ]
+    }
+}

@@ -1,0 +1,8 @@
+Falls im GitHub-Tab "Actions" kein Workflow erscheint (der Ordner ".github" wird beim Hochladen
+per Drag&Drop manchmal übersprungen), lege die Datei einmal von Hand an:
+
+  GitHub-Repo -> "Add file" -> "Create new file"
+  Dateiname:   .github/workflows/ios-ipa-build.yml      (die Schrägstriche legen die Ordner an)
+  Inhalt:      der komplette Text aus der Datei  .github/workflows/ios-ipa-build.yml
+               aus diesem Ordner (einfach öffnen, alles kopieren, einfügen)
+  -> "Commit changes"

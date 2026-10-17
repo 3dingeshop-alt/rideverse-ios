@@ -1,0 +1,250 @@
+import SwiftUI
+
+private struct HeaderHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+enum FeedTab {
+    case shorts
+    case feed
+}
+
+/// Feed-Tab: oben Shorts/Feed-Umschalter, Fahrzeug-Filter und Benachrichtigungsleiste; darunter
+/// entweder der Vollbild-Shorts-Pager oder die Beitragsliste.
+struct FeedView: View {
+    @EnvironmentObject var auth: AuthViewModel
+    @StateObject private var vm = FeedViewModel()
+
+    /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
+    var onOpenOwnProfile: () -> Void = {}
+
+    @State private var tab: FeedTab = .shorts
+    @State private var headerHeight: CGFloat = 0
+    @State private var openUid: String?
+    @State private var showCreate = false
+    @State private var uploadBanner: String?
+
+    private var user: User? { auth.currentUser }
+
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .top) {
+                (tab == .shorts ? Color.black : AppColor.backgroundDark).ignoresSafeArea()
+                content
+                header
+                uploadOverlay
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: Binding(
+                get: { openUid != nil },
+                set: { if !$0 { openUid = nil } }
+            )) {
+                if let uid = openUid {
+                    UserProfileView(uid: uid)
+                }
+            }
+        }
+        .task {
+            if let user { await vm.load(user: user) }
+        }
+        .sheet(item: $vm.commentsItem) { item in
+            if let user {
+                CommentsSheet(item: item, user: user, vm: vm, onAuthorTap: { uid in
+                    vm.closeComments()
+                    openAuthor(uid)
+                })
+            }
+        }
+        .sheet(isPresented: $showCreate) {
+            if let user {
+                CreatePostSheet(vm: vm, defaultCategory: user.vehicleCategories.first ?? .eScooter)
+            }
+        }
+        .toast($vm.toast)
+        .toast($vm.errorToast, isError: true)
+        .onChange(of: vm.uploadState) { state in
+            switch state {
+            case .success:
+                uploadBanner = "Veröffentlicht!"
+                vm.resetUploadState()
+            case .failure(let message):
+                vm.errorToast = "Fehlgeschlagen: \(message)"
+                vm.resetUploadState()
+            default:
+                break
+            }
+        }
+    }
+
+    private func openAuthor(_ uid: String) {
+        if uid == user?.uid {
+            onOpenOwnProfile()
+        } else {
+            openUid = uid
+        }
+    }
+
+    // MARK: - Inhalt
+
+    @ViewBuilder
+    private var content: some View {
+        if let user {
+            if vm.isLoading && vm.items.isEmpty {
+                ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let error = vm.loadError, vm.items.isEmpty {
+                ErrorStateView(message: error) {
+                    Task { await vm.load(user: user) }
+                }
+            } else if tab == .shorts {
+                if vm.videos.isEmpty {
+                    EmptyStateView(message: "Noch keine ScooterShorts. Sei die/der Erste!", systemImage: "video")
+                } else {
+                    ShortsPagerView(items: vm.videos, user: user, vm: vm, onAuthorTap: openAuthor)
+                }
+            } else {
+                if vm.posts.isEmpty {
+                    EmptyStateView(message: "Noch keine Beiträge im Feed. Poste z.B. ein Bild oder einen Text – etwa für ein Treffen.", systemImage: "text.bubble")
+                        .padding(.top, headerHeight)
+                } else {
+                    PostListView(items: vm.posts, user: user, vm: vm, topInset: headerHeight, onAuthorTap: openAuthor)
+                }
+            }
+        }
+    }
+
+    // MARK: - Kopfleiste
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                FeedModeToggle(selected: $tab)
+                Spacer()
+                Button {
+                    showCreate = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(AppColor.onBrand)
+                        .frame(width: 44, height: 44)
+                        .background(AppColor.brandGradient)
+                        .clipShape(Circle())
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    RidiverseChip(title: "Alle", isSelected: vm.selectedCategory == nil) {
+                        vm.selectCategory(nil)
+                    }
+                    ForEach(VehicleCategory.allCases) { category in
+                        RidiverseChip(title: category.germanLabel, isSelected: vm.selectedCategory == category) {
+                            vm.selectCategory(category)
+                        }
+                    }
+                }
+            }
+            ActivityStrip(summary: vm.activity) {
+                if let user { vm.markActivitySeen(user: user) }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tab == .feed ? AppColor.backgroundDark : Color.clear)
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: HeaderHeightKey.self, value: proxy.size.height)
+            }
+        )
+        .onPreferenceChange(HeaderHeightKey.self) { headerHeight = $0 }
+    }
+
+    // MARK: - Upload-Rückmeldung
+
+    @ViewBuilder
+    private var uploadOverlay: some View {
+        VStack {
+            Spacer().frame(height: headerHeight + 8)
+            if case .working(let message) = vm.uploadState {
+                HStack(spacing: 10) {
+                    ProgressView().tint(.white)
+                    Text(message).font(.footnote.weight(.semibold)).foregroundColor(.white)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Color.black.opacity(0.75))
+                .clipShape(Capsule())
+            } else if let banner = uploadBanner {
+                Text(banner)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Color.black.opacity(0.75))
+                    .clipShape(Capsule())
+                    .task {
+                        try? await Task.sleep(nanoseconds: 2_200_000_000)
+                        uploadBanner = nil
+                    }
+            }
+            Spacer()
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Bausteine der Kopfleiste
+
+private struct FeedModeToggle: View {
+    @Binding var selected: FeedTab
+
+    var body: some View {
+        HStack(spacing: 0) {
+            segment("Shorts", tab: .shorts)
+            segment("Feed", tab: .feed)
+        }
+        .padding(4)
+        .background(Color.black.opacity(0.45))
+        .clipShape(Capsule())
+    }
+
+    private func segment(_ title: String, tab: FeedTab) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.bold))
+            .lineLimit(1)
+            .foregroundColor(selected == tab ? AppColor.onBrand : .white)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+            .background(selected == tab ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(Color.clear))
+            .clipShape(Capsule())
+            .contentShape(Capsule())
+            .onTapGesture { selected = tab }
+    }
+}
+
+private struct ActivityStrip: View {
+    let summary: ActivitySummary
+    let onTap: () -> Void
+
+    var body: some View {
+        let hasNew = summary.total > 0
+        Button(action: onTap) {
+            HStack(spacing: 6) {
+                Image(systemName: hasNew ? "bell.fill" : "bell")
+                    .font(.system(size: 12, weight: .bold))
+                Text(summary.label)
+                    .font(.caption.weight(.bold))
+                    .lineLimit(1)
+            }
+            .foregroundColor(hasNew ? AppColor.onBrand : Color.white.opacity(0.8))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(hasNew ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(Color.black.opacity(0.45)))
+            .clipShape(Capsule())
+        }
+        .disabled(!hasNew)
+    }
+}
