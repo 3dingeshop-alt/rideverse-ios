@@ -12,6 +12,8 @@ enum AppTab: Hashable {
 /// die Haupt-TabView (Feed, Garage, Reparatur, Shop, Profil).
 struct RootView: View {
     @EnvironmentObject var auth: AuthViewModel
+    @Environment(\.openURL) private var openURL
+    @StateObject private var updateNotice = UpdateNoticeViewModel()
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
 
@@ -34,6 +36,27 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .task(id: auth.currentUser?.uid) {
+            // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
+            if auth.currentUser != nil { await updateNotice.check() }
+        }
+        .alert(
+            "Neue Version verfügbar",
+            isPresented: $updateNotice.isShowing,
+            presenting: updateNotice.notice
+        ) { notice in
+            if let url = notice.url {
+                Button("Herunterladen") {
+                    updateNotice.dismiss()
+                    openURL(url)
+                }
+            }
+            Button("Später", role: .cancel) {
+                updateNotice.dismiss()
+            }
+        } message: { notice in
+            Text(notice.message)
+        }
     }
 
     private var mainTabs: some View {

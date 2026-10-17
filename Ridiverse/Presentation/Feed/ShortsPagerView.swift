@@ -40,37 +40,47 @@ struct ShortsPagerView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
-                        ShortPage(
-                            item: item,
-                            user: user,
-                            vm: vm,
-                            isActive: activeId == item.id,
-                            onAuthorTap: onAuthorTap
-                        )
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .background(
-                            GeometryReader { proxy in
-                                Color.clear.preference(
-                                    key: PageFramesKey.self,
-                                    value: [item.id: proxy.frame(in: .named("shortsPager"))]
-                                )
-                            }
-                        )
+            ScrollViewReader { scrollProxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(items) { item in
+                            ShortPage(
+                                item: item,
+                                user: user,
+                                vm: vm,
+                                isActive: activeId == item.id,
+                                onAuthorTap: onAuthorTap
+                            )
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .id(item.id)
+                            .background(
+                                GeometryReader { proxy in
+                                    Color.clear.preference(
+                                        key: PageFramesKey.self,
+                                        value: [item.id: proxy.frame(in: .named("shortsPager"))]
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    .modifier(PagingLayout())
+                }
+                .modifier(PagingBehavior())
+                .coordinateSpace(name: "shortsPager")
+                .onPreferenceChange(PageFramesKey.self) { frames in
+                    let center = geo.size.height / 2
+                    guard let best = frames.min(by: { abs($0.value.midY - center) < abs($1.value.midY - center) }) else { return }
+                    if activeId != best.key {
+                        activeId = best.key
+                        vm.onVideoViewed(best.key)
                     }
                 }
-                .modifier(PagingLayout())
-            }
-            .modifier(PagingBehavior())
-            .coordinateSpace(name: "shortsPager")
-            .onPreferenceChange(PageFramesKey.self) { frames in
-                let center = geo.size.height / 2
-                guard let best = frames.min(by: { abs($0.value.midY - center) < abs($1.value.midY - center) }) else { return }
-                if activeId != best.key {
-                    activeId = best.key
-                    vm.onVideoViewed(best.key)
+                // Neues Video ganz oben (z.B. gerade hochgeladen): direkt dorthin springen.
+                .onChange(of: items.first?.id) { newFirst in
+                    guard let newFirst else { return }
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        scrollProxy.scrollTo(newFirst, anchor: .top)
+                    }
                 }
             }
         }

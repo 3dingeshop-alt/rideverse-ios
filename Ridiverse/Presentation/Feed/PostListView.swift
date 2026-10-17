@@ -9,21 +9,36 @@ struct PostListView: View {
     let topInset: CGFloat
     let onAuthorTap: (String) -> Void
 
+    private let topAnchorId = "feedTopAnchor"
+
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 12) {
-                ForEach(items) { item in
-                    if case .post(let post) = item {
-                        PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    // Platzhalter in Höhe der Kopfleiste (statt Padding), damit scrollTo(...) genau
+                    // auf die Position springt, an der der erste Beitrag UNTER der Kopfleiste beginnt.
+                    Color.clear
+                        .frame(height: topInset + 4)
+                        .id(topAnchorId)
+                    ForEach(items) { item in
+                        if case .post(let post) = item {
+                            PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
+                        }
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, topInset + 4)
-            .padding(.bottom, 16)
-        }
-        .refreshable {
-            await vm.load(user: user)
+            .refreshable {
+                await vm.load(user: user)
+            }
+            // Kommt ein neuer Beitrag oben hinzu (eigener Beitrag oder Aktualisieren), springt die Liste
+            // nach oben, statt an der alten Stelle zu bleiben und den neuen Beitrag zu verstecken.
+            .onChange(of: items.first?.id) { _ in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    proxy.scrollTo(topAnchorId, anchor: .top)
+                }
+            }
         }
     }
 }

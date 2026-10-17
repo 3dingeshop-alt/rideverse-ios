@@ -31,6 +31,18 @@ Lade bitte **nur diesen Ordner** hoch, nicht das ganze Android-Projekt (dort lie
 
 Schlägt der Build fehl, hängt am Lauf ein Artifact `build-log` mit dem kompletten Protokoll – das schickst du mir, dann behebe ich es.
 
+## Update-Hinweis für iOS-Nutzer
+Die App zeigt nach dem Login einmal pro Version einen Hinweis „Neue Version verfügbar“ (nur Info, mit
+„Herunterladen“ und „Später“). Er wird in der Firebase Console gesteuert, ohne App-Update:
+
+Firestore → Sammlung `appConfig` → Dokument `ios` mit den Feldern (alle Text):
+- `latestVersion` – die neueste Version, z.B. `0.4.1` (muss größer sein als die installierte)
+- `message` – optionaler eigener Text
+- `downloadUrl` – Link, der beim Tippen auf „Herunterladen“ geöffnet wird (z.B. die GitHub-Actions-Seite)
+
+Nach jedem neuen Build also: Version in `project.yml` (`MARKETING_VERSION`) erhöhen und `latestVersion` setzen.
+Setzt `firestore.rules` voraus (Regel für `appConfig`), also einmal neu veröffentlichen.
+
 ## Was die iOS-App kann
 Anmeldung/Registrierung (mit Fahrzeug-Auswahl), Simson-S51-Startanimation, Shorts-Pager im
 TikTok-Stil (Like, Kommentare, Teilen, Dreipunkt-Menü), Feed mit Text-/Bildbeiträgen,
