@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseFirestore
 
 @MainActor
 final class RepairViewModel: ObservableObject {
