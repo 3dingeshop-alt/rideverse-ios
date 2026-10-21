@@ -202,6 +202,18 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
+    func updateUsername(_ username: String) async {
+        guard let uid = currentUser?.uid else { return }
+        do {
+            let result = try await repository.updateUsername(uid: uid, username: username)
+            currentUser?.username = result.username
+            currentUser?.usernameLower = result.username.lowercased()
+            currentUser?.usernameChangedAtEpochMillis = result.changedAt
+        } catch {
+            toastMessage = error.localizedDescription
+        }
+    }
+
     func updateAvatar(jpegData: Data) async {
         guard let uid = currentUser?.uid else { return }
         do {

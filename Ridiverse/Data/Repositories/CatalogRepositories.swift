@@ -75,6 +75,16 @@ final class ShopRepository {
     }
 }
 
+final class ScooterModelRepository {
+    private var db: Firestore { Firestore.firestore() }
+
+    func getModels() async throws -> [ScooterModel] {
+        let docs = try await db.collection("scooterModels").getDocuments().documents
+        return docs.map { ScooterModel(id: $0.documentID, data: $0.data()) }
+            .sorted { ($0.brand.lowercased(), $0.model.lowercased()) < ($1.brand.lowercased(), $1.model.lowercased()) }
+    }
+}
+
 extension ShopRepository {
     /// Legt ein Produkt über die Cloud Function `addShopItem` an. Der Server erlaubt das nur
     /// Nutzern mit Verifizierungs-Häkchen, nicht allein durch Plus.
@@ -143,6 +153,19 @@ final class RepairRepository {
             throw RepairRepositoryError.invalidResponse
         }
         return RepairEntry(id: data.string("id"), data: data)
+    }
+
+    func observeLookupRequest(id: String, onUpdate: @escaping ([String: Any]) -> Void) -> ListenerRegistration {
+        db.collection("repairLookupRequests").document(id).addSnapshotListener { snapshot, error in
+            guard error == nil, let data = snapshot?.data() else { return }
+            onUpdate(data)
+        }
+    }
+
+    func getRepairEntry(id: String) async throws -> RepairEntry? {
+        let snapshot = try await db.collection("repairEntries").document(id).getDocument()
+        guard let data = snapshot.data() else { return nil }
+        return RepairEntry(id: snapshot.documentID, data: data)
     }
 }
 

@@ -9,6 +9,8 @@ struct User: Identifiable, Equatable {
     var uid: String
     var username: String
     var usernameLower: String
+    /// Vom Server gesetzter Zeitpunkt der letzten Namensänderung (Cooldown: 14 Tage).
+    var usernameChangedAtEpochMillis: Int64?
     var email: String
     var birthDateEpochDay: Int64
     var ageMode: AgeMode
@@ -35,6 +37,7 @@ struct User: Identifiable, Equatable {
         uid: String = "",
         username: String = "",
         usernameLower: String = "",
+        usernameChangedAtEpochMillis: Int64? = nil,
         email: String = "",
         birthDateEpochDay: Int64 = 0,
         ageMode: AgeMode = .select,
@@ -52,6 +55,7 @@ struct User: Identifiable, Equatable {
         self.uid = uid
         self.username = username
         self.usernameLower = usernameLower
+        self.usernameChangedAtEpochMillis = usernameChangedAtEpochMillis
         self.email = email
         self.birthDateEpochDay = birthDateEpochDay
         self.ageMode = ageMode
@@ -71,6 +75,7 @@ struct User: Identifiable, Equatable {
         self.uid = uid
         self.username = data["username"] as? String ?? ""
         self.usernameLower = data["usernameLower"] as? String ?? ""
+        self.usernameChangedAtEpochMillis = (data["usernameChangedAtEpochMillis"] as? NSNumber)?.int64Value
         self.email = data["email"] as? String ?? ""
         self.birthDateEpochDay = (data["birthDateEpochDay"] as? NSNumber)?.int64Value ?? 0
         self.ageMode = AgeMode(rawValue: data["ageMode"] as? String ?? "") ?? .select

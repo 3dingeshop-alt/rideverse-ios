@@ -54,6 +54,9 @@ struct RepairEntry: Identifiable, Equatable {
     var difficulty: RepairDifficulty
     var communityVerified: Bool
     var imageUrl: String?
+    var sourceUrl: String?
+    var lookupPending: Bool
+    var lookupRequestId: String?
 
     init(id: String, data: [String: Any]) {
         self.id = id
@@ -67,5 +70,8 @@ struct RepairEntry: Identifiable, Equatable {
         self.difficulty = RepairDifficulty(rawValue: data.string("difficulty")) ?? .easy
         self.communityVerified = data.bool("communityVerified")
         self.imageUrl = data.str("imageUrl")
+        self.sourceUrl = data.str("sourceUrl")
+        self.lookupPending = data.bool("lookupPending")
+        self.lookupRequestId = self.lookupPending ? self.id : nil
     }
 }

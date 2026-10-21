@@ -2,9 +2,11 @@ import Foundation
 import FirebaseAuth
 import FirebaseFirestore
 import FirebaseStorage
+import FirebaseFunctions
 
 enum AuthRepositoryError: LocalizedError {
     case profileNotFound
+    case invalidServerResponse
     case accountBanned
     case tooYoung(minAge: Int)
     case notSignedIn
@@ -13,6 +15,7 @@ enum AuthRepositoryError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .profileNotFound: return "Nutzerprofil nicht gefunden."
+        case .invalidServerResponse: return "Ungültige Serverantwort. Bitte versuche es erneut."
         case .accountBanned: return "Dieses Konto wurde gesperrt."
         case .tooYoung(let minAge): return "Registrierung erst ab \(minAge) Jahren möglich."
         case .notSignedIn: return "Nicht angemeldet."
@@ -164,6 +167,20 @@ final class AuthRepository {
     func updateVehicleCategories(uid: String, categories: [VehicleCategory]) async throws {
         try await db.collection("users").document(uid)
             .updateData(["vehicleCategories": categories.map { $0.rawValue }])
+    }
+
+    /// Ändert den öffentlichen Nutzernamen über die serverseitige 14-Tage-Sperre.
+    func updateUsername(uid: String, username: String) async throws -> (username: String, changedAt: Int64) {
+        guard uid == currentUserId else { throw AuthRepositoryError.notSignedIn }
+        let result = try await Functions.functions(region: "europe-west3")
+            .httpsCallable("updateUsername")
+            .call(["username": username.trimmingCharacters(in: .whitespacesAndNewlines)])
+        guard let data = result.data as? [String: Any],
+              let updatedName = data["username"] as? String else {
+            throw AuthRepositoryError.invalidServerResponse
+        }
+        let changedAt = (data["usernameChangedAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
+        return (updatedName, changedAt)
     }
 
     /// Hinterlegt das aktuelle FCM-Push-Token dieses Geräts am Nutzerdokument (Pendant zu

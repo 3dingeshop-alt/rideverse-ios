@@ -9,6 +9,8 @@ struct ProfileView: View {
     @State private var avatarItem: PhotosPickerItem?
     @State private var confirmDelete = false
     @State private var myVideos: [ShortVideo] = []
+    @State private var showUsernameEditor = false
+    @State private var usernameDraft = ""
 
     private let feedRepo = FeedRepository()
 
@@ -81,6 +83,18 @@ struct ProfileView: View {
         .onChange(of: avatarItem) { item in
             Task { await uploadAvatar(item) }
         }
+        .alert("Nutzernamen ändern", isPresented: $showUsernameEditor) {
+            TextField("Nutzername", text: $usernameDraft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Abbrechen", role: .cancel) {}
+            Button("Speichern") {
+                Task { await auth.updateUsername(usernameDraft) }
+            }
+            .disabled(usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 || usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count > 24)
+        } message: {
+            Text("3–24 Zeichen: Buchstaben, Zahlen, Punkt oder Unterstrich. Eine Änderung ist alle 14 Tage möglich.")
+        }
     }
 
     private func header(_ user: User) -> some View {
@@ -97,6 +111,18 @@ struct ProfileView: View {
                 }
             }
             UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title2.bold(), color: .white, prefix: "")
+            let canChangeUsername = user.usernameChangedAtEpochMillis.map {
+                $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
+            } ?? true
+            Button {
+                usernameDraft = user.username
+                showUsernameEditor = true
+            } label: {
+                Text(canChangeUsername ? "Nutzernamen ändern" : "Wieder änderbar am \(usernameChangeDate(user.usernameChangedAtEpochMillis))")
+                    .font(.footnote)
+                    .foregroundColor(canChangeUsername ? AppColor.volt : Color.white.opacity(0.65))
+            }
+            .disabled(!canChangeUsername)
             Text(user.email)
                 .font(.footnote)
                 .foregroundColor(Color.white.opacity(0.7))
@@ -191,4 +217,12 @@ struct ProfileView: View {
         }
         await auth.updateAvatar(jpegData: jpeg)
     }
+}
+
+private let usernameChangeCooldownMillis: Int64 = 14 * 24 * 60 * 60 * 1000
+
+private func usernameChangeDate(_ changedAt: Int64?) -> String {
+    guard let changedAt, changedAt > 0 else { return "in 14 Tagen" }
+    let date = Date(timeIntervalSince1970: Double(changedAt + usernameChangeCooldownMillis) / 1000)
+    return date.formatted(date: .abbreviated, time: .omitted)
 }

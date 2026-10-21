@@ -16,9 +16,12 @@ final class RepairViewModel: ObservableObject {
     @Published var isLookingUp = false
     @Published var lookupResult: RepairEntry?
     @Published var lookupError: String?
+    @Published var lookupStatus: String?
 
     private let repo = RepairRepository()
     private let garage = GarageRepository()
+    private var lookupListener: ListenerRegistration?
+    private var handledLookupRequests = Set<String>()
     private var didPrefill = false
 
     func prefill(user: User) async {
@@ -54,11 +57,57 @@ final class RepairViewModel: ObservableObject {
         isLookingUp = true
         lookupError = nil
         lookupResult = nil
-        defer { isLookingUp = false }
+        lookupStatus = nil
+        lookupListener?.remove()
+        lookupListener = nil
         do {
-            lookupResult = try await repo.lookupErrorCode(vehicleCategory: lookupCategory, brand: brand, model: model, errorCode: code)
+            let entry = try await repo.lookupErrorCode(vehicleCategory: lookupCategory, brand: brand, model: model, errorCode: code)
+            guard entry.lookupPending, let requestId = entry.lookupRequestId else {
+                lookupResult = entry
+                isLookingUp = false
+                return
+            }
+            lookupStatus = "Wenn der lokale Agent auf deinem Rechner läuft, recherchiert er jetzt und prüft Herstellerquellen. Das dauert meist 2–3 Minuten; das Ergebnis erscheint hier automatisch. Bei aktivierten Push-Mitteilungen bekommst du zusätzlich eine Nachricht."
+            lookupListener = repo.observeLookupRequest(id: requestId) { [weak self] data in
+                Task { @MainActor in
+                    guard let self else { return }
+                    let status = data.string("status")
+                    if status == "complete" {
+                        guard !self.handledLookupRequests.contains(requestId) else { return }
+                        self.handledLookupRequests.insert(requestId)
+                        self.lookupListener?.remove()
+                        self.lookupListener = nil
+                        let entryId = data.string("resultEntryId")
+                        Task {
+                            do {
+                                guard let result = try await self.repo.getRepairEntry(id: entryId), !result.title.isEmpty else {
+                                    throw RepairRepositoryError.invalidResponse
+                                }
+                                self.lookupResult = result
+                                if !self.entries.contains(where: { $0.id == result.id }) {
+                                    self.entries.insert(result, at: 0)
+                                }
+                                self.lookupStatus = nil
+                            } catch {
+                                self.lookupError = error.localizedDescription
+                                self.lookupStatus = nil
+                            }
+                            self.isLookingUp = false
+                        }
+                    } else if status == "not_found" || status == "failed" {
+                        self.lookupListener?.remove()
+                        self.lookupListener = nil
+                        self.isLookingUp = false
+                        self.lookupStatus = nil
+                        self.lookupError = status == "not_found"
+                            ? "Die KI hat keinen ausreichend belegten Treffer gefunden und nichts gespeichert."
+                            : (data.string("lastError").isEmpty ? "Die Recherche ist fehlgeschlagen. Bitte später erneut versuchen." : data.string("lastError"))
+                    }
+                }
+            }
         } catch {
             lookupError = error.localizedDescription
+            isLookingUp = false
         }
     }
 }
@@ -85,6 +134,9 @@ struct RepairView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
 
+                    aiWarningBanner
+                        .padding(.horizontal, 20)
+
                     Picker("Bereich", selection: $mode) {
                         ForEach(Mode.allCases) { mode in Text(mode.rawValue).tag(mode) }
                     }
@@ -110,6 +162,16 @@ struct RepairView: View {
     private var lookupSection: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if vm.isLookingUp, let status = vm.lookupStatus {
+                    HStack(alignment: .top, spacing: 10) {
+                        ProgressView().tint(AppColor.volt)
+                        Text(status).font(.footnote).foregroundColor(AppColor.cyan)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppColor.surfaceDark)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
                 Text("Fahrzeugtyp").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDarkMuted)
                 VehicleCategorySingleSelectRow(selected: $vm.lookupCategory)
                 RidiverseTextField(label: "Marke", text: $vm.lookupBrand, capitalization: .words)
@@ -131,6 +193,21 @@ struct RepairView: View {
             }
             .padding(20)
         }
+    }
+
+    private var aiWarningBanner: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("KI kann Fehler machen.")
+                .font(.headline.bold())
+                .foregroundColor(AppColor.volt)
+            Text("Prüfe Reparaturhinweise vor der Anwendung mit der Herstelleranleitung. Arbeiten an Akku, Bremse oder Elektrik nur durchführen, wenn du dafür qualifiziert bist.")
+                .font(.footnote)
+                .foregroundColor(AppColor.onDarkMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(AppColor.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     // MARK: - Datenbank
@@ -250,6 +327,11 @@ struct RepairEntryCard: View {
                             .font(.subheadline)
                             .foregroundColor(AppColor.onDark)
                     }
+                }
+                if let sourceUrl = entry.sourceUrl, let url = URL(string: sourceUrl), sourceUrl.hasPrefix("https://") {
+                    Link("Quelle öffnen", destination: url)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(AppColor.cyan)
                 }
             }
         }
