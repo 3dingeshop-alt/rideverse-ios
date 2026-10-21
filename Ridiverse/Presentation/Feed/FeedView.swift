@@ -33,8 +33,18 @@ struct FeedView: View {
         NavigationStack {
             ZStack(alignment: .top) {
                 (tab == .shorts ? Color.black : AppColor.backgroundDark).ignoresSafeArea()
-                content
-                header
+                if tab == .feed {
+                    // Feed-Tab: Kopfleiste und Liste untereinander (nichts überlagert sich), damit der
+                    // Name, "Folgen" und das Menü jedes Beitrags immer sichtbar sind.
+                    VStack(spacing: 0) {
+                        header
+                        content
+                    }
+                } else {
+                    // Shorts: Vollbild-Video, Kopfleiste liegt darüber.
+                    content
+                    header
+                }
                 uploadOverlay
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -107,9 +117,8 @@ struct FeedView: View {
             } else {
                 if vm.posts.isEmpty {
                     EmptyStateView(message: "Noch keine Beiträge im Feed. Poste z.B. ein Bild oder einen Text – etwa für ein Treffen.", systemImage: "text.bubble")
-                        .padding(.top, headerHeight)
                 } else {
-                    PostListView(items: vm.posts, user: user, vm: vm, topInset: headerHeight, onAuthorTap: openAuthor)
+                    PostListView(items: vm.posts, user: user, vm: vm, topInset: 0, onAuthorTap: openAuthor)
                 }
             }
         }
@@ -122,6 +131,9 @@ struct FeedView: View {
             HStack {
                 FeedModeToggle(selected: $tab)
                 Spacer()
+                // Direktnachrichten – gleiche Form wie der Plus-Knopf, aber neutral.
+                ChatEntryButton(onVideo: tab == .shorts)
+                    .padding(.trailing, 6)
                 Button {
                     showCreate = true
                 } label: {

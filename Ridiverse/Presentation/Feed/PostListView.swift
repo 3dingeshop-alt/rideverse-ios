@@ -88,16 +88,18 @@ private struct PostCard: View {
             }
 
             if post.type == .image, let imageUrl = post.imageUrl, let url = URL(string: imageUrl) {
+                // .fit: das ganze Bild bleibt sichtbar, Seitenverhältnis bleibt erhalten, die Höhe passt
+                // sich dem Bild an (Hoch-/Quer-/Quadratformat), das Layout wird nicht breiter.
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
-                        image.resizable().aspectRatio(contentMode: .fill)
+                        image.resizable().aspectRatio(contentMode: .fit)
                     default:
-                        Rectangle().fill(AppColor.surfaceDarkAlt)
+                        Rectangle().fill(AppColor.surfaceDarkAlt).frame(height: 220)
                     }
                 }
-                .frame(height: 320)
                 .frame(maxWidth: .infinity)
+                .frame(maxHeight: 520)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
 
@@ -106,6 +108,9 @@ private struct PostCard: View {
                     .font(post.type == .text ? .title3.weight(.medium) : .body)
                     .foregroundColor(AppColor.onDark)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if let link = firstURL(in: post.text) {
+                    LinkPreviewCard(url: link)
+                }
             }
 
             HStack(spacing: 22) {

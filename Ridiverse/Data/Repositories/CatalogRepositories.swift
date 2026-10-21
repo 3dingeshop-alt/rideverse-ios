@@ -75,6 +75,20 @@ final class ShopRepository {
     }
 }
 
+extension ShopRepository {
+    /// Legt ein Produkt über die Cloud Function `addShopItem` an. Der Server erlaubt das nur
+    /// Nutzern mit Verifizierungs-Häkchen, nicht allein durch Plus.
+    func addItem(title: String, description: String, category: String, priceLabel: String,
+                 affiliateUrl: String, imageUrl: String, vehicleCategory: VehicleCategory?) async throws {
+        var payload: [String: Any] = [
+            "title": title, "description": description, "category": category,
+            "priceLabel": priceLabel, "affiliateUrl": affiliateUrl, "imageUrl": imageUrl,
+        ]
+        if let vehicleCategory { payload["vehicleCategory"] = vehicleCategory.rawValue }
+        _ = try await Functions.functions(region: "europe-west3").httpsCallable("addShopItem").call(payload)
+    }
+}
+
 // MARK: - Reparatur-Datenbank + Fehlercode-Suche
 
 enum RepairRepositoryError: LocalizedError {

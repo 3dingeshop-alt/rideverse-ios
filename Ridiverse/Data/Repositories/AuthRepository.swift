@@ -83,6 +83,50 @@ final class AuthRepository {
         return user
     }
 
+    func login(credential: AuthCredential) async throws -> User? {
+        let result = try await auth.signIn(with: credential)
+        guard let user = try await fetchUser(uid: result.user.uid, healAdminRole: true) else {
+            return nil
+        }
+        if user.isBanned {
+            try? auth.signOut()
+            throw AuthRepositoryError.accountBanned
+        }
+        return user
+    }
+
+    func completeGoogleRegistration(
+        username: String,
+        birthDateEpochDay: Int64,
+        vehicleCategories: [VehicleCategory]
+    ) async throws -> User {
+        guard let firebaseUser = auth.currentUser else {
+            throw AuthRepositoryError.notSignedIn
+        }
+        let birthDate = Date(timeIntervalSince1970: TimeInterval(birthDateEpochDay) * 86400)
+        let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 0
+        guard let ageMode = AgeMode.fromAge(age) else {
+            throw AuthRepositoryError.tooYoung(minAge: AgeMode.minRegistrationAge)
+        }
+        let email = firebaseUser.email ?? ""
+        let cleanUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let user = User(
+            uid: firebaseUser.uid,
+            username: cleanUsername,
+            usernameLower: cleanUsername.lowercased(),
+            email: email,
+            birthDateEpochDay: birthDateEpochDay,
+            ageMode: ageMode,
+            vehicleCategories: vehicleCategories,
+            isPlus: false,
+            role: isAdminEmail(email) ? .admin : .member,
+            avatarUrl: firebaseUser.photoURL?.absoluteString,
+            createdAtEpochMillis: .nowMillis
+        )
+        try await db.collection("users").document(firebaseUser.uid).setData(user.asFirestoreData)
+        return user
+    }
+
     func logout() {
         try? auth.signOut()
     }
@@ -120,6 +164,13 @@ final class AuthRepository {
     func updateVehicleCategories(uid: String, categories: [VehicleCategory]) async throws {
         try await db.collection("users").document(uid)
             .updateData(["vehicleCategories": categories.map { $0.rawValue }])
+    }
+
+    /// Hinterlegt das aktuelle FCM-Push-Token dieses Geräts am Nutzerdokument (Pendant zu
+    /// AuthRepositoryImpl.updateFcmToken auf Android), damit Cloud Functions Push-Benachrichtigungen
+    /// zustellen können (Kommentare, Likes, Verified-Badge usw.).
+    func updateFcmToken(uid: String, token: String) async throws {
+        try await db.collection("users").document(uid).updateData(["fcmToken": token])
     }
 
     func updateAvatar(uid: String, jpegData: Data) async throws -> String {

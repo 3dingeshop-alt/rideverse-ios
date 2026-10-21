@@ -23,11 +23,26 @@ struct ProfileView: View {
                             VStack(alignment: .leading, spacing: 20) {
                                 vehicleSection(user)
                                 if !myVideos.isEmpty { videosSection }
+                                NavigationLink {
+                                    ChatListView()
+                                } label: {
+                                    settingsRow(icon: "paperplane.fill", title: "Nachrichten", subtitle: "Deine Chats und Chat-Anfragen")
+                                }
+                                .buttonStyle(.plain)
                                 if user.role == .admin {
                                     NavigationLink {
                                         AdminView()
                                     } label: {
                                         settingsRow(icon: "checkmark.shield", title: "Moderation", subtitle: "Häkchen vergeben, Nutzer sperren")
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                if user.isPlus {
+                                    settingsRow(icon: "star.circle.fill", title: "Ridiverse Plus aktiv", subtitle: plusStatusLine(user))
+                                    // Das Abo wird über Google Play abgerechnet (auf iOS gibt es keinen Kauf),
+                                    // darum führt die Verwaltung dorthin und nicht zu Apple.
+                                    Link(destination: URL(string: "https://play.google.com/store/account/subscriptions?package=com.scootverse.app")!) {
+                                        settingsRow(icon: "gearshape", title: "Abo verwalten oder kündigen", subtitle: "Öffnet die Abo-Verwaltung bei Google Play")
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -157,6 +172,13 @@ struct ProfileView: View {
         .padding(14)
         .background(AppColor.surfaceDark)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func plusStatusLine(_ user: User) -> String {
+        guard let millis = user.plusExpiresAtEpochMillis else { return "Danke für deine Unterstützung!" }
+        let date = Date(timeIntervalSince1970: TimeInterval(millis) / 1000)
+        let text = date.formatted(date: .abbreviated, time: .omitted)
+        return user.plusAutoRenewing ? "Verlängert sich automatisch am \(text)" : "Gekündigt – Plus bleibt aktiv bis \(text)"
     }
 
     private func uploadAvatar(_ item: PhotosPickerItem?) async {

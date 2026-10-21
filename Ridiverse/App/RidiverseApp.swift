@@ -4,6 +4,7 @@ import FirebaseCore
 
 @main
 struct RidiverseApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var authViewModel = AuthViewModel()
 
     init() {

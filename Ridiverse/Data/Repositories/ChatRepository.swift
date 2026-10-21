@@ -1,0 +1,195 @@
+import Foundation
+import FirebaseAuth
+import FirebaseFirestore
+
+enum ChatError: LocalizedError {
+    case notSignedIn
+    case selfChat
+    case empty
+    case tooLong
+    case requestStillPending
+    case requestDeclined
+    case profileMissing
+    case blocked
+
+    var errorDescription: String? {
+        switch self {
+        case .notSignedIn: return "Nicht angemeldet."
+        case .selfChat: return "Du kannst dir nicht selbst schreiben."
+        case .empty: return "Bitte gib eine Nachricht ein."
+        case .tooLong: return "Die Nachricht ist zu lang (max. \(ChatMessage.maxLength) Zeichen)."
+        case .requestStillPending: return "Deine Chat-Anfrage ist noch offen. Du kannst weiterschreiben, sobald sie angenommen wurde."
+        case .requestDeclined: return "Diese Person hat deine Chat-Anfrage abgelehnt."
+        case .profileMissing: return "Dieses Profil gibt es nicht mehr."
+        case .blocked: return "Nachricht konnte nicht gesendet werden. Möglicherweise hat dich diese Person blockiert."
+        }
+    }
+}
+
+/// Private 1:1-Direktnachrichten mit Anfrage/Annahme (Pendant zu ChatRepositoryImpl.kt).
+/// Absender und Teilnehmer kommen IMMER aus der live laufenden Firebase-Auth-Sitzung.
+final class ChatRepository {
+    private var db: Firestore { Firestore.firestore() }
+    var myUid: String? { Auth.auth().currentUser?.uid }
+
+    private func conversationRef(_ id: String) -> DocumentReference {
+        db.collection("conversations").document(id)
+    }
+
+    // MARK: - Live-Listener
+
+    /// Alle eigenen Konversationen (Chats + Anfragen), neueste zuerst. Ohne orderBy, damit kein
+    /// zusammengesetzter Index nötig ist.
+    func observeConversations(
+        onChange: @escaping ([Conversation]) -> Void,
+        onError: @escaping (Error) -> Void
+    ) -> ListenerRegistration? {
+        guard let me = myUid else {
+            onChange([])
+            return nil
+        }
+        return db.collection("conversations")
+            .whereField("participants", arrayContains: me)
+            .addSnapshotListener { snapshot, error in
+                if let error {
+                    onError(error)
+                    return
+                }
+                let list = (snapshot?.documents ?? [])
+                    .map { Conversation(id: $0.documentID, data: $0.data()) }
+                    .sorted { $0.sortKey > $1.sortKey }
+                onChange(list)
+            }
+    }
+
+    func observeConversation(
+        id: String,
+        onChange: @escaping (Conversation?) -> Void,
+        onError: @escaping (Error) -> Void
+    ) -> ListenerRegistration {
+        conversationRef(id).addSnapshotListener { snapshot, error in
+            if let error {
+                onError(error)
+                return
+            }
+            guard let snapshot, snapshot.exists, let data = snapshot.data() else {
+                onChange(nil)
+                return
+            }
+            onChange(Conversation(id: snapshot.documentID, data: data))
+        }
+    }
+
+    func observeMessages(id: String, onChange: @escaping ([ChatMessage]) -> Void) -> ListenerRegistration {
+        conversationRef(id).collection("messages")
+            .order(by: "createdAtEpochMillis")
+            .limit(toLast: 300)
+            .addSnapshotListener { snapshot, _ in
+                onChange((snapshot?.documents ?? []).map { ChatMessage(id: $0.documentID, data: $0.data()) })
+            }
+    }
+
+    // MARK: - Schreiben
+
+    /// Schreibt [otherUid] an. Ohne bestehende Konversation entsteht eine Chat-Anfrage mit dieser
+    /// ersten Nachricht; eine Anfrage an mich wird durch das Antworten angenommen.
+    func send(to otherUid: String, text raw: String) async throws {
+        guard let me = myUid else { throw ChatError.notSignedIn }
+        guard !otherUid.isEmpty, otherUid != me else { throw ChatError.selfChat }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw ChatError.empty }
+        guard text.count <= ChatMessage.maxLength else { throw ChatError.tooLong }
+
+        let id = Conversation.id(me, otherUid)
+        let ref = conversationRef(id)
+        let now = Int64.nowMillis
+        let preview = String(text.prefix(200))
+
+        do {
+            let snapshot = try await ref.getDocument()
+            if !snapshot.exists {
+                // Konversation + Anfrage-Nachricht in EINEM Batch (die Regel prüft per getAfter).
+                let mine = try await participant(me)
+                let other = try await participant(otherUid)
+                let batch = db.batch()
+                batch.setData([
+                    "participants": [me, otherUid].sorted(),
+                    "status": Conversation.statusPending,
+                    "requestedBy": me,
+                    "requestedTo": otherUid,
+                    "participantInfo": [me: mine.asFirestoreData, otherUid: other.asFirestoreData],
+                    "lastMessageText": preview,
+                    "lastMessageSenderUid": me,
+                    "lastMessageAtEpochMillis": now,
+                    "createdAtEpochMillis": now,
+                    "updatedAtEpochMillis": now,
+                    "readAt": [me: now, otherUid: Int64(0)],
+                ], forDocument: ref)
+                batch.setData(
+                    ["senderUid": me, "text": text, "createdAtEpochMillis": now],
+                    forDocument: ref.collection("messages").document(ChatMessage.requestMessageId)
+                )
+                try await batch.commit()
+                return
+            }
+
+            let conversation = Conversation(id: id, data: snapshot.data() ?? [:])
+            if conversation.isPending && conversation.requestedBy == me { throw ChatError.requestStillPending }
+            if conversation.isDeclined && conversation.requestedBy == me { throw ChatError.requestDeclined }
+            if !conversation.isAccepted { try await accept(id: id) }
+
+            let batch = db.batch()
+            batch.setData(
+                ["senderUid": me, "text": text, "createdAtEpochMillis": now],
+                forDocument: ref.collection("messages").document()
+            )
+            batch.updateData([
+                "lastMessageText": preview,
+                "lastMessageSenderUid": me,
+                "lastMessageAtEpochMillis": now,
+                "updatedAtEpochMillis": now,
+                "readAt.\(me)": now,
+            ], forDocument: ref)
+            try await batch.commit()
+        } catch let error as NSError where error.domain == FirestoreErrorDomain && error.code == 7 {
+            // 7 = PERMISSION_DENIED: typischerweise blockiert.
+            throw ChatError.blocked
+        }
+    }
+
+    func accept(id: String) async throws {
+        guard let me = myUid else { throw ChatError.notSignedIn }
+        let now = Int64.nowMillis
+        try await conversationRef(id).updateData([
+            "status": Conversation.statusAccepted,
+            "updatedAtEpochMillis": now,
+            "readAt.\(me)": now,
+        ])
+    }
+
+    func decline(id: String) async throws {
+        guard let me = myUid else { throw ChatError.notSignedIn }
+        let now = Int64.nowMillis
+        try await conversationRef(id).updateData([
+            "status": Conversation.statusDeclined,
+            "updatedAtEpochMillis": now,
+            "readAt.\(me)": now,
+        ])
+    }
+
+    func markRead(id: String) async {
+        guard let me = myUid else { return }
+        try? await conversationRef(id).updateData(["readAt.\(me)": Int64.nowMillis])
+    }
+
+    private func participant(_ uid: String) async throws -> ChatParticipant {
+        let snapshot = try await db.collection("users").document(uid).getDocument()
+        guard let data = snapshot.data() else { throw ChatError.profileMissing }
+        return ChatParticipant(
+            uid: uid,
+            username: data.string("username"),
+            avatarUrl: data.str("avatarUrl"),
+            isVerified: data.bool("isVerified")
+        )
+    }
+}

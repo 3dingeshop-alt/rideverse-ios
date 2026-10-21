@@ -151,6 +151,24 @@ struct UserProfileView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 6)
+            if !vm.isBlocked {
+                NavigationLink {
+                    ChatView(otherUid: user.uid)
+                } label: {
+                    Text("Nachricht")
+                        .font(.headline)
+                        .foregroundColor(AppColor.onDark)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .stroke(AppColor.onDarkMuted.opacity(0.5), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 20)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 90)

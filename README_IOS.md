@@ -11,7 +11,8 @@ Pfad auf deinem PC: `C:\Users\marce\Documents\ScootVerse\ios\Ridiverse\`
 ### 1. Firebase-Datei einmalig ablegen
 1. [Firebase Console](https://console.firebase.google.com) → Projekt `scootverse-d7c90` → Zahnrad → **Projekteinstellungen** → **App hinzufügen** → **iOS**.
 2. Bundle-ID exakt: `com.scootverse.app`  (App-Name/Store-ID kannst du leer lassen).
-3. **GoogleService-Info.plist** herunterladen und in diesen Ordner legen:
+3. In Firebase Authentication den Anbieter **Google** aktivieren und speichern.
+4. Danach die aktuelle **GoogleService-Info.plist** herunterladen und in diesen Ordner legen:
    `Ridiverse\Resources\GoogleService-Info.plist`
 
 Ohne diese Datei bricht der Workflow absichtlich mit einer klaren Fehlermeldung ab.

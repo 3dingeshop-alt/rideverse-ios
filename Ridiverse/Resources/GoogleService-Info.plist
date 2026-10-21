@@ -4,6 +4,8 @@
 <dict>
 	<key>API_KEY</key>
 	<string>AIzaSyAxaLZJSzTyslytNyKrf5Hft0TFPlkI74k</string>
+	<key>CLIENT_ID</key>
+	<string>54625725530-89i1psjueruuq3npvde0jn2g2ps229sm.apps.googleusercontent.com</string>
 	<key>GCM_SENDER_ID</key>
 	<string>54625725530</string>
 	<key>PLIST_VERSION</key>
@@ -26,5 +28,7 @@
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
 	<string>1:54625725530:ios:76489ec2bc9a6df5bb7c63</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm</string>
 </dict>
 </plist>

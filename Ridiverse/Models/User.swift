@@ -25,6 +25,10 @@ struct User: Identifiable, Equatable {
     var followingCount: Int64
     var createdAtEpochMillis: Int64
 
+    /// Vom Server aus Google Play übernommen (nur Anzeige).
+    var plusExpiresAtEpochMillis: Int64? = nil
+    var plusAutoRenewing: Bool = false
+
     var id: String { uid }
 
     init(
@@ -74,6 +78,8 @@ struct User: Identifiable, Equatable {
             VehicleCategory(rawValue: $0)
         } ?? []
         self.isPlus = data["isPlus"] as? Bool ?? false
+        self.plusExpiresAtEpochMillis = (data["plusExpiresAtEpochMillis"] as? NSNumber)?.int64Value
+        self.plusAutoRenewing = data["plusAutoRenewing"] as? Bool ?? false
         self.role = UserRole(rawValue: data["role"] as? String ?? "") ?? .member
         self.isVerified = data["isVerified"] as? Bool ?? false
         self.avatarUrl = data["avatarUrl"] as? String

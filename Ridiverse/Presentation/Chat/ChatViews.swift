@@ -1,0 +1,388 @@
+import SwiftUI
+
+/// Nachrichten-Knopf in der Feed-Kopfleiste (44er-Kreis wie der Plus-Knopf) mit Zähler.
+struct ChatEntryButton: View {
+    let onVideo: Bool
+    @StateObject private var badge = ChatBadgeViewModel()
+
+    var body: some View {
+        NavigationLink {
+            ChatListView()
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: "paperplane.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(width: 44, height: 44)
+                    .background(onVideo ? Color.black.opacity(0.45) : AppColor.surfaceDarkAlt)
+                    .clipShape(Circle())
+                if badge.count > 0 {
+                    Text(badge.count > 9 ? "9+" : "\(badge.count)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(AppColor.magenta)
+                        .clipShape(Capsule())
+                        .offset(x: 4, y: -2)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Nachrichten")
+        .onAppear { badge.start() }
+    }
+}
+
+/// Übersicht: Chats und Chat-Anfragen.
+struct ChatListView: View {
+    @StateObject private var vm = ChatListViewModel()
+    @State private var tab: Tab = .chats
+
+    enum Tab: Hashable {
+        case chats
+        case requests
+    }
+
+    var body: some View {
+        ZStack {
+            AppColor.backgroundDark.ignoresSafeArea()
+            VStack(spacing: 8) {
+                Picker("Bereich", selection: $tab) {
+                    Text("Chats").tag(Tab.chats)
+                    Text(vm.incoming.isEmpty ? "Anfragen" : "Anfragen (\(vm.incoming.count))").tag(Tab.requests)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+
+                if vm.isLoading {
+                    ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = vm.loadError {
+                    ErrorStateView(message: error)
+                } else if tab == .chats {
+                    chatsList
+                } else {
+                    requestsList
+                }
+            }
+        }
+        .navigationTitle("Nachrichten")
+        .navigationBarTitleDisplayMode(.inline)
+        .toast($vm.toast, isError: true)
+        .onAppear { vm.start() }
+        .onDisappear { vm.stop() }
+    }
+
+    @ViewBuilder
+    private var chatsList: some View {
+        if vm.chats.isEmpty {
+            EmptyStateView(
+                message: "Noch keine Chats. Öffne ein Profil und tippe auf „Nachricht“, um jemandem zu schreiben.",
+                systemImage: "bubble.left.and.bubble.right"
+            )
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(vm.chats) { conversation in
+                        NavigationLink {
+                            ChatView(otherUid: conversation.otherUid(vm.myUid))
+                        } label: {
+                            ConversationRow(conversation: conversation, myUid: vm.myUid)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var requestsList: some View {
+        if vm.incoming.isEmpty && vm.outgoing.isEmpty {
+            EmptyStateView(message: "Keine Chat-Anfragen.", systemImage: "envelope.badge")
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(vm.incoming) { conversation in
+                        RequestCard(conversation: conversation, myUid: vm.myUid, vm: vm)
+                    }
+                    if !vm.outgoing.isEmpty {
+                        Text("GESENDET")
+                            .font(.footnote)
+                            .foregroundColor(AppColor.onDarkMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 20)
+                            .padding(.top, 18)
+                            .padding(.bottom, 6)
+                        ForEach(vm.outgoing) { conversation in
+                            NavigationLink {
+                                ChatView(otherUid: conversation.otherUid(vm.myUid))
+                            } label: {
+                                ConversationRow(conversation: conversation, myUid: vm.myUid)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ConversationRow: View {
+    let conversation: Conversation
+    let myUid: String
+
+    private var unread: Bool { conversation.isAccepted && conversation.isUnread(for: myUid) }
+
+    private var preview: String {
+        if conversation.isPending && conversation.requestedBy == myUid { return "Anfrage gesendet – wartet auf Antwort" }
+        if conversation.isDeclined && conversation.requestedBy == myUid { return "Anfrage abgelehnt" }
+        if conversation.lastMessageSenderUid == myUid { return "Du: \(conversation.lastMessageText)" }
+        return conversation.lastMessageText
+    }
+
+    var body: some View {
+        let other = conversation.other(myUid)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 50)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        UsernameLabel(username: other.username, isVerified: other.isVerified, font: .headline, prefix: "")
+                        Spacer(minLength: 8)
+                        Text(chatTimeLabel(conversation.sortKey))
+                            .font(.subheadline)
+                            .foregroundColor(AppColor.onDarkMuted)
+                    }
+                    HStack(alignment: .top) {
+                        Text(preview)
+                            .font(unread ? .subheadline.weight(.semibold) : .subheadline)
+                            .foregroundColor(unread ? AppColor.onDark : AppColor.onDarkMuted)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if unread {
+                            Circle().fill(AppColor.volt).frame(width: 10, height: 10).padding(.top, 4)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+            Divider().background(AppColor.onDarkMuted.opacity(0.3)).padding(.leading, 78)
+        }
+    }
+}
+
+private struct RequestCard: View {
+    let conversation: Conversation
+    let myUid: String
+    @ObservedObject var vm: ChatListViewModel
+
+    var body: some View {
+        let other = conversation.other(myUid)
+        VStack(alignment: .leading, spacing: 10) {
+            NavigationLink {
+                ChatView(otherUid: conversation.otherUid(myUid))
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            UsernameLabel(username: other.username, isVerified: other.isVerified)
+                            Text(conversation.isDeclined ? "Abgelehnt – du kannst die Anfrage trotzdem annehmen." : "möchte dir eine Nachricht schicken")
+                                .font(.footnote)
+                                .foregroundColor(AppColor.onDarkMuted)
+                        }
+                        Spacer(minLength: 6)
+                        Text(chatTimeLabel(conversation.createdAtEpochMillis))
+                            .font(.footnote)
+                            .foregroundColor(AppColor.onDarkMuted)
+                    }
+                    if !conversation.lastMessageText.isEmpty {
+                        Text("„\(conversation.lastMessageText)“")
+                            .font(.subheadline)
+                            .foregroundColor(AppColor.onDark)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 10) {
+                if !conversation.isDeclined {
+                    RidiverseSecondaryButton(title: "Ablehnen", isDestructive: true) {
+                        Task { await vm.decline(conversation) }
+                    }
+                }
+                RidiversePrimaryButton(title: "Annehmen") {
+                    Task { await vm.accept(conversation) }
+                }
+            }
+        }
+        .padding(14)
+        .background(AppColor.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+}
+
+/// Ein Chatverlauf in Echtzeit. Neue Kontakte: die erste Nachricht wird als Chat-Anfrage gesendet.
+struct ChatView: View {
+    @StateObject private var vm: ChatThreadViewModel
+    @State private var draft = ""
+
+    init(otherUid: String) {
+        _vm = StateObject(wrappedValue: ChatThreadViewModel(otherUid: otherUid))
+    }
+
+    var body: some View {
+        ZStack {
+            AppColor.backgroundDark.ignoresSafeArea()
+            VStack(spacing: 0) {
+                messageArea
+                bottomBar
+            }
+        }
+        .navigationTitle(vm.other.username.isEmpty ? "Chat" : "@\(vm.other.username)")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                NavigationLink {
+                    UserProfileView(uid: vm.otherUid)
+                } label: {
+                    AuthorAvatar(avatarUrl: vm.other.avatarUrl, username: vm.other.username.isEmpty ? "?" : vm.other.username, size: 32)
+                }
+            }
+        }
+        .toast($vm.errorToast, isError: true)
+        .task { await vm.start() }
+        .onDisappear { vm.stop() }
+    }
+
+    @ViewBuilder
+    private var messageArea: some View {
+        if let messages = vm.messages {
+            if messages.isEmpty {
+                EmptyStateView(
+                    message: "Schreib @\(vm.other.username) eine Nachricht. Die erste Nachricht wird als Chat-Anfrage gesendet – erst wenn sie angenommen wird, könnt ihr frei schreiben.",
+                    systemImage: "bubble.left.and.bubble.right"
+                )
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 6) {
+                            ForEach(messages) { message in
+                                MessageBubble(message: message, isMine: message.senderUid == vm.myUid)
+                                    .id(message.id)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                    }
+                    .onAppear { scrollToBottom(proxy, messages) }
+                    .onChange(of: messages.count) { _ in scrollToBottom(proxy, messages) }
+                }
+            }
+        } else {
+            ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy, _ messages: [ChatMessage]) {
+        guard let last = messages.last else { return }
+        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(last.id, anchor: .bottom) }
+    }
+
+    @ViewBuilder
+    private var bottomBar: some View {
+        let me = vm.myUid
+        if let conversation = vm.conversation, conversation.isPending, conversation.requestedTo == me {
+            VStack(spacing: 10) {
+                Text("@\(vm.other.username) möchte dir schreiben. Wenn du annimmst, könnt ihr euch frei Nachrichten schicken.")
+                    .font(.footnote)
+                    .foregroundColor(AppColor.onDarkMuted)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 10) {
+                    RidiverseSecondaryButton(title: "Ablehnen", isDestructive: true) { Task { await vm.decline() } }
+                    RidiversePrimaryButton(title: "Annehmen") { Task { await vm.accept() } }
+                }
+            }
+            .padding(16)
+            .background(AppColor.surfaceDark)
+        } else if let conversation = vm.conversation, conversation.isPending, conversation.requestedBy == me {
+            infoBar("Anfrage gesendet. Du kannst weiterschreiben, sobald @\(vm.other.username) sie annimmt.")
+        } else if let conversation = vm.conversation, conversation.isDeclined, conversation.requestedBy == me {
+            infoBar("@\(vm.other.username) hat deine Chat-Anfrage abgelehnt.")
+        } else {
+            HStack(spacing: 10) {
+                TextField(vm.conversation == nil ? "Chat-Anfrage schreiben …" : "Nachricht", text: $draft, axis: .vertical)
+                    .lineLimit(1...5)
+                    .padding(12)
+                    .background(AppColor.surfaceDarkAlt)
+                    .foregroundColor(AppColor.onDark)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .onChange(of: draft) { value in
+                        if value.count > ChatMessage.maxLength { draft = String(value.prefix(ChatMessage.maxLength)) }
+                    }
+                Button {
+                    let text = draft
+                    Task {
+                        if await vm.send(text) { draft = "" }
+                    }
+                } label: {
+                    ZStack {
+                        if vm.isSending {
+                            ProgressView().tint(AppColor.onBrand)
+                        } else {
+                            Image(systemName: "paperplane.fill").foregroundColor(AppColor.onBrand)
+                        }
+                    }
+                    .frame(width: 46, height: 46)
+                    .background(AppColor.brandGradient)
+                    .clipShape(Circle())
+                }
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || vm.isSending)
+            }
+            .padding(16)
+        }
+    }
+
+    private func infoBar(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundColor(AppColor.onDarkMuted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(16)
+            .background(AppColor.surfaceDark)
+    }
+}
+
+private struct MessageBubble: View {
+    let message: ChatMessage
+    let isMine: Bool
+
+    var body: some View {
+        HStack {
+            if isMine { Spacer(minLength: 60) }
+            VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
+                Text(message.text)
+                    .font(.body)
+                    .foregroundColor(isMine ? AppColor.onBrand : AppColor.onDark)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceDarkAlt))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                Text(chatTimeLabel(message.createdAtEpochMillis))
+                    .font(.caption2)
+                    .foregroundColor(AppColor.onDarkMuted)
+                    .padding(.horizontal, 6)
+            }
+            if !isMine { Spacer(minLength: 60) }
+        }
+    }
+}

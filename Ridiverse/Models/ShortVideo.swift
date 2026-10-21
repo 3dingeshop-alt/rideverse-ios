@@ -3,8 +3,8 @@ import Foundation
 /// Firestore-Dokument: shorts/{shortId} — ein Video im "ScooterShorts"-Feed.
 /// Spiegelt data/model/ShortVideo.kt.
 struct ShortVideo: Identifiable, Equatable {
-    static let freeMaxDurationSeconds = 15
-    static let plusMaxDurationSeconds = 90
+    static let freeMaxDurationSeconds = 30
+    static let plusMaxDurationSeconds = 120
 
     var id: String
     var authorUid: String

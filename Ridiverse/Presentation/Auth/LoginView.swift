@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct LoginView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
@@ -48,6 +49,30 @@ struct LoginView: View {
                     .padding(.horizontal, 24)
                     .padding(.top, 8)
 
+                    Button {
+                        guard let root = UIApplication.shared.connectedScenes
+                            .compactMap({ $0 as? UIWindowScene })
+                            .flatMap(\.windows)
+                            .first(where: \.isKeyWindow)?.rootViewController else {
+                            authViewModel.errorMessage = "Anmeldefenster konnte nicht geöffnet werden. Bitte starte die App neu."
+                            return
+                        }
+                        authViewModel.signInWithGoogle(presenting: root.topPresentedViewController)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("G")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(.blue)
+                            Text("Mit Google fortfahren")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.black)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .disabled(authViewModel.isLoading)
+                    .padding(.horizontal, 24)
+
                     Button("Noch kein Konto? Jetzt registrieren") {
                         showRegister = true
                     }
@@ -62,5 +87,14 @@ struct LoginView: View {
         .sheet(isPresented: $showRegister) {
             RegisterView()
         }
+        .sheet(isPresented: $authViewModel.needsGoogleProfileCompletion) {
+            GoogleProfileCompletionView()
+        }
+    }
+}
+
+private extension UIViewController {
+    var topPresentedViewController: UIViewController {
+        presentedViewController?.topPresentedViewController ?? self
     }
 }

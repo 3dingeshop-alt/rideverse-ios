@@ -7,12 +7,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.0"
-    CURRENT_PROJECT_VERSION: "8"
+    MARKETING_VERSION: "0.5.1"
+    CURRENT_PROJECT_VERSION: "10"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
     from: 11.6.0
+  GoogleSignInSDK:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: 9.0.0
 targets:
   Ridiverse:
     type: application
@@ -26,6 +29,9 @@ targets:
       path: Ridiverse/Resources/Info.plist
       properties:
         CFBundleDisplayName: Ridiverse
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
@@ -33,6 +39,12 @@ targets:
         UIRequiresFullScreen: true
         NSPhotoLibraryUsageDescription: "Ridiverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
         ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes:
+          - remote-notification
+    entitlements:
+      path: Ridiverse/Ridiverse.entitlements
+      properties:
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.scootverse.app
@@ -48,3 +60,7 @@ targets:
         product: FirebaseStorage
       - package: FirebaseSDK
         product: FirebaseFunctions
+      - package: FirebaseSDK
+        product: FirebaseMessaging
+      - package: GoogleSignInSDK
+        product: GoogleSignIn

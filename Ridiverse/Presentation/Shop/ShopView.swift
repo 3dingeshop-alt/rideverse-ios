@@ -44,17 +44,32 @@ struct ShopView: View {
     @EnvironmentObject var auth: AuthViewModel
     @StateObject private var vm = ShopViewModel()
     @Environment(\.openURL) private var openURL
+    @State private var showAdd = false
+    @State private var addMessage: String?
 
     var body: some View {
         NavigationStack {
             ZStack {
                 AppColor.backgroundDark.ignoresSafeArea()
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Shop")
-                        .font(.largeTitle.bold())
-                        .foregroundColor(AppColor.onDark)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
+                    HStack {
+                        Text("Shop")
+                            .font(.largeTitle.bold())
+                            .foregroundColor(AppColor.onDark)
+                        Spacer()
+                        // Nur mit Verifizierungs-Häkchen (der Server prüft das zusätzlich).
+                        if auth.currentUser?.isVerified == true {
+                            Button("Produkt hinzufügen") { showAdd = true }
+                                .font(.subheadline.weight(.bold))
+                                .foregroundColor(AppColor.onBrand)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(AppColor.brandGradient)
+                                .clipShape(Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -96,6 +111,13 @@ struct ShopView: View {
         .task {
             if let user = auth.currentUser { await vm.load(user: user) }
         }
+        .sheet(isPresented: $showAdd) {
+            AddProductSheet { message in
+                addMessage = message
+                if let user = auth.currentUser { Task { await vm.load(user: user) } }
+            }
+        }
+        .toast($addMessage)
     }
 
     private func card(_ item: ShopItem) -> some View {
@@ -139,5 +161,97 @@ struct ShopView: View {
         .padding(14)
         .background(AppColor.surfaceDark)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+struct AddProductSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onDone: (String) -> Void
+
+    @State private var title = ""
+    @State private var description = ""
+    @State private var price = ""
+    @State private var link = ""
+    @State private var image = ""
+    @State private var category = "Zubehör"
+    @State private var vehicle: VehicleCategory = .eScooter
+    @State private var isSaving = false
+    @State private var errorText: String?
+
+    private let categories = ["Ersatzteile", "Zubehör", "Werkzeug", "Schutzausrüstung"]
+
+    private var valid: Bool {
+        title.trimmingCharacters(in: .whitespaces).count >= 3 && Self.httpsURL(link).count > 8
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AppColor.backgroundDark.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        RidiverseTextField(label: "Titel", text: $title, capitalization: .sentences)
+                        RidiverseTextField(label: "Beschreibung (optional)", text: $description, capitalization: .sentences)
+                        RidiverseTextField(label: "Preis, z. B. 29,99 €", text: $price)
+                        RidiverseTextField(label: "Link zum Angebot (https://…)", text: $link, keyboardType: .URL)
+                        RidiverseTextField(label: "Bild-Link (optional, https://…)", text: $image, keyboardType: .URL)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(categories, id: \.self) { c in
+                                    RidiverseChip(title: c, isSelected: category == c, onDark: false) { category = c }
+                                }
+                            }
+                        }
+                        VehicleCategorySingleSelectRow(selected: $vehicle)
+                        if let errorText {
+                            Text(errorText).font(.footnote).foregroundColor(AppColor.error)
+                        }
+                        RidiversePrimaryButton(title: "Hinzufügen", isLoading: isSaving, isEnabled: valid) {
+                            Task { await save() }
+                        }
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("Produkt hinzufügen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func save() async {
+        isSaving = true
+        errorText = nil
+        defer { isSaving = false }
+        do {
+            try await ShopRepository().addItem(
+                title: title.trimmingCharacters(in: .whitespaces),
+                description: description.trimmingCharacters(in: .whitespaces),
+                category: category,
+                priceLabel: price.trimmingCharacters(in: .whitespaces),
+                affiliateUrl: Self.httpsURL(link),
+                imageUrl: Self.httpsURL(image),
+                vehicleCategory: vehicle
+            )
+            onDone("Produkt hinzugefügt.")
+            dismiss()
+        } catch {
+            let ns = error as NSError
+            // Functions-Fehlercode 5 = NOT_FOUND: die Server-Funktion ist (noch) nicht veröffentlicht.
+            errorText = ns.code == 5
+                ? "Der Server-Dienst zum Hinzufügen ist noch nicht eingerichtet. Bitte später erneut versuchen."
+                : error.localizedDescription
+        }
+    }
+
+    /// Ergänzt fehlendes https:// und vereinheitlicht die Schreibweise; leer bleibt leer.
+    static func httpsURL(_ raw: String) -> String {
+        let value = raw.trimmingCharacters(in: .whitespaces)
+        if value.isEmpty { return "" }
+        let lower = value.lowercased()
+        if lower.hasPrefix("https://") { return "https://" + value.dropFirst(8) }
+        if lower.hasPrefix("http://") { return "https://" + value.dropFirst(7) }
+        return "https://" + value
     }
 }
