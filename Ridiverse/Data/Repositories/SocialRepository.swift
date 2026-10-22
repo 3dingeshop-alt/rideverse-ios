@@ -55,6 +55,14 @@ final class SocialRepository {
         return Set(docs.map { $0.documentID })
     }
 
+    func getFollowingUids(of uid: String) async throws -> [String] {
+        try await db.collection("users").document(uid).collection("following").getDocuments().documents.map(\.documentID)
+    }
+
+    func getFollowerUids(of uid: String) async throws -> [String] {
+        try await db.collection("users").document(uid).collection("followers").getDocuments().documents.map(\.documentID)
+    }
+
     // MARK: - Blockieren
 
     private func blockDocId(_ me: String, _ other: String) -> String { "\(me)_\(other)" }

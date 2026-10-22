@@ -307,7 +307,8 @@ struct ShortVideoPlayer: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerContainerView {
         let view = PlayerContainerView()
         view.backgroundColor = .black
-        view.playerLayer.videoGravity = .resizeAspectFill
+        // Videos retain their uploaded aspect ratio; landscape clips are letterboxed, not cropped.
+        view.playerLayer.videoGravity = .resizeAspect
         attach(to: view, coordinator: context.coordinator)
         return view
     }

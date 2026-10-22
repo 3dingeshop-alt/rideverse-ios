@@ -125,14 +125,12 @@ struct UserProfileView: View {
             AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
             UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title2.bold(), color: .white, prefix: "")
             HStack(spacing: 28) {
-                VStack(spacing: 2) {
-                    Text("\(user.followerCount)").font(.headline).foregroundColor(.white)
-                    Text("Follower").font(.caption).foregroundColor(Color.white.opacity(0.7))
-                }
-                VStack(spacing: 2) {
-                    Text("\(user.followingCount)").font(.headline).foregroundColor(.white)
-                    Text("Gefolgt").font(.caption).foregroundColor(Color.white.opacity(0.7))
-                }
+                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: {
+                    profileStat(user.followerCount, "Follower")
+                }.buttonStyle(.plain)
+                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: {
+                    profileStat(user.followingCount, "Gefolgt")
+                }.buttonStyle(.plain)
             }
             if !user.vehicleCategories.isEmpty {
                 HStack(spacing: 6) {
@@ -174,6 +172,13 @@ struct UserProfileView: View {
         .padding(.top, 90)
         .padding(.bottom, 24)
         .background(AppColor.heroGradientDark)
+    }
+
+    private func profileStat(_ count: Int64, _ title: String) -> some View {
+        VStack(spacing: 2) {
+            Text("\(count)").font(.headline).foregroundColor(.white)
+            Text(title).font(.caption).foregroundColor(Color.white.opacity(0.7))
+        }
     }
 
     private func sectionTitle(_ title: String) -> some View {

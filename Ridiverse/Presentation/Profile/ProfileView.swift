@@ -127,8 +127,10 @@ struct ProfileView: View {
                 .font(.footnote)
                 .foregroundColor(Color.white.opacity(0.7))
             HStack(spacing: 28) {
-                stat(user.followerCount, "Follower")
-                stat(user.followingCount, "Gefolgt")
+                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }
+                    .buttonStyle(.plain)
+                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }
+                    .buttonStyle(.plain)
             }
             if user.isPlus {
                 RidiverseChip(title: "Plus", isSelected: true)
