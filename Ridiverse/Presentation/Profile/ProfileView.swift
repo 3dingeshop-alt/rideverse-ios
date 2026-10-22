@@ -40,7 +40,7 @@ struct ProfileView: View {
                                     .buttonStyle(.plain)
                                 }
                                 if user.isPlus {
-                                    settingsRow(icon: "star.circle.fill", title: "Ridiverse Plus aktiv", subtitle: plusStatusLine(user))
+                                    settingsRow(icon: "star.circle.fill", title: "Rideverse Plus aktiv", subtitle: plusStatusLine(user))
                                     // Das Abo wird über Google Play abgerechnet (auf iOS gibt es keinen Kauf),
                                     // darum führt die Verwaltung dorthin und nicht zu Apple.
                                     Link(destination: URL(string: "https://play.google.com/store/account/subscriptions?package=com.scootverse.app")!) {
@@ -49,7 +49,7 @@ struct ProfileView: View {
                                     .buttonStyle(.plain)
                                 }
                                 if !user.isPlus {
-                                    settingsRow(icon: "star.circle", title: "Ridiverse Plus", subtitle: "Das Abo lässt sich aktuell nur in der Android-App abschließen.")
+                                    settingsRow(icon: "star.circle", title: "Rideverse Plus", subtitle: "Das Abo lässt sich aktuell nur in der Android-App abschließen.")
                                 }
                                 RidiverseSecondaryButton(title: "Ausloggen") { auth.logout() }
                                 RidiverseSecondaryButton(title: auth.isDeletingAccount ? "Wird gelöscht …" : "Konto löschen", isEnabled: !auth.isDeletingAccount, isDestructive: true) {

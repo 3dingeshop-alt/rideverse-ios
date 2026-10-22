@@ -140,7 +140,7 @@ private struct PostCard: View {
                         Text("\(post.commentCount)").foregroundColor(AppColor.onDarkMuted)
                     }
                 }
-                ShareLink(item: "Schau dir diesen Beitrag auf Ridiverse an: @\(post.authorUsername)") {
+                ShareLink(item: "Schau dir diesen Beitrag auf Rideverse an: @\(post.authorUsername)") {
                     Image(systemName: "square.and.arrow.up").foregroundColor(AppColor.onDark)
                 }
                 Spacer()

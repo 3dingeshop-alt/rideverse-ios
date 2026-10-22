@@ -25,7 +25,7 @@ struct GoogleProfileCompletionView: View {
                         Text("Profil fertigstellen")
                             .font(.title2.bold())
                             .foregroundColor(AppColor.onDark)
-                        Text("Dein Google-Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Ridiverse-Profil anlegen können.")
+                        Text("Dein Google-Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Rideverse-Profil anlegen können.")
                             .font(.footnote)
                             .foregroundColor(AppColor.onDarkMuted)
                         if !authViewModel.googleProfileName.isEmpty && username.isEmpty {
