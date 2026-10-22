@@ -170,6 +170,14 @@ final class AuthRepository {
             .updateData(["vehicleCategories": categories.map { $0.rawValue }])
     }
 
+    func updatePrivacySettings(uid: String, followListVisibility: String, chatRequestsPrivacy: String) async throws {
+        guard uid == currentUserId else { throw AuthRepositoryError.notSignedIn }
+        try await db.collection("users").document(uid).updateData([
+            "followListVisibility": followListVisibility,
+            "chatRequestsPrivacy": chatRequestsPrivacy,
+        ])
+    }
+
     /// Ändert den öffentlichen Nutzernamen über die serverseitige 14-Tage-Sperre.
     func updateUsername(uid: String, username: String) async throws -> (username: String, changedAt: Int64) {
         guard uid == currentUserId else { throw AuthRepositoryError.notSignedIn }

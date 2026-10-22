@@ -26,6 +26,8 @@ struct User: Identifiable, Equatable {
     var followerCount: Int64
     var followingCount: Int64
     var createdAtEpochMillis: Int64
+    var followListVisibility: String = "EVERYONE"
+    var chatRequestsPrivacy: String = "EVERYONE"
 
     /// Vom Server aus Google Play übernommen (nur Anzeige).
     var plusExpiresAtEpochMillis: Int64? = nil
@@ -93,6 +95,8 @@ struct User: Identifiable, Equatable {
         self.followerCount = (data["followerCount"] as? NSNumber)?.int64Value ?? 0
         self.followingCount = (data["followingCount"] as? NSNumber)?.int64Value ?? 0
         self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
+        self.followListVisibility = data["followListVisibility"] as? String ?? "EVERYONE"
+        self.chatRequestsPrivacy = data["chatRequestsPrivacy"] as? String ?? "EVERYONE"
     }
 
     var asFirestoreData: [String: Any] {
@@ -112,6 +116,8 @@ struct User: Identifiable, Equatable {
             "followerCount": followerCount,
             "followingCount": followingCount,
             "createdAtEpochMillis": createdAtEpochMillis,
+            "followListVisibility": followListVisibility,
+            "chatRequestsPrivacy": chatRequestsPrivacy,
         ]
     }
 }

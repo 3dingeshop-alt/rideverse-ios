@@ -10,8 +10,10 @@ struct FollowListView: View {
     let ownerUid: String
     let kind: String
     @State private var users: [User] = []
+    @State private var ownerProfile: User?
     @State private var isLoading = true
     @State private var failed = false
+    @State private var showPrivacySettings = false
 
     private var listKind: FollowListKind { kind == "Follower" ? .followers : .following }
 
@@ -42,6 +44,20 @@ struct FollowListView: View {
         }
         .navigationTitle(listKind.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if AuthRepository().currentUserId == ownerUid {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showPrivacySettings = true } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Privatsphäre-Einstellungen")
+                    .disabled(ownerProfile == nil)
+                }
+            }
+        }
+        .sheet(isPresented: $showPrivacySettings) {
+            if let ownerProfile { PrivacySettingsView(user: ownerProfile) }
+        }
         .task { await load() }
     }
 
@@ -54,6 +70,7 @@ struct FollowListView: View {
                 ? social.getFollowerUids(of: ownerUid)
                 : social.getFollowingUids(of: ownerUid))
             let auth = AuthRepository()
+            ownerProfile = try await auth.getUserById(uid: ownerUid)
             users = await withTaskGroup(of: User?.self, returning: [User].self) { group in
                 for id in ids { group.addTask { try? await auth.getUserById(uid: id) } }
                 var result: [User] = []

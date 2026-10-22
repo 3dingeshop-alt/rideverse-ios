@@ -24,6 +24,12 @@ struct ProfileView: View {
                             header(user)
                             VStack(alignment: .leading, spacing: 20) {
                                 vehicleSection(user)
+                                NavigationLink {
+                                    PrivacySettingsView(user: user)
+                                } label: {
+                                    settingsRow(icon: "hand.raised.fill", title: "Privatsphäre", subtitle: "Follower-Listen und Chat-Anfragen")
+                                }
+                                .buttonStyle(.plain)
                                 if !myVideos.isEmpty { videosSection }
                                 NavigationLink {
                                     ChatListView()
