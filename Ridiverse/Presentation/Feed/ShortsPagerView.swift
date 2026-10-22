@@ -38,6 +38,7 @@ struct ShortsPagerView: View {
     let onAuthorTap: (String) -> Void
 
     @State private var activeId: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         GeometryReader { geo in
@@ -87,6 +88,17 @@ struct ShortsPagerView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .onChange(of: isFeedActive) { active in
+            if !active { pauseAllPlayers() }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase != .active { pauseAllPlayers() }
+        }
+        .onDisappear { pauseAllPlayers() }
+    }
+
+    private func pauseAllPlayers() {
+        NotificationCenter.default.post(name: .ridiversePauseVideos, object: nil)
     }
 }
 
@@ -300,9 +312,20 @@ struct ShortVideoPlayer: UIViewRepresentable {
         var player: AVQueuePlayer?
         var looper: AVPlayerLooper?
         var currentURL: URL?
+        var pauseObserver: NSObjectProtocol?
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator {
+        let coordinator = Coordinator()
+        coordinator.pauseObserver = NotificationCenter.default.addObserver(
+            forName: .ridiversePauseVideos,
+            object: nil,
+            queue: .main
+        ) { [weak coordinator] _ in
+            coordinator?.player?.pause()
+        }
+        return coordinator
+    }
 
     func makeUIView(context: Context) -> PlayerContainerView {
         let view = PlayerContainerView()
@@ -327,6 +350,10 @@ struct ShortVideoPlayer: UIViewRepresentable {
     static func dismantleUIView(_ uiView: PlayerContainerView, coordinator: Coordinator) {
         coordinator.player?.pause()
         uiView.playerLayer.player = nil
+        if let pauseObserver = coordinator.pauseObserver {
+            NotificationCenter.default.removeObserver(pauseObserver)
+            coordinator.pauseObserver = nil
+        }
     }
 
     private func attach(to view: PlayerContainerView, coordinator: Coordinator) {
@@ -337,4 +364,8 @@ struct ShortVideoPlayer: UIViewRepresentable {
         coordinator.currentURL = url
         view.playerLayer.player = player
     }
+}
+
+private extension Notification.Name {
+    static let ridiversePauseVideos = Notification.Name("ridiverse.pauseVideos")
 }
