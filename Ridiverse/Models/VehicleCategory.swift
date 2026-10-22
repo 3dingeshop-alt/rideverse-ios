@@ -7,6 +7,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     case eScooter = "E_SCOOTER"
     case moped = "MOPED"
     case eBike = "E_BIKE"
+    case eMotorcycle = "E_MOTORCYCLE"
     case simson = "SIMSON"
 
     var id: String { rawValue }
@@ -16,6 +17,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
         case .eScooter: return "E-Scooter"
         case .moped: return "Moped"
         case .eBike: return "E-Bike"
+        case .eMotorcycle: return "E-Motorrad"
         case .simson: return "Simson"
         }
     }

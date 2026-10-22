@@ -57,6 +57,7 @@ private func iconName(for category: VehicleCategory) -> String {
     case .eScooter: return "scooter"
     case .moped: return "bicycle"
     case .eBike: return "bolt.fill"
+    case .eMotorcycle: return "bolt.fill"
     case .simson: return "gearshape.fill"
     }
 }

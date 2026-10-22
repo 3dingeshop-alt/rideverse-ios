@@ -18,7 +18,7 @@ struct LoginView: View {
                         .font(.system(size: 36, weight: .bold))
                         .foregroundStyle(AppColor.brandGradient)
 
-                    Text("E-Scooter, Moped, E-Bike & Simson – eine Community.")
+                    Text("E-Scooter, Moped, E-Bike, E-Motorrad & Simson – eine Community.")
                         .font(.subheadline)
                         .foregroundColor(AppColor.onDarkMuted)
                         .multilineTextAlignment(.center)
