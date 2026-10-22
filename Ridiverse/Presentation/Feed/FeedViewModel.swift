@@ -43,6 +43,8 @@ final class FeedViewModel: ObservableObject {
     @Published var commentsItem: FeedItem?
     @Published var comments: [Comment] = []
     @Published var commentsLoading = false
+    @Published private(set) var currentUserUid: String?
+    @Published private(set) var currentUserRole: UserRole = .member
 
     private let feedRepo = FeedRepository()
     private let social = SocialRepository()
@@ -53,6 +55,7 @@ final class FeedViewModel: ObservableObject {
     // MARK: - Sichtbare Inhalte
 
     private func isVisible(_ item: FeedItem) -> Bool {
+        if item.isHiddenByModerator && item.authorUid != currentUserUid && currentUserRole == .member { return false }
         if blockedUids.contains(item.authorUid) { return false }
         if let selectedCategory { return item.vehicleCategory == selectedCategory }
         return true
@@ -75,6 +78,8 @@ final class FeedViewModel: ObservableObject {
     // MARK: - Laden
 
     func load(user: User) async {
+        currentUserUid = user.uid
+        currentUserRole = user.role
         isLoading = true
         loadError = nil
         defer { isLoading = false }
@@ -230,6 +235,26 @@ final class FeedViewModel: ObservableObject {
         } catch {
             errorToast = "Löschen fehlgeschlagen: \(error.localizedDescription)"
             items = (try? await feedRepo.getFeed()) ?? items
+        }
+    }
+
+    func setModeratorHidden(_ item: FeedItem, hidden: Bool, user: User) async {
+        guard user.role != .member else { return }
+        do {
+            try await feedRepo.setModeratorHidden(item: item, hidden: hidden)
+            var updated = item
+            switch item {
+            case .video(var short):
+                short.isHiddenByModerator = hidden
+                updated = .video(short)
+            case .post(var post):
+                post.isHiddenByModerator = hidden
+                updated = .post(post)
+            }
+            replace(updated)
+            toast = hidden ? "Beitrag für andere Nutzer gesperrt." : "Beitrag wieder freigegeben."
+        } catch {
+            errorToast = "Moderation fehlgeschlagen: \(error.localizedDescription)"
         }
     }
 

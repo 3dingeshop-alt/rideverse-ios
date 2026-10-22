@@ -20,6 +20,7 @@ struct FeedView: View {
 
     /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
     var onOpenOwnProfile: () -> Void = {}
+    var isActive: Bool = true
 
     @State private var tab: FeedTab = .shorts
     @State private var headerHeight: CGFloat = 0
@@ -112,7 +113,7 @@ struct FeedView: View {
                 if vm.videos.isEmpty {
                     EmptyStateView(message: "Noch keine ScooterShorts. Sei die/der Erste!", systemImage: "video")
                 } else {
-                    ShortsPagerView(items: vm.videos, user: user, vm: vm, onAuthorTap: openAuthor)
+                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive, onAuthorTap: openAuthor)
                 }
             } else {
                 if vm.posts.isEmpty {

@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.5.2"
-    CURRENT_PROJECT_VERSION: "11"
+    CURRENT_PROJECT_VERSION: "12"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -28,7 +28,7 @@ targets:
     info:
       path: Ridiverse/Resources/Info.plist
       properties:
-        CFBundleDisplayName: Ridiverse
+        CFBundleDisplayName: Rideverse
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm
@@ -37,7 +37,7 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
-        NSPhotoLibraryUsageDescription: "Ridiverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
+        NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - remote-notification

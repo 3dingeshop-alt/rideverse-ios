@@ -54,6 +54,12 @@ private struct PostCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if post.isHiddenByModerator && isOwn {
+                Label("Vom Moderator gesperrt – nur für dich sichtbar", systemImage: "eye.slash.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppColor.volt)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HStack(spacing: 10) {
                 Button {
                     onAuthorTap(post.authorUid)
@@ -76,7 +82,10 @@ private struct PostCard: View {
                 ItemMenu(
                     isOwn: isOwn,
                     canDelete: isOwn || user.role == .admin,
+                    canModerate: user.role != .member,
+                    isModeratorHidden: post.isHiddenByModerator,
                     onDelete: { Task { await vm.deleteItem(.post(post), user: user) } },
+                    onModerate: { Task { await vm.setModeratorHidden(.post(post), hidden: !post.isHiddenByModerator, user: user) } },
                     onBlock: { Task { await vm.blockUser(post.authorUid, user: user) } },
                     authorName: post.authorUsername
                 ) {

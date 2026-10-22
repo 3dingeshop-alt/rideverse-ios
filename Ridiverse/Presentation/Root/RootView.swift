@@ -61,7 +61,7 @@ struct RootView: View {
 
     private var mainTabs: some View {
         TabView(selection: $selectedTab) {
-            FeedView(onOpenOwnProfile: { selectedTab = .profile })
+            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed)
                 .tabItem { Label("Feed", systemImage: "play.rectangle.fill") }
                 .tag(AppTab.feed)
             GarageView()

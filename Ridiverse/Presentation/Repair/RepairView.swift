@@ -68,7 +68,7 @@ final class RepairViewModel: ObservableObject {
                 isLookingUp = false
                 return
             }
-            lookupStatus = "Wenn der lokale Agent auf deinem Rechner läuft, recherchiert er jetzt und prüft Herstellerquellen. Das dauert meist 2–3 Minuten; das Ergebnis erscheint hier automatisch. Bei aktivierten Push-Mitteilungen bekommst du zusätzlich eine Nachricht."
+            lookupStatus = "Deine Suche ist vorgemerkt. Unser Recherche-Assistent prüft den Fehlercode anhand verlässlicher Quellen. Das kann ein paar Minuten dauern. Sobald ein geprüfter Treffer bereitsteht, findest du ihn hier."
             lookupListener = repo.observeLookupRequest(id: requestId) { [weak self] data in
                 Task { @MainActor in
                     guard let self else { return }

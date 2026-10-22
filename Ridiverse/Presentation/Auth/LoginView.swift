@@ -14,7 +14,7 @@ struct LoginView: View {
                 VStack(spacing: 20) {
                     Spacer(minLength: 60)
 
-                    Text("Ridiverse")
+                        Text("Rideverse")
                         .font(.system(size: 36, weight: .bold))
                         .foregroundStyle(AppColor.brandGradient)
 

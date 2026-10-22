@@ -33,6 +33,7 @@ final class AuthRepository {
     private var auth: Auth { Auth.auth() }
     private var db: Firestore { Firestore.firestore() }
     private var storage: Storage { Storage.storage() }
+    private var functions: Functions { Functions.functions(region: "europe-west3") }
 
     var currentUserId: String? { auth.currentUser?.uid }
 
@@ -231,15 +232,11 @@ final class AuthRepository {
             throw AuthRepositoryError.reauthenticationRequired
         }
 
-        await cleanUpOwnContent(uid: uid)
-
-        try await db.collection("users").document(uid).delete()
-
         do {
-            try await firebaseUser.delete()
-        } catch {
-            // 17014 = FIRAuthErrorCodeRequiresRecentLogin (versionsunabhängig über den NSError-Code).
-            if (error as NSError).code == 17014 {
+            _ = try await functions.httpsCallable("deleteAccount").call([:])
+            try auth.signOut()
+        } catch let error as NSError {
+            if error.domain == FunctionsErrorDomain && error.code == FunctionsErrorCode.failedPrecondition.rawValue {
                 throw AuthRepositoryError.reauthenticationRequired
             }
             throw error

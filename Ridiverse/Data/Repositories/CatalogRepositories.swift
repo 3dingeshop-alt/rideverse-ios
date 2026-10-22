@@ -130,6 +130,16 @@ final class RepairRepository {
             .documents
             .first
         if let cached {
+            // Direkt den vorhandenen Treffer zurückgeben; der Hintergrundaufruf zählt die
+            // Nutzung und stößt nach zehn Aufrufen leise eine Quellenprüfung an.
+            Task {
+                _ = try? await functions.httpsCallable("trackRepairLookup").call([
+                    "vehicleCategory": vehicleCategory.rawValue,
+                    "brand": brand,
+                    "model": model,
+                    "errorCode": errorCode,
+                ])
+            }
             return RepairEntry(id: cached.documentID, data: cached.data())
         }
 

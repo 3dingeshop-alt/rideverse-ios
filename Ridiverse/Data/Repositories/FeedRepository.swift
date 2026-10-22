@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import FirebaseFirestore
+import FirebaseFunctions
 import FirebaseStorage
 
 enum FeedRepositoryError: LocalizedError {
@@ -21,6 +22,20 @@ enum FeedRepositoryError: LocalizedError {
 final class FeedRepository {
     private var db: Firestore { Firestore.firestore() }
     private var storage: Storage { Storage.storage() }
+    private var functions: Functions { Functions.functions(region: "europe-west3") }
+
+    func setModeratorHidden(item: FeedItem, hidden: Bool) async throws {
+        let collection: String
+        switch item {
+        case .video: collection = "shorts"
+        case .post: collection = "posts"
+        }
+        _ = try await functions.httpsCallable("setFeedContentModeration").call([
+            "collection": collection,
+            "contentId": item.id,
+            "hidden": hidden,
+        ])
+    }
 
     // MARK: - Lesen
 
@@ -167,18 +182,21 @@ final class FeedRepository {
             createdAtEpochMillis: .nowMillis,
             isPlusOnlyLength: durationSeconds > ShortVideo.freeMaxDurationSeconds
         )
-        try await db.collection("shorts").document(shortId).setData(short.asFirestoreData)
+        _ = try await functions.httpsCallable("reserveShortUpload").call(["shortId": shortId])
 
         do {
+            try await db.collection("shorts").document(shortId).setData(short.asFirestoreData)
             let ref = storage.reference().child("shorts/\(shortId)/video.mp4")
             let metadata = StorageMetadata()
             metadata.contentType = "video/mp4"
             _ = try await ref.putFileAsync(from: fileURL, metadata: metadata)
             short.videoUrl = try await ref.downloadURL().absoluteString
             try await db.collection("shorts").document(shortId).setData(short.asFirestoreData)
+            _ = try? await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": true])
         } catch {
             try? await storage.reference().child("shorts/\(shortId)/video.mp4").delete()
             try? await db.collection("shorts").document(shortId).delete()
+            _ = try? await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": false])
             throw error
         }
         return short

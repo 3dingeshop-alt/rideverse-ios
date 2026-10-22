@@ -5,13 +5,17 @@ import SwiftUI
 struct ItemMenu<Label: View>: View {
     let isOwn: Bool
     let canDelete: Bool
+    let canModerate: Bool
+    let isModeratorHidden: Bool
     let onDelete: () -> Void
+    let onModerate: () -> Void
     let onBlock: () -> Void
     let authorName: String
     @ViewBuilder let label: () -> Label
 
     @State private var confirmDelete = false
     @State private var confirmBlock = false
+    @State private var confirmModeration = false
 
     var body: some View {
         Menu {
@@ -20,6 +24,13 @@ struct ItemMenu<Label: View>: View {
                     confirmDelete = true
                 } label: {
                     SwiftUI.Label("Beitrag löschen", systemImage: "trash")
+                }
+            }
+            if canModerate && !isOwn {
+                Button {
+                    confirmModeration = true
+                } label: {
+                    SwiftUI.Label(isModeratorHidden ? "Beitrag freigeben" : "Beitrag sperren", systemImage: isModeratorHidden ? "eye" : "eye.slash")
                 }
             }
             if !isOwn {
@@ -43,6 +54,12 @@ struct ItemMenu<Label: View>: View {
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text("Beiträge und Kommentare dieses Nutzers werden dir nicht mehr angezeigt. Du kannst die Blockierung auf seiner Profilseite aufheben.")
+        }
+        .confirmationDialog(isModeratorHidden ? "Beitrag freigeben?" : "Beitrag sperren?", isPresented: $confirmModeration, titleVisibility: .visible) {
+            Button(isModeratorHidden ? "Freigeben" : "Sperren", role: isModeratorHidden ? nil : .destructive, action: onModerate)
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(isModeratorHidden ? "Der Beitrag erscheint wieder für alle Nutzer." : "Der Beitrag wird im Feed anderer Nutzer ausgeblendet. Der Autor sieht den Sperrhinweis weiterhin.")
         }
     }
 }

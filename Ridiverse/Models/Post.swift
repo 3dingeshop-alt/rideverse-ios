@@ -15,6 +15,7 @@ struct Post: Identifiable, Equatable {
     var commentCount: Int
     var likedUids: [String]
     var createdAtEpochMillis: Int64
+    var isHiddenByModerator: Bool
 
     init(
         id: String = "",
@@ -29,7 +30,8 @@ struct Post: Identifiable, Equatable {
         likeCount: Int = 0,
         commentCount: Int = 0,
         likedUids: [String] = [],
-        createdAtEpochMillis: Int64 = 0
+        createdAtEpochMillis: Int64 = 0,
+        isHiddenByModerator: Bool = false
     ) {
         self.id = id
         self.authorUid = authorUid
@@ -44,6 +46,7 @@ struct Post: Identifiable, Equatable {
         self.commentCount = commentCount
         self.likedUids = likedUids
         self.createdAtEpochMillis = createdAtEpochMillis
+        self.isHiddenByModerator = isHiddenByModerator
     }
 
     init(id: String, data: [String: Any]) {
@@ -60,6 +63,7 @@ struct Post: Identifiable, Equatable {
         self.commentCount = (data["commentCount"] as? NSNumber)?.intValue ?? 0
         self.likedUids = data["likedUids"] as? [String] ?? []
         self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
+        self.isHiddenByModerator = data["isHiddenByModerator"] as? Bool ?? false
     }
 
     var asFirestoreData: [String: Any] {
@@ -76,6 +80,7 @@ struct Post: Identifiable, Equatable {
             "commentCount": commentCount,
             "likedUids": likedUids,
             "createdAtEpochMillis": createdAtEpochMillis,
+            "isHiddenByModerator": isHiddenByModerator,
         ]
     }
 }

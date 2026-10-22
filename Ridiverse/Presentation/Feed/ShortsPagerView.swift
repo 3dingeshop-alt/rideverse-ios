@@ -34,6 +34,7 @@ struct ShortsPagerView: View {
     let items: [FeedItem]
     let user: User
     @ObservedObject var vm: FeedViewModel
+    let isFeedActive: Bool
     let onAuthorTap: (String) -> Void
 
     @State private var activeId: String?
@@ -48,6 +49,7 @@ struct ShortsPagerView: View {
                                 item: item,
                                 user: user,
                                 vm: vm,
+                                isFeedActive: isFeedActive,
                                 isActive: activeId == item.id,
                                 onAuthorTap: onAuthorTap
                             )
@@ -93,6 +95,7 @@ private struct ShortPage: View {
     let item: FeedItem
     let user: User
     @ObservedObject var vm: FeedViewModel
+    let isFeedActive: Bool
     let isActive: Bool
     let onAuthorTap: (String) -> Void
 
@@ -104,8 +107,20 @@ private struct ShortPage: View {
         ZStack {
             Color.black
 
+            if item.isHiddenByModerator && isOwn {
+                Label("Vom Moderator gesperrt – nur für dich sichtbar", systemImage: "eye.slash.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppColor.volt)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.black.opacity(0.7), in: Capsule())
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 58)
+                    .allowsHitTesting(false)
+            }
+
             if case .video(let short) = item, let url = URL(string: short.videoUrl), !short.videoUrl.isEmpty {
-                ShortVideoPlayer(url: url, isActive: isActive && !paused)
+                ShortVideoPlayer(url: url, isActive: isFeedActive && isActive && !paused)
             }
 
             LinearGradient(
@@ -200,7 +215,10 @@ private struct ShortPage: View {
             ItemMenu(
                 isOwn: isOwn,
                 canDelete: isOwn || user.role == .admin,
+                canModerate: user.role != .member,
+                isModeratorHidden: item.isHiddenByModerator,
                 onDelete: { Task { await vm.deleteItem(item, user: user) } },
+                onModerate: { Task { await vm.setModeratorHidden(item, hidden: !item.isHiddenByModerator, user: user) } },
                 onBlock: { Task { await vm.blockUser(item.authorUid, user: user) } },
                 authorName: item.authorUsername
             ) {

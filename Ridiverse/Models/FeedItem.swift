@@ -76,6 +76,13 @@ enum FeedItem: Identifiable, Equatable {
         }
     }
 
+    var isHiddenByModerator: Bool {
+        switch self {
+        case .video(let short): return short.isHiddenByModerator
+        case .post(let post): return post.isHiddenByModerator
+        }
+    }
+
     func isLiked(by uid: String) -> Bool {
         likedUids.contains(uid)
     }

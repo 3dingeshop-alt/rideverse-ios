@@ -30,7 +30,7 @@ final class UpdateNoticeViewModel: ObservableObject {
 
         let customMessage = data.string("message")
         let message = customMessage.isEmpty
-            ? "Es gibt eine neue Version von Ridiverse (\(latest)). Du hast Version \(current). Lade die neue Version herunter und installiere sie über Sideloadly neu."
+            ? "Es gibt eine neue Version von Rideverse (\(latest)). Du hast Version \(current). Lade die neue Version herunter und installiere sie über Sideloadly neu."
             : customMessage
         notice = Notice(version: latest, message: message, url: URL(string: data.string("downloadUrl")))
         isShowing = true
