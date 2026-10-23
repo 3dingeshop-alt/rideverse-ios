@@ -9,6 +9,7 @@ enum AuthRepositoryError: LocalizedError {
     case invalidServerResponse
     case accountBanned
     case tooYoung(minAge: Int)
+    case usernameTaken
     case notSignedIn
     case reauthenticationRequired
 
@@ -18,6 +19,7 @@ enum AuthRepositoryError: LocalizedError {
         case .invalidServerResponse: return "Ungültige Serverantwort. Bitte versuche es erneut."
         case .accountBanned: return "Dieses Konto wurde gesperrt."
         case .tooYoung(let minAge): return "Registrierung erst ab \(minAge) Jahren möglich."
+        case .usernameTaken: return "Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen."
         case .notSignedIn: return "Nicht angemeldet."
         case .reauthenticationRequired:
             return "Aus Sicherheitsgründen musst du dich zum Löschen kurz neu anmelden. Bitte melde dich ab, logge dich wieder ein und lösche das Konto dann direkt erneut."
@@ -59,10 +61,11 @@ final class AuthRepository {
         let result = try await auth.createUser(withEmail: email, password: password)
         let uid = result.user.uid
 
+        let cleanUsername = normalizedUsername(username)
         let user = User(
             uid: uid,
-            username: username,
-            usernameLower: username.lowercased(),
+            username: cleanUsername,
+            usernameLower: usernameKey(cleanUsername),
             email: email,
             birthDateEpochDay: birthDateEpochDay,
             ageMode: ageMode,
@@ -71,7 +74,12 @@ final class AuthRepository {
             role: isAdminEmail(email) ? .admin : .member,
             createdAtEpochMillis: .nowMillis
         )
-        try await db.collection("users").document(uid).setData(user.asFirestoreData)
+        do {
+            try await createUserProfile(username: cleanUsername, birthDateEpochDay: birthDateEpochDay, vehicleCategories: vehicleCategories)
+        } catch {
+            if isUsernameTaken(error) { try? await result.user.delete() }
+            throw error
+        }
         return user
     }
 
@@ -113,11 +121,11 @@ final class AuthRepository {
             throw AuthRepositoryError.tooYoung(minAge: AgeMode.minRegistrationAge)
         }
         let email = firebaseUser.email ?? ""
-        let cleanUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanUsername = normalizedUsername(username)
         let user = User(
             uid: firebaseUser.uid,
             username: cleanUsername,
-            usernameLower: cleanUsername.lowercased(),
+            usernameLower: usernameKey(cleanUsername),
             email: email,
             birthDateEpochDay: birthDateEpochDay,
             ageMode: ageMode,
@@ -127,7 +135,7 @@ final class AuthRepository {
             avatarUrl: firebaseUser.photoURL?.absoluteString,
             createdAtEpochMillis: .nowMillis
         )
-        try await db.collection("users").document(firebaseUser.uid).setData(user.asFirestoreData)
+        try await createUserProfile(username: cleanUsername, birthDateEpochDay: birthDateEpochDay, vehicleCategories: vehicleCategories)
         return user
     }
 
@@ -181,15 +189,50 @@ final class AuthRepository {
     /// Ändert den öffentlichen Nutzernamen über die serverseitige 14-Tage-Sperre.
     func updateUsername(uid: String, username: String) async throws -> (username: String, changedAt: Int64) {
         guard uid == currentUserId else { throw AuthRepositoryError.notSignedIn }
-        let result = try await Functions.functions(region: "europe-west3")
-            .httpsCallable("updateUsername")
-            .call(["username": username.trimmingCharacters(in: .whitespacesAndNewlines)])
-        guard let data = result.data as? [String: Any],
+        let responseData: Any
+        do {
+            responseData = try await functions.httpsCallable("updateUsername")
+                .call(["username": normalizedUsername(username)])
+                .data
+        } catch {
+            if isUsernameTaken(error) { throw AuthRepositoryError.usernameTaken }
+            throw error
+        }
+        guard let data = responseData as? [String: Any],
               let updatedName = data["username"] as? String else {
             throw AuthRepositoryError.invalidServerResponse
         }
         let changedAt = (data["usernameChangedAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
         return (updatedName, changedAt)
+    }
+
+    private func createUserProfile(username: String, birthDateEpochDay: Int64, vehicleCategories: [VehicleCategory]) async throws {
+        do {
+            _ = try await functions.httpsCallable("createUserProfile").call([
+                "username": username,
+                "birthDateEpochDay": birthDateEpochDay,
+                "vehicleCategories": vehicleCategories.map(\.rawValue),
+            ])
+        } catch {
+            if isUsernameTaken(error) { throw AuthRepositoryError.usernameTaken }
+            throw error
+        }
+    }
+
+    private func normalizedUsername(_ username: String) -> String {
+        username.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func usernameKey(_ username: String) -> String {
+        username.lowercased(with: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private func isUsernameTaken(_ error: Error) -> Bool {
+        if let repositoryError = error as? AuthRepositoryError, case .usernameTaken = repositoryError {
+            return true
+        }
+        let nsError = error as NSError
+        return nsError.domain.localizedCaseInsensitiveContains("functions") && nsError.code == 6
     }
 
     /// Hinterlegt das aktuelle FCM-Push-Token dieses Geräts am Nutzerdokument (Pendant zu
