@@ -78,13 +78,6 @@ struct ShortsPagerView: View {
                         vm.onVideoViewed(best.key)
                     }
                 }
-                // Neues Video ganz oben (z.B. gerade hochgeladen): direkt dorthin springen.
-                .onChange(of: items.first?.id) { newFirst in
-                    guard let newFirst else { return }
-                    withAnimation(.easeOut(duration: 0.25)) {
-                        scrollProxy.scrollTo(newFirst, anchor: .top)
-                    }
-                }
             }
         }
         .ignoresSafeArea(edges: .top)

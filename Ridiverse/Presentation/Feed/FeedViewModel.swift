@@ -57,6 +57,9 @@ final class FeedViewModel: ObservableObject {
     private let feedRepo = FeedRepository()
     private let social = SocialRepository()
     private var viewedIds = Set<String>()
+    /// Stabilisiert die Empfehlungsreihenfolge während einer Feed-Sitzung, damit
+    /// aktualisierte Aufrufzahlen das gerade laufende Video nicht verschieben.
+    private var rankedVideoIds: [String] = []
     private var lastTotals: (likes: Int, comments: Int, followers: Int) = (0, 0, 0)
     private var isPlusUser = false
     private var freeViewsPer30Minutes = 30
@@ -76,7 +79,13 @@ final class FeedViewModel: ObservableObject {
             if case .video = item { return isVisible(item) }
             return false
         }
-        return recommendedOrder(candidates)
+        let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
+        let knownIds = Set(rankedVideoIds)
+        let newCandidates = candidates.filter { !knownIds.contains($0.id) }
+        if !newCandidates.isEmpty {
+            rankedVideoIds.append(contentsOf: recommendedOrder(newCandidates).map(\.id))
+        }
+        return rankedVideoIds.compactMap { byId[$0] }
     }
 
     /// Sorts Shorts by freshness, engagement, followed/liked creators, and feed diversity.
@@ -151,6 +160,10 @@ final class FeedViewModel: ObservableObject {
 
         do {
             items = try await feedRepo.getFeed()
+            rankedVideoIds.removeAll()
+            // Beim Laden wird einmal für alle Videos gerankt; Views/Likes während
+            // der Wiedergabe ändern danach nur Inhalte, nicht die Seitenreihenfolge.
+            _ = videos
         } catch {
             loadError = error.localizedDescription
         }
