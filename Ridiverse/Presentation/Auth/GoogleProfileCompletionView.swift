@@ -13,7 +13,7 @@ struct GoogleProfileCompletionView: View {
     }
 
     private var canSubmit: Bool {
-        !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !selectedCategories.isEmpty
+        authViewModel.usernameAvailability == .available && !selectedCategories.isEmpty
     }
 
     var body: some View {
@@ -36,6 +36,7 @@ struct GoogleProfileCompletionView: View {
                             .foregroundColor(AppColor.cyan)
                         }
                         RidiverseTextField(label: "Nutzername", text: $username)
+                        UsernameAvailabilityHint(state: authViewModel.usernameAvailability)
                         Text("Deine Fahrzeuge")
                             .font(.headline)
                             .foregroundColor(AppColor.onDark)
@@ -83,5 +84,6 @@ struct GoogleProfileCompletionView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .task(id: username) { await authViewModel.checkUsernameAvailability(username) }
     }
 }

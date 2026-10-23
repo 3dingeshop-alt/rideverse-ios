@@ -6,6 +6,10 @@ import FirebaseAuth
 import GoogleSignIn
 import UIKit
 
+enum UsernameAvailability: Equatable {
+    case idle, checking, available, taken, invalid, unavailable
+}
+
 /// Hält den eingeloggten Nutzer app-weit (per EnvironmentObject) und die Login-/Registrierungs-Zustände.
 @MainActor
 final class AuthViewModel: ObservableObject {
@@ -18,9 +22,37 @@ final class AuthViewModel: ObservableObject {
     @Published var toastMessage: String?
     @Published var needsGoogleProfileCompletion = false
     @Published var googleProfileName = ""
+    @Published private(set) var usernameAvailability: UsernameAvailability = .idle
 
     let repository = AuthRepository()
     private var userListener: ListenerRegistration?
+    private var usernameCheckRequestID = UUID()
+
+    func checkUsernameAvailability(_ value: String) async {
+        let requestID = UUID()
+        usernameCheckRequestID = requestID
+        let clean = value.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else {
+            usernameAvailability = .idle
+            return
+        }
+        guard clean.range(of: #"^[\p{L}\p{N}_.]{3,24}$"#, options: .regularExpression) != nil else {
+            usernameAvailability = .invalid
+            return
+        }
+        usernameAvailability = .checking
+        do {
+            try await Task.sleep(nanoseconds: 350_000_000)
+            let available = try await repository.checkUsernameAvailability(username: clean)
+            guard usernameCheckRequestID == requestID else { return }
+            usernameAvailability = available ? .available : .taken
+        } catch is CancellationError {
+            // A newer keystroke owns the next availability check.
+        } catch {
+            guard usernameCheckRequestID == requestID else { return }
+            usernameAvailability = .unavailable
+        }
+    }
 
     init() {
         guard FirebaseApp.app() != nil else {

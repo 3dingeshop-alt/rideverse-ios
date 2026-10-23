@@ -58,10 +58,14 @@ final class AuthRepository {
             throw AuthRepositoryError.tooYoung(minAge: AgeMode.minRegistrationAge)
         }
 
+        let cleanUsername = normalizedUsername(username)
+        guard try await checkUsernameAvailability(username: cleanUsername) else {
+            throw AuthRepositoryError.usernameTaken
+        }
+
         let result = try await auth.createUser(withEmail: email, password: password)
         let uid = result.user.uid
 
-        let cleanUsername = normalizedUsername(username)
         let user = User(
             uid: uid,
             username: cleanUsername,
@@ -122,6 +126,9 @@ final class AuthRepository {
         }
         let email = firebaseUser.email ?? ""
         let cleanUsername = normalizedUsername(username)
+        guard try await checkUsernameAvailability(username: cleanUsername) else {
+            throw AuthRepositoryError.usernameTaken
+        }
         let user = User(
             uid: firebaseUser.uid,
             username: cleanUsername,
@@ -217,6 +224,16 @@ final class AuthRepository {
             if isUsernameTaken(error) { throw AuthRepositoryError.usernameTaken }
             throw error
         }
+    }
+
+    func checkUsernameAvailability(username: String) async throws -> Bool {
+        let response = try await functions.httpsCallable("checkUsernameAvailability")
+            .call(["username": normalizedUsername(username)])
+        guard let data = response.data as? [String: Any],
+              let available = data["available"] as? Bool else {
+            throw AuthRepositoryError.invalidServerResponse
+        }
+        return available
     }
 
     private func normalizedUsername(_ username: String) -> String {

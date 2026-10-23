@@ -15,7 +15,7 @@ struct RegisterView: View {
     }
 
     private var canSubmit: Bool {
-        !username.isEmpty && !email.isEmpty && password.count >= 6 && !selectedCategories.isEmpty
+        authViewModel.usernameAvailability == .available && !email.isEmpty && password.count >= 6 && !selectedCategories.isEmpty
     }
 
     var body: some View {
@@ -36,6 +36,7 @@ struct RegisterView: View {
                         Divider().background(AppColor.onDarkMuted.opacity(0.3))
 
                         RidiverseTextField(label: "Nutzername", text: $username)
+                        UsernameAvailabilityHint(state: authViewModel.usernameAvailability)
                         RidiverseTextField(label: "E-Mail", text: $email, keyboardType: .emailAddress)
                         RidiverseTextField(label: "Passwort (min. 6 Zeichen)", text: $password, isSecure: true)
 
@@ -86,5 +87,31 @@ struct RegisterView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .task(id: username) { await authViewModel.checkUsernameAvailability(username) }
+    }
+}
+
+struct UsernameAvailabilityHint: View {
+    let state: UsernameAvailability
+
+    var body: some View {
+        Group {
+            switch state {
+            case .idle:
+                EmptyView()
+            case .checking:
+                Text("Nutzername wird geprüft …").foregroundColor(AppColor.onDarkMuted)
+            case .available:
+                Text("Nutzername ist verfügbar.").foregroundColor(AppColor.volt)
+            case .taken:
+                Text("Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen.").foregroundColor(AppColor.error)
+            case .invalid:
+                Text("3–24 Zeichen: Buchstaben, Zahlen, Punkt oder Unterstrich.").foregroundColor(AppColor.error)
+            case .unavailable:
+                Text("Nutzername konnte nicht geprüft werden. Bitte versuche es erneut.").foregroundColor(AppColor.error)
+            }
+        }
+        .font(.footnote)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
