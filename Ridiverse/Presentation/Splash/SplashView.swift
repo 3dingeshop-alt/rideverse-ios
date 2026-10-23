@@ -34,7 +34,7 @@ struct SplashView: View {
                         .foregroundStyle(AppColor.brandGradient)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                    Text("E-Scooter · Moped · E-Bike · E-Motorrad · Simson")
+                    Text(VehicleCategory.categoriesSummary)
                         .font(.footnote.weight(.medium))
                         .foregroundColor(AppColor.onDarkMuted)
                         .lineLimit(1)

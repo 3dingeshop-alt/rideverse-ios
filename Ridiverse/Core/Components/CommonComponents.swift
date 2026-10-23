@@ -105,7 +105,7 @@ struct VehicleCategoryChip: View {
     var action: (() -> Void)? = nil
 
     var body: some View {
-        RidiverseChip(title: category.germanLabel, isSelected: isSelected, onDark: false, action: action)
+        RidiverseChip(title: category.localizedLabel, isSelected: isSelected, onDark: false, action: action)
     }
 }
 

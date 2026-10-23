@@ -157,7 +157,7 @@ struct GarageView: View {
                     .font(.headline)
                     .foregroundColor(AppColor.onDark)
                     .lineLimit(1)
-                Text("\(scooter.vehicleCategory.germanLabel) · \(scooter.brand) \(scooter.model)")
+                Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
                     .font(.caption)
                     .foregroundColor(AppColor.onDarkMuted)
                     .lineLimit(1)

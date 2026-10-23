@@ -226,7 +226,7 @@ struct RepairView: View {
                         Task { await vm.search() }
                     }
                     ForEach(VehicleCategory.allCases) { category in
-                        RidiverseChip(title: category.germanLabel, isSelected: vm.vehicleFilter == category, onDark: false) {
+                    RidiverseChip(title: category.localizedLabel, isSelected: vm.vehicleFilter == category, onDark: false) {
                             vm.vehicleFilter = category
                             Task { await vm.search() }
                         }
@@ -272,7 +272,7 @@ struct RepairEntryCard: View {
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(entry.errorCode) · \(entry.vehicleCategory.germanLabel) \(entry.brand) \(entry.model)")
+                        Text("\(entry.errorCode) · \(entry.vehicleCategory.localizedLabel) \(entry.brand) \(entry.model)")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(AppColor.cyan)
                             .lineLimit(1)

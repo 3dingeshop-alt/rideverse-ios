@@ -1,4 +1,6 @@
 import Foundation
+import FirebaseCore
+import FirebaseRemoteConfig
 
 /// Neue Aktivität auf den eigenen Inhalten seit dem letzten Antippen der Benachrichtigungsleiste.
 struct ActivitySummary: Equatable {
@@ -29,6 +31,10 @@ enum UploadState: Equatable {
 /// Löschen, Kommentare, Upload und die lokale Benachrichtigungsleiste.
 @MainActor
 final class FeedViewModel: ObservableObject {
+    private static let viewLimitCountKey = "shorts_view_limit_count"
+    private static let viewLimitWindowStartKey = "shorts_view_limit_window_start"
+    private static let viewLimitWindowSeconds: TimeInterval = 30 * 60
+
     @Published var items: [FeedItem] = []
     @Published var isLoading = false
     @Published var loadError: String?
@@ -39,6 +45,8 @@ final class FeedViewModel: ObservableObject {
     @Published var toast: String?
     @Published var errorToast: String?
     @Published var uploadState: UploadState = .idle
+    @Published private(set) var viewLimitReached = false
+    @Published private(set) var viewLimitSecondsRemaining = 0
 
     @Published var commentsItem: FeedItem?
     @Published var comments: [Comment] = []
@@ -49,8 +57,10 @@ final class FeedViewModel: ObservableObject {
     private let feedRepo = FeedRepository()
     private let social = SocialRepository()
     private var viewedIds = Set<String>()
-    private var didAutoSelectCategory = false
     private var lastTotals: (likes: Int, comments: Int, followers: Int) = (0, 0, 0)
+    private var isPlusUser = false
+    private var freeViewsPer30Minutes = 30
+    private var viewLimitTimer: Task<Void, Never>?
 
     // MARK: - Sichtbare Inhalte
 
@@ -62,10 +72,52 @@ final class FeedViewModel: ObservableObject {
     }
 
     var videos: [FeedItem] {
-        items.filter { item in
+        let candidates = items.filter { item in
             if case .video = item { return isVisible(item) }
             return false
         }
+        return recommendedOrder(candidates)
+    }
+
+    /// Sorts Shorts by freshness, engagement, followed/liked creators, and feed diversity.
+    private func recommendedOrder(_ candidates: [FeedItem]) -> [FeedItem] {
+        guard candidates.count > 1 else { return candidates }
+        let uid = currentUserUid
+        let likedAuthors = Set(candidates.filter { item in
+            guard let uid else { return false }
+            return item.isLiked(by: uid)
+        }.map(\.authorUid))
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        var remaining = candidates.map { item -> (FeedItem, Double) in
+            let ageHours = Double(max(0, now - item.createdAtEpochMillis)) / 3_600_000
+            let freshness = exp(-log(2.0) * ageHours / 72.0)
+            let views: Int64
+            if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
+            let engagement = min(1, log(1 + Double(item.likeCount + item.commentCount * 2)) / log(2 + Double(views)))
+            let score = freshness * 0.52 + engagement * 0.28 +
+                (followingUids.contains(item.authorUid) ? 0.14 : 0) +
+                (likedAuthors.contains(item.authorUid) ? 0.06 : 0)
+            return (item, score)
+        }
+
+        var result: [FeedItem] = []
+        var previousAuthor: String?
+        var previousCategory: VehicleCategory?
+        while !remaining.isEmpty {
+            let bestIndex = remaining.indices.max { lhs, rhs in
+                func adjusted(_ index: Int) -> Double {
+                    let (item, score) = remaining[index]
+                    return score - (item.authorUid == previousAuthor ? 0.18 : 0) -
+                        (item.vehicleCategory == previousCategory ? 0.08 : 0)
+                }
+                return adjusted(lhs) < adjusted(rhs)
+            }!
+            let (item, _) = remaining.remove(at: bestIndex)
+            result.append(item)
+            previousAuthor = item.authorUid
+            previousCategory = item.vehicleCategory
+        }
+        return result
     }
 
     var posts: [FeedItem] {
@@ -80,14 +132,17 @@ final class FeedViewModel: ObservableObject {
     func load(user: User) async {
         currentUserUid = user.uid
         currentUserRole = user.role
+        isPlusUser = user.isPlus
+        if isPlusUser {
+            viewLimitReached = false
+            viewLimitTimer?.cancel()
+        } else {
+            await loadViewLimitConfiguration()
+            refreshViewLimitState()
+        }
         isLoading = true
         loadError = nil
         defer { isLoading = false }
-
-        if !didAutoSelectCategory, let first = user.vehicleCategories.first {
-            selectedCategory = first
-            didAutoSelectCategory = true
-        }
 
         async let blocked = social.getBlockedUids()
         async let following = social.getFollowingUids()
@@ -102,8 +157,94 @@ final class FeedViewModel: ObservableObject {
         refreshActivity(user: user)
     }
 
+    private func loadViewLimitConfiguration() async {
+        guard FirebaseApp.app() != nil else { return }
+        let remoteConfig = RemoteConfig.remoteConfig()
+        let settings = RemoteConfigSettings()
+        #if DEBUG
+        settings.minimumFetchInterval = 0
+        #else
+        settings.minimumFetchInterval = 3_600
+        #endif
+        remoteConfig.configSettings = settings
+        remoteConfig.setDefaults(["free_views_per_30min": NSNumber(value: 30)])
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            remoteConfig.fetchAndActivate { [weak self] _, _ in
+                let configuredLimit = remoteConfig["free_views_per_30min"].numberValue.intValue
+                Task { @MainActor in
+                    guard let self else {
+                        continuation.resume()
+                        return
+                    }
+                    self.freeViewsPer30Minutes = configuredLimit > 0 ? configuredLimit : 30
+                    self.refreshViewLimitState()
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    private func refreshViewLimitState() {
+        guard !isPlusUser else {
+            viewLimitReached = false
+            viewLimitSecondsRemaining = 0
+            viewLimitTimer?.cancel()
+            return
+        }
+        let defaults = UserDefaults.standard
+        let count = defaults.integer(forKey: Self.viewLimitCountKey)
+        guard count > freeViewsPer30Minutes,
+              let windowStart = defaults.object(forKey: Self.viewLimitWindowStartKey) as? Date else {
+            viewLimitReached = false
+            viewLimitSecondsRemaining = 0
+            viewLimitTimer?.cancel()
+            return
+        }
+        let remaining = max(0, Self.viewLimitWindowSeconds - Date().timeIntervalSince(windowStart))
+        guard remaining > 0 else {
+            defaults.removeObject(forKey: Self.viewLimitCountKey)
+            defaults.removeObject(forKey: Self.viewLimitWindowStartKey)
+            viewLimitReached = false
+            viewLimitSecondsRemaining = 0
+            viewLimitTimer?.cancel()
+            return
+        }
+        viewLimitReached = true
+        viewLimitSecondsRemaining = Int(ceil(remaining))
+        scheduleViewLimitRefresh()
+    }
+
+    private func scheduleViewLimitRefresh() {
+        guard viewLimitTimer == nil || viewLimitTimer?.isCancelled == true else { return }
+        viewLimitTimer = Task { @MainActor [weak self] in
+            while !Task.isCancelled, let self, self.viewLimitReached {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                self.refreshViewLimitState()
+            }
+            self?.viewLimitTimer = nil
+        }
+    }
+
+    private func recordShortView() {
+        guard !isPlusUser else { return }
+        let defaults = UserDefaults.standard
+        let now = Date()
+        let windowStart = defaults.object(forKey: Self.viewLimitWindowStartKey) as? Date
+        let windowExpired = windowStart.map { now.timeIntervalSince($0) >= Self.viewLimitWindowSeconds } ?? true
+        let nextCount = windowExpired ? 1 : defaults.integer(forKey: Self.viewLimitCountKey) + 1
+        if windowExpired { defaults.set(now, forKey: Self.viewLimitWindowStartKey) }
+        defaults.set(nextCount, forKey: Self.viewLimitCountKey)
+        refreshViewLimitState()
+    }
+
+    func onVideoViewed(_ shortId: String) {
+        guard viewedIds.insert(shortId).inserted else { return }
+        Task { await feedRepo.incrementViewCount(shortId: shortId) }
+        recordShortView()
+    }
+
     func selectCategory(_ category: VehicleCategory?) {
-        didAutoSelectCategory = true
         selectedCategory = category
     }
 
@@ -256,13 +397,6 @@ final class FeedViewModel: ObservableObject {
         } catch {
             errorToast = "Moderation fehlgeschlagen: \(error.localizedDescription)"
         }
-    }
-
-    // MARK: - Aufrufe
-
-    func onVideoViewed(_ id: String) {
-        guard viewedIds.insert(id).inserted else { return }
-        Task { await feedRepo.incrementViewCount(shortId: id) }
     }
 
     // MARK: - Kommentare

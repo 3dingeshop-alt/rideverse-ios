@@ -110,7 +110,9 @@ struct FeedView: View {
                     Task { await vm.load(user: user) }
                 }
             } else if tab == .shorts {
-                if vm.videos.isEmpty {
+                if vm.viewLimitReached {
+                    ViewLimitBlocker(remainingSeconds: vm.viewLimitSecondsRemaining, onOpenProfile: onOpenOwnProfile)
+                } else if vm.videos.isEmpty {
                     EmptyStateView(message: "Noch keine ScooterShorts. Sei die/der Erste!", systemImage: "video")
                 } else {
                     ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive, onAuthorTap: openAuthor)
@@ -148,11 +150,11 @@ struct FeedView: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    RidiverseChip(title: "Alle", isSelected: vm.selectedCategory == nil) {
+                    RidiverseChip(title: VehicleCategory.allVehiclesLabel, isSelected: vm.selectedCategory == nil) {
                         vm.selectCategory(nil)
                     }
                     ForEach(VehicleCategory.allCases) { category in
-                        RidiverseChip(title: category.germanLabel, isSelected: vm.selectedCategory == category) {
+                        RidiverseChip(title: category.localizedLabel, isSelected: vm.selectedCategory == category) {
                             vm.selectCategory(category)
                         }
                     }
@@ -206,6 +208,41 @@ struct FeedView: View {
             Spacer()
         }
         .allowsHitTesting(false)
+    }
+}
+
+private struct ViewLimitBlocker: View {
+    let remainingSeconds: Int
+    let onOpenProfile: () -> Void
+
+    private var countdown: String {
+        let minutes = remainingSeconds / 60
+        let seconds = remainingSeconds % 60
+        return String(format: "%d:%02d", minutes, seconds)
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 36))
+                .foregroundColor(AppColor.onDarkMuted)
+            Text("Anschau-Limit erreicht")
+                .font(.headline)
+                .foregroundColor(.white)
+            Text("Du hast dein Shorts-Limit für dieses Zeitfenster erreicht. Neue Videos kannst du in \(countdown) Minuten ansehen. Mit Plus ist das Anschauen unbegrenzt.")
+                .font(.subheadline)
+                .foregroundColor(AppColor.onDarkMuted)
+                .multilineTextAlignment(.center)
+            Button("Zum Profil", action: onOpenProfile)
+                .font(.headline)
+                .foregroundColor(AppColor.onBrand)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .background(AppColor.brandGradient, in: Capsule())
+                .padding(.top, 4)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

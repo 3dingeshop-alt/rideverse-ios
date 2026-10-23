@@ -174,7 +174,7 @@ struct ShopView: View {
                                             HStack {
                                                 Text("\(model.brand) \(model.model)").foregroundColor(AppColor.onDark)
                                                 Spacer()
-                                                Text(model.vehicleCategory.germanLabel).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                                                Text(model.vehicleCategory.localizedLabel).font(.caption).foregroundColor(AppColor.onDarkMuted)
                                             }
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 10)
@@ -200,7 +200,7 @@ struct ShopView: View {
                                 if let user = auth.currentUser { Task { await vm.setFilter(nil, user: user) } }
                             }
                             ForEach(VehicleCategory.allCases) { category in
-                                RidiverseChip(title: category.germanLabel, isSelected: vm.vehicleFilter == category, onDark: false) {
+                                RidiverseChip(title: category.localizedLabel, isSelected: vm.vehicleFilter == category, onDark: false) {
                                     if let user = auth.currentUser { Task { await vm.setFilter(category, user: user) } }
                                 }
                             }
