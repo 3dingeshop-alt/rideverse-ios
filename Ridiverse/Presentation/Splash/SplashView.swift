@@ -28,7 +28,7 @@ struct SplashView: View {
                 .ignoresSafeArea()
 
                 VStack(spacing: 8) {
-                    Text("RIDIVERSE")
+                    Text("RIDEVERSE")
                         .font(.system(size: 38, weight: .black))
                         .tracking(6)
                         .foregroundStyle(AppColor.brandGradient)
