@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RidiversePrimaryButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var isLoading: Bool = false
     var isEnabled: Bool = true
     let action: () -> Void
@@ -28,7 +28,7 @@ struct RidiversePrimaryButton: View {
 }
 
 struct RidiverseSecondaryButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var isEnabled: Bool = true
     var isDestructive: Bool = false
     let action: () -> Void
@@ -52,7 +52,7 @@ struct RidiverseSecondaryButton: View {
 }
 
 struct RidiverseTextField: View {
-    let label: String
+    let label: LocalizedStringKey
     @Binding var text: String
     var isSecure: Bool = false
     var keyboardType: UIKeyboardType = .default

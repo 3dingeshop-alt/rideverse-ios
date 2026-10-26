@@ -183,7 +183,11 @@ private struct ShortPage: View {
                         .lineLimit(3)
                 }
                 if short.viewCount > 0 {
-                    Label("\(short.viewCount) Aufrufe", systemImage: "eye")
+                    Label {
+                        Text(String(format: NSLocalizedString("feed_view_count", comment: "Video view count"), short.viewCount))
+                    } icon: {
+                        Image(systemName: "eye")
+                    }
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.7))
                 }

@@ -195,7 +195,8 @@ struct UserProfileView: View {
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).lineLimit(2).font(.subheadline).foregroundColor(AppColor.onDark)
-                Text("\(likes) Likes · \(comments) Kommentare").font(.caption).foregroundColor(AppColor.onDarkMuted)
+                Text(String(format: NSLocalizedString("profile_other_likes_comments", comment: "Like and comment counts"), likes, comments))
+                    .font(.caption).foregroundColor(AppColor.onDarkMuted)
             }
             Spacer()
         }

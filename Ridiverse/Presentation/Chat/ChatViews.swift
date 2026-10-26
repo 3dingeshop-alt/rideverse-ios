@@ -302,7 +302,7 @@ struct ChatView: View {
         let me = vm.myUid
         if let conversation = vm.conversation, conversation.isPending, conversation.requestedTo == me {
             VStack(spacing: 10) {
-                Text("@\(vm.other.username) möchte dir schreiben. Wenn du annimmst, könnt ihr euch frei Nachrichten schicken.")
+                Text(String(format: NSLocalizedString("chat_request_decision_bar_text", comment: "Chat request notice"), vm.other.username))
                     .font(.footnote)
                     .foregroundColor(AppColor.onDarkMuted)
                     .multilineTextAlignment(.center)

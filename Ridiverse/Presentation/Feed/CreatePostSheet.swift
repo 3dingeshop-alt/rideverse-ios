@@ -119,7 +119,8 @@ struct CreatePostSheet: View {
 
                         if kind == .video, let user = auth.currentUser {
                             let limit = user.isPlus ? ShortVideo.plusMaxDurationSeconds : ShortVideo.freeMaxDurationSeconds
-                            Text("Maximale Länge: \(limit) Sekunden\(user.isPlus ? " (Plus)" : "").")
+                            let maxLengthText = String(format: NSLocalizedString("feed_max_video_length", comment: "Maximum video duration"), limit)
+                            Text(user.isPlus ? "\(maxLengthText) (Plus)" : maxLengthText)
                                 .font(.footnote)
                                 .foregroundColor(AppColor.onDarkMuted)
                         }

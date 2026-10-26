@@ -12,32 +12,17 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Uses the language selected for this app by iOS. Declaring supported localizations in
-    /// Info.plist makes this respect both the device language and the per-app language setting.
-    private static var usesEnglish: Bool {
-        let language = Bundle.main.preferredLocalizations.first
-            ?? Locale.preferredLanguages.first
-            ?? Locale.current.identifier
-        return language.lowercased().hasPrefix("en")
-    }
-
     var localizedLabel: String {
         switch self {
-        case .eScooter: return "E-Scooter"
-        case .moped: return "Moped"
-        case .eBike: return Self.usesEnglish ? "Electric Bicycle" : "E-Fahrrad"
-        case .eMotorcycle: return Self.usesEnglish ? "Electric Motorcycle" : "E-Bike"
-        case .simson: return "Simson"
+        case .eScooter: return String(localized: "vehicle_category_e_scooter")
+        case .moped: return String(localized: "vehicle_category_moped")
+        case .eBike: return String(localized: "vehicle_category_e_bike")
+        case .eMotorcycle: return String(localized: "vehicle_category_e_motorcycle")
+        case .simson: return String(localized: "vehicle_category_simson")
         }
     }
 
-    static var allVehiclesLabel: String {
-        usesEnglish ? "All" : "Alle"
-    }
+    static var allVehiclesLabel: String { String(localized: "common_all") }
 
-    static var categoriesSummary: String {
-        usesEnglish
-            ? "Moped · Simson · Electric Motorcycle · E-Scooter · Electric Bicycle"
-            : "Moped · Simson · E-Bike · E-Scooter · E-Fahrrad"
-    }
+    static var categoriesSummary: String { String(localized: "vehicle_categories_tagline") }
 }

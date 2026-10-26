@@ -31,8 +31,32 @@ targets:
         CFBundleDisplayName: Rideverse
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations:
+          - ar
+          - cs
+          - da
           - de
+          - el
           - en
+          - es
+          - fi
+          - fr
+          - hi
+          - hu
+          - id
+          - it
+          - ja
+          - ko
+          - nl
+          - pl
+          - pt
+          - ro
+          - ru
+          - sv
+          - th
+          - tr
+          - uk
+          - vi
+          - zh
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm

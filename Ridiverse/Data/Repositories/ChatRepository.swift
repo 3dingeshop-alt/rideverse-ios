@@ -80,11 +80,19 @@ final class ChatRepository {
         }
     }
 
-    func observeMessages(id: String, onChange: @escaping ([ChatMessage]) -> Void) -> ListenerRegistration {
+    func observeMessages(
+        id: String,
+        onChange: @escaping ([ChatMessage]) -> Void,
+        onError: @escaping (Error) -> Void
+    ) -> ListenerRegistration {
         conversationRef(id).collection("messages")
             .order(by: "createdAtEpochMillis")
             .limit(toLast: 300)
-            .addSnapshotListener { snapshot, _ in
+            .addSnapshotListener { snapshot, error in
+                if let error {
+                    onError(error)
+                    return
+                }
                 onChange((snapshot?.documents ?? []).map { ChatMessage(id: $0.documentID, data: $0.data()) })
             }
     }

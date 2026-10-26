@@ -114,9 +114,18 @@ final class ChatThreadViewModel: ObservableObject {
             }, onError: { [weak self] error in
                 Task { @MainActor in self?.errorToast = error.localizedDescription }
             })
-            messagesListener = repo.observeMessages(id: id) { [weak self] list in
-                Task { @MainActor in self?.messages = list }
-            }
+            messagesListener = repo.observeMessages(
+                id: id,
+                onChange: { [weak self] list in
+                    Task { @MainActor in self?.messages = list }
+                },
+                onError: { [weak self] error in
+                    Task { @MainActor in
+                        self?.messages = []
+                        self?.errorToast = error.localizedDescription
+                    }
+                }
+            )
         }
         if let user = try? await auth.getUserById(uid: otherUid) {
             other = ChatParticipant(uid: otherUid, username: user.username, avatarUrl: user.avatarUrl, isVerified: user.isVerified)

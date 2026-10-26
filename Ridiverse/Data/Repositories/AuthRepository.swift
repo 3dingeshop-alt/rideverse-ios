@@ -219,6 +219,7 @@ final class AuthRepository {
                 "username": username,
                 "birthDateEpochDay": birthDateEpochDay,
                 "vehicleCategories": vehicleCategories.map(\.rawValue),
+                "language": Locale.preferredLanguages.first ?? "en",
             ])
         } catch {
             if isUsernameTaken(error) { throw AuthRepositoryError.usernameTaken }

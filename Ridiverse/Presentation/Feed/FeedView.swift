@@ -229,7 +229,7 @@ private struct ViewLimitBlocker: View {
             Text("Anschau-Limit erreicht")
                 .font(.headline)
                 .foregroundColor(.white)
-            Text("Du hast dein Shorts-Limit für dieses Zeitfenster erreicht. Neue Videos kannst du in \(countdown) Minuten ansehen. Mit Plus ist das Anschauen unbegrenzt.")
+            Text(String(format: NSLocalizedString("ios_feed_view_limit_message_format", comment: "Shorts viewing limit with remaining time"), countdown))
                 .font(.subheadline)
                 .foregroundColor(AppColor.onDarkMuted)
                 .multilineTextAlignment(.center)
