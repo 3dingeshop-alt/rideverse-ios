@@ -6,6 +6,7 @@ struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var showRegister = false
+    @State private var showForgotPassword = false
 
     var body: some View {
         ZStack {
@@ -30,6 +31,14 @@ struct LoginView: View {
                     }
                     .padding(.horizontal, 24)
                     .padding(.top, 20)
+
+                    Button("Passwort vergessen?") {
+                        showForgotPassword = true
+                    }
+                    .font(.footnote)
+                    .foregroundColor(AppColor.cyan)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 24)
 
                     if let error = authViewModel.errorMessage {
                         Text(error)
@@ -86,6 +95,9 @@ struct LoginView: View {
         }
         .sheet(isPresented: $showRegister) {
             RegisterView()
+        }
+        .sheet(isPresented: $showForgotPassword) {
+            ForgotPasswordView()
         }
         .sheet(isPresented: $authViewModel.needsGoogleProfileCompletion) {
             GoogleProfileCompletionView()

@@ -23,6 +23,13 @@ final class AuthViewModel: ObservableObject {
     @Published var needsGoogleProfileCompletion = false
     @Published var googleProfileName = ""
     @Published private(set) var usernameAvailability: UsernameAvailability = .idle
+    /// Passwort-Konto ist angemeldet, aber die E-Mail-Adresse ist noch nicht bestätigt (Google-
+    /// Konten sind immer schon verifiziert und setzen das nie).
+    @Published var needsEmailVerification = false
+    /// Transiente Hinweise für den "E-Mail bestätigen"-Screen (erneut gesendet / noch ausstehend).
+    @Published var verificationMessage: String?
+    /// Bestätigungstext für den "Passwort vergessen"-Screen.
+    @Published var passwordResetMessage: String?
 
     let repository = AuthRepository()
     private var userListener: ListenerRegistration?
@@ -107,9 +114,14 @@ final class AuthViewModel: ObservableObject {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            currentUser = try await repository.login(email: email, password: password)
-            attachListenerIfNeeded()
-            await syncFcmTokenIfNeeded()
+            let user = try await repository.login(email: email, password: password)
+            if await repository.needsEmailVerification() {
+                needsEmailVerification = true
+            } else {
+                currentUser = user
+                attachListenerIfNeeded()
+                await syncFcmTokenIfNeeded()
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -201,18 +213,60 @@ final class AuthViewModel: ObservableObject {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            currentUser = try await repository.register(
+            let user = try await repository.register(
                 email: email,
                 password: password,
                 username: username,
                 birthDateEpochDay: birthDateEpochDay,
                 vehicleCategories: vehicleCategories
             )
-            attachListenerIfNeeded()
-            await syncFcmTokenIfNeeded()
+            if await repository.needsEmailVerification() {
+                needsEmailVerification = true
+            } else {
+                currentUser = user
+                attachListenerIfNeeded()
+                await syncFcmTokenIfNeeded()
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Erneut anfordern, solange der "E-Mail bestätigen"-Screen angezeigt wird.
+    func resendVerificationEmail() async {
+        do {
+            try await repository.resendVerificationEmail()
+            verificationMessage = "E-Mail wurde erneut gesendet."
+        } catch {
+            verificationMessage = error.localizedDescription
+        }
+    }
+
+    /// Prüft erneut, ob die E-Mail inzwischen bestätigt wurde, und schaltet die App dann frei.
+    func checkEmailVerifiedAndContinue() async {
+        if await repository.needsEmailVerification() {
+            verificationMessage = "Noch nicht bestätigt. Bitte öffne den Link in der E-Mail und versuche es dann erneut."
+            return
+        }
+        needsEmailVerification = false
+        verificationMessage = nil
+        currentUser = try? await repository.getCurrentUser()
+        attachListenerIfNeeded()
+        await syncFcmTokenIfNeeded()
+    }
+
+    /// Abmelden vom "E-Mail bestätigen"-Screen, z.B. um sich mit einem anderen Konto anzumelden.
+    func logoutFromVerificationGate() {
+        repository.logout()
+        needsEmailVerification = false
+        verificationMessage = nil
+        currentUser = nil
+    }
+
+    func sendPasswordReset(email: String) async {
+        try? await repository.sendPasswordResetEmail(email: email)
+        // Immer die gleiche Bestätigung zeigen, egal ob die Adresse existiert.
+        passwordResetMessage = "Falls für diese Adresse ein Konto existiert, haben wir dir einen Link zum Zurücksetzen geschickt."
     }
 
     func logout() {

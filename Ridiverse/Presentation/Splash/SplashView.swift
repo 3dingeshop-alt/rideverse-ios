@@ -14,9 +14,11 @@ struct SplashView: View {
         TimelineView(.animation) { timeline in
             let elapsed = timeline.date.timeIntervalSince(startDate)
             let progress = CGFloat(min(max(elapsed / rideDuration, 0), 1))
+            let wordmarkProgress = min(max((progress - 0.28) / 0.35, 0), 1)
+            let wordmarkScale = 0.7 + 0.3 * SplashPainter.easeOutBack(wordmarkProgress)
             ZStack {
                 LinearGradient(
-                    colors: [Color(hex: 0x10131A), AppColor.backgroundDark],
+                    colors: [Color(hex: 0x070910), Color(hex: 0x10131A), AppColor.backgroundDark],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -43,7 +45,8 @@ struct SplashView: View {
                 .padding(.horizontal, 24)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, 140)
-                .opacity(Double(min(max((progress - 0.28) / 0.35, 0), 1)))
+                .opacity(Double(wordmarkProgress))
+                .scaleEffect(wordmarkScale)
             }
         }
         .onAppear { startDate = Date() }
@@ -63,6 +66,55 @@ private enum SplashPainter {
     static let seatBlack = Color(hex: 0x1B1D22)
     static let engineGrey = Color(hex: 0x4A505B)
     static let headlight = Color(hex: 0xFFF3B0)
+    static let tailLight = Color(hex: 0xFF3D4D)
+
+    struct Star {
+        let fx: CGFloat
+        let fy: CGFloat
+        let radius: CGFloat
+        let phase: CGFloat
+    }
+
+    static let stars: [Star] = [
+        Star(fx: 0.08, fy: 0.10, radius: 1.6, phase: 0.0),
+        Star(fx: 0.16, fy: 0.22, radius: 1.1, phase: 1.1),
+        Star(fx: 0.24, fy: 0.07, radius: 1.8, phase: 2.3),
+        Star(fx: 0.33, fy: 0.18, radius: 1.2, phase: 0.6),
+        Star(fx: 0.41, fy: 0.05, radius: 1.4, phase: 3.1),
+        Star(fx: 0.52, fy: 0.14, radius: 1.0, phase: 1.8),
+        Star(fx: 0.61, fy: 0.08, radius: 1.7, phase: 2.7),
+        Star(fx: 0.68, fy: 0.20, radius: 1.1, phase: 0.3),
+        Star(fx: 0.77, fy: 0.06, radius: 1.5, phase: 1.4),
+        Star(fx: 0.85, fy: 0.16, radius: 1.2, phase: 2.0),
+        Star(fx: 0.92, fy: 0.09, radius: 1.8, phase: 0.9),
+        Star(fx: 0.05, fy: 0.32, radius: 1.0, phase: 2.5),
+        Star(fx: 0.14, fy: 0.40, radius: 1.4, phase: 0.4),
+        Star(fx: 0.22, fy: 0.46, radius: 1.1, phase: 1.6),
+        Star(fx: 0.30, fy: 0.37, radius: 1.6, phase: 2.9),
+        Star(fx: 0.38, fy: 0.28, radius: 1.3, phase: 1.0),
+        Star(fx: 0.46, fy: 0.44, radius: 1.0, phase: 0.7),
+        Star(fx: 0.58, fy: 0.34, radius: 1.3, phase: 1.2),
+        Star(fx: 0.70, fy: 0.42, radius: 1.1, phase: 2.1),
+        Star(fx: 0.80, fy: 0.36, radius: 1.5, phase: 0.2),
+        Star(fx: 0.88, fy: 0.47, radius: 1.2, phase: 1.9),
+        Star(fx: 0.95, fy: 0.30, radius: 1.0, phase: 2.6),
+    ]
+
+    /// Sanftes Überschwingen fürs Wordmark-Einblenden (0..1 rein, kurzzeitig >1 raus).
+    static func easeOutBack(_ t: Double) -> Double {
+        let c1 = 1.70158
+        let c3 = c1 + 1
+        let x = t - 1
+        return 1 + c3 * x * x * x + c1 * x * x
+    }
+
+    static func drawStars(_ context: inout GraphicsContext, size: CGSize, progress: CGFloat) {
+        let cyclePhase = progress * 2 * .pi * 2.5
+        for star in stars {
+            let twinkle = 0.35 + 0.65 * ((sin(cyclePhase + star.phase) + 1) / 2)
+            circle(&context, star.fx * size.width, star.fy * size.height, star.radius, Color.white.opacity(0.55 * twinkle))
+        }
+    }
 
     static func line(_ ctx: inout GraphicsContext, _ a: CGPoint, _ b: CGPoint, _ color: Color, _ width: CGFloat) {
         var path = Path()
@@ -106,6 +158,8 @@ private enum SplashPainter {
     }
 
     static func draw(_ context: inout GraphicsContext, size: CGSize, progress: CGFloat) {
+        drawStars(&context, size: size, progress: progress)
+
         let w = size.width
         let h = size.height
         let bikeWidth = w * 0.64
@@ -154,6 +208,19 @@ private enum SplashPainter {
             let y = roadY - (10 + CGFloat(k) * 7) * u
             line(&context, CGPoint(x: x, y: y), CGPoint(x: x + (18 + CGFloat(k) * 4) * u, y: y), Color.white.opacity(0.10), 1.5)
         }
+
+        // Weicher Marken-Lichtschein auf der Straße, folgt dem Moped.
+        let glowCenter = CGPoint(x: left + 48 * u, y: roadY)
+        let glowRadius = 70 * u
+        context.fill(
+            Path(ellipseIn: CGRect(x: glowCenter.x - glowRadius, y: glowCenter.y - glowRadius, width: glowRadius * 2, height: glowRadius * 2)),
+            with: .radialGradient(
+                Gradient(colors: [AppColor.cyan.opacity(0.18), .clear]),
+                center: glowCenter,
+                startRadius: 0,
+                endRadius: glowRadius
+            )
+        )
 
         // Schatten.
         context.fill(
@@ -231,12 +298,14 @@ private enum SplashPainter {
         rrect(&c, 29, 22, 20, 2.2, 1.1, Color.white.opacity(0.25))
         rrect(&c, 50, 22.5, 38, 7, 3.5, bodyOrange)
         rrect(&c, 50, 17.5, 32, 5.5, 2.7, seatBlack)
-        circle(&c, 88.5, 25, 1.6, Color(hex: 0xFF3D4D))
+        circle(&c, 88.5, 25, 4.5, tailLight.opacity(0.28))
+        circle(&c, 88.5, 25, 1.6, tailLight)
 
         // Gabel, Lenker, Scheinwerfer.
         line(&c, CGPoint(x: 14, y: 42), CGPoint(x: 21, y: 16), chrome, 2.2)
         line(&c, CGPoint(x: 19, y: 14), CGPoint(x: 27, y: 11), Color(hex: 0x2A2C31), 2.4)
         line(&c, CGPoint(x: 26, y: 11), CGPoint(x: 30, y: 10.2), Color.black, 3)
+        circle(&c, 15.5, 17.5, 15, headlight.opacity(0.12))
         circle(&c, 15.5, 17.5, 9, headlight.opacity(0.25))
         circle(&c, 15.5, 17.5, 5, chrome)
         circle(&c, 14.6, 17.5, 3.6, headlight)

@@ -29,6 +29,8 @@ struct RootView: View {
                     AppColor.backgroundDark.ignoresSafeArea()
                     ProgressView().tint(AppColor.volt)
                 }
+            } else if auth.needsEmailVerification {
+                EmailVerificationView()
             } else if auth.currentUser != nil {
                 mainTabs
             } else {

@@ -39,6 +39,9 @@ final class AuthRepository {
 
     var currentUserId: String? { auth.currentUser?.uid }
 
+    /// E-Mail-Adresse der laufenden Sitzung, für den "E-Mail bestätigen"-Screen.
+    var currentUserEmail: String? { auth.currentUser?.email }
+
     private func isAdminEmail(_ email: String) -> Bool {
         adminEmails.contains(email.lowercased())
     }
@@ -148,6 +151,28 @@ final class AuthRepository {
 
     func logout() {
         try? auth.signOut()
+    }
+
+    /// Prüft nach einem frischen Reload, ob die aktuelle Sitzung noch die E-Mail-Bestätigung
+    /// braucht (nur Passwort-Konten; Google-Anmeldungen sind immer schon verifiziert).
+    func needsEmailVerification() async -> Bool {
+        guard let user = auth.currentUser else { return false }
+        try? await user.reload()
+        guard let refreshed = auth.currentUser else { return false }
+        let isPasswordProvider = refreshed.providerData.contains { $0.providerID == "password" }
+        return isPasswordProvider && !refreshed.isEmailVerified
+    }
+
+    /// Fordert erneut eine Bestätigungs-E-Mail für die aktuelle Sitzung an (serverseitig
+    /// rate-limited gegen Spam).
+    func resendVerificationEmail() async throws {
+        _ = try await functions.httpsCallable("resendVerificationEmail").call([:])
+    }
+
+    /// Löst den "Passwort vergessen"-Versand aus. Verrät nicht, ob die Adresse registriert ist –
+    /// der Server antwortet in jedem Fall gleich.
+    func sendPasswordResetEmail(email: String) async throws {
+        _ = try await functions.httpsCallable("sendPasswordResetEmail").call(["email": email])
     }
 
     func getCurrentUser() async throws -> User? {
