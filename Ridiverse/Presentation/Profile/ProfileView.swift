@@ -9,6 +9,7 @@ struct ProfileView: View {
     @State private var avatarItem: PhotosPickerItem?
     @State private var confirmDelete = false
     @State private var myVideos: [ShortVideo] = []
+    @ObservedObject private var uploads = VideoUploadStatus.shared
     @State private var showUsernameEditor = false
     @State private var usernameDraft = ""
 
@@ -23,6 +24,11 @@ struct ProfileView: View {
                         VStack(spacing: 0) {
                             header(user)
                             VStack(alignment: .leading, spacing: 20) {
+                                if user.role == .admin {
+                                    NavigationLink { AdminView(reportsOnly: true) } label: {
+                                        settingsRow(icon: "flag.fill", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
+                                    }.buttonStyle(.plain)
+                                }
                                 vehicleSection(user)
                                 NavigationLink {
                                     PrivacySettingsView(user: user)
@@ -30,7 +36,7 @@ struct ProfileView: View {
                                     settingsRow(icon: "hand.raised.fill", title: "Privatsphäre", subtitle: "Follower-Listen und Chat-Anfragen")
                                 }
                                 .buttonStyle(.plain)
-                                if !myVideos.isEmpty { videosSection }
+                                if !ownVideos.isEmpty { videosSection }
                                 NavigationLink {
                                     ChatListView()
                                 } label: {
@@ -69,7 +75,10 @@ struct ProfileView: View {
                         selectedCategories = Set(user.vehicleCategories)
                     }
                     .task(id: user.uid) {
-                        myVideos = (try? await feedRepo.getShortsByAuthor(uid: user.uid)) ?? []
+                        repeat {
+                            if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
+                            try? await Task.sleep(nanoseconds: 10_000_000_000)
+                        } while !Task.isCancelled
                     }
                 } else {
                     EmptyStateView(message: "Kein Profil geladen.")
@@ -170,20 +179,28 @@ struct ProfileView: View {
         }
     }
 
+    private var ownVideos: [ShortVideo] {
+        let local = uploads.videos.filter { draft in
+            draft.authorUid == auth.currentUser?.uid && !myVideos.contains(where: { $0.id == draft.id && ["ready", "failed"].contains($0.processingStatus) })
+        }
+        return (myVideos + local).reduce(into: [String: ShortVideo]()) { $0[$1.id] = $1 }.values.sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
+    }
+
     private var videosSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Meine Videos")
                 .font(.headline)
                 .foregroundColor(AppColor.onDark)
-            ForEach(myVideos.prefix(10)) { video in
+            ForEach(ownVideos.prefix(20)) { video in
+                NavigationLink { OwnVideoDetailView(video: video) } label: {
                 HStack {
                     Image(systemName: "play.rectangle.fill").foregroundColor(AppColor.cyan)
                     Text(video.caption.isEmpty ? "Video" : video.caption)
                         .lineLimit(1)
                         .foregroundColor(AppColor.onDark)
                     Spacer()
-                    if video.processingStatus == "processing" {
-                        Text(NSLocalizedString("feed_status_video_processing", comment: "Video is being processed"))
+                    if video.processingStatus != "ready" {
+                        Text(NSLocalizedString("upload_state_\(video.processingStatus)", comment: "Private upload status"))
                             .font(.caption.weight(.semibold))
                             .foregroundColor(AppColor.volt)
                     }
@@ -192,6 +209,7 @@ struct ProfileView: View {
                 .padding(12)
                 .background(AppColor.surfaceDark)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }.buttonStyle(.plain)
             }
         }
     }

@@ -556,3 +556,25 @@
 "feed_status_video_processing" = "Video wird verarbeitet …";
 
 "video_playback_failed" = "Video kann gerade nicht geladen werden. Bitte versuche es später erneut.";
+
+"upload_state_preparing" = "Video wird vorbereitet …";
+
+"upload_state_uploading" = "Video wird hochgeladen …";
+
+"upload_state_processing" = "Video wird verarbeitet …";
+
+"upload_state_failed" = "Upload fehlgeschlagen";
+
+"upload_accepted" = "Hochgeladen. Den Status findest du unter Meine Videos.";
+
+"report_sent" = "Danke. Die Meldung wurde an den Admin gesendet.";
+
+"Gemeldete Inhalte" = "Gemeldete Inhalte";
+
+"Keine offenen Meldungen" = "Keine offenen Meldungen";
+
+"Videos, Kommentare, Nachrichten und Profile prüfen" = "Videos, Kommentare, Nachrichten und Profile prüfen";
+
+"Nachricht melden" = "Nachricht melden";
+
+"Profil melden" = "Profil melden";

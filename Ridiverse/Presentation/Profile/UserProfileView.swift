@@ -71,10 +71,18 @@ final class UserProfileViewModel: ObservableObject {
             toast = "Aktion fehlgeschlagen: \(error.localizedDescription)"
         }
     }
+
+    func reportProfile() async {
+        do {
+            try await FeedRepository().reportProfile(uid: uid)
+            toast = NSLocalizedString("report_sent", comment: "Report submitted")
+        } catch { toast = error.localizedDescription }
+    }
 }
 
 /// Profilseite eines ANDEREN Nutzers (erreichbar per Tipp auf Name/Profilbild).
 struct UserProfileView: View {
+    @EnvironmentObject private var session: AuthViewModel
     @StateObject private var vm: UserProfileViewModel
 
     init(uid: String) {
@@ -122,6 +130,10 @@ struct UserProfileView: View {
 
     private func header(_ user: User) -> some View {
         VStack(spacing: 12) {
+            if user.uid != session.currentUser?.uid {
+                Button { Task { await vm.reportProfile() } } label: { Label("Profil melden", systemImage: "flag") }
+                    .foregroundColor(AppColor.onDarkMuted)
+            }
             AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
             UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title2.bold(), color: .white, prefix: "")
             HStack(spacing: 28) {

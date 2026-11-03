@@ -1,4 +1,5 @@
 import Foundation
+import FirebaseFunctions
 
 struct BunnyUploadCredentials {
     let libraryId: String
@@ -17,7 +18,8 @@ enum BunnyTusUploader {
         fileURL: URL,
         title: String,
         credentials: BunnyUploadCredentials,
-        progress: @MainActor @Sendable (Double) -> Void
+        finalizePayload: [String: Any],
+        progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws {
         let values = try fileURL.resourceValues(forKeys: [.fileSizeKey])
         guard let fileSize = values.fileSize, fileSize > 0 else {
@@ -47,29 +49,13 @@ enum BunnyTusUploader {
             throw NSError(domain: "BunnyUpload", code: 2, userInfo: [NSLocalizedDescriptionKey: "Bunny konnte den Upload nicht starten."])
         }
 
-        let file = try FileHandle(forReadingFrom: fileURL)
-        defer { try? file.close() }
-        var offset: Int64 = 0
-        while offset < Int64(fileSize) {
-            let wanted = min(chunkSize, fileSize - Int(offset))
-            guard let chunk = try file.read(upToCount: wanted), !chunk.isEmpty else {
-                throw NSError(domain: "BunnyUpload", code: 3, userInfo: [NSLocalizedDescriptionKey: "Die Videodatei endete unerwartet."])
-            }
-            var patchRequest = URLRequest(url: uploadURL)
-            patchRequest.httpMethod = "PATCH"
-            patchRequest.timeoutInterval = 180
-            patchRequest.httpBody = chunk
-            patchRequest.setValue("1.0.0", forHTTPHeaderField: "Tus-Resumable")
-            patchRequest.setValue(String(offset), forHTTPHeaderField: "Upload-Offset")
-            patchRequest.setValue("application/offset+octet-stream", forHTTPHeaderField: "Content-Type")
-            setAuthHeaders(on: &patchRequest, credentials: credentials)
-            let (_, patchResponse) = try await URLSession.shared.data(for: patchRequest)
-            guard let patchHTTP = patchResponse as? HTTPURLResponse, patchHTTP.statusCode == 204 else {
-                throw NSError(domain: "BunnyUpload", code: 4, userInfo: [NSLocalizedDescriptionKey: "Bunny-Upload fehlgeschlagen."])
-            }
-            offset += Int64(chunk.count)
-            await progress(Double(offset) / Double(fileSize))
-        }
+        var request = URLRequest(url: uploadURL)
+        request.httpMethod = "PATCH"
+        request.setValue("1.0.0", forHTTPHeaderField: "Tus-Resumable")
+        request.setValue("0", forHTTPHeaderField: "Upload-Offset")
+        request.setValue("application/offset+octet-stream", forHTTPHeaderField: "Content-Type")
+        setAuthHeaders(on: &request, credentials: credentials)
+        try await BunnyBackgroundUploader.shared.upload(request: request, fileURL: fileURL, payload: finalizePayload, progress: progress)
     }
 
     private static func setAuthHeaders(on request: inout URLRequest, credentials: BunnyUploadCredentials) {
@@ -77,5 +63,104 @@ enum BunnyTusUploader {
         request.setValue(String(credentials.expirationTime), forHTTPHeaderField: "AuthorizationExpire")
         request.setValue(credentials.libraryId, forHTTPHeaderField: "LibraryId")
         request.setValue(credentials.videoId, forHTTPHeaderField: "VideoId")
+    }
+}
+
+// File-based background transfers survive suspension and system-initiated termination.
+// iOS cancels them when the user explicitly force-quits the app.
+final class BunnyBackgroundUploader: NSObject, URLSessionTaskDelegate {
+    static let shared = BunnyBackgroundUploader()
+    static let identifier = "com.scootverse.app.bunny-upload"
+    typealias Progress = @MainActor @Sendable (Double) -> Void
+    private var continuations: [Int: CheckedContinuation<Void, Error>] = [:]
+    private var progressHandlers: [Int: Progress] = [:]
+    var completionHandler: (() -> Void)?
+    private var finalizing = 0
+    private var eventsFinished = false
+    lazy var session: URLSession = {
+        let config = URLSessionConfiguration.background(withIdentifier: Self.identifier)
+        config.sessionSendsLaunchEvents = true
+        config.isDiscretionary = false
+        config.waitsForConnectivity = true
+        config.timeoutIntervalForResource = 24 * 60 * 60
+        return URLSession(configuration: config, delegate: self, delegateQueue: .main)
+    }()
+    private var directory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("VideoUploads", isDirectory: true)
+    }
+    func restorePendingStatuses() {
+        session.getAllTasks { tasks in
+            Task { @MainActor in
+                for task in tasks {
+                    guard let data = task.taskDescription?.data(using: .utf8),
+                          let metadata = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let payload = metadata["payload"] as? [String: Any],
+                          let shortData = payload["shortData"] as? [String: Any],
+                          let id = payload["shortId"] as? String else { continue }
+                    var video = ShortVideo(id: id, data: shortData)
+                    video.processingStatus = "uploading"
+                    VideoUploadStatus.shared.update(video)
+                }
+            }
+        }
+    }
+    func upload(request: URLRequest, fileURL: URL, payload: [String: Any], progress: @escaping Progress) async throws {
+        let folder = directory
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = UUID().uuidString + ".mp4"
+        let persistentFile = folder.appendingPathComponent(name)
+        try FileManager.default.copyItem(at: fileURL, to: persistentFile)
+        let description = String(data: try JSONSerialization.data(withJSONObject: ["payload": payload, "fileName": name]), encoding: .utf8)!
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.main.async {
+                let task = self.session.uploadTask(with: request, fromFile: persistentFile)
+                task.taskDescription = description
+                self.continuations[task.taskIdentifier] = continuation
+                self.progressHandlers[task.taskIdentifier] = progress
+                task.resume()
+            }
+        }
+    }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        guard totalBytesExpectedToSend > 0, let progress = progressHandlers[task.taskIdentifier] else { return }
+        Task { @MainActor in progress(Double(totalBytesSent) / Double(totalBytesExpectedToSend)) }
+    }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let continuation = continuations.removeValue(forKey: task.taskIdentifier)
+        progressHandlers.removeValue(forKey: task.taskIdentifier)
+        let metadata = task.taskDescription.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        finalizing += 1
+        Task { @MainActor in
+            defer {
+                if let name = metadata?["fileName"] as? String, !name.contains("/") { try? FileManager.default.removeItem(at: self.directory.appendingPathComponent(name)) }
+                self.finalizing -= 1
+                self.finishEventsIfPossible()
+            }
+            do {
+                if let error { throw error }
+                guard (task.response as? HTTPURLResponse)?.statusCode == 204,
+                      let payload = metadata?["payload"] as? [String: Any] else {
+                    throw NSError(domain: "BunnyUpload", code: 4, userInfo: [NSLocalizedDescriptionKey: NSLocalizedString("upload_state_failed", comment: "Upload failed")])
+                }
+                _ = try await Functions.functions(region: "europe-west3").httpsCallable("finalizeShortUpload").call(payload)
+                if let shortData = payload["shortData"] as? [String: Any], let id = payload["shortId"] as? String {
+                    var video = ShortVideo(id: id, data: shortData)
+                    video.processingStatus = "processing"
+                    VideoUploadStatus.shared.update(video)
+                }
+                continuation?.resume()
+            } catch { continuation?.resume(throwing: error) }
+        }
+    }
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        eventsFinished = true
+        finishEventsIfPossible()
+    }
+    private func finishEventsIfPossible() {
+        guard eventsFinished && finalizing == 0 else { return }
+        eventsFinished = false
+        let handler = completionHandler
+        completionHandler = nil
+        handler?()
     }
 }

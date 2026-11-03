@@ -556,3 +556,25 @@
 "feed_status_video_processing" = "Processing video …";
 
 "video_playback_failed" = "The video could not be loaded. Please try again later.";
+
+"upload_state_preparing" = "Preparing video …";
+
+"upload_state_uploading" = "Uploading video …";
+
+"upload_state_processing" = "Processing video …";
+
+"upload_state_failed" = "Upload failed";
+
+"upload_accepted" = "Uploaded. Check the status under My videos.";
+
+"report_sent" = "Thank you. Your report was sent to the admin.";
+
+"Gemeldete Inhalte" = "Reported content";
+
+"Keine offenen Meldungen" = "No open reports";
+
+"Videos, Kommentare, Nachrichten und Profile prüfen" = "Review videos, comments, messages and profiles";
+
+"Nachricht melden" = "Report message";
+
+"Profil melden" = "Report profile";

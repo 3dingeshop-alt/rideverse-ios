@@ -1,4 +1,15 @@
 import Foundation
+import Combine
+
+@MainActor
+final class VideoUploadStatus: ObservableObject {
+    static let shared = VideoUploadStatus()
+    @Published var videos: [ShortVideo] = []
+    func update(_ video: ShortVideo) {
+        videos.removeAll { $0.id == video.id }
+        videos.insert(video, at: 0)
+    }
+}
 
 /// Firestore-Dokument: shorts/{shortId} — ein Video im "ScooterShorts"-Feed.
 /// Spiegelt data/model/ShortVideo.kt.

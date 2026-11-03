@@ -83,6 +83,8 @@ final class ChatThreadViewModel: ObservableObject {
     @Published var other: ChatParticipant
     @Published var isSending = false
     @Published var errorToast: String?
+    @Published var reportToast: String?
+    private var reportedMessageIds = Set<String>()
 
     private let repo = ChatRepository()
     private let auth = AuthRepository()
@@ -98,6 +100,7 @@ final class ChatThreadViewModel: ObservableObject {
     }
 
     func start() async {
+        reportedMessageIds = (try? await FeedRepository().reportedMessages(conversationId: conversationId)) ?? []
         if conversationListener == nil {
             let id = conversationId
             conversationListener = repo.observeConversation(id: id, onChange: { [weak self] conversation in
@@ -117,7 +120,7 @@ final class ChatThreadViewModel: ObservableObject {
             messagesListener = repo.observeMessages(
                 id: id,
                 onChange: { [weak self] list in
-                    Task { @MainActor in self?.messages = list }
+                    Task { @MainActor in self?.messages = list.filter { !(self?.reportedMessageIds.contains($0.id) ?? false) } }
                 },
                 onError: { [weak self] error in
                     Task { @MainActor in
@@ -137,6 +140,15 @@ final class ChatThreadViewModel: ObservableObject {
         messagesListener?.remove()
         conversationListener = nil
         messagesListener = nil
+    }
+
+    func reportMessage(_ message: ChatMessage) async {
+        do {
+            try await FeedRepository().reportMessage(id: message.id, conversationId: conversationId)
+            reportedMessageIds.insert(message.id)
+            messages?.removeAll { $0.id == message.id }
+            reportToast = NSLocalizedString("report_sent", comment: "Report submitted")
+        } catch { errorToast = error.localizedDescription }
     }
 
     /// Gibt true zurück, wenn gesendet wurde (dann wird das Eingabefeld geleert).

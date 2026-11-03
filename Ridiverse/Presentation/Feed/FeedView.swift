@@ -79,7 +79,7 @@ struct FeedView: View {
         .onChange(of: vm.uploadState) { state in
             switch state {
             case .success:
-                uploadBanner = "Veröffentlicht!"
+                uploadBanner = vm.lastUploadWasVideo ? NSLocalizedString("upload_accepted", comment: "Upload completion") : "Veröffentlicht!"
                 vm.resetUploadState()
             case .failure(let message):
                 vm.errorToast = "Fehlgeschlagen: \(message)"
@@ -183,16 +183,7 @@ struct FeedView: View {
     private var uploadOverlay: some View {
         VStack {
             Spacer().frame(height: headerHeight + 8)
-            if case .working(let message) = vm.uploadState {
-                HStack(spacing: 10) {
-                    ProgressView().tint(.white)
-                    Text(message).font(.footnote.weight(.semibold)).foregroundColor(.white)
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                .background(Color.black.opacity(0.75))
-                .clipShape(Capsule())
-            } else if let banner = uploadBanner {
+            if let banner = uploadBanner {
                 Text(banner)
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(.white)

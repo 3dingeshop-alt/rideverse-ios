@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 application.registerForRemoteNotifications()
             }
         }
+        _ = BunnyBackgroundUploader.shared.session
+        BunnyBackgroundUploader.shared.restorePendingStatuses()
         return true
     }
 
@@ -50,6 +52,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     ) -> Bool {
         GIDSignIn.sharedInstance.handle(url)
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        guard identifier == BunnyBackgroundUploader.identifier else { completionHandler(); return }
+        BunnyBackgroundUploader.shared.completionHandler = completionHandler
+        _ = BunnyBackgroundUploader.shared.session
     }
 
     // MARK: - MessagingDelegate

@@ -56,6 +56,25 @@ final class FeedRepository {
     }
 
     // MARK: - Lesen
+    func reportProfile(uid: String) async throws {
+        _ = try await functions.httpsCallable("submitContentReport").call([
+            "targetType": "profile", "targetId": uid, "reason": "Unangemessenes Profil",
+        ])
+    }
+
+    func reportMessage(id: String, conversationId: String) async throws {
+        _ = try await functions.httpsCallable("submitContentReport").call([
+            "targetType": "message", "targetId": id, "parentId": conversationId,
+            "reason": "Unangemessene Nachricht",
+        ])
+    }
+
+    func reportedMessages(conversationId: String) async throws -> Set<String> {
+        guard let uid = Auth.auth().currentUser?.uid else { return [] }
+        let docs = try await db.collection("contentReports").whereField("reporterUid", isEqualTo: uid).getDocuments().documents
+        return Set(docs.filter { $0.data()["targetType"] as? String == "message" && $0.data()["parentId"] as? String == conversationId }
+            .compactMap { $0.data()["targetId"] as? String })
+    }
 
     func getFeed(limit: Int = 30) async throws -> [FeedItem] {
         async let shortsSnapshot = db.collection("shorts")
@@ -100,10 +119,10 @@ final class FeedRepository {
                 .whereField("ownerUid", isEqualTo: uid)
                 .getDocuments().documents
             videos += pending.compactMap { doc in
-                guard doc.data()["status"] as? String == "processing" else { return nil }
+                guard let status = doc.data()["status"] as? String, ["processing", "failed"].contains(status) else { return nil }
                 guard let data = doc.data()["shortData"] as? [String: Any] else { return nil }
                 var video = ShortVideo(id: doc.data()["shortId"] as? String ?? doc.documentID, data: data)
-                video.processingStatus = "processing"
+                video.processingStatus = status
                 return video
             }
         }
@@ -212,13 +231,14 @@ final class FeedRepository {
 
     /// Lädt ein Video hoch. [fileURL] ist die (ggf. bereits komprimierte) lokale Datei.
     func uploadShort(
+        shortId: String = UUID().uuidString,
         author: User,
         vehicleCategory: VehicleCategory,
         caption: String,
         fileURL: URL,
         durationSeconds: Int,
         maxDurationSeconds: Int,
-        progress: @MainActor @Sendable (Double) -> Void = { _ in }
+        progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> ShortVideo {
         let cleanCaption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanCaption.isEmpty else {
@@ -234,7 +254,6 @@ final class FeedRepository {
         guard durationSeconds <= maxDurationSeconds else {
             throw FeedRepositoryError.videoTooLong(seconds: durationSeconds, limit: maxDurationSeconds)
         }
-        let shortId = UUID().uuidString
         var short = ShortVideo(
             id: shortId,
             authorUid: author.uid,
@@ -273,16 +292,12 @@ final class FeedRepository {
                 videoUrl: videoUrl,
                 thumbnailUrl: thumbnailUrl
             )
-            try await BunnyTusUploader.upload(fileURL: fileURL, title: caption, credentials: credentials, progress: progress)
             short.videoUrl = credentials.videoUrl
             short.thumbnailUrl = credentials.thumbnailUrl
             short.bunnyLibraryId = credentials.libraryId
             short.bunnyVideoId = credentials.videoId
-            _ = try await functions.httpsCallable("finalizeShortUpload").call([
-                "shortId": shortId,
-                "succeeded": true,
-                "shortData": short.asFirestoreData,
-            ])
+            try await BunnyTusUploader.upload(fileURL: fileURL, title: caption, credentials: credentials,
+                finalizePayload: ["shortId": shortId, "succeeded": true, "shortData": short.asFirestoreData], progress: progress)
             reservationFinalized = true
             // Upload ist abgeschlossen; Encoding läuft weiter und der Beitrag bleibt
             // bis zur Freigabe privat. Die UI zeigt ihn als "wird verarbeitet".
@@ -314,7 +329,7 @@ final class FeedRepository {
                     ? data["targetId"] as? String : nil
             })
         }
-        return docs.filter { !hiddenCommentIds.contains($0.documentID) }.map { Comment(id: $0.documentID, data: $0.data()) }
+        return docs.filter { !hiddenCommentIds.contains($0.documentID) && $0.data()["isHiddenByModerator"] as? Bool != true }.map { Comment(id: $0.documentID, data: $0.data()) }
     }
 
     func addComment(item: FeedItem, author: User, text: String) async throws -> Comment {

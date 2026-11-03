@@ -259,6 +259,7 @@ struct ChatView: View {
             }
         }
         .toast($vm.errorToast, isError: true)
+        .toast($vm.reportToast)
         .task { await vm.start() }
         .onDisappear { vm.stop() }
     }
@@ -277,6 +278,11 @@ struct ChatView: View {
                         LazyVStack(spacing: 6) {
                             ForEach(messages) { message in
                                 MessageBubble(message: message, isMine: message.senderUid == vm.myUid)
+                                    .contextMenu {
+                                        if message.senderUid != vm.myUid {
+                                            Button { Task { await vm.reportMessage(message) } } label: { Label("Nachricht melden", systemImage: "flag") }
+                                        }
+                                    }
                                     .id(message.id)
                             }
                         }

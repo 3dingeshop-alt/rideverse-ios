@@ -81,6 +81,7 @@ final class AdminViewModel: ObservableObject {
 
 /// Moderation (nur für Admin-Konten sichtbar; serverseitig zusätzlich durch die Firestore-Regeln geschützt).
 struct AdminView: View {
+    var reportsOnly = false
     @StateObject private var vm = AdminViewModel()
     @State private var query = ""
 
@@ -88,32 +89,39 @@ struct AdminView: View {
         ZStack {
             AppColor.backgroundDark.ignoresSafeArea()
             VStack(spacing: 12) {
-                RidiverseTextField(label: "Nutzername suchen", text: $query)
+                if !reportsOnly { RidiverseTextField(label: "Nutzername suchen", text: $query)
                     .padding(.horizontal, 16)
                     .onSubmit { Task { await vm.search(query) } }
+                }
 
                 if vm.isLoading {
                     ProgressView().tint(AppColor.volt).padding()
                 }
                 ScrollView {
                     LazyVStack(spacing: 10) {
+                        if reportsOnly {
                         HStack { Text("Gemeldete Inhalte (\(vm.reports.count))").font(.headline); Spacer() }
                             .foregroundColor(AppColor.onDark)
                         ForEach(vm.reports) { report in
                             reportRow(report)
                         }
+                        if vm.reports.isEmpty { Text("Keine offenen Meldungen").foregroundColor(AppColor.onDarkMuted) }
+                        }
+                        if !reportsOnly {
                         ForEach(vm.users) { user in
                             row(user)
+                        }
                         }
                     }
                     .padding(.horizontal, 16)
                 }
             }
         }
-        .navigationTitle("Moderation")
+        .navigationTitle(reportsOnly ? "Gemeldete Inhalte" : "Moderation")
         .navigationBarTitleDisplayMode(.inline)
         .toast($vm.toast)
-        .task { await vm.search(""); await vm.loadReports() }
+        .task { if reportsOnly { await vm.loadReports() } else { await vm.search("") } }
+        .refreshable { if reportsOnly { await vm.loadReports() } }
         .onChange(of: query) { newValue in
             Task { await vm.search(newValue) }
         }
@@ -126,10 +134,12 @@ struct AdminView: View {
             if !report.excerpt.isEmpty { Text(report.excerpt).font(.caption).foregroundColor(AppColor.onDarkMuted).lineLimit(3) }
             HStack(spacing: 8) {
                 reportButton("Falschmeldung", action: "dismiss", report: report)
+                if report.type != "profile" {
                 reportButton("Verdecken", action: "hide", report: report)
+                }
             }
             HStack(spacing: 8) {
-                reportButton("Löschen", action: "delete", report: report, destructive: true)
+                if report.type != "profile" { reportButton("Löschen", action: "delete", report: report, destructive: true) }
                 reportButton("Account sperren", action: "ban", report: report, destructive: true)
             }
         }

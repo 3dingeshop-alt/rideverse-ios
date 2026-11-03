@@ -45,6 +45,7 @@ final class FeedViewModel: ObservableObject {
     @Published var toast: String?
     @Published var errorToast: String?
     @Published var uploadState: UploadState = .idle
+    @Published var lastUploadWasVideo = false
     @Published private(set) var viewLimitReached = false
     @Published private(set) var viewLimitSecondsRemaining = 0
 
@@ -495,6 +496,11 @@ final class FeedViewModel: ObservableObject {
     // MARK: - Erstellen
 
     func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User) async {
+        lastUploadWasVideo = true
+        let shortId = UUID().uuidString
+        var draft = ShortVideo(id: shortId, authorUid: user.uid, caption: caption,
+            createdAtEpochMillis: .nowMillis, processingStatus: "preparing")
+        VideoUploadStatus.shared.update(draft)
         uploadState = .working("Video wird vorbereitet …")
         var preparedURL: URL?
         do {
@@ -506,7 +512,10 @@ final class FeedViewModel: ObservableObject {
             let prepared = await VideoPreparation.compressToMP4(fileURL, highQuality: user.isPlus)
             preparedURL = prepared
             uploadState = .working("Video wird hochgeladen …")
+            draft.processingStatus = "uploading"
+            VideoUploadStatus.shared.update(draft)
             let short = try await feedRepo.uploadShort(
+                shortId: shortId,
                 author: user,
                 vehicleCategory: category,
                 caption: caption,
@@ -519,10 +528,12 @@ final class FeedViewModel: ObservableObject {
                         : NSLocalizedString("feed_status_video_uploading", comment: "Video upload"))
                 }
             )
-            items.insert(.video(short), at: 0)
+            VideoUploadStatus.shared.update(short)
             monitorProcessing(shortId: short.id)
             uploadState = .success
         } catch {
+            draft.processingStatus = "failed"
+            VideoUploadStatus.shared.update(draft)
             uploadState = .failure(error.localizedDescription)
         }
         try? FileManager.default.removeItem(at: fileURL)
@@ -542,7 +553,11 @@ final class FeedViewModel: ObservableObject {
                     if status?.ready == true {
                         if let videos = try? await self?.feedRepo.getShortsByAuthor(uid: self?.currentUserUid ?? ""),
                            let readyVideo = videos.first(where: { $0.id == shortId }) {
-                            self?.replace(.video(readyVideo))
+                            if let self {
+                                if self.items.contains(where: { $0.id == shortId }) { self.replace(.video(readyVideo)) }
+                                else { self.items.append(.video(readyVideo)) }
+                            }
+                            VideoUploadStatus.shared.videos.removeAll { $0.id == shortId }
                         }
                         return
                     }
@@ -556,6 +571,7 @@ final class FeedViewModel: ObservableObject {
     }
 
     func createPost(category: VehicleCategory, type: PostType, text: String, imageJpegData: Data?, user: User) async {
+        lastUploadWasVideo = false
         uploadState = .working("Beitrag wird veröffentlicht …")
         do {
             let post = try await feedRepo.createPost(

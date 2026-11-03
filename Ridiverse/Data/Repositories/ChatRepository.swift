@@ -93,7 +93,7 @@ final class ChatRepository {
                     onError(error)
                     return
                 }
-                onChange((snapshot?.documents ?? []).map { ChatMessage(id: $0.documentID, data: $0.data()) })
+                onChange((snapshot?.documents ?? []).filter { $0.data()["isHiddenByModerator"] as? Bool != true }.map { ChatMessage(id: $0.documentID, data: $0.data()) })
             }
     }
 
