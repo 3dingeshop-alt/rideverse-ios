@@ -82,11 +82,12 @@ private struct PostCard: View {
                 ItemMenu(
                     isOwn: isOwn,
                     canDelete: isOwn || user.role == .admin,
-                    canModerate: user.role != .member,
+                    canModerate: false,
                     isModeratorHidden: post.isHiddenByModerator,
                     onDelete: { Task { await vm.deleteItem(.post(post), user: user) } },
                     onModerate: { Task { await vm.setModeratorHidden(.post(post), hidden: !post.isHiddenByModerator, user: user) } },
                     onBlock: { Task { await vm.blockUser(post.authorUid, user: user) } },
+                    onReport: { Task { await vm.reportContent(.post(post)) } },
                     authorName: post.authorUsername
                 ) {
                     Image(systemName: "ellipsis")

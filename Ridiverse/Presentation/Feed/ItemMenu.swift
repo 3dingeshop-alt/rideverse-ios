@@ -10,6 +10,7 @@ struct ItemMenu<Label: View>: View {
     let onDelete: () -> Void
     let onModerate: () -> Void
     let onBlock: () -> Void
+    let onReport: () -> Void
     let authorName: String
     @ViewBuilder let label: () -> Label
 
@@ -34,6 +35,9 @@ struct ItemMenu<Label: View>: View {
                 }
             }
             if !isOwn {
+                Button(role: .destructive, action: onReport) {
+                    SwiftUI.Label("Beitrag melden", systemImage: "exclamationmark.bubble")
+                }
                 Button {
                     confirmBlock = true
                 } label: {

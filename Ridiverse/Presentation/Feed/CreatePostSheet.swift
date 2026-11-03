@@ -48,7 +48,10 @@ struct CreatePostSheet: View {
     private var canSubmit: Bool {
         if isLoadingMedia { return false }
         switch kind {
-        case .video: return pickedVideoURL != nil
+        case .video:
+            let title = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+            let tagCount = title.matches(of: /#[\p{L}\p{N}_]+/).count
+            return pickedVideoURL != nil && !title.isEmpty && title.count <= 80 && tagCount <= 3
         case .image: return pickedImageData != nil
         case .text: return !caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
@@ -106,7 +109,8 @@ struct CreatePostSheet: View {
                             .foregroundColor(AppColor.onDarkMuted)
                         VehicleCategorySingleSelectRow(selected: $category)
 
-                        TextField(kind == .text ? "Was gibt's Neues?" : "Beschreibung (optional)", text: $caption, axis: .vertical)
+                        TextField(kind == .text ? "Was gibt's Neues?" : kind == .video ? "Videotitel (Pflicht, max. 80 Zeichen)" : "Beschreibung (optional)", text: $caption, axis: .vertical)
+                            .onChange(of: caption) { value in if kind == .video && value.count > 80 { caption = String(value.prefix(80)) } }
                             .lineLimit(3...8)
                             .padding(14)
                             .background(AppColor.surfaceDarkAlt)
@@ -121,6 +125,11 @@ struct CreatePostSheet: View {
                             let limit = user.isPlus ? ShortVideo.plusMaxDurationSeconds : ShortVideo.freeMaxDurationSeconds
                             let maxLengthText = String(format: NSLocalizedString("feed_max_video_length", comment: "Maximum video duration"), limit)
                             Text(user.isPlus ? "\(maxLengthText) (Plus)" : maxLengthText)
+                                .font(.footnote)
+                                .foregroundColor(AppColor.onDarkMuted)
+                        }
+                        if kind == .video {
+                            Text("Bis zu 3 Hashtags; Vorschlag: #EScooter  #Xiaomi  #RideVerse")
                                 .font(.footnote)
                                 .foregroundColor(AppColor.onDarkMuted)
                         }

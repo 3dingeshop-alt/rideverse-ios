@@ -13,6 +13,7 @@ struct Post: Identifiable, Equatable {
     var imageUrl: String?
     var likeCount: Int
     var commentCount: Int
+    var openReportCount: Int
     var likedUids: [String]
     var createdAtEpochMillis: Int64
     var isHiddenByModerator: Bool
@@ -29,6 +30,7 @@ struct Post: Identifiable, Equatable {
         imageUrl: String? = nil,
         likeCount: Int = 0,
         commentCount: Int = 0,
+        openReportCount: Int = 0,
         likedUids: [String] = [],
         createdAtEpochMillis: Int64 = 0,
         isHiddenByModerator: Bool = false
@@ -44,6 +46,7 @@ struct Post: Identifiable, Equatable {
         self.imageUrl = imageUrl
         self.likeCount = likeCount
         self.commentCount = commentCount
+        self.openReportCount = openReportCount
         self.likedUids = likedUids
         self.createdAtEpochMillis = createdAtEpochMillis
         self.isHiddenByModerator = isHiddenByModerator
@@ -61,6 +64,7 @@ struct Post: Identifiable, Equatable {
         self.imageUrl = data["imageUrl"] as? String
         self.likeCount = (data["likeCount"] as? NSNumber)?.intValue ?? 0
         self.commentCount = (data["commentCount"] as? NSNumber)?.intValue ?? 0
+        self.openReportCount = (data["openReportCount"] as? NSNumber)?.intValue ?? 0
         self.likedUids = data["likedUids"] as? [String] ?? []
         self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
         self.isHiddenByModerator = data["isHiddenByModerator"] as? Bool ?? false

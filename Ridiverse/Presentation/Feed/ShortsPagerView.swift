@@ -224,11 +224,12 @@ private struct ShortPage: View {
             ItemMenu(
                 isOwn: isOwn,
                 canDelete: isOwn || user.role == .admin,
-                canModerate: user.role != .member,
+                canModerate: false,
                 isModeratorHidden: item.isHiddenByModerator,
                 onDelete: { Task { await vm.deleteItem(item, user: user) } },
                 onModerate: { Task { await vm.setModeratorHidden(item, hidden: !item.isHiddenByModerator, user: user) } },
                 onBlock: { Task { await vm.blockUser(item.authorUid, user: user) } },
+                onReport: { Task { await vm.reportContent(item) } },
                 authorName: item.authorUsername
             ) {
                 RailIcon(systemImage: "ellipsis", tint: .white, count: nil)
@@ -305,11 +306,19 @@ struct ShortVideoPlayer: UIViewRepresentable {
     let url: URL
     let isActive: Bool
 
-    final class Coordinator {
+    final class Coordinator: NSObject {
         var player: AVQueuePlayer?
         var looper: AVPlayerLooper?
         var currentURL: URL?
         var pauseObserver: NSObjectProtocol?
+
+        @objc func handleFastForward(_ gesture: UILongPressGestureRecognizer) {
+            switch gesture.state {
+            case .began: player?.rate = 2.0
+            case .ended, .cancelled, .failed: player?.rate = 1.0
+            default: break
+            }
+        }
     }
 
     func makeCoordinator() -> Coordinator {
@@ -329,6 +338,9 @@ struct ShortVideoPlayer: UIViewRepresentable {
         view.backgroundColor = .black
         // Videos retain their uploaded aspect ratio; landscape clips are letterboxed, not cropped.
         view.playerLayer.videoGravity = .resizeAspect
+        let holdGesture = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleFastForward(_:)))
+        holdGesture.minimumPressDuration = 0.25
+        view.addGestureRecognizer(holdGesture)
         attach(to: view, coordinator: context.coordinator)
         return view
     }

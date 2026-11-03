@@ -552,3 +552,5 @@
 "chat_error_send_blocked" = "Nachricht konnte nicht gesendet werden. Möglicherweise hat dich diese Person blockiert.";
 "repair_ai_no_answer" = "Der Assistent konnte keine Antwort erzeugen. Bitte erneut versuchen.";
 "ios_feed_view_limit_message_format" = "Du hast dein Shorts-Limit für dieses Zeitfenster erreicht. Neue Videos sind in %1$@ wieder verfügbar. Mit Plus kannst du unbegrenzt schauen.";
+"feed_status_video_uploading" = "Video wird hochgeladen …";
+"feed_status_video_processing" = "Video wird verarbeitet …";

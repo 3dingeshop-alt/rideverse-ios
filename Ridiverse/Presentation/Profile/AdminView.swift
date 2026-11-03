@@ -1,12 +1,44 @@
 import SwiftUI
+import FirebaseFunctions
+
+struct AdminContentReport: Identifiable {
+    let id: String
+    let type: String
+    let reporter: String
+    let reason: String
+    let excerpt: String
+}
 
 @MainActor
 final class AdminViewModel: ObservableObject {
     @Published var users: [User] = []
     @Published var isLoading = false
     @Published var toast: String?
+    @Published var reports: [AdminContentReport] = []
 
     private let repo = AdminRepository()
+    private let functions = Functions.functions(region: "europe-west3")
+
+    func loadReports() async {
+        do {
+            let result = try await functions.httpsCallable("getOpenContentReports").call()
+            let data = result.data as? [String: Any]
+            reports = (data?["reports"] as? [[String: Any]] ?? []).compactMap { row in
+                guard let id = row["id"] as? String else { return nil }
+                return AdminContentReport(id: id, type: row["targetType"] as? String ?? "Inhalt",
+                    reporter: row["reporterUsername"] as? String ?? "Nutzer",
+                    reason: row["reason"] as? String ?? "–", excerpt: row["excerpt"] as? String ?? "")
+            }
+        } catch { toast = "Meldungen konnten nicht geladen werden: \(error.localizedDescription)" }
+    }
+
+    func resolve(_ report: AdminContentReport, action: String) async {
+        do {
+            _ = try await functions.httpsCallable("resolveContentReport").call(["reportId": report.id, "action": action])
+            reports.removeAll { $0.id == report.id }
+            toast = "Meldung bearbeitet."
+        } catch { toast = "Bearbeitung fehlgeschlagen: \(error.localizedDescription)" }
+    }
 
     func search(_ text: String) async {
         isLoading = true
@@ -65,6 +97,11 @@ struct AdminView: View {
                 }
                 ScrollView {
                     LazyVStack(spacing: 10) {
+                        HStack { Text("Gemeldete Inhalte (\(vm.reports.count))").font(.headline); Spacer() }
+                            .foregroundColor(AppColor.onDark)
+                        ForEach(vm.reports) { report in
+                            reportRow(report)
+                        }
                         ForEach(vm.users) { user in
                             row(user)
                         }
@@ -76,9 +113,35 @@ struct AdminView: View {
         .navigationTitle("Moderation")
         .navigationBarTitleDisplayMode(.inline)
         .toast($vm.toast)
-        .task { await vm.search("") }
+        .task { await vm.search(""); await vm.loadReports() }
         .onChange(of: query) { newValue in
             Task { await vm.search(newValue) }
+        }
+    }
+
+    private func reportRow(_ report: AdminContentReport) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("\(report.type) · @\(report.reporter)").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDark)
+            Text("Grund: \(report.reason)").font(.caption).foregroundColor(AppColor.onDarkMuted)
+            if !report.excerpt.isEmpty { Text(report.excerpt).font(.caption).foregroundColor(AppColor.onDarkMuted).lineLimit(3) }
+            HStack(spacing: 8) {
+                reportButton("Falschmeldung", action: "dismiss", report: report)
+                reportButton("Verdecken", action: "hide", report: report)
+            }
+            HStack(spacing: 8) {
+                reportButton("Löschen", action: "delete", report: report, destructive: true)
+                reportButton("Account sperren", action: "ban", report: report, destructive: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColor.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func reportButton(_ title: LocalizedStringKey, action: String, report: AdminContentReport, destructive: Bool = false) -> some View {
+        RidiverseSecondaryButton(title: title, isDestructive: destructive) {
+            Task { await vm.resolve(report, action: action) }
         }
     }
 

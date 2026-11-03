@@ -17,9 +17,11 @@ struct ShortVideo: Identifiable, Equatable {
     var bunnyLibraryId: String?
     var bunnyVideoId: String?
     var caption: String
+    var hashtags: [String]
     var durationSeconds: Int
     var likeCount: Int
     var commentCount: Int
+    var openReportCount: Int
     var viewCount: Int64
     var likedUids: [String]
     var createdAtEpochMillis: Int64
@@ -38,9 +40,11 @@ struct ShortVideo: Identifiable, Equatable {
         bunnyLibraryId: String? = nil,
         bunnyVideoId: String? = nil,
         caption: String = "",
+        hashtags: [String] = [],
         durationSeconds: Int = 0,
         likeCount: Int = 0,
         commentCount: Int = 0,
+        openReportCount: Int = 0,
         viewCount: Int64 = 0,
         likedUids: [String] = [],
         createdAtEpochMillis: Int64 = 0,
@@ -58,9 +62,11 @@ struct ShortVideo: Identifiable, Equatable {
         self.bunnyLibraryId = bunnyLibraryId
         self.bunnyVideoId = bunnyVideoId
         self.caption = caption
+        self.hashtags = hashtags
         self.durationSeconds = durationSeconds
         self.likeCount = likeCount
         self.commentCount = commentCount
+        self.openReportCount = openReportCount
         self.viewCount = viewCount
         self.likedUids = likedUids
         self.createdAtEpochMillis = createdAtEpochMillis
@@ -80,9 +86,11 @@ struct ShortVideo: Identifiable, Equatable {
         self.bunnyLibraryId = data["bunnyLibraryId"] as? String
         self.bunnyVideoId = data["bunnyVideoId"] as? String
         self.caption = data["caption"] as? String ?? ""
+        self.hashtags = data["hashtags"] as? [String] ?? []
         self.durationSeconds = (data["durationSeconds"] as? NSNumber)?.intValue ?? 0
         self.likeCount = (data["likeCount"] as? NSNumber)?.intValue ?? 0
         self.commentCount = (data["commentCount"] as? NSNumber)?.intValue ?? 0
+        self.openReportCount = (data["openReportCount"] as? NSNumber)?.intValue ?? 0
         self.viewCount = (data["viewCount"] as? NSNumber)?.int64Value ?? 0
         self.likedUids = data["likedUids"] as? [String] ?? []
         self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
@@ -92,6 +100,7 @@ struct ShortVideo: Identifiable, Equatable {
 
     var asFirestoreData: [String: Any] {
         [
+            "id": id,
             "authorUid": authorUid,
             "authorUsername": authorUsername,
             "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
@@ -102,9 +111,11 @@ struct ShortVideo: Identifiable, Equatable {
             "bunnyLibraryId": bunnyLibraryId ?? NSNull(),
             "bunnyVideoId": bunnyVideoId ?? NSNull(),
             "caption": caption,
+            "hashtags": hashtags,
             "durationSeconds": durationSeconds,
             "likeCount": likeCount,
             "commentCount": commentCount,
+            "openReportCount": openReportCount,
             "viewCount": viewCount,
             "likedUids": likedUids,
             "createdAtEpochMillis": createdAtEpochMillis,

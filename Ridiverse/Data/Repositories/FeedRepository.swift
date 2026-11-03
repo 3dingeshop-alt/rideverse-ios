@@ -3,6 +3,7 @@ import AVFoundation
 import FirebaseFirestore
 import FirebaseFunctions
 import FirebaseStorage
+import FirebaseAuth
 
 enum FeedRepositoryError: LocalizedError {
     case videoTooLong(seconds: Int, limit: Int)
@@ -37,6 +38,23 @@ final class FeedRepository {
         ])
     }
 
+    func reportContent(item: FeedItem, reason: String) async throws {
+        let collection = collectionName(for: item)
+        let type = collection == "shorts" ? "short" : "post"
+        _ = try await functions.httpsCallable("submitContentReport").call([
+            "targetType": type, "targetId": item.id,
+            "parentCollection": collection, "parentId": item.id, "reason": reason,
+        ])
+    }
+
+    func reportComment(item: FeedItem, commentId: String, reason: String) async throws {
+        let collection = collectionName(for: item)
+        _ = try await functions.httpsCallable("submitContentReport").call([
+            "targetType": "comment", "targetId": commentId,
+            "parentCollection": collection, "parentId": item.id, "reason": reason,
+        ])
+    }
+
     // MARK: - Lesen
 
     func getFeed(limit: Int = 30) async throws -> [FeedItem] {
@@ -49,12 +67,25 @@ final class FeedRepository {
             .limit(to: limit)
             .getDocuments()
 
+        let uid = Auth.auth().currentUser?.uid
+        let reportedKeys: Set<String>
+        if let uid, let reportDocs = try? await db.collection("contentReports").whereField("reporterUid", isEqualTo: uid).getDocuments().documents {
+            reportedKeys = Set(reportDocs.compactMap { doc -> String? in
+                if doc.data()["targetType"] as? String == "comment" { return nil }
+                guard let collection = doc.data()["parentCollection"] as? String,
+                      let id = doc.data()["parentId"] as? String else { return nil }
+                return "\(collection)/\(id)"
+            })
+        } else { reportedKeys = [] }
+
         var items: [FeedItem] = []
         if let shorts = try? await shortsSnapshot.documents {
-            items += shorts.map { FeedItem.video(ShortVideo(id: $0.documentID, data: $0.data())) }
+            items += shorts.filter { !reportedKeys.contains("shorts/\($0.documentID)") }
+                .map { FeedItem.video(ShortVideo(id: $0.documentID, data: $0.data())) }
         }
         if let posts = try? await postsSnapshot.documents {
-            items += posts.map { FeedItem.post(Post(id: $0.documentID, data: $0.data())) }
+            items += posts.filter { !reportedKeys.contains("posts/\($0.documentID)") }
+                .map { FeedItem.post(Post(id: $0.documentID, data: $0.data())) }
         }
         return items.sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
     }
@@ -164,8 +195,20 @@ final class FeedRepository {
         caption: String,
         fileURL: URL,
         durationSeconds: Int,
-        maxDurationSeconds: Int
+        maxDurationSeconds: Int,
+        progress: @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> ShortVideo {
+        let cleanCaption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanCaption.isEmpty else {
+            throw NSError(domain: "RideVerseUpload", code: 1, userInfo: [NSLocalizedDescriptionKey: "Bitte gib einen Videotitel ein."])
+        }
+        guard cleanCaption.count <= 80 else {
+            throw NSError(domain: "RideVerseUpload", code: 2, userInfo: [NSLocalizedDescriptionKey: "Der Videotitel darf höchstens 80 Zeichen haben."])
+        }
+        let hashtags = Array(Set(cleanCaption.matches(of: /#[\p{L}\p{N}_]+/).map { String($0.output).lowercased() })).sorted()
+        guard cleanCaption.matches(of: /#[\p{L}\p{N}_]+/).count <= 3 else {
+            throw NSError(domain: "RideVerseUpload", code: 3, userInfo: [NSLocalizedDescriptionKey: "Verwende höchstens drei Hashtags."])
+        }
         guard durationSeconds <= maxDurationSeconds else {
             throw FeedRepositoryError.videoTooLong(seconds: durationSeconds, limit: maxDurationSeconds)
         }
@@ -178,12 +221,14 @@ final class FeedRepository {
             authorIsVerified: author.isVerified,
             vehicleCategory: vehicleCategory,
             caption: caption,
+            hashtags: hashtags,
             durationSeconds: durationSeconds,
             createdAtEpochMillis: .nowMillis,
             isPlusOnlyLength: durationSeconds > ShortVideo.freeMaxDurationSeconds
         )
         _ = try await functions.httpsCallable("reserveShortUpload").call(["shortId": shortId])
 
+        var reservationFinalized = false
         do {
             let result = try await functions.httpsCallable("prepareBunnyShortUpload").call([
                 "shortId": shortId,
@@ -206,19 +251,35 @@ final class FeedRepository {
                 videoUrl: videoUrl,
                 thumbnailUrl: thumbnailUrl
             )
-            try await BunnyTusUploader.upload(fileURL: fileURL, title: caption, credentials: credentials) { _ in }
+            try await BunnyTusUploader.upload(fileURL: fileURL, title: caption, credentials: credentials, progress: progress)
             short.videoUrl = credentials.videoUrl
             short.thumbnailUrl = credentials.thumbnailUrl
             short.bunnyLibraryId = credentials.libraryId
             short.bunnyVideoId = credentials.videoId
-            try await db.collection("shorts").document(shortId).setData(short.asFirestoreData)
-            _ = try await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": true])
+            _ = try await functions.httpsCallable("finalizeShortUpload").call([
+                "shortId": shortId,
+                "succeeded": true,
+                "shortData": short.asFirestoreData,
+            ])
+            reservationFinalized = true
+            // Die HLS-Datei ist erst nach dem Encoding abrufbar. Vorher bleibt das Video in
+            // der privaten Upload-Reservierung und wird nicht in /shorts veröffentlicht.
+            for _ in 0..<72 {
+                let statusResult = try await functions.httpsCallable("checkBunnyShortStatus").call(["shortId": shortId])
+                let status = statusResult.data as? [String: Any]
+                if status?["failed"] as? Bool == true {
+                    throw NSError(domain: "BunnyUpload", code: 6, userInfo: [NSLocalizedDescriptionKey: "Bunny konnte das Video nicht verarbeiten."])
+                }
+                if status?["ready"] as? Bool == true { return short }
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+            throw NSError(domain: "BunnyUpload", code: 7, userInfo: [NSLocalizedDescriptionKey: "Das Video wird bei Bunny noch verarbeitet. Öffne den Feed später erneut."])
         } catch {
-            try? await db.collection("shorts").document(shortId).delete()
-            _ = try? await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": false])
+            if !reservationFinalized {
+                _ = try? await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": false])
+            }
             throw error
         }
-        return short
     }
 
     // MARK: - Kommentare
@@ -230,7 +291,16 @@ final class FeedRepository {
             .limit(to: 100)
             .getDocuments()
             .documents
-        return docs.map { Comment(id: $0.documentID, data: $0.data()) }
+        var hiddenCommentIds = Set<String>()
+        if let uid = Auth.auth().currentUser?.uid,
+           let reports = try? await db.collection("contentReports").whereField("reporterUid", isEqualTo: uid).getDocuments().documents {
+            hiddenCommentIds = Set(reports.compactMap { doc in
+                let data = doc.data()
+                return (data["targetType"] as? String == "comment" && data["parentId"] as? String == item.id)
+                    ? data["targetId"] as? String : nil
+            })
+        }
+        return docs.filter { !hiddenCommentIds.contains($0.documentID) }.map { Comment(id: $0.documentID, data: $0.data()) }
     }
 
     func addComment(item: FeedItem, author: User, text: String) async throws -> Comment {

@@ -76,7 +76,7 @@ final class FeedViewModel: ObservableObject {
 
     var videos: [FeedItem] {
         let candidates = items.filter { item in
-            if case .video = item { return isVisible(item) }
+            if case .video(let short) = item { return isVisible(item) && (short.openReportCount == 0 || stableFeedBucket(item.id) == 0) }
             return false
         }
         let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
@@ -131,9 +131,13 @@ final class FeedViewModel: ObservableObject {
 
     var posts: [FeedItem] {
         items.filter { item in
-            if case .post = item { return isVisible(item) }
+            if case .post(let post) = item { return isVisible(item) && (post.openReportCount == 0 || stableFeedBucket(item.id) == 0) }
             return false
         }
+    }
+
+    private func stableFeedBucket(_ id: String) -> Int {
+        id.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 10 }
     }
 
     // MARK: - Laden
@@ -412,6 +416,25 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
+    func reportContent(_ item: FeedItem) async {
+        do {
+            try await feedRepo.reportContent(item: item, reason: "Unangemessener Inhalt")
+            items.removeAll { $0.id == item.id }
+            toast = "Danke. Der Beitrag wurde gemeldet und wird dir nicht mehr angezeigt."
+        } catch {
+            errorToast = "Meldung fehlgeschlagen: \(error.localizedDescription)"
+        }
+    }
+
+    func reportComment(_ comment: Comment) async {
+        guard let item = commentsItem, comment.authorUid != currentUserUid else { return }
+        do {
+            try await feedRepo.reportComment(item: item, commentId: comment.id, reason: "Unangemessener Kommentar")
+            comments.removeAll { $0.id == comment.id }
+            toast = "Danke. Der Kommentar wurde gemeldet und wird dir nicht mehr angezeigt."
+        } catch { errorToast = "Meldung fehlgeschlagen: \(error.localizedDescription)" }
+    }
+
     // MARK: - Kommentare
 
     func openComments(_ item: FeedItem) async {
@@ -485,7 +508,12 @@ final class FeedViewModel: ObservableObject {
                 caption: caption,
                 fileURL: prepared,
                 durationSeconds: duration,
-                maxDurationSeconds: limit
+                maxDurationSeconds: limit,
+                progress: { [weak self] progress in
+                    self?.uploadState = .working(progress >= 1
+                        ? NSLocalizedString("feed_status_video_processing", comment: "Video transcoding")
+                        : NSLocalizedString("feed_status_video_uploading", comment: "Video upload"))
+                }
             )
             items.insert(.video(short), at: 0)
             uploadState = .success

@@ -12,6 +12,7 @@ struct Comment: Identifiable, Equatable {
     var createdAtEpochMillis: Int64 = 0
     var editedAtEpochMillis: Int64? = nil
     var heartedByAuthor: Bool = false
+    var isHiddenByModerator: Bool = false
 
     init(
         id: String = "",
@@ -44,6 +45,7 @@ struct Comment: Identifiable, Equatable {
         self.createdAtEpochMillis = data.int64("createdAtEpochMillis")
         self.editedAtEpochMillis = data.optInt64("editedAtEpochMillis")
         self.heartedByAuthor = data.bool("heartedByAuthor")
+        self.isHiddenByModerator = data.bool("isHiddenByModerator")
     }
 
     var asFirestoreData: [String: Any] {

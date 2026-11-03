@@ -9,7 +9,7 @@ struct CommentsSheet: View {
     @State private var draft = ""
 
     private var visibleComments: [Comment] {
-        vm.comments.filter { !vm.blockedUids.contains($0.authorUid) }
+        vm.comments.filter { !vm.blockedUids.contains($0.authorUid) && (!$0.isHiddenByModerator || $0.authorUid == user.uid || user.role == .admin) }
     }
 
     var body: some View {
@@ -82,6 +82,14 @@ struct CommentsSheet: View {
                     .font(.subheadline)
                     .foregroundColor(AppColor.onDark)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if comment.authorUid != user.uid {
+                Button { Task { await vm.reportComment(comment) } } label: {
+                    Image(systemName: "exclamationmark.bubble")
+                        .font(.system(size: 14))
+                        .foregroundColor(AppColor.onDarkMuted)
+                        .frame(width: 30, height: 30)
+                }
             }
             if comment.authorUid == user.uid || user.role == .admin {
                 Button {
