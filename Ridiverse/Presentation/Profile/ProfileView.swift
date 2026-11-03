@@ -182,6 +182,11 @@ struct ProfileView: View {
                         .lineLimit(1)
                         .foregroundColor(AppColor.onDark)
                     Spacer()
+                    if video.processingStatus == "processing" {
+                        Text(NSLocalizedString("feed_status_video_processing", comment: "Video is being processed"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(AppColor.volt)
+                    }
                     Text("\(video.likeCount) ♥").font(.caption).foregroundColor(AppColor.onDarkMuted)
                 }
                 .padding(12)

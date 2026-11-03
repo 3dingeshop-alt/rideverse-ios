@@ -27,6 +27,7 @@ struct ShortVideo: Identifiable, Equatable {
     var createdAtEpochMillis: Int64
     var isPlusOnlyLength: Bool
     var isHiddenByModerator: Bool
+    var processingStatus: String
 
     init(
         id: String = "",
@@ -49,7 +50,8 @@ struct ShortVideo: Identifiable, Equatable {
         likedUids: [String] = [],
         createdAtEpochMillis: Int64 = 0,
         isPlusOnlyLength: Bool = false,
-        isHiddenByModerator: Bool = false
+        isHiddenByModerator: Bool = false,
+        processingStatus: String = "ready"
     ) {
         self.id = id
         self.authorUid = authorUid
@@ -72,6 +74,7 @@ struct ShortVideo: Identifiable, Equatable {
         self.createdAtEpochMillis = createdAtEpochMillis
         self.isPlusOnlyLength = isPlusOnlyLength
         self.isHiddenByModerator = isHiddenByModerator
+        self.processingStatus = processingStatus
     }
 
     init(id: String, data: [String: Any]) {
@@ -96,6 +99,7 @@ struct ShortVideo: Identifiable, Equatable {
         self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
         self.isPlusOnlyLength = data["isPlusOnlyLength"] as? Bool ?? false
         self.isHiddenByModerator = data["isHiddenByModerator"] as? Bool ?? false
+        self.processingStatus = data["processingStatus"] as? String ?? "ready"
     }
 
     var asFirestoreData: [String: Any] {
@@ -121,6 +125,7 @@ struct ShortVideo: Identifiable, Equatable {
             "createdAtEpochMillis": createdAtEpochMillis,
             "isPlusOnlyLength": isPlusOnlyLength,
             "isHiddenByModerator": isHiddenByModerator,
+            "processingStatus": processingStatus,
         ]
     }
 }

@@ -125,7 +125,16 @@ private struct ShortPage: View {
             }
 
             if case .video(let short) = item, let url = URL(string: short.videoUrl), !short.videoUrl.isEmpty {
-                ShortVideoPlayer(url: url, isActive: isFeedActive && isActive && !paused)
+                if short.processingStatus == "processing" {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(AppColor.volt)
+                        Text(NSLocalizedString("feed_status_video_processing", comment: "Video is being processed"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.white)
+                    }
+                } else {
+                    ShortVideoPlayer(url: url, isActive: isFeedActive && isActive && !paused)
+                }
             }
 
             LinearGradient(
@@ -307,10 +316,10 @@ struct ShortVideoPlayer: UIViewRepresentable {
     let isActive: Bool
 
     final class Coordinator: NSObject {
-        var player: AVQueuePlayer?
-        var looper: AVPlayerLooper?
+        var player: AVPlayer?
         var currentURL: URL?
         var pauseObserver: NSObjectProtocol?
+        var endObserver: NSObjectProtocol?
 
         @objc func handleFastForward(_ gesture: UILongPressGestureRecognizer) {
             switch gesture.state {
@@ -363,12 +372,28 @@ struct ShortVideoPlayer: UIViewRepresentable {
             NotificationCenter.default.removeObserver(pauseObserver)
             coordinator.pauseObserver = nil
         }
+        if let endObserver = coordinator.endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+            coordinator.endObserver = nil
+        }
     }
 
     private func attach(to view: PlayerContainerView, coordinator: Coordinator) {
+        coordinator.player?.pause()
+        if let endObserver = coordinator.endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
         let item = AVPlayerItem(url: url)
-        let player = AVQueuePlayer()
-        coordinator.looper = AVPlayerLooper(player: player, templateItem: item)
+        let player = AVPlayer(playerItem: item)
+        player.actionAtItemEnd = .none
+        coordinator.endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak player] _ in
+            player?.seek(to: .zero)
+            player?.play()
+        }
         coordinator.player = player
         coordinator.currentURL = url
         view.playerLayer.player = player

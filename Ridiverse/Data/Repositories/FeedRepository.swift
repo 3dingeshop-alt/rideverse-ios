@@ -92,9 +92,31 @@ final class FeedRepository {
 
     func getShortsByAuthor(uid: String) async throws -> [ShortVideo] {
         let docs = try await db.collection("shorts").whereField("authorUid", isEqualTo: uid).getDocuments().documents
-        return docs
-            .map { ShortVideo(id: $0.documentID, data: $0.data()) }
+        var videos = docs.map { ShortVideo(id: $0.documentID, data: $0.data()) }
+        // Eigene Uploads bleiben während Bunnys Encoding privat, werden hier aber
+        // angezeigt, damit der Nutzer den Status im Profil sehen kann.
+        if Auth.auth().currentUser?.uid == uid {
+            let pending = try await db.collection("shortUploadReservations")
+                .whereField("ownerUid", isEqualTo: uid)
+                .getDocuments().documents
+            videos += pending.compactMap { doc in
+                guard doc.data()["status"] as? String == "processing" else { return nil }
+                guard let data = doc.data()["shortData"] as? [String: Any] else { return nil }
+                var video = ShortVideo(id: doc.data()["shortId"] as? String ?? doc.documentID, data: data)
+                video.processingStatus = "processing"
+                return video
+            }
+        }
+        return videos
+            .reduce(into: [String: ShortVideo]()) { $0[$1.id] = $1 }
+            .values
             .sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
+    }
+
+    func checkShortProcessingStatus(shortId: String) async throws -> (ready: Bool, failed: Bool) {
+        let result = try await functions.httpsCallable("checkBunnyShortStatus").call(["shortId": shortId])
+        let data = result.data as? [String: Any]
+        return (data?["ready"] as? Bool == true, data?["failed"] as? Bool == true)
     }
 
     func getPostsByAuthor(uid: String) async throws -> [Post] {
@@ -262,18 +284,10 @@ final class FeedRepository {
                 "shortData": short.asFirestoreData,
             ])
             reservationFinalized = true
-            // Die HLS-Datei ist erst nach dem Encoding abrufbar. Vorher bleibt das Video in
-            // der privaten Upload-Reservierung und wird nicht in /shorts veröffentlicht.
-            for _ in 0..<72 {
-                let statusResult = try await functions.httpsCallable("checkBunnyShortStatus").call(["shortId": shortId])
-                let status = statusResult.data as? [String: Any]
-                if status?["failed"] as? Bool == true {
-                    throw NSError(domain: "BunnyUpload", code: 6, userInfo: [NSLocalizedDescriptionKey: "Bunny konnte das Video nicht verarbeiten."])
-                }
-                if status?["ready"] as? Bool == true { return short }
-                try await Task.sleep(nanoseconds: 5_000_000_000)
-            }
-            throw NSError(domain: "BunnyUpload", code: 7, userInfo: [NSLocalizedDescriptionKey: "Das Video wird bei Bunny noch verarbeitet. Öffne den Feed später erneut."])
+            // Upload ist abgeschlossen; Encoding läuft weiter und der Beitrag bleibt
+            // bis zur Freigabe privat. Die UI zeigt ihn als "wird verarbeitet".
+            short.processingStatus = "processing"
+            return short
         } catch {
             if !reservationFinalized {
                 _ = try? await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": false])

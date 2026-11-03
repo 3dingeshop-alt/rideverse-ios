@@ -64,6 +64,7 @@ final class FeedViewModel: ObservableObject {
     private var isPlusUser = false
     private var freeViewsPer30Minutes = 30
     private var viewLimitTimer: Task<Void, Never>?
+    private var processingTasks: [String: Task<Void, Never>] = [:]
 
     // MARK: - Sichtbare Inhalte
 
@@ -164,6 +165,9 @@ final class FeedViewModel: ObservableObject {
 
         do {
             items = try await feedRepo.getFeed()
+            if let ownVideos = try? await feedRepo.getShortsByAuthor(uid: user.uid) {
+                ownVideos.filter { $0.processingStatus == "processing" }.forEach { monitorProcessing(shortId: $0.id) }
+            }
             rankedVideoIds.removeAll()
             // Beim Laden wird einmal für alle Videos gerankt; Views/Likes während
             // der Wiedergabe ändern danach nur Inhalte, nicht die Seitenreihenfolge.
@@ -516,6 +520,7 @@ final class FeedViewModel: ObservableObject {
                 }
             )
             items.insert(.video(short), at: 0)
+            monitorProcessing(shortId: short.id)
             uploadState = .success
         } catch {
             uploadState = .failure(error.localizedDescription)
@@ -523,6 +528,30 @@ final class FeedViewModel: ObservableObject {
         try? FileManager.default.removeItem(at: fileURL)
         if let preparedURL, preparedURL != fileURL {
             try? FileManager.default.removeItem(at: preparedURL)
+        }
+    }
+
+    private func monitorProcessing(shortId: String) {
+        guard processingTasks[shortId] == nil else { return }
+        processingTasks[shortId] = Task { [weak self] in
+            defer { self?.processingTasks[shortId] = nil }
+            for _ in 0..<48 {
+                guard !Task.isCancelled else { return }
+                do {
+                    let status = try await self?.feedRepo.checkShortProcessingStatus(shortId: shortId)
+                    if status?.ready == true {
+                        if let videos = try? await self?.feedRepo.getShortsByAuthor(uid: self?.currentUserUid ?? ""),
+                           let readyVideo = videos.first(where: { $0.id == shortId }) {
+                            self?.replace(.video(readyVideo))
+                        }
+                        return
+                    }
+                    if status?.failed == true { return }
+                } catch {
+                    // Vorübergehender Netz- oder Bunny-Fehler: beim nächsten Intervall erneut versuchen.
+                }
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+            }
         }
     }
 
