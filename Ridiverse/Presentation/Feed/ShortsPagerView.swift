@@ -81,6 +81,10 @@ struct ShortsPagerView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .onAppear { if activeId == nil { activeId = items.first?.id } }
+        .onChange(of: items.count) { _ in
+            if activeId == nil { activeId = items.first?.id }
+        }
         .onChange(of: isFeedActive) { active in
             if !active { pauseAllPlayers() }
         }
@@ -308,6 +312,26 @@ struct FollowPill: View {
 final class PlayerContainerView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    let spinner = UIActivityIndicatorView(style: .large)
+    let errorLabel = UILabel()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        spinner.color = .white
+        errorLabel.textColor = .white
+        errorLabel.textAlignment = .center
+        errorLabel.numberOfLines = 0
+        errorLabel.font = .preferredFont(forTextStyle: .callout)
+        for child in [spinner, errorLabel] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(child)
+            NSLayoutConstraint.activate([
+                child.centerXAnchor.constraint(equalTo: centerXAnchor),
+                child.centerYAnchor.constraint(equalTo: centerYAnchor),
+            ])
+        }
+        errorLabel.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.85).isActive = true
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
 
 /// Endlos-Schleife ohne Bedienelemente (wie bei TikTok); spielt nur, solange [isActive] gilt.
@@ -320,11 +344,15 @@ struct ShortVideoPlayer: UIViewRepresentable {
         var currentURL: URL?
         var pauseObserver: NSObjectProtocol?
         var endObserver: NSObjectProtocol?
+        var statusObserver: NSKeyValueObservation?
+        var displayObserver: NSKeyValueObservation?
+        var isActive = false
 
         @objc func handleFastForward(_ gesture: UILongPressGestureRecognizer) {
             switch gesture.state {
-            case .began: player?.rate = 2.0
-            case .ended, .cancelled, .failed: player?.rate = 1.0
+            case .began: if isActive { player?.rate = 2.0 }
+            case .ended, .cancelled, .failed:
+                if isActive { player?.rate = 1.0 } else { player?.pause() }
             default: break
             }
         }
@@ -337,6 +365,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
             object: nil,
             queue: .main
         ) { [weak coordinator] _ in
+            coordinator?.isActive = false
             coordinator?.player?.pause()
         }
         return coordinator
@@ -355,6 +384,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: PlayerContainerView, context: Context) {
+        context.coordinator.isActive = isActive
         if context.coordinator.currentURL != url {
             attach(to: uiView, coordinator: context.coordinator)
         }
@@ -367,6 +397,9 @@ struct ShortVideoPlayer: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: PlayerContainerView, coordinator: Coordinator) {
         coordinator.player?.pause()
+        coordinator.isActive = false
+        coordinator.statusObserver = nil
+        coordinator.displayObserver = nil
         uiView.playerLayer.player = nil
         if let pauseObserver = coordinator.pauseObserver {
             NotificationCenter.default.removeObserver(pauseObserver)
@@ -390,13 +423,26 @@ struct ShortVideoPlayer: UIViewRepresentable {
             forName: .AVPlayerItemDidPlayToEndTime,
             object: item,
             queue: .main
-        ) { [weak player] _ in
+        ) { [weak player, weak coordinator] _ in
             player?.seek(to: .zero)
-            player?.play()
+            if coordinator?.isActive == true { player?.play() }
         }
         coordinator.player = player
         coordinator.currentURL = url
         view.playerLayer.player = player
+        view.errorLabel.text = nil
+        view.spinner.startAnimating()
+        coordinator.statusObserver = item.observe(\.status, options: [.initial, .new]) { [weak view] item, _ in
+            DispatchQueue.main.async {
+                if item.status == .failed {
+                    view?.spinner.stopAnimating()
+                    view?.errorLabel.text = NSLocalizedString("video_playback_failed", comment: "Stream load failure")
+                }
+            }
+        }
+        coordinator.displayObserver = view.playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak view] layer, _ in
+            if layer.isReadyForDisplay { DispatchQueue.main.async { view?.spinner.stopAnimating() } }
+        }
     }
 }
 

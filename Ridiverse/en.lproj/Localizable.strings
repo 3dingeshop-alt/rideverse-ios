@@ -554,3 +554,5 @@
 "ios_feed_view_limit_message_format" = "You have reached your Shorts viewing limit for this time window. New videos will be available in %1$@. Viewing is unlimited with Plus.";
 "feed_status_video_uploading" = "Uploading video …";
 "feed_status_video_processing" = "Processing video …";
+
+"video_playback_failed" = "The video could not be loaded. Please try again later.";
