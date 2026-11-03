@@ -42,6 +42,10 @@ struct RootView: View {
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
             if auth.currentUser != nil { await updateNotice.check() }
         }
+        .onOpenURL { url in
+            guard url.host == "cellystudio.de", url.path.hasPrefix("/rideverse/share/") else { return }
+            selectedTab = .feed
+        }
         .alert(
             "Neue Version verfügbar",
             isPresented: $updateNotice.isShowing,

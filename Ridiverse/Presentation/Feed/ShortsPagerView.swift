@@ -217,7 +217,7 @@ private struct ShortPage: View {
                 Task { await vm.openComments(item) }
             }
 
-            ShareLink(item: "Schau dir dieses Video auf Rideverse an: @\(item.authorUsername)") {
+            ShareLink(item: "Schau dir dieses Video auf Rideverse an: @\(item.authorUsername)\nhttps://cellystudio.de/rideverse/share/video/\(item.id)") {
                 RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)
             }
 

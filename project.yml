@@ -73,9 +73,12 @@ targets:
       path: Ridiverse/Ridiverse.entitlements
       properties:
         aps-environment: development
+        com.apple.developer.associated-domains:
+          - applinks:cellystudio.de
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.scootverse.app
+        CODE_SIGN_ENTITLEMENTS: Ridiverse/Ridiverse.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO

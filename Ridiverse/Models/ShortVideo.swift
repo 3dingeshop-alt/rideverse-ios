@@ -14,6 +14,8 @@ struct ShortVideo: Identifiable, Equatable {
     var vehicleCategory: VehicleCategory
     var videoUrl: String
     var thumbnailUrl: String?
+    var bunnyLibraryId: String?
+    var bunnyVideoId: String?
     var caption: String
     var durationSeconds: Int
     var likeCount: Int
@@ -33,6 +35,8 @@ struct ShortVideo: Identifiable, Equatable {
         vehicleCategory: VehicleCategory = .eScooter,
         videoUrl: String = "",
         thumbnailUrl: String? = nil,
+        bunnyLibraryId: String? = nil,
+        bunnyVideoId: String? = nil,
         caption: String = "",
         durationSeconds: Int = 0,
         likeCount: Int = 0,
@@ -51,6 +55,8 @@ struct ShortVideo: Identifiable, Equatable {
         self.vehicleCategory = vehicleCategory
         self.videoUrl = videoUrl
         self.thumbnailUrl = thumbnailUrl
+        self.bunnyLibraryId = bunnyLibraryId
+        self.bunnyVideoId = bunnyVideoId
         self.caption = caption
         self.durationSeconds = durationSeconds
         self.likeCount = likeCount
@@ -71,6 +77,8 @@ struct ShortVideo: Identifiable, Equatable {
         self.vehicleCategory = VehicleCategory(rawValue: data["vehicleCategory"] as? String ?? "") ?? .eScooter
         self.videoUrl = data["videoUrl"] as? String ?? ""
         self.thumbnailUrl = data["thumbnailUrl"] as? String
+        self.bunnyLibraryId = data["bunnyLibraryId"] as? String
+        self.bunnyVideoId = data["bunnyVideoId"] as? String
         self.caption = data["caption"] as? String ?? ""
         self.durationSeconds = (data["durationSeconds"] as? NSNumber)?.intValue ?? 0
         self.likeCount = (data["likeCount"] as? NSNumber)?.intValue ?? 0
@@ -91,6 +99,8 @@ struct ShortVideo: Identifiable, Equatable {
             "vehicleCategory": vehicleCategory.rawValue,
             "videoUrl": videoUrl,
             "thumbnailUrl": thumbnailUrl ?? NSNull(),
+            "bunnyLibraryId": bunnyLibraryId ?? NSNull(),
+            "bunnyVideoId": bunnyVideoId ?? NSNull(),
             "caption": caption,
             "durationSeconds": durationSeconds,
             "likeCount": likeCount,

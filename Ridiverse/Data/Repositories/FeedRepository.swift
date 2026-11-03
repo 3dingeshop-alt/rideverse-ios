@@ -110,8 +110,8 @@ final class FeedRepository {
         try await db.collection(collection).document(item.id).delete()
         switch item {
         case .video:
-            try? await storage.reference().child("shorts/\(item.id)/video.mp4").delete()
-            try? await storage.reference().child("shorts/\(item.id)/thumbnail.jpg").delete()
+            // Cloud Function cleanupDeletedShort entfernt Bunny-Medien und alte Storage-Dateien.
+            break
         case .post:
             try? await storage.reference().child("posts/\(item.id)/image.jpg").delete()
         }
@@ -185,16 +185,35 @@ final class FeedRepository {
         _ = try await functions.httpsCallable("reserveShortUpload").call(["shortId": shortId])
 
         do {
+            let result = try await functions.httpsCallable("prepareBunnyShortUpload").call([
+                "shortId": shortId,
+                "caption": caption,
+            ])
+            guard let data = result.data as? [String: Any],
+                  let libraryId = data["libraryId"] as? String,
+                  let videoId = data["videoId"] as? String,
+                  let expiration = (data["expirationTime"] as? NSNumber)?.int64Value,
+                  let signature = data["signature"] as? String,
+                  let videoUrl = data["videoUrl"] as? String,
+                  let thumbnailUrl = data["thumbnailUrl"] as? String else {
+                throw NSError(domain: "BunnyUpload", code: 5, userInfo: [NSLocalizedDescriptionKey: "Bunny hat ungültige Upload-Daten zurückgegeben."])
+            }
+            let credentials = BunnyUploadCredentials(
+                libraryId: libraryId,
+                videoId: videoId,
+                expirationTime: expiration,
+                signature: signature,
+                videoUrl: videoUrl,
+                thumbnailUrl: thumbnailUrl
+            )
+            try await BunnyTusUploader.upload(fileURL: fileURL, title: caption, credentials: credentials) { _ in }
+            short.videoUrl = credentials.videoUrl
+            short.thumbnailUrl = credentials.thumbnailUrl
+            short.bunnyLibraryId = credentials.libraryId
+            short.bunnyVideoId = credentials.videoId
             try await db.collection("shorts").document(shortId).setData(short.asFirestoreData)
-            let ref = storage.reference().child("shorts/\(shortId)/video.mp4")
-            let metadata = StorageMetadata()
-            metadata.contentType = "video/mp4"
-            _ = try await ref.putFileAsync(from: fileURL, metadata: metadata)
-            short.videoUrl = try await ref.downloadURL().absoluteString
-            try await db.collection("shorts").document(shortId).setData(short.asFirestoreData)
-            _ = try? await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": true])
+            _ = try await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": true])
         } catch {
-            try? await storage.reference().child("shorts/\(shortId)/video.mp4").delete()
             try? await db.collection("shorts").document(shortId).delete()
             _ = try? await functions.httpsCallable("finalizeShortUpload").call(["shortId": shortId, "succeeded": false])
             throw error
