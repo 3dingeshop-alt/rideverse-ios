@@ -29,6 +29,8 @@ targets:
       path: Ridiverse/Resources/Info.plist
       properties:
         CFBundleDisplayName: Rideverse
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations:
           - ar
