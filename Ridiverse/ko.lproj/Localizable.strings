@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "메시지를 보낼 수 없습니다. 이 상대방이 차단했을 수 있습니다.";
 "repair_ai_no_answer" = "어시스턴트가 응답을 생성할 수 없습니다. 다시 시도해 주세요.";
 "ios_feed_view_limit_message_format" = "이번 시간대의 Shorts 시청 한도에 도달했습니다. 새 동영상은 %1$@ 후에 볼 수 있습니다. Plus에서는 무제한으로 시청할 수 있습니다.";
+
+"reported_collapsed_title" = "신고된 콘텐츠";
+"reported_collapsed_body" = "나에게만 접혀 있습니다. 관리자가 신고를 검토합니다.";
+"reported_show" = "콘텐츠 보기";
+"reported_hide" = "다시 접기";
+"reported_sent" = "신고했습니다. 나에게만 접힌 상태로 유지됩니다.";
+"reported_report" = "콘텐츠 신고";

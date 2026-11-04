@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Pesan tidak dapat dikirim. Orang ini mungkin telah memblokirmu.";
 "repair_ai_no_answer" = "Asisten tidak dapat menghasilkan jawaban. Silakan coba lagi.";
 "ios_feed_view_limit_message_format" = "Kamu telah mencapai batas menonton Shorts untuk periode ini. Video baru akan tersedia dalam %1$@. Dengan Plus, kamu bisa menonton tanpa batas.";
+
+"reported_collapsed_title" = "Konten yang dilaporkan";
+"reported_collapsed_body" = "Diciutkan hanya untuk Anda. Admin akan meninjau laporan Anda.";
+"reported_show" = "Tampilkan konten";
+"reported_hide" = "Ciutkan lagi";
+"reported_sent" = "Laporan terkirim. Konten tetap diciutkan hanya untuk Anda.";
+"reported_report" = "Laporkan konten";

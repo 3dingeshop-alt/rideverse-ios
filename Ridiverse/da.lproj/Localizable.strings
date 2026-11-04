@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Beskeden kunne ikke sendes. Denne person har muligvis blokeret dig.";
 "repair_ai_no_answer" = "Assistenten kunne ikke generere et svar. Prøv igen.";
 "ios_feed_view_limit_message_format" = "Du har nået din Shorts-visningsgrænse for denne periode. Nye videoer bliver tilgængelige om %1$@. Med Plus er visningen ubegrænset.";
+
+"reported_collapsed_title" = "Anmeldt indhold";
+"reported_collapsed_body" = "Kun skjult for dig. En administrator gennemgår din anmeldelse.";
+"reported_show" = "Vis indhold";
+"reported_hide" = "Fold sammen igen";
+"reported_sent" = "Anmeldt. Indholdet er kun foldet sammen for dig.";
+"reported_report" = "Anmeld indhold";

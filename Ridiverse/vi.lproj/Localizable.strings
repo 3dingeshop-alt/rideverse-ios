@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Không thể gửi tin nhắn. Người này có thể đã chặn bạn.";
 "repair_ai_no_answer" = "Trợ lý không thể tạo ra câu trả lời. Vui lòng thử lại.";
 "ios_feed_view_limit_message_format" = "Bạn đã đạt giới hạn xem Shorts trong khoảng thời gian này. Video mới sẽ có sau %1$@. Với Plus, bạn có thể xem không giới hạn.";
+
+"reported_collapsed_title" = "Nội dung đã báo cáo";
+"reported_collapsed_body" = "Chỉ thu gọn với bạn. Quản trị viên sẽ xem xét báo cáo của bạn.";
+"reported_show" = "Hiện nội dung";
+"reported_hide" = "Thu gọn lại";
+"reported_sent" = "Đã báo cáo. Nội dung chỉ được thu gọn với bạn.";
+"reported_report" = "Báo cáo nội dung";

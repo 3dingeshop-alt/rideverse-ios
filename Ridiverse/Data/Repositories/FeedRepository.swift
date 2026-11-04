@@ -86,24 +86,13 @@ final class FeedRepository {
             .limit(to: limit)
             .getDocuments()
 
-        let uid = Auth.auth().currentUser?.uid
-        let reportedKeys: Set<String>
-        if let uid, let reportDocs = try? await db.collection("contentReports").whereField("reporterUid", isEqualTo: uid).getDocuments().documents {
-            reportedKeys = Set(reportDocs.compactMap { doc -> String? in
-                if doc.data()["targetType"] as? String == "comment" { return nil }
-                guard let collection = doc.data()["parentCollection"] as? String,
-                      let id = doc.data()["parentId"] as? String else { return nil }
-                return "\(collection)/\(id)"
-            })
-        } else { reportedKeys = [] }
-
         var items: [FeedItem] = []
         if let shorts = try? await shortsSnapshot.documents {
-            items += shorts.filter { !reportedKeys.contains("shorts/\($0.documentID)") }
+            items += shorts
                 .map { FeedItem.video(ShortVideo(id: $0.documentID, data: $0.data())) }
         }
         if let posts = try? await postsSnapshot.documents {
-            items += posts.filter { !reportedKeys.contains("posts/\($0.documentID)") }
+            items += posts
                 .map { FeedItem.post(Post(id: $0.documentID, data: $0.data())) }
         }
         return items.sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
@@ -320,16 +309,7 @@ final class FeedRepository {
             .limit(to: 100)
             .getDocuments()
             .documents
-        var hiddenCommentIds = Set<String>()
-        if let uid = Auth.auth().currentUser?.uid,
-           let reports = try? await db.collection("contentReports").whereField("reporterUid", isEqualTo: uid).getDocuments().documents {
-            hiddenCommentIds = Set(reports.compactMap { doc in
-                let data = doc.data()
-                return (data["targetType"] as? String == "comment" && data["parentId"] as? String == item.id)
-                    ? data["targetId"] as? String : nil
-            })
-        }
-        return docs.filter { !hiddenCommentIds.contains($0.documentID) && $0.data()["isHiddenByModerator"] as? Bool != true }.map { Comment(id: $0.documentID, data: $0.data()) }
+        return docs.filter { $0.data()["isHiddenByModerator"] as? Bool != true }.map { Comment(id: $0.documentID, data: $0.data()) }
     }
 
     func addComment(item: FeedItem, author: User, text: String) async throws -> Comment {

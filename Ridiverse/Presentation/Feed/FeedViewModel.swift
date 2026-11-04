@@ -78,7 +78,7 @@ final class FeedViewModel: ObservableObject {
 
     var videos: [FeedItem] {
         let candidates = items.filter { item in
-            if case .video(let short) = item { return isVisible(item) && (short.openReportCount == 0 || stableFeedBucket(item.id) == 0) }
+            if case .video = item { return isVisible(item) }
             return false
         }
         let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
@@ -133,13 +133,9 @@ final class FeedViewModel: ObservableObject {
 
     var posts: [FeedItem] {
         items.filter { item in
-            if case .post(let post) = item { return isVisible(item) && (post.openReportCount == 0 || stableFeedBucket(item.id) == 0) }
+            if case .post = item { return isVisible(item) }
             return false
         }
-    }
-
-    private func stableFeedBucket(_ id: String) -> Int {
-        id.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 10 }
     }
 
     // MARK: - Laden
@@ -165,6 +161,7 @@ final class FeedViewModel: ObservableObject {
         if let f = try? await following { followingUids = f }
 
         do {
+            await ReportVisibility.shared.refresh()
             items = try await feedRepo.getFeed()
             if let ownVideos = try? await feedRepo.getShortsByAuthor(uid: user.uid) {
                 ownVideos.filter { $0.processingStatus == "processing" }.forEach { monitorProcessing(shortId: $0.id) }
@@ -424,8 +421,8 @@ final class FeedViewModel: ObservableObject {
     func reportContent(_ item: FeedItem) async {
         do {
             try await feedRepo.reportContent(item: item, reason: "Unangemessener Inhalt")
-            items.removeAll { $0.id == item.id }
-            toast = "Danke. Der Beitrag wurde gemeldet und wird dir nicht mehr angezeigt."
+            ReportVisibility.shared.mark((item.isVideo ? "shorts/" : "posts/") + item.id)
+            toast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch {
             errorToast = "Meldung fehlgeschlagen: \(error.localizedDescription)"
         }
@@ -435,8 +432,8 @@ final class FeedViewModel: ObservableObject {
         guard let item = commentsItem, comment.authorUid != currentUserUid else { return }
         do {
             try await feedRepo.reportComment(item: item, commentId: comment.id, reason: "Unangemessener Kommentar")
-            comments.removeAll { $0.id == comment.id }
-            toast = "Danke. Der Kommentar wurde gemeldet und wird dir nicht mehr angezeigt."
+            ReportVisibility.shared.mark((item.isVideo ? "shorts/" : "posts/") + item.id + "/comments/" + comment.id)
+            toast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch { errorToast = "Meldung fehlgeschlagen: \(error.localizedDescription)" }
     }
 

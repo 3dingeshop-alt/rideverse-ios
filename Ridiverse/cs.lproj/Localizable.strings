@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Zprávu se nepodařilo odeslat. Tato osoba tě možná blokovala.";
 "repair_ai_no_answer" = "Asistentovi se nepodařilo vygenerovat odpověď. Zkus to znovu.";
 "ios_feed_view_limit_message_format" = "Dosáhl(a) jsi limitu sledování Shorts pro toto období. Nová videa budou k dispozici za %1$@. S Plus můžeš sledovat neomezeně.";
+
+"reported_collapsed_title" = "Nahlášený obsah";
+"reported_collapsed_body" = "Sbaleno jen pro vás. Správce vaše hlášení prověří.";
+"reported_show" = "Zobrazit obsah";
+"reported_hide" = "Znovu sbalit";
+"reported_sent" = "Nahlášeno. Obsah zůstává sbalený jen pro vás.";
+"reported_report" = "Nahlásit obsah";

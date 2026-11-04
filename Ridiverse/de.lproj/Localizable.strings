@@ -578,3 +578,10 @@
 "Nachricht melden" = "Nachricht melden";
 
 "Profil melden" = "Profil melden";
+
+"reported_collapsed_title" = "Gemeldeter Inhalt";
+"reported_collapsed_body" = "Nur für dich eingeklappt. Deine Meldung wird vom Admin geprüft.";
+"reported_show" = "Inhalt anzeigen";
+"reported_hide" = "Wieder einklappen";
+"reported_sent" = "Gemeldet. Der Inhalt bleibt für dich eingeklappt.";
+"reported_report" = "Inhalt melden";

@@ -578,3 +578,10 @@
 "Nachricht melden" = "Report message";
 
 "Profil melden" = "Report profile";
+
+"reported_collapsed_title" = "Reported content";
+"reported_collapsed_body" = "Collapsed only for you. An admin will review your report.";
+"reported_show" = "Show content";
+"reported_hide" = "Collapse again";
+"reported_sent" = "Reported. The content stays collapsed only for you.";
+"reported_report" = "Report content";

@@ -22,6 +22,7 @@ final class UserProfileViewModel: ObservableObject {
     }
 
     func load() async {
+        await ReportVisibility.shared.refresh()
         isLoading = true
         loadError = nil
         do {
@@ -75,6 +76,7 @@ final class UserProfileViewModel: ObservableObject {
     func reportProfile() async {
         do {
             try await FeedRepository().reportProfile(uid: uid)
+            ReportVisibility.shared.mark("users/\(uid)")
             toast = NSLocalizedString("report_sent", comment: "Report submitted")
         } catch { toast = error.localizedDescription }
     }
@@ -97,7 +99,7 @@ struct UserProfileView: View {
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
             } else if let user = vm.user {
-                ScrollView {
+                ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
                         header(user)
                         VStack(alignment: .leading, spacing: 10) {
@@ -117,7 +119,7 @@ struct UserProfileView: View {
                         .padding(16)
                     }
                 }
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea(edges: .top) }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }

@@ -84,7 +84,6 @@ final class ChatThreadViewModel: ObservableObject {
     @Published var isSending = false
     @Published var errorToast: String?
     @Published var reportToast: String?
-    private var reportedMessageIds = Set<String>()
 
     private let repo = ChatRepository()
     private let auth = AuthRepository()
@@ -92,7 +91,7 @@ final class ChatThreadViewModel: ObservableObject {
     private var messagesListener: ListenerRegistration?
 
     var myUid: String { repo.myUid ?? "" }
-    private var conversationId: String { Conversation.id(myUid, otherUid) }
+    var conversationId: String { Conversation.id(myUid, otherUid) }
 
     init(otherUid: String) {
         self.otherUid = otherUid
@@ -100,7 +99,7 @@ final class ChatThreadViewModel: ObservableObject {
     }
 
     func start() async {
-        reportedMessageIds = (try? await FeedRepository().reportedMessages(conversationId: conversationId)) ?? []
+        await ReportVisibility.shared.refresh()
         if conversationListener == nil {
             let id = conversationId
             conversationListener = repo.observeConversation(id: id, onChange: { [weak self] conversation in
@@ -120,7 +119,7 @@ final class ChatThreadViewModel: ObservableObject {
             messagesListener = repo.observeMessages(
                 id: id,
                 onChange: { [weak self] list in
-                    Task { @MainActor in self?.messages = list.filter { !(self?.reportedMessageIds.contains($0.id) ?? false) } }
+                    Task { @MainActor in self?.messages = list }
                 },
                 onError: { [weak self] error in
                     Task { @MainActor in
@@ -145,9 +144,8 @@ final class ChatThreadViewModel: ObservableObject {
     func reportMessage(_ message: ChatMessage) async {
         do {
             try await FeedRepository().reportMessage(id: message.id, conversationId: conversationId)
-            reportedMessageIds.insert(message.id)
-            messages?.removeAll { $0.id == message.id }
-            reportToast = NSLocalizedString("report_sent", comment: "Report submitted")
+            ReportVisibility.shared.mark("conversations/\(conversationId)/messages/\(message.id)")
+            reportToast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch { errorToast = error.localizedDescription }
     }
 

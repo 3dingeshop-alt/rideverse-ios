@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Meddelandet kunde inte skickas. Denna person kan ha blockerat dig.";
 "repair_ai_no_answer" = "Assistenten kunde inte generera ett svar. Försök igen.";
 "ios_feed_view_limit_message_format" = "Du har nått visningsgränsen för Shorts under den här perioden. Nya videor blir tillgängliga om %1$@. Med Plus kan du titta utan begränsning.";
+
+"reported_collapsed_title" = "Anmält innehåll";
+"reported_collapsed_body" = "Hopfällt bara för dig. En administratör granskar din anmälan.";
+"reported_show" = "Visa innehåll";
+"reported_hide" = "Fäll ihop igen";
+"reported_sent" = "Anmält. Innehållet förblir hopfällt bara för dig.";
+"reported_report" = "Anmäl innehåll";

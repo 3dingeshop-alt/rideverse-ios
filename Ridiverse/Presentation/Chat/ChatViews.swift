@@ -277,12 +277,14 @@ struct ChatView: View {
                     ScrollView {
                         LazyVStack(spacing: 6) {
                             ForEach(messages) { message in
+                                ReportedContent(key: "conversations/\(vm.conversationId)/messages/\(message.id)") {
                                 MessageBubble(message: message, isMine: message.senderUid == vm.myUid)
                                     .contextMenu {
                                         if message.senderUid != vm.myUid {
                                             Button { Task { await vm.reportMessage(message) } } label: { Label("Nachricht melden", systemImage: "flag") }
                                         }
                                     }
+                                }
                                     .id(message.id)
                             }
                         }

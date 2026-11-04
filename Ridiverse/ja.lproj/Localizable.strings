@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "メッセージを送信できませんでした。相手にブロックされている可能性があります。";
 "repair_ai_no_answer" = "アシスタントは回答を生成できませんでした。もう一度お試しください。";
 "ios_feed_view_limit_message_format" = "この時間帯のショート動画の視聴上限に達しました。新しい動画は%1$@後に視聴できます。Plusなら視聴は無制限です。";
+
+"reported_collapsed_title" = "報告されたコンテンツ";
+"reported_collapsed_body" = "あなたにのみ折りたたまれています。管理者が報告を確認します。";
+"reported_show" = "コンテンツを表示";
+"reported_hide" = "もう一度折りたたむ";
+"reported_sent" = "報告を送信しました。あなたにのみ折りたたまれます。";
+"reported_report" = "コンテンツを報告";

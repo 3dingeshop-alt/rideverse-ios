@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "A mensagem não pôde ser enviada. Essa pessoa pode ter bloqueado você.";
 "repair_ai_no_answer" = "O assistente não conseguiu gerar uma resposta. Tente novamente.";
 "ios_feed_view_limit_message_format" = "Você atingiu o limite de visualização de Shorts neste período. Novos vídeos estarão disponíveis em %1$@. Com o Plus, a visualização é ilimitada.";
+
+"reported_collapsed_title" = "Conteúdo denunciado";
+"reported_collapsed_body" = "Recolhido apenas para você. Um administrador analisará sua denúncia.";
+"reported_show" = "Mostrar conteúdo";
+"reported_hide" = "Recolher novamente";
+"reported_sent" = "Denúncia enviada. O conteúdo fica recolhido apenas para você.";
+"reported_report" = "Denunciar conteúdo";

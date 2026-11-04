@@ -46,14 +46,14 @@ struct ShortsPagerView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { item in
-                            ShortPage(
+                            ReportedContent(key: "shorts/\(item.id)") { ShortPage(
                                 item: item,
                                 user: user,
                                 vm: vm,
                                 isFeedActive: isFeedActive,
                                 isActive: activeId == item.id,
                                 onAuthorTap: onAuthorTap
-                            )
+                            ) }
                             .frame(width: geo.size.width, height: geo.size.height)
                             .id(item.id)
                             .background(
@@ -75,7 +75,7 @@ struct ShortsPagerView: View {
                     guard let best = frames.min(by: { abs($0.value.midY - center) < abs($1.value.midY - center) }) else { return }
                     if activeId != best.key {
                         activeId = best.key
-                        vm.onVideoViewed(best.key)
+
                     }
                 }
             }
@@ -172,6 +172,8 @@ private struct ShortPage: View {
         .contentShape(Rectangle())
         .onTapGesture { paused.toggle() }
         .clipped()
+        .onAppear { if isFeedActive && isActive { vm.onVideoViewed(item.id) } }
+        .onChange(of: isActive) { active in if isFeedActive && active { vm.onVideoViewed(item.id) } }
     }
 
     private var infoColumn: some View {

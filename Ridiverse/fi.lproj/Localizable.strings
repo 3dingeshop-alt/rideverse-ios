@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Viestiä ei voitu lähettää. Tämä henkilö on saattanut estää sinut.";
 "repair_ai_no_answer" = "Avustaja ei pystynyt tuottamaan vastausta. Yritä uudelleen.";
 "ios_feed_view_limit_message_format" = "Olet saavuttanut tämän aikavälin Shorts-katselurajan. Uusia videoita voi katsoa taas %1$@ kuluttua. Plus-tilauksella katselu on rajoittamatonta.";
+
+"reported_collapsed_title" = "Ilmoitettu sisältö";
+"reported_collapsed_body" = "Supistettu vain sinulle. Ylläpitäjä tarkistaa ilmoituksesi.";
+"reported_show" = "Näytä sisältö";
+"reported_hide" = "Supista uudelleen";
+"reported_sent" = "Ilmoitus lähetetty. Sisältö on supistettu vain sinulle.";
+"reported_report" = "Ilmoita sisällöstä";

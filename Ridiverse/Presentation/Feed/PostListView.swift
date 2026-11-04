@@ -22,7 +22,9 @@ struct PostListView: View {
                         .id(topAnchorId)
                     ForEach(items) { item in
                         if case .post(let post) = item {
-                            PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
+                            ReportedContent(key: "posts/\(post.id)") {
+                                PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
+                            }
                         }
                     }
                 }

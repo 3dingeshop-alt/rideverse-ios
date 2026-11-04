@@ -87,3 +87,5 @@ enum FeedItem: Identifiable, Equatable {
         likedUids.contains(uid)
     }
 }
+
+extension FeedItem { var isVideo: Bool { if case .video = self { return true }; return false } }

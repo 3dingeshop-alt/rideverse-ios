@@ -31,7 +31,7 @@ struct CommentsSheet: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(visibleComments) { comment in
-                            commentRow(comment)
+                            ReportedContent(key: (item.isVideo ? "shorts/" : "posts/") + item.id + "/comments/" + comment.id) { commentRow(comment) }
                         }
                     }
                     .padding(.horizontal, 16)

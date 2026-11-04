@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "无法发送消息，对方可能已屏蔽您。";
 "repair_ai_no_answer" = "助手无法生成回复，请重试。";
 "ios_feed_view_limit_message_format" = "你已达到此时间段的 Shorts 观看上限。%1$@ 后可观看新视频。Plus 用户可无限观看。";
+
+"reported_collapsed_title" = "已举报的内容";
+"reported_collapsed_body" = "仅为你折叠。管理员将审核你的举报。";
+"reported_show" = "显示内容";
+"reported_hide" = "再次折叠";
+"reported_sent" = "举报已发送。内容仅为你保持折叠。";
+"reported_report" = "举报内容";

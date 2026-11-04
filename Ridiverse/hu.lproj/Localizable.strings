@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Az üzenetet nem sikerült elküldeni. Lehet, hogy ez a személy blokkolt téged.";
 "repair_ai_no_answer" = "Az asszisztens nem tudott választ generálni. Próbáld újra.";
 "ios_feed_view_limit_message_format" = "Elérted a Shorts megtekintési limitjét erre az időszakra. Új videók %1$@ múlva lesznek elérhetők. Plus előfizetéssel korlátlanul nézhetsz videókat.";
+
+"reported_collapsed_title" = "Jelentett tartalom";
+"reported_collapsed_body" = "Csak neked összecsukva. Egy adminisztrátor megvizsgálja a jelentésedet.";
+"reported_show" = "Tartalom megjelenítése";
+"reported_hide" = "Újbóli összecsukás";
+"reported_sent" = "Jelentés elküldve. A tartalom csak neked marad összecsukva.";
+"reported_report" = "Tartalom jelentése";

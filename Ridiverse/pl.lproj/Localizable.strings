@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Nie udało się wysłać wiadomości. Ta osoba mogła Cię zablokować.";
 "repair_ai_no_answer" = "Asystent nie mógł wygenerować odpowiedzi. Spróbuj ponownie.";
 "ios_feed_view_limit_message_format" = "Osiągnięto limit oglądania Shorts w tym okresie. Nowe filmy będą dostępne za %1$@. Z Plus możesz oglądać bez ograniczeń.";
+
+"reported_collapsed_title" = "Zgłoszona treść";
+"reported_collapsed_body" = "Zwinięta tylko dla Ciebie. Administrator sprawdzi zgłoszenie.";
+"reported_show" = "Pokaż treść";
+"reported_hide" = "Zwiń ponownie";
+"reported_sent" = "Zgłoszono. Treść pozostaje zwinięta tylko dla Ciebie.";
+"reported_report" = "Zgłoś treść";

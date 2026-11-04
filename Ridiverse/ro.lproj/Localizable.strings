@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Mesajul nu a putut fi trimis. Este posibil ca această persoană să te fi blocat.";
 "repair_ai_no_answer" = "Asistentul nu a putut genera un răspuns. Încearcă din nou.";
 "ios_feed_view_limit_message_format" = "Ai atins limita de vizionare Shorts pentru această perioadă. Videoclipurile noi vor fi disponibile în %1$@. Cu Plus, vizionarea este nelimitată.";
+
+"reported_collapsed_title" = "Conținut raportat";
+"reported_collapsed_body" = "Restrâns doar pentru tine. Un administrator va verifica raportarea.";
+"reported_show" = "Arată conținutul";
+"reported_hide" = "Restrânge din nou";
+"reported_sent" = "Raportare trimisă. Conținutul rămâne restrâns doar pentru tine.";
+"reported_report" = "Raportează conținutul";

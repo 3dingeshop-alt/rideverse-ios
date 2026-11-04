@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Mesaj gönderilemedi. Bu kişi seni engellemiş olabilir.";
 "repair_ai_no_answer" = "Asistan bir yanıt oluşturamadı. Lütfen tekrar dene.";
 "ios_feed_view_limit_message_format" = "Bu zaman aralığı için Shorts izleme sınırına ulaştın. Yeni videolar %1$@ sonra kullanılabilir. Plus ile sınırsız izleyebilirsin.";
+
+"reported_collapsed_title" = "Bildirilen içerik";
+"reported_collapsed_body" = "Yalnızca sizin için daraltıldı. Bir yönetici bildiriminizi inceleyecek.";
+"reported_show" = "İçeriği göster";
+"reported_hide" = "Yeniden daralt";
+"reported_sent" = "Bildirildi. İçerik yalnızca sizin için daraltılmış kalır.";
+"reported_report" = "İçeriği bildir";

@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "Het bericht kon niet worden verzonden. Mogelijk heeft deze persoon je geblokkeerd.";
 "repair_ai_no_answer" = "De assistent kon geen antwoord genereren. Probeer het opnieuw.";
 "ios_feed_view_limit_message_format" = "Je hebt de Shorts-kijklimiet voor deze periode bereikt. Nieuwe video’s zijn weer beschikbaar over %1$@. Met Plus kun je onbeperkt kijken.";
+
+"reported_collapsed_title" = "Gemelde inhoud";
+"reported_collapsed_body" = "Alleen voor jou ingeklapt. Een beheerder beoordeelt je melding.";
+"reported_show" = "Inhoud tonen";
+"reported_hide" = "Weer inklappen";
+"reported_sent" = "Gemeld. De inhoud blijft alleen voor jou ingeklapt.";
+"reported_report" = "Inhoud melden";

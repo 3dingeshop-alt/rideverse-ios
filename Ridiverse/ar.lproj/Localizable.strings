@@ -552,3 +552,10 @@
 "chat_error_send_blocked" = "تعذّر إرسال الرسالة. قد يكون هذا الشخص قد حظرك.";
 "repair_ai_no_answer" = "تعذّر على المساعد إنشاء رد. حاول مرة أخرى.";
 "ios_feed_view_limit_message_format" = "وصلت إلى حد مشاهدة المقاطع القصيرة لهذه الفترة. ستتوفر مقاطع جديدة بعد %1$@. المشاهدة غير محدودة مع Plus.";
+
+"reported_collapsed_title" = "محتوى تم الإبلاغ عنه";
+"reported_collapsed_body" = "مطوي لك فقط. سيراجع مسؤول بلاغك.";
+"reported_show" = "عرض المحتوى";
+"reported_hide" = "طي مجددًا";
+"reported_sent" = "تم الإبلاغ. تم طي المحتوى لك فقط.";
+"reported_report" = "الإبلاغ عن المحتوى";
