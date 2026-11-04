@@ -54,8 +54,13 @@ final class ReportVisibility: ObservableObject {
 
 struct ReportedContent<Content: View>: View {
     let key: String
+    let fullscreen: Bool
     let content: () -> Content
-    init(key: String, @ViewBuilder content: @escaping () -> Content) { self.key = key; self.content = content }
+    init(key: String, fullscreen: Bool = false, @ViewBuilder content: @escaping () -> Content) {
+        self.key = key
+        self.fullscreen = fullscreen
+        self.content = content
+    }
     @ObservedObject private var reports = ReportVisibility.shared
     @State private var revealed = false
 
@@ -71,6 +76,16 @@ struct ReportedContent<Content: View>: View {
             .padding(18)
             .frame(maxWidth: .infinity)
             .background(AppColor.surfaceDark, in: RoundedRectangle(cornerRadius: 14))
+        } else if fullscreen {
+            content().overlay(alignment: .top) {
+                if reports.contains(key) {
+                    Button("reported_hide") { revealed = false }
+                        .font(.caption).foregroundColor(AppColor.volt)
+                        .padding(10)
+                        .background(AppColor.surfaceDark, in: Capsule())
+                        .padding(.top, 180)
+                }
+            }
         } else {
             VStack(spacing: 8) {
                 if reports.contains(key) {

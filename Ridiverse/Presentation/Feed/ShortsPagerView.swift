@@ -46,7 +46,7 @@ struct ShortsPagerView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { item in
-                            ReportedContent(key: "shorts/\(item.id)") { ShortPage(
+                            ReportedContent(key: "shorts/\(item.id)", fullscreen: true) { ShortPage(
                                 item: item,
                                 user: user,
                                 vm: vm,
