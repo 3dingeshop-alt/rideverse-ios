@@ -134,7 +134,12 @@ struct SafetyView: View {
 extension Dictionary where Key == String, Value == Any { var featureIdentity: String { featureString("id") } }
 struct PostalVerificationView: View {
     @ObservedObject var vm: SafetyViewModel
-    @State private var firstName = "", lastName = "", street = "", postcode = "", city = "", code = ""
+    @State private var firstName = ""
+    @State private var lastName = ""
+    @State private var street = ""
+    @State private var postcode = ""
+    @State private var city = ""
+    @State private var code = ""
     @State private var guardianEmail = ""
     @State private var accepted = false
     @State private var showExport = false
@@ -230,7 +235,14 @@ private struct PostalQueueCard: View {
 }
 private struct PostalIssuerEditor: View {
     @ObservedObject var vm: SafetyViewModel
-    @State private var name = "", street = "", postcode = "", city = "", tax = "", iban = "", vat = "0", taxNote = ""
+    @State private var name = ""
+    @State private var street = ""
+    @State private var postcode = ""
+    @State private var city = ""
+    @State private var tax = ""
+    @State private var iban = ""
+    @State private var vat = "0"
+    @State private var taxNote = ""
     @State private var enabled = false
     var body: some View {
         FeatureCard(title: featureText("Rechnungssteller", "Invoice issuer")) {

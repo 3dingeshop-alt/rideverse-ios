@@ -6,11 +6,19 @@ struct SafetyAdminPanels: View {
     @State private var partnerExpanded = false
     @State private var safetyExpanded = false
     @State private var partners: [[String: Any]] = []
-    @State private var name = "", website = "", privacyURL = "", email = ""
+    @State private var name = ""
+    @State private var website = ""
+    @State private var privacyURL = ""
+    @State private var email = ""
     @State private var reviewed = false
     @State private var oneTimeKey: String?
-    @State private var servicePrivacyURL = "", serviceTermsURL = ""
-    @State private var enabled = false, automatic = false, devices = false, privacy = false, stores = false
+    @State private var servicePrivacyURL = ""
+    @State private var serviceTermsURL = ""
+    @State private var enabled = false
+    @State private var automatic = false
+    @State private var devices = false
+    @State private var privacy = false
+    @State private var stores = false
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button(featureText("Community-Suchindex aufbauen", "Build community search index")) { Task { await vm.rebuildSearch() } }.disabled(vm.busy)
