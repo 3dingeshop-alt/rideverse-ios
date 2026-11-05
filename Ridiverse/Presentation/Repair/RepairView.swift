@@ -1,5 +1,6 @@
 import SwiftUI
 import FirebaseFirestore
+import FirebaseFunctions
 
 @MainActor
 final class RepairViewModel: ObservableObject {
@@ -23,19 +24,23 @@ final class RepairViewModel: ObservableObject {
     private let garage = GarageRepository()
     private var lookupListener: ListenerRegistration?
     private var handledLookupRequests = Set<String>()
-    private var didPrefill = false
+    private var lookupGeneration = 0
 
     func prefill(user: User) async {
-        guard !didPrefill else { return }
-        didPrefill = true
-        if let selected = (try? await garage.getScooters(ownerUid: user.uid))?.first(where: { $0.isSelected }) {
+        let vehicles = (try? await garage.getScooters(ownerUid: user.uid)) ?? []
+        if let selected = vehicles.first(where: { $0.isSelected }) ?? vehicles.first {
+            if lookupBrand != selected.brand || lookupModel != selected.model || lookupCategory != selected.vehicleCategory {
+                lookupGeneration += 1; lookupListener?.remove(); lookupListener = nil
+                lookupCode = ""; lookupResult = nil; lookupStatus = nil; isLookingUp = false
+            }
             lookupCategory = selected.vehicleCategory
             lookupBrand = selected.brand
             lookupModel = selected.model
             vehicleFilter = selected.vehicleCategory
-        } else if let first = user.vehicleCategories.first {
-            lookupCategory = first
-            vehicleFilter = first
+        } else {
+            lookupGeneration += 1; lookupListener?.remove(); lookupListener = nil
+            lookupBrand = ""; lookupModel = ""; lookupResult = nil; lookupStatus = nil; isLookingUp = false
+            if let first = user.vehicleCategories.first { lookupCategory = first; vehicleFilter = first }
         }
     }
 
@@ -55,6 +60,8 @@ final class RepairViewModel: ObservableObject {
         let model = lookupModel.trimmingCharacters(in: .whitespaces)
         let code = lookupCode.trimmingCharacters(in: .whitespaces)
         guard !brand.isEmpty, !model.isEmpty, !code.isEmpty else { return }
+        lookupGeneration += 1
+        let generation = lookupGeneration
         isLookingUp = true
         lookupError = nil
         lookupResult = nil
@@ -63,6 +70,7 @@ final class RepairViewModel: ObservableObject {
         lookupListener = nil
         do {
             let entry = try await repo.lookupErrorCode(vehicleCategory: lookupCategory, brand: brand, model: model, errorCode: code)
+            guard generation == lookupGeneration else { return }
             guard entry.lookupPending, let requestId = entry.lookupRequestId else {
                 lookupResult = entry
                 isLookingUp = false
@@ -71,7 +79,7 @@ final class RepairViewModel: ObservableObject {
             lookupStatus = "Deine Suche ist vorgemerkt. Unser Recherche-Assistent prüft den Fehlercode anhand verlässlicher Quellen. Das kann ein paar Minuten dauern. Sobald ein geprüfter Treffer bereitsteht, findest du ihn hier."
             lookupListener = repo.observeLookupRequest(id: requestId) { [weak self] data in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, self.lookupGeneration == generation else { return }
                     let status = data.string("status")
                     if status == "complete" {
                         guard !self.handledLookupRequests.contains(requestId) else { return }
@@ -84,12 +92,14 @@ final class RepairViewModel: ObservableObject {
                                 guard let result = try await self.repo.getRepairEntry(id: entryId), !result.title.isEmpty else {
                                     throw RepairRepositoryError.invalidResponse
                                 }
+                                guard self.lookupGeneration == generation else { return }
                                 self.lookupResult = result
                                 if !self.entries.contains(where: { $0.id == result.id }) {
                                     self.entries.insert(result, at: 0)
                                 }
                                 self.lookupStatus = nil
                             } catch {
+                                guard self.lookupGeneration == generation else { return }
                                 self.lookupError = error.localizedDescription
                                 self.lookupStatus = nil
                             }
@@ -107,6 +117,7 @@ final class RepairViewModel: ObservableObject {
                 }
             }
         } catch {
+            guard lookupGeneration == generation else { return }
             lookupError = error.localizedDescription
             isLookingUp = false
         }
@@ -138,6 +149,9 @@ struct RepairView: View {
                     aiWarningBanner
                         .padding(.horizontal, 20)
 
+                    FeatureCard(title: featureText("KI-Bilddiagnose · In Entwicklung", "AI image diagnosis · In development")) {
+                        Text(featureText("Die eigene Bild-KI wird vorbereitet. Hier werden noch keine Fotos angenommen.", "Our image AI is being prepared. Photo uploads are not available here yet.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                    }.padding(.horizontal, 20)
                     Picker("Bereich", selection: $mode) {
                         ForEach(Mode.allCases) { mode in Text(mode.rawValue).tag(mode) }
                     }
@@ -297,6 +311,7 @@ struct RepairEntryCard: View {
                 }
             }
 
+            RepairFeedbackControl(entry:entry)
             if expanded {
                 if let imageUrl = entry.imageUrl, let url = URL(string: imageUrl), !imageUrl.isEmpty {
                     AsyncImage(url: url) { phase in
@@ -339,5 +354,24 @@ struct RepairEntryCard: View {
         .padding(14)
         .background(AppColor.surfaceDark)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+private struct RepairFeedbackControl: View {
+    let entry: RepairEntry
+    @State private var busy=false
+    @State private var reported=false
+    @State private var message:String?
+    var body:some View {
+        VStack(alignment:.leading,spacing:6) {
+            Button(reported ? featureText("Fehlercode gemeldet","Error code reported") : featureText("Falschen Fehlercode / Inhalt melden","Report incorrect error code / content")) {
+                busy=true
+                Task { defer{busy=false};do {
+                    _=try await Functions.functions(region:"europe-west3").httpsCallable("submitContentReport").call(["targetType":"repair","targetId":entry.id,"reason":"Bitte Zuordnung, Fehlercode und Beschreibung prüfen: \(entry.errorCode)"])
+                    reported=true;message=featureText("Der Admin prüft deinen Hinweis. Der Eintrag bleibt bis zur Entscheidung verfügbar.","The admin will review your report. The entry remains available until a decision.")
+                }catch{message=featureText(error.localizedDescription,"The report could not be submitted.")} }
+            }.disabled(busy||reported||entry.id.isEmpty)
+            if let message { Text(message).font(.caption).foregroundColor(AppColor.onDarkMuted) }
+        }
     }
 }

@@ -134,13 +134,13 @@ struct AdminView: View {
             if !report.excerpt.isEmpty { Text(report.excerpt).font(.caption).foregroundColor(AppColor.onDarkMuted).lineLimit(3) }
             HStack(spacing: 8) {
                 reportButton("Falschmeldung", action: "dismiss", report: report)
-                if report.type != "profile" {
+                if !["profile","repair"].contains(report.type) {
                 reportButton("Verdecken", action: "hide", report: report)
                 }
             }
             HStack(spacing: 8) {
                 if report.type != "profile" { reportButton("Löschen", action: "delete", report: report, destructive: true) }
-                reportButton("Account sperren", action: "ban", report: report, destructive: true)
+                if report.type != "repair" { reportButton("Account sperren", action: "ban", report: report, destructive: true) }
             }
         }
         .padding(14)

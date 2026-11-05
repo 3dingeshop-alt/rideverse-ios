@@ -4,7 +4,7 @@ enum AppTab: Hashable {
     case feed
     case garage
     case repair
-    case shop
+    case safety
     case profile
 }
 
@@ -76,13 +76,14 @@ struct RootView: View {
             RepairView()
                 .tabItem { Label("Reparatur", systemImage: "gearshape.fill") }
                 .tag(AppTab.repair)
-            ShopView()
-                .tabItem { Label("Shop", systemImage: "cart.fill") }
-                .tag(AppTab.shop)
+            SafetyView()
+                .tabItem { Label("SOS", systemImage: "cross.case.fill") }
+                .tag(AppTab.safety)
             ProfileView()
                 .tabItem { Label("Profil", systemImage: "person.circle.fill") }
                 .tag(AppTab.profile)
         }
+        .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .tint(AppColor.volt)
     }
 }

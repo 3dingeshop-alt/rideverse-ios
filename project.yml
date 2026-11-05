@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.6.0"
-    CURRENT_PROJECT_VERSION: "29"
+    MARKETING_VERSION: "0.7.0"
+    CURRENT_PROJECT_VERSION: "30"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -67,10 +67,14 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
+        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort für eine bewusst gestartete Fahrt, die Karte und eine ausdrücklich aktivierte private Standortfreigabe."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdrücklichen Freigabe nutzt RideVerse den Standort im Hintergrund für Fahrterkennung und aktive private Sicherheitsmeldungen."
+        NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren während aktivierter Fahrten zur Fahrterkennung und zur Erkennung möglicher Stürze."
         NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - remote-notification
+          - location
     entitlements:
       path: Ridiverse/Ridiverse.entitlements
       properties:

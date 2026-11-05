@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import ImageIO
 
 @MainActor
 final class GarageViewModel: ObservableObject {
@@ -30,6 +32,17 @@ final class GarageViewModel: ObservableObject {
         } catch {
             toast = "Speichern fehlgeschlagen: \(error.localizedDescription)"
         }
+    }
+
+    func updatePhoto(id: String, data: Data, uid: String) async {
+        do {
+            guard data.count <= 30 * 1024 * 1024,
+                  let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1600] as CFDictionary),
+                  let jpeg = UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.85) else { throw URLError(.cannotDecodeContentData) }
+            try await garage.updatePhoto(vehicleId: id, jpeg: jpeg)
+            scooters = try await garage.getScooters(ownerUid: uid)
+        } catch { toast = error.localizedDescription }
     }
 
     func delete(_ scooter: ScooterProfile, uid: String) async {
@@ -66,6 +79,9 @@ struct GarageView: View {
     @EnvironmentObject var auth: AuthViewModel
     @StateObject private var vm = GarageViewModel()
     @State private var showAdd = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoVehicleId: String?
+    @State private var showPhotoPicker = false
     @State private var pendingDelete: ScooterProfile?
 
     var body: some View {
@@ -80,6 +96,9 @@ struct GarageView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
 
+                    NavigationLink { MobilityMapView() } label: {
+                        Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "map.fill")
+                    }.padding(.horizontal, 20).foregroundColor(AppColor.volt)
                     if vm.isLoading && vm.scooters.isEmpty {
                         ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if let error = vm.loadError, vm.scooters.isEmpty {
@@ -141,13 +160,22 @@ struct GarageView: View {
             }
             Button("Abbrechen", role: .cancel) { pendingDelete = nil }
         }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { value in
+            guard let value, let id = photoVehicleId, let uid = auth.currentUser?.uid else { return }
+            Task { if let data = try? await value.loadTransferable(type: Data.self) { await vm.updatePhoto(id: id, data: data, uid: uid) } }
+        }
         .toast($vm.toast, isError: true)
     }
 
     private func card(_ scooter: ScooterProfile) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: iconName(for: scooter.vehicleCategory))
-                .font(.system(size: 22, weight: .semibold))
+            Button { photoVehicleId = scooter.id; showPhotoPicker = true } label: {
+                if let photo = scooter.photoUrl, let url = URL(string: photo) {
+                    AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
+                        .frame(width: 48, height: 48).clipShape(Circle())
+                } else { Image(systemName: iconName(for: scooter.vehicleCategory)).font(.system(size: 22, weight: .semibold)) }
+            }.buttonStyle(.plain)
                 .foregroundColor(AppColor.onBrand)
                 .frame(width: 48, height: 48)
                 .background(AppColor.brandGradient)

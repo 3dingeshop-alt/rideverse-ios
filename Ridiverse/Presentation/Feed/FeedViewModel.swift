@@ -138,6 +138,14 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
+    @Published var searchFocusId: String?
+    func includeSearchItem(_ item: FeedItem) {
+        guard !item.isHiddenByModerator, !blockedUids.contains(item.authorUid) else { return }
+        selectedCategory = nil
+        if !items.contains(where: { $0.id == item.id }) { items.append(item) }
+        searchFocusId = item.id
+    }
+
     // MARK: - Laden
 
     func load(user: User) async {

@@ -31,6 +31,12 @@ struct PostListView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
+            .task(id: vm.searchFocusId) {
+                guard let target = vm.searchFocusId else { return }
+                await Task.yield()
+                proxy.scrollTo(target, anchor: .top)
+                vm.searchFocusId = nil
+            }
             .refreshable {
                 await vm.load(user: user)
             }

@@ -25,6 +25,9 @@ struct ProfileView: View {
                             header(user)
                             VStack(alignment: .leading, spacing: 20) {
                                 if user.role == .admin {
+                                    NavigationLink { PostalAdminView() } label: {
+                                        settingsRow(icon: "envelope.fill", title: featureText("Versand & Rechnungen", "Shipping & invoices"), subtitle: featureText("Bestätigungsbriefe drucken und Versand bearbeiten", "Print verification letters and manage dispatch"))
+                                    }.buttonStyle(.plain)
                                     NavigationLink { AdminView(reportsOnly: true) } label: {
                                         settingsRow(icon: "flag.fill", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
                                     }.buttonStyle(.plain)

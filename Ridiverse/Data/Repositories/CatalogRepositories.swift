@@ -1,6 +1,8 @@
 import Foundation
 import FirebaseFirestore
 import FirebaseFunctions
+import FirebaseStorage
+import FirebaseAuth
 
 // MARK: - Garage
 
@@ -9,6 +11,16 @@ final class GarageRepository {
 
     private func garage(_ ownerUid: String) -> CollectionReference {
         db.collection("users").document(ownerUid).collection("garage")
+    }
+
+    func updatePhoto(vehicleId: String, jpeg: Data) async throws {
+        guard let uid = Auth.auth().currentUser?.uid, jpeg.count <= 5 * 1024 * 1024,
+              try await garage(uid).document(vehicleId).getDocument().exists else { throw URLError(.noPermissionsToReadFile) }
+        let ref = Storage.storage().reference().child("garageImages/\(uid)/\(vehicleId).jpg")
+        let metadata = StorageMetadata(); metadata.contentType = "image/jpeg"
+        _ = try await ref.putDataAsync(jpeg, metadata: metadata)
+        let url = try await ref.downloadURL().absoluteString
+        try await garage(uid).document(vehicleId).updateData(["photoUrl": url])
     }
 
     func getScooters(ownerUid: String) async throws -> [ScooterProfile] {
@@ -26,7 +38,9 @@ final class GarageRepository {
     }
 
     func deleteScooter(ownerUid: String, scooterId: String) async throws {
+        let wasSelected = try await garage(ownerUid).document(scooterId).getDocument().data()?["isSelected"] as? Bool == true
         try await garage(ownerUid).document(scooterId).delete()
+        if wasSelected, let next = try await garage(ownerUid).getDocuments().documents.first { try await selectScooter(ownerUid: ownerUid, scooterId: next.documentID) }
     }
 
     func selectScooter(ownerUid: String, scooterId: String) async throws {

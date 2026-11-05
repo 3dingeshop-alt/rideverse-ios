@@ -25,6 +25,7 @@ struct FeedView: View {
     @State private var tab: FeedTab = .shorts
     @State private var headerHeight: CGFloat = 0
     @State private var openUid: String?
+    @State private var showSearch = false
     @State private var showCreate = false
     @State private var uploadBanner: String?
 
@@ -49,6 +50,12 @@ struct FeedView: View {
                 uploadOverlay
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showSearch) {
+                FeedSearchView(onUser: { uid in openUid = uid }, onItem: { item in
+                    vm.includeSearchItem(item)
+                    tab = item.isVideo ? .shorts : .feed
+                })
+            }
             .navigationDestination(isPresented: Binding(
                 get: { openUid != nil },
                 set: { if !$0 { openUid = nil } }
@@ -115,7 +122,7 @@ struct FeedView: View {
                 } else if vm.videos.isEmpty {
                     EmptyStateView(message: "Noch keine ScooterShorts. Sei die/der Erste!", systemImage: "video")
                 } else {
-                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive, onAuthorTap: openAuthor)
+                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch, onAuthorTap: openAuthor)
                 }
             } else {
                 if vm.posts.isEmpty {
@@ -134,6 +141,7 @@ struct FeedView: View {
             HStack {
                 FeedModeToggle(selected: $tab)
                 Spacer()
+                Button { showSearch = true } label: { Image(systemName: "magnifyingglass").foregroundColor(.white).padding(8) }
                 // Direktnachrichten – gleiche Form wie der Plus-Knopf, aber neutral.
                 ChatEntryButton(onVideo: tab == .shorts)
                     .padding(.trailing, 6)

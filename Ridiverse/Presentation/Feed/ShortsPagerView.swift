@@ -70,6 +70,13 @@ struct ShortsPagerView: View {
                 }
                 .modifier(PagingBehavior())
                 .coordinateSpace(name: "shortsPager")
+                .task(id: vm.searchFocusId) {
+                    guard let target = vm.searchFocusId else { return }
+                    await Task.yield()
+                    scrollProxy.scrollTo(target, anchor: .center)
+                    activeId = target
+                    vm.searchFocusId = nil
+                }
                 .onPreferenceChange(PageFramesKey.self) { frames in
                     let center = geo.size.height / 2
                     guard let best = frames.min(by: { abs($0.value.midY - center) < abs($1.value.midY - center) }) else { return }
