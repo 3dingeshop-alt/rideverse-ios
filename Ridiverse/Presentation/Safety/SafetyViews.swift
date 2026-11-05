@@ -38,7 +38,7 @@ extension Dictionary where Key == String, Value == Any {
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
     func remove(_ id: String) async { await perform { _ = try await call("removeSafetyContact", ["contactId": id]); try await refreshNow() } }
-    func auto(_ enabled: Bool) async { await perform { _ = try await call("saveSafetyPreferences", ["autoOptIn": enabled, "consentVersion": "safety-de-v1"]); try await refreshNow() } }
+    func auto(_ enabled: Bool) async { await perform { _ = try await call("saveSafetyPreferences", ["autoOptIn": enabled, "consentVersion": "safety-de-v2"]); try await refreshNow() } }
     func loadAdmin(reset: Bool = true) async { await perform {
         if reset { queue = []; cursor = nil; queueLoaded = false }
         if queueLoaded && cursor == nil { return }
@@ -115,6 +115,7 @@ private struct SafetyMenuRow: View {
 struct SafetyView: View {
     @StateObject private var vm = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
+    @State private var confirmConsent=false
     var body:some View {
         NavigationStack {
             ScrollView { VStack(alignment:.leading,spacing:22) {
@@ -128,7 +129,7 @@ struct SafetyView: View {
                         Text(ride.status).font(.headline)
                         Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }.buttonStyle(SafetyPrimaryStyle())
                     } else {
-                        Button { Task { await ride.begin(mode:.alert) } } label: { Label(featureText("SOS starten","Start SOS"),systemImage:"sos.circle.fill") }.buttonStyle(SafetyPrimaryStyle(danger:true)).disabled(!canStart)
+                        Button { if vm.safety.featureBool("consentAccepted") {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} } label: { Label(featureText("SOS starten","Start SOS"),systemImage:"sos.circle.fill") }.buttonStyle(SafetyPrimaryStyle(danger:true)).disabled(!canStart)
                         if !canStart { Text(setupHint).font(.caption).foregroundColor(AppColor.onDarkMuted) }
                     }
                 }
@@ -143,6 +144,10 @@ struct SafetyView: View {
             .navigationTitle("SOS").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
             .task { await vm.refresh() }.refreshable { await vm.refresh() }.toast($vm.message)
+            .confirmationDialog(featureText("Private Sicherheitsmeldung erlauben?","Allow private safety alerts?"),isPresented:$confirmConsent,titleVisibility:.visible) {
+                Button(featureText("Einwilligen und SOS starten","Consent and start SOS")) {Task {await vm.perform {_=try await vm.call("saveSafetyPreferences",["autoOptIn":vm.safety.featureBool("autoOptIn"),"consentVersion":"safety-de-v2"]);try await vm.refreshNow();await ride.begin(mode:.alert)}}}
+                Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
+            } message: {Text(featureText("Ich willige ausdrücklich ein, dass RideVerse meine Sicherheitsmeldung, mögliche Sturzhinweise, meinen Namen und die letzte Position für bis zu 120 Minuten an meine bestätigten Kontakte weitergibt. Ich kann die Freigabe beenden.","I explicitly consent to RideVerse sharing my safety alert, possible fall indication, name and latest location with my confirmed contacts for up to 120 minutes. I can stop sharing."))}
         }
     }
     private var canStart:Bool { vm.safety.featureBool("enabled") && vm.postal.featureBool("addressVerified") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" } }
@@ -185,7 +190,7 @@ private struct SafetyRideView:View {
             }
             DisclosureGroup(featureText("Automatische Erkennung","Automatic detection")) {
                 VStack(alignment:.leading,spacing:14) {
-                    Text(featureText("Optional: mindestens drei geeignete Lernfahrten mit deinem Fahrzeug. Automatisches Erkennen kann Fehler machen.","Optional: at least three suitable learning rides with your vehicle. Automatic detection can make mistakes.")).font(.footnote)
+                    Text(featureText("Optional: mindestens drei geeignete Lernfahrten. Mit der Aktivierung willigst du ausdrücklich in die Verarbeitung von Standort, Bewegung und möglichen Sturzhinweisen sowie deren Weitergabe bei einem Alarm an deine bestätigten Kontakte ein.","Optional: at least three suitable learning rides. By enabling this, you explicitly consent to location, motion and possible fall information being processed and shared with confirmed contacts in an alert.")).font(.footnote)
                     Toggle(featureText("Lernfahrten erlauben","Allow learning rides"),isOn:Binding(get:{vm.safety.featureBool("autoOptIn")},set:{value in if !value {ride.disableAutomatic()};Task {await vm.auto(value)}})).disabled(vm.busy || !vm.postal.featureBool("addressVerified"))
                     if vm.safety.featureBool("autoDetectionEnabled") && vm.safety.featureBool("autoOptIn") && vm.safety.featureRecord("learning").featureNumber("count")>=3 {
                         Button(featureText("Automatisch erkennen","Detect automatically")) {Task {await ride.begin(mode:.automatic)}}.buttonStyle(SafetyPrimaryStyle()).disabled(!consent)

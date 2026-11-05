@@ -328,6 +328,7 @@ final class AuthRepository {
 
         do {
             _ = try await functions.httpsCallable("deleteAccount").call([:])
+            UserDefaults.standard.dictionaryRepresentation().keys.filter {$0.hasPrefix("interest_\(uid)_")}.forEach {UserDefaults.standard.removeObject(forKey:$0)}
             try auth.signOut()
         } catch let error as NSError {
             if error.domain == FunctionsErrorDomain && error.code == FunctionsErrorCode.failedPrecondition.rawValue {
