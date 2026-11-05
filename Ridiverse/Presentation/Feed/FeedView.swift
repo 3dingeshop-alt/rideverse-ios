@@ -137,52 +137,33 @@ struct FeedView: View {
     // MARK: - Kopfleiste
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing:10) {
+            HStack(spacing:18) {
+                Button {tab = .shorts} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
+                Button {tab = .feed} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
+                Spacer(minLength:0)
+                Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
+                ChatEntryButton(onVideo:tab == .shorts)
+                Button {showCreate=true} label: {Image(systemName:"plus.square").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Beitrag erstellen","Create post"))
+            }.foregroundColor(.white)
             HStack {
-                FeedModeToggle(selected: $tab)
+                Menu {
+                    Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
+                    ForEach(VehicleCategory.allCases) {category in Button(category.localizedLabel) {vm.selectCategory(category)}}
+                } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(Color.white.opacity(0.1),in:Capsule())}
                 Spacer()
-                Button { showSearch = true } label: { Image(systemName: "magnifyingglass").foregroundColor(.white).padding(8) }
-                // Direktnachrichten – gleiche Form wie der Plus-Knopf, aber neutral.
-                ChatEntryButton(onVideo: tab == .shorts)
-                    .padding(.trailing, 6)
-                Button {
-                    showCreate = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(AppColor.onBrand)
-                        .frame(width: 44, height: 44)
-                        .background(AppColor.brandGradient)
-                        .clipShape(Circle())
+                if vm.activity.total>0 {
+                    Menu {
+                        Text(vm.activity.label)
+                        Button(featureText("Als gelesen markieren","Mark as read")) {if let user {vm.markActivitySeen(user:user)}}
+                    } label: {Label(String(vm.activity.total),systemImage:"bell.badge").font(.caption.weight(.semibold)).padding(8)}
                 }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    RidiverseChip(title: VehicleCategory.allVehiclesLabel, isSelected: vm.selectedCategory == nil) {
-                        vm.selectCategory(nil)
-                    }
-                    ForEach(VehicleCategory.allCases) { category in
-                        RidiverseChip(title: category.localizedLabel, isSelected: vm.selectedCategory == category) {
-                            vm.selectCategory(category)
-                        }
-                    }
-                }
-            }
-            ActivityStrip(summary: vm.activity) {
-                if let user { vm.markActivitySeen(user: user) }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tab == .feed ? AppColor.backgroundDark : Color.clear)
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(key: HeaderHeightKey.self, value: proxy.size.height)
-            }
-        )
-        .onPreferenceChange(HeaderHeightKey.self) { headerHeight = $0 }
+            }.foregroundColor(.white)
+        }.padding(.horizontal,18).padding(.top,6).padding(.bottom,10)
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .background(tab == .feed ? Color.black : Color.black.opacity(0.2))
+        .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
+        .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
     }
 
     // MARK: - Upload-Rückmeldung

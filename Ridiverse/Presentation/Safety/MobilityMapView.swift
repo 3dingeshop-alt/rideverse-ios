@@ -1,75 +1,102 @@
 import SwiftUI
 import CoreLocation
 import MapKit
+import FirebaseAuth
 
-struct MobilityStation: Identifiable {
-    let id: String
-    let name: String
-    let address: String
-    let coordinate: CLLocationCoordinate2D
-    let detail: String
+struct MobilityStation:Identifiable {
+    let id:String
+    let name:String
+    let address:String
+    let coordinate:CLLocationCoordinate2D
+    let detail:String
 }
-@MainActor final class MobilityViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
-    @Published var stations: [MobilityStation] = []
-    @Published var message: String?
-    @Published var busy = false
-    @Published var attribution = ""
-    @Published var vehicle = ""
-    @Published var connector = "socket"
-    @Published var region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515), span: MKCoordinateSpan(latitudeDelta: 5, longitudeDelta: 5))
-    private let location = CLLocationManager()
-    private let api = SafetyViewModel()
-    override init() { super.init(); location.delegate = self; location.desiredAccuracy = kCLLocationAccuracyHundredMeters }
+@MainActor final class MobilityViewModel:NSObject,ObservableObject,CLLocationManagerDelegate {
+    @Published var stations:[MobilityStation]=[]
+    @Published var message:String?
+    @Published var busy=false
+    @Published var attribution=""
+    @Published var vehicle=""
+    @Published var electric=true
+    @Published var searched=false
+    @Published var region=MKCoordinateRegion(center:CLLocationCoordinate2D(latitude:51.1657,longitude:10.4515),span:MKCoordinateSpan(latitudeDelta:5,longitudeDelta:5))
+    private let location=CLLocationManager()
+    private let api=SafetyViewModel()
+    private var search:MKLocalSearch?
+    private var task:Task<Void,Never>?
+    override init() {super.init();location.delegate=self;location.desiredAccuracy=kCLLocationAccuracyHundredMeters}
+    func configure() async {
+        guard let uid=Auth.auth().currentUser?.uid,let vehicles=try? await GarageRepository().getScooters(ownerUid:uid),let selected=vehicles.first(where:{$0.isSelected}) ?? vehicles.first else {return}
+        electric = !["MOPED","SIMSON"].contains(selected.vehicleCategory.rawValue)
+        vehicle=selected.brand+" "+selected.model
+    }
     func load() {
-        guard !busy else { return }; busy = true
-        if location.authorizationStatus == .notDetermined { location.requestWhenInUseAuthorization() }
-        else if location.authorizationStatus == .authorizedAlways || location.authorizationStatus == .authorizedWhenInUse { location.requestLocation() }
-        else { busy = false; message = featureText("Bitte Standort für die Umgebungssuche erlauben.", "Please allow location for nearby search.") }
-    }
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if busy && (manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways) { manager.requestLocation() }
-        else if manager.authorizationStatus == .denied { busy = false }
-    }
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { busy = false; message = error.localizedDescription }
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let value = locations.last, abs(value.timestamp.timeIntervalSinceNow) < 120, value.horizontalAccuracy >= 0 else { busy = false; return }
-        manager.stopUpdatingLocation()
-        Task {
-            defer { busy = false }
-            do {
-                let result = try await api.call("getMobilityStations", ["latitude":value.coordinate.latitude,"longitude":value.coordinate.longitude,"connector":connector])
-                stations = result.featureRows("stations").compactMap { data in
-                    guard let lat = data["latitude"] as? Double, let lon = data["longitude"] as? Double else { return nil }
-                    let prices = data.featureRecord("prices")
-                    let detail = prices.isEmpty ? (data["connections"] as? [String] ?? []).joined(separator: ", ") : ["e5","e10","diesel"].map { "\($0.uppercased()): \(prices[$0] as? NSNumber ?? 0)" }.joined(separator: " · ")
-                    return MobilityStation(id:data.featureString("id"),name:data.featureString("name"),address:data.featureString("address"),coordinate:CLLocationCoordinate2D(latitude:lat,longitude:lon),detail:detail)
-                }
-                attribution = result.featureString("attribution")
-                let selected = result.featureRecord("vehicle"); vehicle = selected.featureString("brand") + " " + selected.featureString("model")
-                region = MKCoordinateRegion(center:value.coordinate,span:MKCoordinateSpan(latitudeDelta:0.15,longitudeDelta:0.15))
-            } catch { message = featureText(error.localizedDescription,"Map data could not be loaded. Check permissions and provider setup.") }
+        guard !busy else {return};busy=true;message=nil
+        switch location.authorizationStatus {
+        case .notDetermined:location.requestWhenInUseAuthorization()
+        case .authorizedAlways,.authorizedWhenInUse:location.requestLocation()
+        default:busy=false;message=featureText("Bitte erlaube den Standort in den iPhone-Einstellungen, um deine Umgebung zu suchen.","Allow location in iPhone settings to search nearby.")
         }
     }
+    func locationManagerDidChangeAuthorization(_ manager:CLLocationManager) {
+        guard busy else {return}
+        if [.authorizedAlways,.authorizedWhenInUse].contains(manager.authorizationStatus) {manager.requestLocation()}
+        else if [.denied,.restricted].contains(manager.authorizationStatus) {busy=false}
+    }
+    func locationManager(_ manager:CLLocationManager,didFailWithError error:Error) {busy=false;message=featureText("Dein Standort ist gerade nicht verfügbar. Bitte erneut versuchen.","Your location is unavailable. Please try again.")}
+    func locationManager(_ manager:CLLocationManager,didUpdateLocations values:[CLLocation]) {
+        guard let value=values.last,value.horizontalAccuracy>=0,abs(value.timestamp.timeIntervalSinceNow)<120 else {busy=false;return}
+        manager.stopUpdatingLocation();task?.cancel()
+        task=Task {
+            defer {busy=false}
+            do {
+                let request=MKLocalSearch.Request()
+                request.naturalLanguageQuery=electric ? featureText("Ladestation","EV charging station") : featureText("Tankstelle","petrol station")
+                request.region=MKCoordinateRegion(center:value.coordinate,span:MKCoordinateSpan(latitudeDelta:0.15,longitudeDelta:0.15))
+                request.resultTypes = .pointOfInterest
+                let search=MKLocalSearch(request:request);self.search=search
+                let result=try await search.start();try Task.checkCancellation()
+                stations=result.mapItems.prefix(30).enumerated().map {index,item in
+                    let mark=item.placemark
+                    return MobilityStation(id:"apple-\(index)",name:item.name ?? "Station",address:[mark.thoroughfare,mark.subThoroughfare,mark.postalCode,mark.locality].compactMap{$0}.joined(separator:" "),coordinate:mark.coordinate,detail:electric ? featureText("Anschluss und Zugang vor Ort prüfen.","Check connector compatibility and access.") : featureText("Aktuelle Kraftstoffpreise vor Ort prüfen.","Check current fuel prices at the station."))
+                }.sorted {CLLocation(latitude:$0.coordinate.latitude,longitude:$0.coordinate.longitude).distance(from:value)<CLLocation(latitude:$1.coordinate.latitude,longitude:$1.coordinate.longitude).distance(from:value)}
+                region=request.region;attribution=featureText("Orte: Apple Karten · Keine Live-Preise oder Belegungszusage","Places: Apple Maps · No live prices or availability guarantee");searched=true
+                // Price/connector providers enrich results when configured. Their absence never blocks the native map.
+                if let result=try? await api.call("getMobilityStations",["latitude":value.coordinate.latitude,"longitude":value.coordinate.longitude]),result.featureBool("providerConfigured"),result.featureBool("electric")==electric {
+                    try Task.checkCancellation()
+                    let enriched=result.featureRows("stations").compactMap {data->MobilityStation? in
+                        guard let lat=data["latitude"] as? Double,let lon=data["longitude"] as? Double else {return nil}
+                        let prices=data.featureRecord("prices")
+                        let detail=prices.isEmpty ? (data["connections"] as? [String] ?? []).joined(separator:", ") : ["e5","e10","diesel"].compactMap {key->String? in guard let number=prices[key] as? NSNumber else {return nil};return "\(key.uppercased()): \(String(format:"%.3f €",number.doubleValue))"}.joined(separator:" · ")
+                        return MobilityStation(id:data.featureString("id"),name:data.featureString("name"),address:data.featureString("address"),coordinate:CLLocationCoordinate2D(latitude:lat,longitude:lon),detail:detail)
+                    }
+                    if !enriched.isEmpty {stations=enriched;attribution=result.featureString("attribution")}
+                }
+            } catch is CancellationError {} catch {message=featureText("Die Kartensuche konnte nicht geladen werden. Bitte erneut versuchen.","Map search could not load. Please try again.")}
+        }
+    }
+    func cancel() {task?.cancel();task=nil;search?.cancel();location.stopUpdatingLocation();busy=false}
 }
-struct MobilityMapView: View {
-    @StateObject private var vm = MobilityViewModel()
-    @State private var consent = false
-    var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 14) {
-            Text(featureText("Die Suche nutzt dein ausgewähltes Garagenfahrzeug. Kraftstoff und Anschluss müssen für dein Modell freigegeben sein. Eine freie Ladesäule wird nicht garantiert.", "Search uses your selected garage vehicle. Fuel and connector must be approved for your model. Charger availability is not guaranteed.")).font(.footnote)
-            Toggle(featureText("Standort für diese Suche und die Karte verwenden", "Use location for this search and map"), isOn: $consent)
-            Picker(featureText("Ladeanschluss", "Charging connector"), selection: $vm.connector) { Text("Schuko").tag("socket"); Text("Type 2").tag("type2"); Text("CCS").tag("ccs") }.pickerStyle(.segmented)
-            Button(featureText("Umgebung auf Karte anzeigen", "Show nearby stations")) { vm.load() }.disabled(!consent || vm.busy)
-            if vm.busy { ProgressView().tint(AppColor.volt) }
-            if consent && !vm.attribution.isEmpty {
-                Text(vm.vehicle).font(.headline).foregroundColor(AppColor.volt)
-                Map(coordinateRegion:$vm.region,annotationItems:vm.stations) { station in MapAnnotation(coordinate:station.coordinate) {
-                    VStack(spacing:2) { Image(systemName:"mappin.circle.fill").font(.title).foregroundColor(AppColor.volt); Text(station.name).font(.caption2).padding(4).background(AppColor.surfaceDark).clipShape(RoundedRectangle(cornerRadius:5)) }
-                } }.frame(height:380).clipShape(RoundedRectangle(cornerRadius:16))
+struct MobilityMapView:View {
+    @StateObject private var vm=MobilityViewModel()
+    @State private var consent=false
+    var body:some View {
+        ScrollView {VStack(alignment:.leading,spacing:18) {
+            if !vm.vehicle.isEmpty {Label(vm.vehicle,systemImage:"bicycle").font(.subheadline).foregroundColor(AppColor.onDarkMuted)}
+            Picker(featureText("Stationen","Stations"),selection:$vm.electric) {Text(featureText("Tankstellen","Fuel")).tag(false);Text(featureText("Laden","Charging")).tag(true)}.pickerStyle(.segmented).disabled(vm.busy)
+            if !consent {Text(featureText("Die Umgebungssuche verwendet deinen Standort und Apple Karten. Eine passende Steckdose und freien Zugang bitte vor Ort prüfen.","Nearby search uses your location and Apple Maps. Check socket compatibility and access before charging.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)}
+            Button {consent=true;vm.load()} label: {Label(vm.busy ? featureText("Suche läuft …","Searching …") : featureText("In meiner Nähe suchen","Search nearby"),systemImage:"location.fill")}.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
+            if consent && vm.searched {
+                Map(coordinateRegion:$vm.region,annotationItems:vm.stations) {station in MapAnnotation(coordinate:station.coordinate) {Image(systemName:vm.electric ? "bolt.circle.fill":"fuelpump.circle.fill").font(.title).foregroundColor(AppColor.volt).padding(5).background(.black,in:Circle())}}.frame(height:340).clipShape(RoundedRectangle(cornerRadius:20))
                 Text(vm.attribution).font(.caption).foregroundColor(AppColor.onDarkMuted)
-                if vm.stations.isEmpty { Text(featureText("Keine passenden Stationen in den gelieferten Daten gefunden.", "No matching stations found in the supplied data.")) }
-                ForEach(vm.stations) { station in FeatureCard(title:station.name) { Text(station.address); Text(station.detail).font(.caption) } }
+                if vm.stations.isEmpty {Text(featureText("Keine Stationen in deiner Nähe gefunden.","No nearby stations found."))}
+                ForEach(vm.stations) {station in
+                    FeatureCard(title:station.name) {
+                        Text(station.address).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                        Text(station.detail).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                        Button {let item=MKMapItem(placemark:MKPlacemark(coordinate:station.coordinate));item.name=station.name;item.openInMaps(launchOptions:nil)} label: {Label(featureText("In Karten öffnen","Open in Maps"),systemImage:"arrow.up.right")}.font(.subheadline.weight(.semibold)).frame(minHeight:40)
+                    }
+                }
             }
-        }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("Tankstellen & Ladepunkte", "Fuel & charging map")).toast($vm.message,isError:true)
+        }.padding(20)}.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("In deiner Nähe","Nearby")).navigationBarTitleDisplayMode(.inline).task {await vm.configure()}.onDisappear {vm.cancel()}.toast($vm.message)
     }
 }

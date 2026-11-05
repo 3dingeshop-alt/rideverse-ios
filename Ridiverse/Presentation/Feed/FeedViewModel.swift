@@ -58,6 +58,7 @@ final class FeedViewModel: ObservableObject {
     private let feedRepo = FeedRepository()
     private let social = SocialRepository()
     private var viewedIds = Set<String>()
+    private var interestRecorded = Set<String>()
     /// Stabilisiert die Empfehlungsreihenfolge während einer Feed-Sitzung, damit
     /// aktualisierte Aufrufzahlen das gerade laufende Video nicht verschieben.
     private var rankedVideoIds: [String] = []
@@ -105,7 +106,8 @@ final class FeedViewModel: ObservableObject {
             let views: Int64
             if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
             let engagement = min(1, log(1 + Double(item.likeCount + item.commentCount * 2)) / log(2 + Double(views)))
-            let score = freshness * 0.52 + engagement * 0.28 +
+            let affinity = min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0)
+            let score = freshness * 0.42 + engagement * 0.28 + affinity * 0.1 +
                 (followingUids.contains(item.authorUid) ? 0.14 : 0) +
                 (likedAuthors.contains(item.authorUid) ? 0.06 : 0)
             return (item, score)
@@ -144,6 +146,12 @@ final class FeedViewModel: ObservableObject {
         selectedCategory = nil
         if !items.contains(where: { $0.id == item.id }) { items.append(item) }
         searchFocusId = item.id
+    }
+
+    func recordWatchInterest(_ id:String) {
+        guard let uid=currentUserUid,let item=items.first(where:{$0.id==id}),interestRecorded.insert(id).inserted else {return}
+        let key="interest_\(uid)_\(item.vehicleCategory.rawValue)"
+        UserDefaults.standard.set(min(100,UserDefaults.standard.double(forKey:key)+1),forKey:key)
     }
 
     // MARK: - Laden

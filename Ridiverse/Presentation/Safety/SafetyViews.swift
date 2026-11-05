@@ -34,7 +34,7 @@ extension Dictionary where Key == String, Value == Any {
     }
     func refresh() async { await perform { try await refreshNow() } }
     func refreshNow() async throws { postal = try await call("getPostalStatus"); safety = try await call("getSafetyStatus") }
-    func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow() } }
+    func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow(); message = featureText("Dein kostenloser Brief ist angefragt.", "Your free letter has been requested.") } }
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
     func remove(_ id: String) async { await perform { _ = try await call("removeSafetyContact", ["contactId": id]); try await refreshNow() } }
@@ -54,7 +54,7 @@ extension Dictionary where Key == String, Value == Any {
     } }
     func dispatch(_ id: String, action: String, tracking: String = "") async { await perform {
         _ = try await call("updatePostalDispatch", ["requestId": id, "action": action, "trackingNumber": tracking])
-        queue = try await call("getPostalAdminQueue").featureRows("requests")
+        let response = try await call("getPostalAdminQueue"); queue = response.featureRows("requests"); cursor = response["cursor"] as? String
     } }
     func rebuildSearch() async { await perform {
         for _ in 0..<100 {
@@ -77,212 +77,269 @@ extension Dictionary where Key == String, Value == Any {
         exportURL = url
     } }
 }
+
 struct FeatureCard<Content: View>: View {
     let title: String
     let content: () -> Content
     init(title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
-    var body: some View { VStack(alignment: .leading, spacing: 12) { Text(title).font(.headline).foregroundColor(AppColor.volt); content() }.frame(maxWidth: .infinity, alignment: .leading).padding(18).background(AppColor.surfaceDark).clipShape(RoundedRectangle(cornerRadius: 18)) }
+    var body: some View {
+        VStack(alignment:.leading,spacing:14) { Text(title).font(.headline); content() }
+            .frame(maxWidth:.infinity,alignment:.leading).padding(20)
+            .background(AppColor.surfaceDark,in:RoundedRectangle(cornerRadius:20))
+            .overlay(RoundedRectangle(cornerRadius:20).stroke(Color.white.opacity(0.06)))
+    }
+}
+struct SafetyPrimaryStyle: ButtonStyle {
+    var danger = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration:Configuration)->some View {
+        configuration.label.font(.headline).frame(maxWidth:.infinity,minHeight:52)
+            .foregroundColor(danger ? .white : AppColor.onBrand)
+            .background(danger ? AppColor.error : AppColor.volt,in:RoundedRectangle(cornerRadius:15))
+            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.35)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+    }
+}
+private struct SafetyMenuRow: View {
+    let icon:String
+    let title:String
+    let subtitle:String
+    var body:some View {
+        HStack(spacing:14) {
+            Image(systemName:icon).font(.title3).foregroundColor(AppColor.volt).frame(width:42,height:46)
+            VStack(alignment:.leading,spacing:4) { Text(title).font(.headline).foregroundColor(AppColor.onDark);Text(subtitle).font(.caption).foregroundColor(AppColor.onDarkMuted) }
+            Spacer(minLength:8);Image(systemName:"chevron.right").font(.caption.weight(.bold)).foregroundColor(AppColor.onDarkMuted)
+        }.padding(14).background(AppColor.surfaceDark,in:RoundedRectangle(cornerRadius:18))
+    }
 }
 struct SafetyView: View {
     @StateObject private var vm = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
-    @State private var email = ""
-    @State private var consent = false
-    var body: some View {
+    var body:some View {
         NavigationStack {
-            ScrollView { VStack(alignment: .leading, spacing: 16) {
-                FeatureCard(title: featureText("Dein privater Notfallpass", "Your private safety pass")) {
-                    Text(featureText("Benachrichtigt bestätigte Kontakte. Kein Ersatz für 112. Unfälle können unerkannt bleiben und E-Mails verspätet eintreffen.", "Notifies confirmed contacts. Not a replacement for emergency services. Incidents can go undetected and emails can arrive late."))
-                    if !vm.safety.featureBool("enabled") { Text(featureText("Noch nicht freigeschaltet. Die neue Serverversion und die Sicherheitsprüfung sind erforderlich.", "Not enabled yet. The new server version and safety review are required.")).font(.footnote).foregroundColor(AppColor.onDarkMuted) }
-                    Text(vm.postal.featureBool("addressVerified") ? featureText("Postanschrift bestätigt", "Postal address confirmed") : featureText("Briefbestätigung erforderlich", "Postal verification required"))
-                    NavigationLink { PostalVerificationView(vm: vm) } label: { Text(featureText("Briefbestätigung öffnen", "Open postal verification")) }
-                }
-                FeatureCard(title: featureText("Notfallkontakte", "Emergency contacts")) {
-                    ForEach(vm.safety.featureRows("contacts"), id: \.featureIdentity) { contact in
-                        Text("\(contact.featureString("email")) · \(featureStatus(contact.featureString("status")))").font(.subheadline)
-                        Button(featureText("Kontakt entfernen", "Remove contact")) { Task { await vm.remove(contact.featureString("id")) } }
+            ScrollView { VStack(alignment:.leading,spacing:22) {
+                VStack(alignment:.leading,spacing:8) {
+                    Text(featureText("Für den Fall der Fälle.","Ready when you need it.")).font(.largeTitle.bold())
+                    Text(featureText("Deine Kontakte. Dein Standort. Nur wenn du es möchtest.","Your contacts. Your location. Only when you choose.")).foregroundColor(AppColor.onDarkMuted)
+                }.padding(.top,12)
+                FeatureCard(title:featureText("Kontakt benachrichtigen","Notify a contact")) {
+                    Text(featureText("Ein SOS startet einen Countdown von 60 Sekunden. Danach erhalten deine bestätigten Kontakte eine E-Mail.","SOS starts a 60-second countdown. Your confirmed contacts then receive an email.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                    if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
+                        Text(ride.status).font(.headline)
+                        Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }.buttonStyle(SafetyPrimaryStyle())
+                    } else {
+                        Button { Task { await ride.begin(mode:.alert) } } label: { Label(featureText("SOS starten","Start SOS"),systemImage:"sos.circle.fill") }.buttonStyle(SafetyPrimaryStyle(danger:true)).disabled(!canStart)
+                        if !canStart { Text(setupHint).font(.caption).foregroundColor(AppColor.onDarkMuted) }
                     }
-                    TextField(featureText("E-Mail des Kontakts", "Contact email"), text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
-                    Button(featureText("Einladung senden", "Send invitation")) { let value = email; email = ""; Task { await vm.invite(value) } }.disabled(vm.busy || !email.contains("@") || vm.safety.featureRows("contacts").count >= 3 || !vm.postal.featureBool("addressVerified"))
-                    Text(featureText("Bis zu drei Kontakte. Meldungen erst nach deren Zustimmung; kein Konto erforderlich.", "Up to three contacts. They must accept the invitation; no account required.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
                 }
-                FeatureCard(title: featureText("Fahrt und Erkennung", "Ride and detection")) {
-                    Text(featureText("Während einer normalen Fahrt bleibt der Standort auf deinem Gerät. Erst bei einem Alarm wird die letzte Position geteilt.", "During an ordinary ride, location stays on this device. Only an alert shares the latest position."))
-                    Toggle(featureText("Standort und Sensoren für diese Fahrt aktivieren", "Enable location and sensors for this ride"), isOn: $consent)
-                    Button(featureText("Fahrt starten", "Start ride")) { Task { await ride.begin(mode: .ride) } }.disabled(!consent || !canStart)
-                    Button(featureText("Fahrt beenden", "Finish ride")) { Task { await ride.finish(); await vm.refresh() } }
-                    Toggle(featureText("Fahrterkennung bewusst freigeben", "Explicitly enable ride learning"), isOn: Binding(get: { vm.safety.featureBool("autoOptIn") }, set: { enabled in if !enabled { ride.disableAutomatic() }; Task { await vm.auto(enabled) } })).disabled(!vm.postal.featureBool("addressVerified") || vm.busy)
-                    Text(featureText("Automatischer Start erst nach mindestens drei geeigneten Lernfahrten und gesonderter Freischaltung. Erkennung ist nicht garantiert.", "Automatic start requires at least three suitable learning rides and separate enablement. Detection is not guaranteed.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
-                    if vm.safety.featureBool("autoOptIn") && vm.safety.featureBool("autoDetectionEnabled") && vm.safety.featureRecord("learning").featureNumber("count") >= 3 {
-                        Button(featureText("Automatische Erkennung starten", "Start automatic detection")) { Task { await ride.begin(mode: .automatic) } }.disabled(!consent || !canStart)
-                    }
-                    if !ride.status.isEmpty { Text(ride.status).font(.subheadline).foregroundColor(AppColor.volt) }
+                VStack(spacing:10) {
+                    NavigationLink { SafetyPassView(vm:vm) } label: { SafetyMenuRow(icon:"person.text.rectangle",title:featureText("Notfallpass","Safety pass"),subtitle:featureText("Adresse und Notfallkontakte","Address and emergency contacts")) }.buttonStyle(.plain)
+                    NavigationLink { SafetyRideView(vm:vm) } label: { SafetyMenuRow(icon:"figure.outdoor.cycle",title:featureText("Fahrt","Ride"),subtitle:featureText("Bewusst starten und beenden","Start and finish your ride")) }.buttonStyle(.plain)
+                    NavigationLink { MobilityMapView() } label: { SafetyMenuRow(icon:"map",title:featureText("In deiner Nähe","Nearby"),subtitle:featureText("Tankstellen und Ladestationen","Fuel and charging stations")) }.buttonStyle(.plain)
                 }
-                Button { Task { await ride.begin(mode: .alert) } } label: { Text(featureText("SOS – 60-Sekunden-Alarm starten", "SOS – Start 60-second countdown")).font(.headline).frame(maxWidth: .infinity).padding(16).background(AppColor.volt).foregroundColor(AppColor.backgroundDark).clipShape(RoundedRectangle(cornerRadius: 14)) }.disabled(!canStart)
-                if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
-                    Button(featureText("Mir geht’s gut / Freigabe beenden", "I am safe / Stop sharing")) { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _ = try await vm.call("stopSafetyAlert", ["incidentId": vm.safety.featureRecord("incident").featureString("id")]); try await vm.refreshNow() } } } }
-                }
-                NavigationLink { MobilityMapView() } label: { FeatureCard(title: featureText("Tankstellen & Ladepunkte", "Fuel & charging map")) { Text(featureText("Passend zum ausgewählten Garagenfahrzeug", "For your selected garage vehicle")) } }.buttonStyle(.plain)
-                Button(featureText("Status aktualisieren", "Refresh status")) { Task { await vm.refresh() } }
-                if vm.busy { ProgressView().tint(AppColor.volt) }
-            }.padding(20) }
-            .background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle("SOS").task { await vm.refresh() }.toast($vm.message, isError: true)
+                Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                legalLinks(vm.postal)
+            }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark)
+            .navigationTitle("SOS").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
+            .task { await vm.refresh() }.refreshable { await vm.refresh() }.toast($vm.message)
         }
     }
-    private var canStart: Bool { vm.safety.featureBool("enabled") && vm.postal.featureBool("addressVerified") && vm.safety.featureRows("contacts").contains { $0.featureString("status") == "CONFIRMED" } }
+    private var canStart:Bool { vm.safety.featureBool("enabled") && vm.postal.featureBool("addressVerified") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" } }
+    private var setupHint:String {
+        if !vm.safety.featureBool("enabled") { return featureText("SOS wird gerade eingerichtet. Deinen Notfallpass findest du unten.","SOS is being set up. Your safety pass is below.") }
+        if !vm.postal.featureBool("addressVerified") { return featureText("Bestätige zuerst deine Anschrift im Notfallpass.","First verify your address in the safety pass.") }
+        return featureText("Füge im Notfallpass mindestens einen bestätigten Kontakt hinzu.","Add at least one confirmed contact in your safety pass.")
+    }
 }
-extension Dictionary where Key == String, Value == Any { var featureIdentity: String { featureString("id") } }
-struct PostalVerificationView: View {
-    @ObservedObject var vm: SafetyViewModel
-    @State private var firstName = ""
-    @State private var lastName = ""
-    @State private var street = ""
-    @State private var postcode = ""
-    @State private var city = ""
-    @State private var code = ""
-    @State private var guardianEmail = ""
-    @State private var accepted = false
-    @State private var showExport = false
-    private var request: [String: Any] { vm.postal.featureRecord("request") }
-    private var newRequest: Bool { request.isEmpty || ["VERIFIED","CANCELLED"].contains(request.featureString("status")) || (request.featureNumber("expiresAt") > 0 && request.featureNumber("expiresAt") < Date().timeIntervalSince1970 * 1000) }
-    var body: some View {
+private struct SafetyPassView:View {
+    @ObservedObject var vm:SafetyViewModel
+    @State private var email=""
+    var body:some View {
+        ScrollView { VStack(alignment:.leading,spacing:20) {
+            NavigationLink { PostalVerificationView(vm:vm) } label: { SafetyMenuRow(icon:vm.postal.featureBool("addressVerified") ? "checkmark.seal.fill":"envelope",title:featureText("Postanschrift","Postal address"),subtitle:vm.postal.featureBool("addressVerified") ? featureText("Bestätigt","Verified"):featureText("Kostenlosen Brief anfordern oder Code eingeben","Request a free letter or enter your code")) }.buttonStyle(.plain)
+            FeatureCard(title:featureText("Deine Notfallkontakte","Your emergency contacts")) {
+                Text(featureText("Bis zu drei Personen. Sie bestätigen deine Einladung per E-Mail und brauchen kein Konto.","Up to three people. They accept your email invitation and do not need an account.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                ForEach(vm.safety.featureRows("contacts"),id:\.featureIdentity) { contact in
+                    HStack { VStack(alignment:.leading,spacing:4) { Text(contact.featureString("email"));Text(featureStatus(contact.featureString("status"))).font(.caption).foregroundColor(AppColor.onDarkMuted) };Spacer();Button(role:.destructive) { Task { await vm.remove(contact.featureString("id")) } } label: { Image(systemName:"trash").padding(10) } }
+                }
+                TextField(featureText("E-Mail-Adresse","Email address"),text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
+                Button(featureText("Kontakt einladen","Invite contact")) { let recipient=email;Task { await vm.invite(recipient);if vm.message==nil {email=""} } }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !email.contains("@") || vm.safety.featureRows("contacts").count>=3 || !vm.postal.featureBool("addressVerified"))
+            }
+            legalLinks(vm.postal)
+        }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+    }
+}
+private struct SafetyRideView:View {
+    @ObservedObject var vm:SafetyViewModel
+    @ObservedObject private var ride=RideSafetyMonitor.shared
+    @State private var consent=false
+    var body:some View {
+        ScrollView { VStack(alignment:.leading,spacing:20) {
+            FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
+                Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consent).tint(AppColor.volt)
+                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(!consent || !vm.safety.featureBool("enabled") || !vm.postal.featureBool("addressVerified"))
+                Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish();await vm.refresh()}}.frame(maxWidth:.infinity,minHeight:44)
+                if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
+            }
+            DisclosureGroup(featureText("Automatische Erkennung","Automatic detection")) {
+                VStack(alignment:.leading,spacing:14) {
+                    Text(featureText("Optional: mindestens drei geeignete Lernfahrten mit deinem Fahrzeug. Automatisches Erkennen kann Fehler machen.","Optional: at least three suitable learning rides with your vehicle. Automatic detection can make mistakes.")).font(.footnote)
+                    Toggle(featureText("Lernfahrten erlauben","Allow learning rides"),isOn:Binding(get:{vm.safety.featureBool("autoOptIn")},set:{value in if !value {ride.disableAutomatic()};Task {await vm.auto(value)}})).disabled(vm.busy || !vm.postal.featureBool("addressVerified"))
+                    if vm.safety.featureBool("autoDetectionEnabled") && vm.safety.featureBool("autoOptIn") && vm.safety.featureRecord("learning").featureNumber("count")>=3 {
+                        Button(featureText("Automatisch erkennen","Detect automatically")) {Task {await ride.begin(mode:.automatic)}}.buttonStyle(SafetyPrimaryStyle()).disabled(!consent)
+                    }
+                }.padding(.top,14)
+            }.padding(20).background(AppColor.surfaceDark,in:RoundedRectangle(cornerRadius:20)).tint(AppColor.volt)
+        }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("Fahrt","Ride")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+    }
+}
+extension Dictionary where Key==String,Value==Any { var featureIdentity:String {featureString("id")} }
+@ViewBuilder private func legalLinks(_ state:[String:Any])->some View {
+    HStack(spacing:22) {
+        if let url=URL(string:state.featureString("privacyUrl")),url.scheme=="https" { Link(featureText("Datenschutz","Privacy"),destination:url) }
+        if let url=URL(string:state.featureString("termsUrl")),url.scheme=="https" { Link(featureText("Nutzungsbedingungen","Terms"),destination:url) }
+    }.font(.caption).tint(AppColor.onDarkMuted)
+}
+struct PostalVerificationView:View {
+    @ObservedObject var vm:SafetyViewModel
+    @State private var firstName=""
+    @State private var lastName=""
+    @State private var street=""
+    @State private var postcode=""
+    @State private var city=""
+    @State private var code=""
+    @State private var guardianEmail=""
+    @State private var accepted=false
+    private var request:[String:Any] {vm.postal.featureRecord("request")}
+    private var canRequest:Bool {request.isEmpty || ["VERIFIED","CANCELLED"].contains(request.featureString("status")) || (request.featureNumber("expiresAt")>0 && request.featureNumber("expiresAt")<Date().timeIntervalSince1970*1000)}
+    var body:some View {
         Form {
             if vm.postal.featureBool("guardianRequired") && !vm.postal.featureBool("guardianApproved") {
-                Section(featureText("Freigabe durch Sorgeberechtigte", "Guardian consent")) {
-                    Text(featureText("Bei Konten unter 16 Jahren oder ohne Altersangabe ist zuerst die Zustimmung einer volljährigen sorgeberechtigten Person erforderlich. Die normale App bleibt nutzbar.", "For accounts under 16 or without age information, an adult legal guardian must consent first. The ordinary app remains available."))
-                    TextField(featureText("E-Mail der sorgeberechtigten Person", "Legal guardian email"),text:$guardianEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                    Button(featureText("Zustimmung anfragen", "Request consent")) { Task { await vm.perform { _=try await vm.call("inviteSafetyGuardian",["email":guardianEmail]);vm.message=featureText("Einladung versandt. Nach Bestätigung bitte aktualisieren.", "Invitation sent. Refresh after it is accepted.") } } }.disabled(vm.busy || !guardianEmail.contains("@"))
-                    Button(featureText("Status aktualisieren", "Refresh status")) { Task { await vm.refresh() } }
+                Section(featureText("Zustimmung der Eltern","Guardian consent")) {
+                    Text(featureText("Unter 16 oder ohne Altersangabe brauchen wir vor der Adressaufnahme die Zustimmung einer sorgeberechtigten Person.","For users under 16 or without age information, a legal guardian must consent before we collect an address."))
+                    TextField(featureText("E-Mail der sorgeberechtigten Person","Guardian email"),text:$guardianEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                    Button(featureText("Einladung senden","Send invitation")) {Task {await vm.perform {_=try await vm.call("inviteSafetyGuardian",["email":guardianEmail]);vm.message=featureText("Einladung gesendet.","Invitation sent.")}}}.disabled(vm.busy || !guardianEmail.contains("@"))
                 }
             } else {
-            if let url=URL(string:vm.postal.featureString("termsUrl")),url.scheme=="https" { Link(featureText("Versand- und Nutzungsbedingungen", "Shipping and service terms"),destination:url) }
-            if let url=URL(string:vm.postal.featureString("privacyUrl")),url.scheme=="https" { Link(featureText("Datenschutz", "Privacy"),destination:url) }
-            if !request.isEmpty { Section(featureText("Dein Bestätigungsbrief", "Your verification letter")) {
-                Text(featureStatus(request.featureString("status"))); Text(request.featureString("invoiceNumber"))
-                Button(featureText("Rechnung herunterladen", "Download invoice")) { Task { await vm.download(request.featureString("id"), invoiceOnly: true) } }.disabled(vm.busy)
-                Text(featureText("Bitte vor dem Versand überweisen. Der Admin bestätigt den Zahlungseingang.", "Please pay before dispatch. The admin confirms received payment.")).font(.footnote)
-                if !request.featureString("trackingNumber").isEmpty { Text(request.featureString("trackingNumber")) }
-                if request.featureNumber("inputAvailableAt") > 0 { Text(featureText("Codeeingabe ab: ", "Code entry from: ") + Date(timeIntervalSince1970: request.featureNumber("inputAvailableAt")/1000).formatted()) }
-                if request.featureString("status") == "SENT" {
-                    TextField(featureText("Achtstelliger Briefcode", "Eight-digit letter code"), text: $code).keyboardType(.numberPad)
-                    Button(featureText("Postanschrift bestätigen", "Confirm postal address")) { Task { await vm.verify(code) } }.disabled(vm.busy || code.count != 8 || Date().timeIntervalSince1970 * 1000 < request.featureNumber("inputAvailableAt"))
+                if !request.isEmpty {
+                    Section(featureText("Dein Brief","Your letter")) {
+                        Label(featureStatus(request.featureString("status")),systemImage:request.featureString("status")=="VERIFIED" ? "checkmark.seal.fill":"envelope")
+                        if !request.featureString("trackingNumber").isEmpty {LabeledContent(featureText("Sendungsnummer","Tracking number"),value:request.featureString("trackingNumber"))}
+                        if request.featureString("status")=="SENT" {
+                            Text(featureText("Codeeingabe ab ","Enter your code from ")+Date(timeIntervalSince1970:request.featureNumber("inputAvailableAt")/1000).formatted()).font(.footnote)
+                            TextField(featureText("Briefcode eingeben","Enter letter code"),text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            Button(featureText("Anschrift bestätigen","Verify address")) {Task {await vm.verify(code)}}.disabled(vm.busy || code.count != 8 || Date().timeIntervalSince1970*1000<request.featureNumber("inputAvailableAt"))
+                        }
+                    }
                 }
-            } }
-            if newRequest { Section(featureText("Brief anfordern", "Request a letter")) {
-                Text(featureText("Deine Adresse bleibt privat. Der Brief bestätigt den Postzugriff, nicht deine amtliche Identität.", "Your address stays private. The letter confirms postal access, not your official identity."))
-                TextField(featureText("Vorname", "First name"), text: $firstName).textContentType(.givenName)
-                TextField(featureText("Nachname", "Last name"), text: $lastName).textContentType(.familyName)
-                TextField(featureText("Straße und Hausnummer", "Street and house number"), text: $street).textContentType(.streetAddressLine1)
-                TextField(featureText("Postleitzahl", "Postal code"), text: $postcode).textContentType(.postalCode).keyboardType(.numberPad)
-                TextField(featureText("Stadt", "City"), text: $city).textContentType(.addressCity)
-                Text(featureText("Versand nur Deutschland. Standardbriefporto: ", "Germany only. Standard postage: ") + String(format: "%.2f €", vm.postal.featureRecord("quote").featureNumber("amountCents") / 100))
-                Toggle(featureText("Ich bestelle den kostenpflichtigen Brief. Die Rechnung wird beigelegt.", "I order the paid letter. The invoice will be enclosed."), isOn: $accepted)
-                Button(featureText("Zahlungspflichtig bestellen", "Place paid order")) { Task { await vm.request(["firstName": firstName,"lastName":lastName,"street":street,"postcode":postcode,"city":city,"acceptPostalTerms":accepted,"expectedAmountCents":vm.postal.featureRecord("quote").featureNumber("amountCents")]) } }.disabled(vm.busy || !accepted || firstName.isEmpty || lastName.isEmpty || street.isEmpty || postcode.count != 5 || city.isEmpty || !vm.postal.featureBool("configured"))
-            } }
+                if canRequest && !vm.postal.featureBool("addressVerified") {
+                    Section(featureText("Wohin dürfen wir schreiben?","Where should we send it?")) {
+                        TextField(featureText("Vorname","First name"),text:$firstName).textContentType(.givenName)
+                        TextField(featureText("Nachname","Last name"),text:$lastName).textContentType(.familyName)
+                        TextField(featureText("Straße und Hausnummer","Street and house number"),text:$street).textContentType(.streetAddressLine1)
+                        TextField(featureText("Postleitzahl","Postal code"),text:$postcode).textContentType(.postalCode).keyboardType(.numberPad)
+                        TextField(featureText("Stadt","City"),text:$city).textContentType(.addressCity)
+                    }
+                    Section {
+                        Text(featureText("Kostenlos. Nur innerhalb Deutschlands. Deine Adresse wird nicht in deinem öffentlichen Profil angezeigt.","Free of charge. Germany only. Your address is not displayed on your public profile.")).font(.footnote)
+                        legalLinks(vm.postal)
+                        Toggle(featureText("Ich möchte meine Anschrift per Brief bestätigen.","I would like to verify my address by letter."),isOn:$accepted)
+                        Button(featureText("Kostenlosen Brief anfordern","Request free letter")) {Task {await vm.request(["firstName":firstName,"lastName":lastName,"street":street,"postcode":postcode,"city":city,"acceptPostalTerms":accepted])}}.buttonStyle(SafetyPrimaryStyle()).listRowBackground(Color.clear).disabled(vm.busy || !accepted || firstName.isEmpty || lastName.isEmpty || street.isEmpty || postcode.count != 5 || city.isEmpty || !vm.postal.featureBool("configured"))
+                        if !vm.postal.featureBool("configured") {Text(featureText("Die Briefanfragen werden gerade eingerichtet.","Letter requests are being set up.")).font(.caption)}
+                    }
+                }
             }
-        }.navigationTitle(featureText("Briefbestätigung", "Postal verification")).toast($vm.message, isError: true)
-        .onChange(of: vm.exportURL) { value in if value != nil { showExport = true } }
-        .sheet(isPresented: $showExport, onDismiss: { if let url=vm.exportURL { try? FileManager.default.removeItem(at:url) };vm.exportURL=nil }) { if let url=vm.exportURL { PostalPDFShare(url:url) } }
-        .onAppear { let address = request.featureRecord("address"); firstName = address.featureString("firstName"); lastName = address.featureString("lastName"); street = address.featureString("street"); postcode = address.featureString("postcode"); city = address.featureString("city") }
+            Section {Button(featureText("Status aktualisieren","Refresh status")) {Task {await vm.refresh()}}}
+        }.navigationTitle(featureText("Postanschrift","Postal address")).navigationBarTitleDisplayMode(.inline).tint(AppColor.volt).toast($vm.message)
     }
 }
-struct PostalAdminView: View {
-    @StateObject private var vm = SafetyViewModel()
-    @State private var showSettings = false
-    @State private var showExport = false
-    @State private var printing: String?
-    var body: some View {
-        ScrollView { LazyVStack(alignment: .leading, spacing: 16) {
-            Text(featureText("Nur Admin · Brief und Rechnung gemeinsam herunterladen. Den tatsächlichen Druck danach ausdrücklich bestätigen.", "Admin only · Download letter and invoice together. Explicitly confirm actual printing afterwards.")).foregroundColor(AppColor.onDarkMuted)
-            Button(featureText("Absender und Rechnungsdaten", "Sender and invoice settings")) { showSettings.toggle() }
-            if showSettings { PostalIssuerEditor(vm: vm) }
-            SafetyAdminPanels(vm:vm)
-            ForEach(vm.queue, id: \.featureIdentity) { item in PostalQueueCard(item: item, vm: vm, printing: $printing) }
-            if vm.queue.isEmpty && !vm.busy { Text(featureText("Keine Versandaufträge.", "No shipping orders.")) }
-            if vm.busy { ProgressView().tint(AppColor.volt) }
-            Button(featureText("Weitere Aufträge laden", "Load more orders")) { Task { await vm.loadAdmin(reset: false) } }.disabled(vm.busy)
-        }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("Versand & Rechnungen", "Shipping & invoices"))
-        .task { await vm.loadAdmin() }.toast($vm.message, isError: true)
-        .onChange(of: vm.exportURL) { value in if value != nil { showExport = true } }
-        .sheet(isPresented: $showExport, onDismiss: { if let url = vm.exportURL { try? FileManager.default.removeItem(at: url) }; vm.exportURL = nil }) { if let url = vm.exportURL { PostalPDFShare(url: url) } }
-        .confirmationDialog(featureText("Beide Seiten wirklich gedruckt?", "Have both pages actually been printed?"), isPresented: Binding(get: { printing != nil }, set: { if !$0 { printing = nil } })) {
-            Button(featureText("Druck bestätigen – 24-Stunden-Frist starten", "Confirm printing – start 24-hour period")) { if let id = printing { Task { await vm.dispatch(id, action: "printed") } }; printing = nil }
-        } message: { Text(featureText("Die Rechnung muss dem Brief beigelegt werden.", "The invoice must be enclosed with the letter.")) }
+struct PostalAdminView:View {
+    @StateObject private var vm=SafetyViewModel()
+    @State private var query=""
+    @State private var filter=0
+    @State private var showExport=false
+    private var filtered:[[String:Any]] {vm.queue.filter {item in
+        let status=item.featureString("status"),address=item.featureRecord("address")
+        let matches=filter==2 || (filter==0 && ["REQUESTED","PRINTED"].contains(status)) || (filter==1 && ["SENT","VERIFIED"].contains(status))
+        return matches && (query.isEmpty || [address.featureString("firstName"),address.featureString("lastName"),address.featureString("city"),item.featureString("trackingNumber")].joined(separator:" ").localizedCaseInsensitiveContains(query))
+    }}
+    var body:some View {
+        ScrollView {LazyVStack(spacing:16) {
+            Picker(featureText("Anfragen","Requests"),selection:$filter) {Text(featureText("Offen","Pending")).tag(0);Text(featureText("Versandt","Sent")).tag(1);Text(featureText("Alle","All")).tag(2)}.pickerStyle(.segmented)
+            if vm.busy {ProgressView().tint(AppColor.volt)}
+            ForEach(filtered,id:\.featureIdentity) {PostalQueueCard(item:$0,vm:vm)}
+            if filtered.isEmpty && !vm.busy {VStack(spacing:10) {Image(systemName:"tray").font(.largeTitle);Text(featureText("Keine passenden Briefanfragen.","No matching letter requests."))}.foregroundColor(AppColor.onDarkMuted).padding(40)}
+            Button(featureText("Weitere laden","Load more")) {Task {await vm.loadAdmin(reset:false)}}.padding(12).disabled(vm.busy)
+        }.padding(20)}.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark)
+        .navigationTitle(featureText("Briefanfragen","Letter requests")).navigationBarTitleDisplayMode(.inline)
+        .searchable(text:$query,prompt:featureText("Name oder Stadt","Name or city"))
+        .toolbar {ToolbarItem(placement:.navigationBarTrailing) {NavigationLink {PostalSettingsView(vm:vm)} label: {Image(systemName:"gearshape")}}}
+        .task {await vm.loadAdmin()}.refreshable {await vm.loadAdmin()}.toast($vm.message)
+        .onChange(of:vm.exportURL) {showExport = $0 != nil}
+        .sheet(isPresented:$showExport,onDismiss:{if let url=vm.exportURL {try? FileManager.default.removeItem(at:url)};vm.exportURL=nil}) {if let url=vm.exportURL {PostalPDFShare(url:url)}}
     }
 }
-private struct PostalQueueCard: View {
-    let item: [String: Any]
-    @ObservedObject var vm: SafetyViewModel
-    @Binding var printing: String?
-    @State private var tracking = ""
-    var body: some View {
-        FeatureCard(title: item.featureString("invoiceNumber")) {
-            let address = item.featureRecord("address")
-            Text("\(address.featureString("firstName")) \(address.featureString("lastName"))\n\(address.featureString("street"))\n\(address.featureString("postcode")) \(address.featureString("city"))")
-            Text("\(featureStatus(item.featureString("status"))) · \(featureStatus(item.featureString("paymentStatus")))").font(.caption)
-            Button(featureText("Rechnung herunterladen", "Download invoice")) { Task { await vm.download(item.featureString("id"),invoiceOnly:true) } }.disabled(vm.busy)
-            if item.featureString("paymentStatus")=="PAID" && ["REQUESTED","PRINTED","SENT"].contains(item.featureString("status")) { Button(featureText("Brief + Rechnung als PDF", "Letter + invoice PDF")) { Task { await vm.download(item.featureString("id")) } }.disabled(vm.busy) }
-            if item.featureString("status") == "REQUESTED" && item.featureString("paymentStatus")=="PAID" { Button(featureText("Druck bestätigen", "Confirm printing")) { printing = item.featureString("id") } }
-            if item.featureString("status") == "PRINTED" {
-                TextField(featureText("Matrixcode-Sendungsnummer", "Matrix-code tracking number"), text: $tracking).textFieldStyle(.roundedBorder)
-                Button(featureText("Versand bestätigen", "Confirm dispatch")) { Task { await vm.dispatch(item.featureString("id"), action: "sent", tracking: tracking) } }.disabled(vm.busy || tracking.replacingOccurrences(of: " ", with: "").count < 10)
+private struct PostalQueueCard:View {
+    let item:[String:Any]
+    @ObservedObject var vm:SafetyViewModel
+    @State private var tracking=""
+    @State private var reject=false
+    private var pending:Bool {["REQUESTED","PRINTED"].contains(item.featureString("status"))}
+    var body:some View {
+        let address=item.featureRecord("address")
+        FeatureCard(title:address.featureString("firstName")+" "+address.featureString("lastName")) {
+            Text(address.featureString("street")+"\n"+address.featureString("postcode")+" "+address.featureString("city")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+            Text(featureStatus(item.featureString("status"))).font(.caption.weight(.semibold)).foregroundColor(AppColor.volt)
+            if pending {
+                Button {Task {await vm.download(item.featureString("id"))}} label: {Label(featureText("Brief herunterladen","Download letter"),systemImage:"arrow.down.doc")}.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
+                TextField(featureText("Sendungsnummer eintragen","Enter tracking number"),text:$tracking).textFieldStyle(.roundedBorder).textInputAutocapitalization(.characters)
+                Button(featureText("Versand speichern","Save dispatch")) {Task {await vm.dispatch(item.featureString("id"),action:"sent",tracking:tracking)}}.font(.headline).frame(maxWidth:.infinity,minHeight:48).background(Color.white.opacity(0.08),in:RoundedRectangle(cornerRadius:14)).disabled(vm.busy || tracking.replacingOccurrences(of:" ",with:"").count<10)
+                Button(featureText("Anfrage ablehnen","Decline request"),role:.destructive) {reject=true}.font(.caption).frame(maxWidth:.infinity,minHeight:40)
+            } else if !item.featureString("trackingNumber").isEmpty {Text(item.featureString("trackingNumber")).font(.subheadline.monospaced())}
+        }.onAppear {tracking=item.featureString("trackingNumber")}
+        .confirmationDialog(featureText("Briefanfrage ablehnen?","Decline this request?"),isPresented:$reject) {Button(featureText("Ablehnen","Decline"),role:.destructive) {Task {await vm.dispatch(item.featureString("id"),action:"cancel")}}}
+    }
+}
+private struct PostalSettingsView:View {
+    @ObservedObject var vm:SafetyViewModel
+    @State private var name=""
+    @State private var street=""
+    @State private var postcode=""
+    @State private var city=""
+    @State private var enabled=false
+    var body:some View {
+        Form {
+            Section(featureText("Briefanfragen","Letter requests")) {Toggle(featureText("Kostenlose Briefe annehmen","Accept free letter requests"),isOn:$enabled)}
+            Section(featureText("Absender auf dem Brief","Sender on the letter")) {
+                TextField(featureText("Name","Name"),text:$name)
+                TextField(featureText("Straße und Hausnummer","Street and house number"),text:$street)
+                TextField(featureText("Postleitzahl","Postal code"),text:$postcode)
+                TextField(featureText("Stadt","City"),text:$city)
+                Button(featureText("Speichern","Save")) {Task {await vm.saveIssuer(["name":name,"street":street,"postcode":postcode,"city":city],enabled:enabled)}}
             }
-            if ["REQUESTED","PRINTED"].contains(item.featureString("status")) { Button(featureText("Auftrag ablehnen / stornieren", "Reject / cancel order"),role:.destructive) { Task { await vm.dispatch(item.featureString("id"),action:"cancel") } }.disabled(vm.busy) }
-            if item.featureString("paymentStatus")=="REFUND_DUE" { Button(featureText("Tatsächliche Rückzahlung bestätigen", "Confirm actual refund")) { Task { await vm.dispatch(item.featureString("id"),action:"refunded") } }.disabled(vm.busy) }
-            if item.featureString("paymentStatus") != "PAID" && item.featureString("status") != "CANCELLED" { Button(featureText("Zahlungseingang bestätigen", "Confirm received payment")) { Task { await vm.dispatch(item.featureString("id"), action: "paid") } }.disabled(vm.busy) }
-        }.onAppear { tracking = item.featureString("trackingNumber") }
+            Section(featureText("Weitere Verwaltung","More settings")) {SafetyAdminPanels(vm:vm)}
+        }.navigationTitle(featureText("Einrichtung","Setup")).navigationBarTitleDisplayMode(.inline).tint(AppColor.volt).toast($vm.message)
+        .onAppear {let sender=vm.settings.featureRecord("sender");name=sender.featureString("name");street=sender.featureString("street");postcode=sender.featureString("postcode");city=sender.featureString("city");enabled=vm.settings.featureBool("enabled")}
     }
 }
-private struct PostalIssuerEditor: View {
-    @ObservedObject var vm: SafetyViewModel
-    @State private var name = ""
-    @State private var street = ""
-    @State private var postcode = ""
-    @State private var city = ""
-    @State private var tax = ""
-    @State private var iban = ""
-    @State private var vat = "0"
-    @State private var taxNote = ""
-    @State private var enabled = false
-    var body: some View {
-        FeatureCard(title: featureText("Rechnungssteller", "Invoice issuer")) {
-            Group {
-                TextField(featureText("Vollständiger Name / Firma", "Legal name / company"), text: $name)
-                TextField(featureText("Straße und Hausnummer", "Street and house number"), text: $street)
-                TextField(featureText("Postleitzahl", "Postal code"), text: $postcode)
-                TextField(featureText("Stadt", "City"), text: $city)
-                TextField(featureText("Steuernummer / USt-ID", "Tax number / VAT ID"), text: $tax)
-                TextField("IBAN", text: $iban)
-                TextField(featureText("Umsatzsteuer: 0 oder 19", "VAT percent: 0 or 19"), text: $vat).keyboardType(.numberPad)
-                TextField(featureText("Steuerhinweis (bei 0 % erforderlich)", "Tax exemption note (required for 0%)"), text: $taxNote)
-            }.textFieldStyle(.roundedBorder)
-            Toggle(featureText("Briefbestellungen freischalten", "Enable letter orders"), isOn: $enabled)
-            Button(featureText("Speichern", "Save")) { Task { await vm.saveIssuer(["name":name,"street":street,"postcode":postcode,"city":city,"taxNumber":tax,"iban":iban,"vatPercent":Int(vat) ?? -1,"taxNote":taxNote], enabled: enabled) } }.disabled(vm.busy)
-        }.onAppear { let data = vm.settings.featureRecord("issuer"); name = data.featureString("name"); street = data.featureString("street"); postcode = data.featureString("postcode"); city = data.featureString("city"); tax = data.featureString("taxNumber"); iban = data.featureString("iban"); vat = String(Int(data.featureNumber("vatPercent"))); taxNote = data.featureString("taxNote"); enabled = vm.settings.featureBool("enabled") }
-    }
+private struct PostalPDFShare:UIViewControllerRepresentable {
+    let url:URL
+    func makeUIViewController(context:Context)->UIActivityViewController {UIActivityViewController(activityItems:[url],applicationActivities:nil)}
+    func updateUIViewController(_ controller:UIActivityViewController,context:Context) {}
 }
-private struct PostalPDFShare: UIViewControllerRepresentable {
-    let url: URL
-    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-
 func featureStatus(_ value:String)->String {
     switch value {
-    case "REQUESTED": return featureText("Brief angefordert","Letter requested")
-    case "PRINTED": return featureText("Gedruckt","Printed")
-    case "SENT": return featureText("Versandt","Sent")
-    case "VERIFIED": return featureText("Anschrift bestätigt","Address confirmed")
-    case "CANCELLED": return featureText("Storniert","Cancelled")
-    case "INVITED": return featureText("Einladung offen","Invitation pending")
-    case "CONFIRMED": return featureText("Kontakt bestätigt","Contact confirmed")
-    case "REVOKED": return featureText("Zugang widerrufen","Access revoked")
-    case "REFUND_DUE": return featureText("Erstattung ausstehend","Refund pending")
-    case "REFUNDED": return featureText("Erstattet","Refunded")
-    case "PAID": return featureText("Bezahlt","Paid")
-    case "OPEN": return featureText("Zahlung offen","Payment pending")
-    case "PENDING": return featureText("Prüfung offen","Review pending")
-    case "APPROVED": return featureText("Freigeschaltet","Approved")
-    default: return value
+    case "REQUESTED","PRINTED":return featureText("Brief wird vorbereitet","Letter being prepared")
+    case "SENT":return featureText("Brief unterwegs","Letter on its way")
+    case "VERIFIED":return featureText("Anschrift bestätigt","Address verified")
+    case "CANCELLED":return featureText("Anfrage abgelehnt","Request declined")
+    case "INVITED":return featureText("Einladung offen","Invitation pending")
+    case "CONFIRMED":return featureText("Kontakt bestätigt","Contact confirmed")
+    case "REVOKED":return featureText("Zugang widerrufen","Access revoked")
+    case "PENDING":return featureText("Prüfung offen","Review pending")
+    case "APPROVED":return featureText("Freigeschaltet","Approved")
+    default:return value
     }
 }

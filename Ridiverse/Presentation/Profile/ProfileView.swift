@@ -26,7 +26,7 @@ struct ProfileView: View {
                             VStack(alignment: .leading, spacing: 20) {
                                 if user.role == .admin {
                                     NavigationLink { PostalAdminView() } label: {
-                                        settingsRow(icon: "envelope.fill", title: featureText("Versand & Rechnungen", "Shipping & invoices"), subtitle: featureText("Bestätigungsbriefe drucken und Versand bearbeiten", "Print verification letters and manage dispatch"))
+                                        settingsRow(icon: "envelope.fill", title: featureText("Briefanfragen", "Letter requests"), subtitle: featureText("Bestätigungsbriefe drucken und Versand bearbeiten", "Download letters and save tracking numbers"))
                                     }.buttonStyle(.plain)
                                     NavigationLink { AdminView(reportsOnly: true) } label: {
                                         settingsRow(icon: "flag.fill", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
@@ -207,7 +207,7 @@ struct ProfileView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundColor(AppColor.volt)
                     }
-                    Text("\(video.likeCount) ♥").font(.caption).foregroundColor(AppColor.onDarkMuted)
+                    Text("\(video.likeCount) â™¥").font(.caption).foregroundColor(AppColor.onDarkMuted)
                 }
                 .padding(12)
                 .background(AppColor.surfaceDark)

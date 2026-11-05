@@ -6,8 +6,8 @@ import SwiftUI
 struct SplashView: View {
     let onFinished: () -> Void
 
-    private let rideDuration: Double = 3.2
-    private let holdAfterRide: Double = 0.35
+    private let rideDuration: Double = 1.1
+    private let holdAfterRide: Double = 0.1
     @State private var startDate = Date()
 
     var body: some View {

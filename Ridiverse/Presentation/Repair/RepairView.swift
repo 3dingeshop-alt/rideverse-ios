@@ -132,6 +132,7 @@ struct RepairView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case lookup = "Fehlercode"
         case database = "Datenbank"
+        case image = "Bilddiagnose"
         var id: String { rawValue }
     }
 
@@ -146,21 +147,25 @@ struct RepairView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
 
-                    aiWarningBanner
-                        .padding(.horizontal, 20)
-
-                    FeatureCard(title: featureText("KI-Bilddiagnose · In Entwicklung", "AI image diagnosis · In development")) {
-                        Text(featureText("Die eigene Bild-KI wird vorbereitet. Hier werden noch keine Fotos angenommen.", "Our image AI is being prepared. Photo uploads are not available here yet.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
-                    }.padding(.horizontal, 20)
-                    Picker("Bereich", selection: $mode) {
-                        ForEach(Mode.allCases) { mode in Text(mode.rawValue).tag(mode) }
+                    HStack(spacing:10) {
+                        ForEach(Mode.allCases) { option in
+                            Button { mode=option } label: {
+                                VStack(spacing:9) {
+                                    Image(systemName:option == .lookup ? "number.square" : option == .database ? "books.vertical" : "camera.viewfinder").font(.title3)
+                                    Text(featureText(option.rawValue,option == .lookup ? "Error code" : option == .database ? "Database" : "Image diagnosis")).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                }.frame(maxWidth:.infinity,minHeight:79)
+                                .foregroundColor(mode == option ? AppColor.onBrand : AppColor.onDark)
+                                .background(mode == option ? AppColor.volt : AppColor.surfaceDark,in:RoundedRectangle(cornerRadius:17))
+                            }.buttonStyle(.plain)
+                        }
+                    }.padding(.horizontal,20)
+                    if mode != .image {
+                        Text(featureText("KI kann Fehler machen.","AI can make mistakes.")).font(.subheadline.bold()).foregroundColor(AppColor.volt).padding(.horizontal,20)
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 20)
-
                     switch mode {
                     case .lookup: lookupSection
                     case .database: databaseSection
+                    case .image: imageSection
                     }
                 }
             }
@@ -210,19 +215,13 @@ struct RepairView: View {
         }
     }
 
-    private var aiWarningBanner: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("KI kann Fehler machen.")
-                .font(.headline.bold())
-                .foregroundColor(AppColor.volt)
-            Text("Prüfe Reparaturhinweise vor der Anwendung mit der Herstelleranleitung. Arbeiten an Akku, Bremse oder Elektrik nur durchführen, wenn du dafür qualifiziert bist.")
-                .font(.footnote)
-                .foregroundColor(AppColor.onDarkMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(AppColor.surfaceDark)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    private var imageSection:some View {
+        VStack(spacing:18) {
+            Image(systemName:"camera.viewfinder").font(.system(size:48,weight:.light)).foregroundColor(AppColor.onDarkMuted)
+            Text(featureText("Dein Fahrzeug im Blick.","A closer look at your vehicle.")).font(.title2.bold()).foregroundColor(AppColor.onDark)
+            Text(featureText("Die Bilddiagnose kommt später. Bis dahin helfen dir Fehlercodes und die Datenbank.","Image diagnosis is coming later. For now, use error codes and the database.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted).multilineTextAlignment(.center)
+            Button(featureText("Fehlercode nachschlagen","Look up an error code")) {mode = .lookup}.buttonStyle(SafetyPrimaryStyle())
+        }.padding(28).frame(maxHeight:.infinity)
     }
 
     // MARK: - Datenbank

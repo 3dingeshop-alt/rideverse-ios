@@ -179,6 +179,10 @@ private struct ShortPage: View {
         .contentShape(Rectangle())
         .onTapGesture { paused.toggle() }
         .clipped()
+        .task(id:isFeedActive && isActive && !paused) {
+            guard isFeedActive && isActive && !paused else {return}
+            do {try await Task.sleep(nanoseconds:3_000_000_000);try Task.checkCancellation();vm.recordWatchInterest(item.id)} catch {}
+        }
         .onAppear { if isFeedActive && isActive { vm.onVideoViewed(item.id) } }
         .onChange(of: isActive) { active in if isFeedActive && active { vm.onVideoViewed(item.id) } }
     }
