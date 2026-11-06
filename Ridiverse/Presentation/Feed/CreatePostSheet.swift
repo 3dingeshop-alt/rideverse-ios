@@ -72,7 +72,7 @@ struct CreatePostSheet: View {
                     captionEditor
                     if let errorText {Text(errorText).font(.footnote).foregroundColor(AppColor.error)}
                     if kind == .video {videoHints}
-                    RidiversePrimaryButton(title:featureText("Veröffentlichen","Publish"),isEnabled:canSubmit){submit()}
+                    RidiversePrimaryButton(title:LocalizedStringKey(featureText("Veröffentlichen","Publish")),isEnabled:canSubmit){submit()}
                 }.padding(20)
             }.background(AppColor.backgroundDark)
             .navigationTitle(featureText("Neuer Beitrag","New post")).navigationBarTitleDisplayMode(.inline)
