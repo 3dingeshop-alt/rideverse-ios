@@ -73,6 +73,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     // MARK: - UNUserNotificationCenterDelegate
 
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.notification.request.identifier == "rideverse-safety-alert" {
+            Task { @MainActor in SafetyNotificationRouter.shared.open(); completionHandler() }
+        } else { completionHandler() }
+    }
+
     /// Benachrichtigungen auch anzeigen, wenn die App gerade im Vordergrund ist (wie bei TikTok).
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,

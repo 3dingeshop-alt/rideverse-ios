@@ -32,6 +32,11 @@ jobs:
       - name: Xcode-Projekt erzeugen
         run: xcodegen generate
 
+      - name: Sturzerkennung mit gemeinsamen Sensorszenarien prüfen
+        run: |
+          swiftc Ridiverse/Presentation/Safety/RideRecognition.swift Tests/RideRecognitionChecks.swift -o "$RUNNER_TEMP/ride-recognition-checks"
+          "$RUNNER_TEMP/ride-recognition-checks" Tests/RideDetectionScenarios.json
+
       - name: App bauen (unsigniert, für ein echtes iPhone)
         run: |
           set -o pipefail

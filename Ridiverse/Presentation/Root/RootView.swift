@@ -16,6 +16,7 @@ struct RootView: View {
     @StateObject private var updateNotice = UpdateNoticeViewModel()
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
+    @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
 
     var body: some View {
         ZStack {
@@ -38,6 +39,7 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
         .task(id: auth.currentUser?.uid) {
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
             if auth.currentUser != nil { await updateNotice.check() }
@@ -77,6 +79,7 @@ struct RootView: View {
                 .tabItem { Label("Reparatur", systemImage: "gearshape.fill") }
                 .tag(AppTab.repair)
             SafetyView()
+                .id(safetyNotifications.request)
                 .tabItem { Label("SOS", systemImage: "cross.case.fill") }
                 .tag(AppTab.safety)
             ProfileView()
@@ -84,6 +87,7 @@ struct RootView: View {
                 .tag(AppTab.profile)
         }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
+        .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
         .tint(AppColor.volt)
     }
 }

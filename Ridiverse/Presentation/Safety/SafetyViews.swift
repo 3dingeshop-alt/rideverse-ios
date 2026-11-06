@@ -39,6 +39,12 @@ extension Dictionary where Key == String, Value == Any {
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
     func remove(_ id: String) async { await perform { _ = try await call("removeSafetyContact", ["contactId": id]); try await refreshNow() } }
     func auto(_ enabled: Bool) async { await perform { _ = try await call("saveSafetyPreferences", ["autoOptIn": enabled, "consentVersion": "safety-de-v2"]); try await refreshNow() } }
+    func fallDetection(_ enabled: Bool) async { await perform {
+        if !enabled { RideSafetyMonitor.shared.setFallDetection(false) }
+        _ = try await call("saveSafetyPreferences", ["autoOptIn": safety.featureBool("autoOptIn"), "fallDetectionOptIn":enabled, "consentVersion":"safety-de-v2"])
+        try await refreshNow()
+        RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"))
+    } }
     func loadAdmin(reset: Bool = true) async { await perform {
         if reset { queue = []; cursor = nil; queueLoaded = false }
         if queueLoaded && cursor == nil { return }
@@ -181,12 +187,24 @@ private struct SafetyRideView:View {
     @State private var consent=false
     var body:some View {
         ScrollView { VStack(alignment:.leading,spacing:20) {
+            if ride.hasAlert {
+                FeatureCard(title:featureText("Aktive Sicherheitsmeldung","Active safety alert")) {
+                    Text(ride.status).font(.headline)
+                    Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) {Task {await ride.cancelAlert();await vm.refresh()}}.buttonStyle(SafetyPrimaryStyle())
+                }
+            }
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                 Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consent).tint(AppColor.volt)
-                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(!consent || !vm.safety.featureBool("enabled") || !vm.postal.featureBool("addressVerified"))
+                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !consent || !vm.safety.featureBool("enabled") || !vm.postal.featureBool("addressVerified") || !vm.safety.featureRows("contacts").contains {$0.featureString("status")=="CONFIRMED"})
                 Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish();await vm.refresh()}}.frame(maxWidth:.infinity,minHeight:44)
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
+            }
+            FeatureCard(title:featureText("Sturzerkennung","Fall detection")) {
+                Text(featureText("Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 60 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus.","Optional during an active ride: an unusual impact followed by a stop and stillness can start a 60-second SOS countdown. Cancel it with I am safe. A single jolt is not enough.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                Toggle(featureText("Sturzerkennung erlauben","Allow fall detection"),isOn:Binding(get:{vm.safety.featureBool("fallDetectionOptIn")},set:{value in Task {await vm.fallDetection(value)}})).tint(AppColor.volt).disabled(vm.busy || !vm.postal.featureBool("addressVerified") || !ride.motionAvailable)
+                Text(featureText("Mit dem Einschalten erlaubst du ausdrücklich, mögliche Sturzhinweise und im Alarmfall deine letzte Position an deine bestätigten Kontakte weiterzugeben. Dafür sind keine Lernfahrten nötig. Die Erkennung kann Stürze übersehen oder Fehlalarme auslösen.","Enabling this explicitly permits possible fall indications and, in an alert, your latest location to be shared with confirmed contacts. No learning rides are required for fall detection. It may miss falls or produce false alarms.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                if !ride.motionAvailable {Text(featureText("Auf diesem Gerät ist kein geeigneter Bewegungssensor verfügbar. Manuelles SOS bleibt möglich.","This device has no suitable motion sensor. Manual SOS remains available.")).font(.footnote)}
             }
             DisclosureGroup(featureText("Automatische Erkennung","Automatic detection")) {
                 VStack(alignment:.leading,spacing:14) {
@@ -228,6 +246,9 @@ struct PostalVerificationView:View {
                     Button(featureText("Einladung senden","Send invitation")) {Task {await vm.perform {_=try await vm.call("inviteSafetyGuardian",["email":guardianEmail]);vm.message=featureText("Einladung gesendet.","Invitation sent.")}}}.disabled(vm.busy || !guardianEmail.contains("@"))
                 }
             } else {
+                if vm.postal.featureBool("addressVerified") {
+                    Section { Label(featureText("Postanschrift bestätigt","Postal address confirmed"),systemImage:"checkmark.seal.fill"); Text(featureText("Gilt für dein Konto auf Android und iOS. Ein weiterer Briefcode ist nicht erforderlich.","Applies to your account on Android and iOS. No further letter code is required.")).font(.footnote) }
+                }
                 if !request.isEmpty {
                     Section(featureText("Dein Brief","Your letter")) {
                         Label(featureStatus(request.featureString("status")),systemImage:request.featureString("status")=="VERIFIED" ? "checkmark.seal.fill":"envelope")

@@ -5,6 +5,12 @@ import FirebaseAuth
 import UserNotifications
 import AudioToolbox
 
+@MainActor final class SafetyNotificationRouter: ObservableObject {
+    static let shared = SafetyNotificationRouter()
+    @Published var request = 0
+    func open() { request += 1 }
+}
+
 @MainActor final class RideSafetyMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = RideSafetyMonitor()
     enum Mode: Equatable { case ride, automatic, alert }
@@ -24,6 +30,9 @@ import AudioToolbox
     private var incidentId: String?
     private var watching = false
     private var automaticAllowed = false
+    private var fallDetectionEnabled = false
+    var motionAvailable: Bool { motion.isDeviceMotionAvailable || motion.isAccelerometerAvailable }
+    func setFallDetection(_ enabled: Bool) { fallDetectionEnabled = enabled; if !enabled { recognition = RideRecognition() } }
     private var learnedAverage = 0.0
     private var learnedKey = ""
     private var serverOffset = 0.0
@@ -38,7 +47,8 @@ import AudioToolbox
     override init() {
         super.init(); location.delegate = self
         location.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        location.distanceFilter = 5
+        location.distanceFilter = kCLDistanceFilterNone
+        location.pausesLocationUpdatesAutomatically = false
         location.activityType = .otherNavigation
         location.showsBackgroundLocationIndicator = true
     }
@@ -52,6 +62,7 @@ import AudioToolbox
             serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970
             guard state.featureBool("enabled"), state.featureBool("addressVerified") else { status = featureText("Notfallpass noch nicht freigeschaltet.", "Safety pass is not enabled yet."); return }
             automaticAllowed = state.featureBool("autoDetectionEnabled")
+            fallDetectionEnabled = state.featureBool("fallDetectionEnabled")
             learnedKey = state.featureString("learningKey")
             learnedAverage = state.featureRecord("learning").featureNumber("averageSpeedMps")
             if mode == .automatic {
@@ -68,18 +79,25 @@ import AudioToolbox
                 pendingMode = mode; location.requestAlwaysAuthorization(); status = featureText("Automatische Fahrterkennung benötigt die bewusst erteilte Hintergrundfreigabe.", "Automatic ride detection requires explicit background permission."); return
             }
             if mode == .ride && rideId == nil {
-                let response = try await api.call("startSafetyRide", ["automatic": false]); rideId = response.featureString("rideId"); distance = 0; movingSeconds = 0; previous = nil
+                let response = try await api.call("startSafetyRide", ["automatic": false]); rideId = response.featureString("rideId"); recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
             }
             if mode == .automatic { watching = true }
             if location.authorizationStatus == .authorizedAlways || location.authorizationStatus == .authorizedWhenInUse {
                 location.allowsBackgroundLocationUpdates = true; location.startUpdatingLocation()
             }
             if motion.isDeviceMotionAvailable {
-                motion.deviceMotionUpdateInterval = 0.2
+                motion.deviceMotionUpdateInterval = 0.02
                 motion.startDeviceMotionUpdates(to: .main) { [weak self] sample, _ in
                     guard let sample else { return }
                     let x = sample.userAcceleration.x + sample.gravity.x, y = sample.userAcceleration.y + sample.gravity.y, z = sample.userAcceleration.z + sample.gravity.z
-                    Task { @MainActor in self?.recognition.motion(at: ProcessInfo.processInfo.systemUptime, g: sqrt(x*x + y*y + z*z)) }
+                    Task { @MainActor in self?.recognition.motion(at: sample.timestamp, g: sqrt(x*x + y*y + z*z)) }
+                }
+            } else if motion.isAccelerometerAvailable {
+                motion.accelerometerUpdateInterval = 0.02
+                motion.startAccelerometerUpdates(to: .main) { [weak self] sample, _ in
+                    guard let sample else { return }
+                    let a = sample.acceleration
+                    Task { @MainActor in self?.recognition.motion(at: sample.timestamp, g: sqrt(a.x*a.x + a.y*a.y + a.z*a.z)) }
                 }
             }
             running = true
@@ -105,10 +123,11 @@ import AudioToolbox
             }
             previous = value
         }
-        let auto = recognition.fix(at: ProcessInfo.processInfo.systemUptime, speed: max(0,value.speed), accuracy: value.horizontalAccuracy, learnedAverage: learnedAverage)
+        let capturedAt = ProcessInfo.processInfo.systemUptime + value.timestamp.timeIntervalSinceNow
+        let auto = recognition.fix(at: capturedAt, speed: value.speed, accuracy: value.horizontalAccuracy, learnedAverage: learnedAverage)
         if watching && automaticAllowed && rideId == nil && auto && !requesting {
             requesting = true
-            Task { defer { requesting = false }; do { let response = try await api.call("startSafetyRide", ["automatic": true,"learningKey":learnedKey]); rideId = response.featureString("rideId"); distance = 0; movingSeconds = 0; previous = nil } catch { status = featureText(error.localizedDescription, "Automatic ride start failed.");watching=false;if rideId == nil && incidentId == nil { stopLocal() } } }
+            Task { defer { requesting = false }; do { let response = try await api.call("startSafetyRide", ["automatic": true,"learningKey":learnedKey]); rideId = response.featureString("rideId"); recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil } catch { status = featureText(error.localizedDescription, "Automatic ride start failed.");watching=false;if rideId == nil && incidentId == nil { stopLocal() } } }
         }
         if timer == nil { startTimer() }
     }
@@ -116,10 +135,10 @@ import AudioToolbox
         guard let latest, abs(latest.timestamp.timeIntervalSinceNow) <= 120, latest.horizontalAccuracy <= 200 else { return nil }
         return ["latitude":latest.coordinate.latitude,"longitude":latest.coordinate.longitude,"accuracy":latest.horizontalAccuracy,"capturedAt":(latest.timestamp.timeIntervalSince1970 + serverOffset)*1000]
     }
-    private func trigger() async {
+    private func trigger(automatic: Bool = false) async {
         guard incidentId == nil, signedIn else { return }
         do {
-            var data: [String: Any] = [:]; if let coordinate = coordinate() { data["location"] = coordinate }
+            var data: [String: Any] = ["automatic":automatic]; if let coordinate = coordinate() { data["location"] = coordinate }
             let response = try await api.call("triggerSafetyAlert", data)
             incidentId = response.featureString("incidentId"); hasAlert = true
             let now = ProcessInfo.processInfo.systemUptime
@@ -153,7 +172,7 @@ import AudioToolbox
                 uploading = true; defer { uploading = false }; lastUpload = now
                 if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]), !response.featureBool("active") { incidentId = nil; hasAlert = false }
             }
-        } else if rideId != nil && automaticAllowed && recognition.possibleFall(at:now) { await trigger() }
+        } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { await trigger(automatic:true) }
     }
     func cancelAlert() async {
         guard let id = incidentId else { return }
@@ -171,7 +190,8 @@ import AudioToolbox
     }
     func disableAutomatic() { watching = false; if rideId == nil && incidentId == nil { stopLocal() } }
     func stopLocal() {
-        timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
+        timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
+        recognition = RideRecognition()
         latest = nil; previous = nil; running = false; rideId = nil; incidentId = nil; hasAlert = false; watching = false; pendingMode = nil
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
     }
