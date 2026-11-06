@@ -33,7 +33,7 @@ extension Dictionary where Key == String, Value == Any {
         do { try await action() } catch { message = featureText(error.localizedDescription, "This action could not be completed. Please check the setup and try again.") }
     }
     func refresh() async { await perform { try await refreshNow() } }
-    func refreshNow() async throws { postal = try await call("getPostalStatus"); safety = try await call("getSafetyStatus") }
+    func refreshNow() async throws { postal = try await call("getPostalStatus"); safety = try await call("getSafetyStatus"); RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled")) }
     func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow(); message = featureText("Dein kostenloser Brief ist angefragt.", "Your free letter has been requested.") } }
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
@@ -41,7 +41,7 @@ extension Dictionary where Key == String, Value == Any {
     func auto(_ enabled: Bool) async { await perform { _ = try await call("saveSafetyPreferences", ["autoOptIn": enabled, "consentVersion": "safety-de-v2"]); try await refreshNow() } }
     func fallDetection(_ enabled: Bool) async { await perform {
         if !enabled { RideSafetyMonitor.shared.setFallDetection(false) }
-        _ = try await call("saveSafetyPreferences", ["autoOptIn": safety.featureBool("autoOptIn"), "fallDetectionOptIn":enabled, "consentVersion":"safety-de-v2"])
+        _ = try await call("saveSafetyPreferences", ["fallDetectionOptIn":enabled, "consentVersion":"safety-de-v2"])
         try await refreshNow()
         RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"))
     } }
