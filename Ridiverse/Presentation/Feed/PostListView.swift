@@ -96,7 +96,9 @@ private struct PostCard: View {
                     onModerate: { Task { await vm.setModeratorHidden(.post(post), hidden: !post.isHiddenByModerator, user: user) } },
                     onBlock: { Task { await vm.blockUser(post.authorUid, user: user) } },
                     onReport: { Task { await vm.reportContent(.post(post)) } },
-                    authorName: post.authorUsername
+                    onMore:{vm.setPreference(.post(post),more:true)},
+                onLess:{vm.setPreference(.post(post),more:false)},
+                authorName: post.authorUsername
                 ) {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 17, weight: .semibold))

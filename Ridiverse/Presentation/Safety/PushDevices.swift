@@ -1,0 +1,63 @@
+import AVFAudio
+import UIKit
+import SwiftUI
+import FirebaseAuth
+import FirebaseFunctions
+import FirebaseMessaging
+import UserNotifications
+
+/// Plays real audible countdown audio only; never keeps the app alive using silence.
+@MainActor final class CountdownAudio {
+    static let shared=CountdownAudio()
+    private var players:[String:AVAudioPlayer]=[:]
+    private var stops:[String:Task<Void,Never>]=[:]
+    func start(key:String,seconds:Double) {
+        stop(key:key)
+        guard seconds>0,let url=Bundle.main.url(forResource:"rideverse-alarm",withExtension:"wav") else{return}
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback,mode:.default,options:[.duckOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+            let player=try AVAudioPlayer(contentsOf:url);player.numberOfLoops = -1;player.prepareToPlay();player.play();players[key]=player
+            stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(60,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
+        } catch { /* The countdown and server alert remain available when audio is interrupted. */ }
+    }
+    func stop(key:String) {
+        stops.removeValue(forKey:key)?.cancel();players.removeValue(forKey:key)?.stop()
+        if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
+    }
+    func stopAll() {for key in Array(players.keys){stop(key:key)}}
+}
+@MainActor final class PushDeviceRegistration:ObservableObject {
+    static let shared=PushDeviceRegistration()
+    @Published var apnsReady=false
+    @Published var registrationFailed=false
+    @Published var notificationsEnabled=false
+    func register(token:String) async throws {
+        guard Auth.auth().currentUser != nil else{return}
+        let settings=await UNUserNotificationCenter.current().notificationSettings()
+        notificationsEnabled=[.authorized,.provisional,.ephemeral].contains(settings.authorizationStatus)
+        _=try await Functions.functions(region:"europe-west3").httpsCallable("registerPushDevice").call([
+            "token":token,"platform":"ios","apnsReady":apnsReady,"notificationsEnabled":notificationsEnabled,
+            "appVersion":Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            "language":Locale.current.language.languageCode?.identifier ?? "en"
+        ])
+    }
+    func resync() async {if let token=try? await Messaging.messaging().token(){try? await register(token:token)}}
+    func unregister() async {
+        if let token=try? await Messaging.messaging().token(){_=try? await Functions.functions(region:"europe-west3").httpsCallable("unregisterPushDevice").call(["token":token])}
+        try? await Messaging.messaging().deleteToken()
+        CountdownAudio.shared.stopAll()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+}
+struct PushReadinessView:View {
+    @ObservedObject private var state=PushDeviceRegistration.shared
+    var body:some View {
+        VStack(alignment:.leading,spacing:8) {
+            Label(state.apnsReady ? featureText("Apple-Push-Registrierung vorhanden","Apple push registration available"):featureText("Apple-Push-Registrierung fehlt","Apple push registration unavailable"),systemImage:state.apnsReady ? "checkmark.circle":"bell.slash").font(.caption)
+            if !state.apnsReady {Text(featureText("Bei deiner Sideloadly-Installation sind normale iPhone-Pushs derzeit nicht eingerichtet. Lokale SOS-Warnungen funktionieren unabhängig davon.","Ordinary iPhone pushes are not currently configured for this Sideloadly installation. Local SOS alerts work independently.")).font(.caption).foregroundColor(AppColor.onDarkMuted)}
+            Text(featureText("Ton und Sperrbildschirm-Anzeige richten sich nach deinen iPhone-Einstellungen. Entfernte Mitteilungstöne können nicht unbegrenzt klingeln.","Sound and lock-screen display follow your iPhone settings. Remote notification sounds cannot ring indefinitely.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+            if !state.notificationsEnabled {Button(featureText("Mitteilungseinstellungen öffnen","Open notification settings")){if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}.font(.caption)}
+        }.task {await state.resync()}
+    }
+}

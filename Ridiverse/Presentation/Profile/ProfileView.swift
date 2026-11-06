@@ -8,6 +8,8 @@ struct ProfileView: View {
     @State private var selectedCategories: Set<VehicleCategory> = []
     @State private var avatarItem: PhotosPickerItem?
     @State private var confirmDelete = false
+    @State private var myPosts:[Post]=[]
+    @State private var showSettings=false
     @State private var myVideos: [ShortVideo] = []
     @ObservedObject private var uploads = VideoUploadStatus.shared
     @State private var showUsernameEditor = false
@@ -23,10 +25,12 @@ struct ProfileView: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             header(user)
+                            ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true).padding(.top,12)
+                            DisclosureGroup(isExpanded:$showSettings) {
                             VStack(alignment: .leading, spacing: 20) {
                                 if user.role == .admin {
-                                    NavigationLink { PostalAdminView() } label: {
-                                        settingsRow(icon: "envelope.fill", title: featureText("Briefanfragen", "Letter requests"), subtitle: featureText("Bestätigungsbriefe drucken und Versand bearbeiten", "Download letters and save tracking numbers"))
+                                    NavigationLink { SafetyControlView() } label: {
+                                        settingsRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich und geprüfte Partner-Apps", "Safety settings and reviewed partner apps"))
                                     }.buttonStyle(.plain)
                                     NavigationLink { AdminView(reportsOnly: true) } label: {
                                         settingsRow(icon: "flag.fill", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
@@ -39,7 +43,6 @@ struct ProfileView: View {
                                     settingsRow(icon: "hand.raised.fill", title: "Privatsphäre", subtitle: "Follower-Listen und Chat-Anfragen")
                                 }
                                 .buttonStyle(.plain)
-                                if !ownVideos.isEmpty { videosSection }
                                 NavigationLink {
                                     ChatListView()
                                 } label: {
@@ -71,7 +74,8 @@ struct ProfileView: View {
                                     confirmDelete = true
                                 }
                             }
-                            .padding(20)
+                            .padding(.vertical,16)
+                            } label:{Label(featureText("Einstellungen und Verwaltung","Settings and administration"),systemImage:"gearshape").font(.headline).foregroundColor(AppColor.onDark)}.padding(20).tint(AppColor.volt)
                         }
                     }
                     .onAppear {
@@ -80,6 +84,7 @@ struct ProfileView: View {
                     .task(id: user.uid) {
                         repeat {
                             if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
+                            if let posts=try? await feedRepo.getPostsByAuthor(uid:user.uid){myPosts=posts}
                             try? await Task.sleep(nanoseconds: 10_000_000_000)
                         } while !Task.isCancelled
                     }
@@ -116,19 +121,20 @@ struct ProfileView: View {
     }
 
     private func header(_ user: User) -> some View {
-        VStack(spacing: 10) {
-            PhotosPicker(selection: $avatarItem, matching: .images) {
-                ZStack(alignment: .bottomTrailing) {
-                    AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
-                    Image(systemName: "camera.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(AppColor.onDark)
-                        .frame(width: 26, height: 26)
-                        .background(AppColor.surfaceDark)
-                        .clipShape(Circle())
+        VStack(alignment:.leading,spacing:16) {
+            HStack(alignment:.center,spacing:20) {
+                VStack(alignment:.leading,spacing:8) {
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"")
+                    Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                    HStack(spacing:24) {
+                        NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{stat(user.followerCount,"Follower")}.buttonStyle(.plain)
+                        NavigationLink {FollowListView(ownerUid:user.uid,kind:"Gefolgt")} label:{stat(user.followingCount,"Gefolgt")}.buttonStyle(.plain)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+                PhotosPicker(selection:$avatarItem,matching:.images) {
+                    AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:88).overlay(alignment:.bottomTrailing){Image(systemName:"camera.fill").font(.caption).padding(7).background(AppColor.surfaceDark,in:Circle())}
                 }
             }
-            UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title2.bold(), color: .white, prefix: "")
             let canChangeUsername = user.usernameChangedAtEpochMillis.map {
                 $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
             } ?? true
@@ -141,22 +147,14 @@ struct ProfileView: View {
                     .foregroundColor(canChangeUsername ? AppColor.volt : Color.white.opacity(0.65))
             }
             .disabled(!canChangeUsername)
-            Text(user.email)
-                .font(.footnote)
-                .foregroundColor(Color.white.opacity(0.7))
-            HStack(spacing: 28) {
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }
-                    .buttonStyle(.plain)
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }
-                    .buttonStyle(.plain)
-            }
             if user.isPlus {
                 RidiverseChip(title: "Plus", isSelected: true)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 60)
-        .padding(.bottom, 28)
+        .padding(.horizontal,20)
+        .padding(.top,24)
+        .padding(.bottom,20)
         .background(AppColor.heroGradientDark)
     }
 
@@ -172,7 +170,7 @@ struct ProfileView: View {
             Text("Meine Fahrzeuge")
                 .font(.headline)
                 .foregroundColor(AppColor.onDark)
-            Text("Bestimmt, was dir im Feed, im Shop und in der Garage vorrangig angezeigt wird.")
+            Text("Bestimmt deine Interessen im Feed und deine Fahrzeuge in der Garage.")
                 .font(.footnote)
                 .foregroundColor(AppColor.onDarkMuted)
             VehicleCategoryMultiSelectRow(selected: $selectedCategories)

@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
+import FirebaseFunctions
 
 /// Wrapper, damit ein ausgewähltes Video als Datei (nicht komplett im Speicher) geladen wird.
 struct PickedVideo: Transferable {
@@ -31,6 +32,8 @@ struct CreatePostSheet: View {
         var id: String { rawValue }
     }
 
+    @State private var allowance:[String:Any]=[:]
+    @State private var allowanceFailed=false
     @State private var kind: Kind = .video
     @State private var category: VehicleCategory
     @State private var caption = ""
@@ -49,6 +52,7 @@ struct CreatePostSheet: View {
         if isLoadingMedia { return false }
         switch kind {
         case .video:
+            if allowance.isEmpty || (!allowance.featureBool("isPlus") && allowance.featureNumber("remaining")<=0){return false}
             let title = caption.trimmingCharacters(in: .whitespacesAndNewlines)
             let tagCount = title.matches(of: /#[\p{L}\p{N}_]+/).count
             return pickedVideoURL != nil && !title.isEmpty && title.count <= 80 && tagCount <= 3
@@ -69,8 +73,6 @@ struct CreatePostSheet: View {
                         .pickerStyle(.segmented)
                         .onChange(of: kind) { _ in
                             pickerItem = nil
-                            pickedVideoURL = nil
-                            pickedImageData = nil
                             errorText = nil
                         }
 
@@ -104,6 +106,14 @@ struct CreatePostSheet: View {
                             }
                         }
 
+                        if kind == .video {
+                            VStack(alignment:.leading,spacing:6) {
+                                if allowance.isEmpty {Text(allowanceFailed ? featureText("Upload-Limit konnte nicht geladen werden. Bitte erneut öffnen.","Could not load your upload allowance. Please reopen."):featureText("Verfügbares Kontingent wird geladen …","Loading your upload allowance …"))}
+                                else if allowance.featureBool("isPlus") {Text(featureText("Plus · kein Tageslimit für Video-Uploads","Plus · no daily video upload limit"))}
+                                else {Text(featureText("Heute noch verfügbar: ","Remaining today: ")+String(Int(allowance.featureNumber("remaining")))+" / "+String(Int(allowance.featureNumber("dailyLimit"))));Text(featureText("Gelöschte Videos zählen weiter. Zurücksetzung: ","Deleted videos still count. Resets: ")+Date(timeIntervalSince1970:allowance.featureNumber("resetsAt")/1000).formatted()).font(.caption)}
+                            }.font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                        }
+                        Text(featureText("Dein Entwurf bleibt auf diesem Gerät für dein Konto gespeichert.","Your draft stays saved on this device for your account.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
                         Text("Fahrzeug-Kategorie")
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(AppColor.onDarkMuted)
@@ -150,6 +160,11 @@ struct CreatePostSheet: View {
             }
         }
         .preferredColorScheme(.dark)
+        .task {
+            if let uid=auth.currentUser?.uid {caption=ComposerDraft.caption(uid);pickedVideoURL=ComposerDraft.video(uid);pickedImageData=ComposerDraft.image(uid)}
+            do {allowance=(try await Functions.functions(region:"europe-west3").httpsCallable("getShortUploadAllowance").call()).data as? [String:Any] ?? [:]} catch {allowanceFailed=true}
+        }
+        .onChange(of:caption) {value in if let uid=auth.currentUser?.uid {ComposerDraft.saveCaption(value,uid)}}
     }
 
     private var selectionLabel: String {
@@ -171,7 +186,7 @@ struct CreatePostSheet: View {
                     errorText = "Das Video konnte nicht geladen werden."
                     return
                 }
-                pickedVideoURL = movie.url
+                if let uid=auth.currentUser?.uid {pickedVideoURL=ComposerDraft.saveVideo(movie.url,uid)} else {pickedVideoURL=movie.url}
             } else {
                 guard let data = try await item.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else {
@@ -179,6 +194,7 @@ struct CreatePostSheet: View {
                     return
                 }
                 pickedImageData = Self.downscaledJPEG(image, maxDimension: 1600)
+                if let uid=auth.currentUser?.uid,let data=pickedImageData {ComposerDraft.saveImage(data,uid)}
             }
         } catch {
             errorText = "Laden fehlgeschlagen: \(error.localizedDescription)"
@@ -192,7 +208,9 @@ struct CreatePostSheet: View {
         switch kind {
         case .video:
             guard let url = pickedVideoURL else { return }
-            Task { await vm.uploadVideo(fileURL: url, category: category, caption: text, user: user) }
+            let working=FileManager.default.temporaryDirectory.appendingPathComponent("upload-\(UUID().uuidString).mov")
+            do {try FileManager.default.copyItem(at:url,to:working)} catch {errorText=featureText("Entwurf konnte nicht geöffnet werden.","Could not open your draft.");return}
+            Task { await vm.uploadVideo(fileURL: working, category: category, caption: text, user: user) }
         case .image:
             let data = pickedImageData
             Task { await vm.createPost(category: category, type: .image, text: text, imageJpegData: data, user: user) }

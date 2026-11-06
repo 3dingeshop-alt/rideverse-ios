@@ -256,6 +256,8 @@ private struct ShortPage: View {
                 onModerate: { Task { await vm.setModeratorHidden(item, hidden: !item.isHiddenByModerator, user: user) } },
                 onBlock: { Task { await vm.blockUser(item.authorUid, user: user) } },
                 onReport: { Task { await vm.reportContent(item) } },
+                onMore:{vm.setPreference(item,more:true)},
+                onLess:{vm.setPreference(item,more:false)},
                 authorName: item.authorUsername
             ) {
                 RailIcon(systemImage: "ellipsis", tint: .white, count: nil)

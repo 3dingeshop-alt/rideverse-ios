@@ -102,20 +102,7 @@ struct UserProfileView: View {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
                         header(user)
-                        VStack(alignment: .leading, spacing: 10) {
-                            if !vm.shorts.isEmpty {
-                                sectionTitle("Videos")
-                                ForEach(vm.shorts) { short in
-                                    contentRow(icon: "play.rectangle.fill", title: short.caption.isEmpty ? "Video" : short.caption, likes: short.likeCount, comments: short.commentCount)
-                                }
-                            }
-                            if !vm.posts.isEmpty {
-                                sectionTitle("Beiträge")
-                                ForEach(vm.posts) { post in
-                                    contentRow(icon: post.type == .image ? "photo" : "text.alignleft", title: post.text.isEmpty ? "Bild-Beitrag" : post.text, likes: post.likeCount, comments: post.commentCount)
-                                }
-                            }
-                        }
+                        ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                         .padding(16)
                     }
                 }
@@ -136,16 +123,17 @@ struct UserProfileView: View {
                 Button { Task { await vm.reportProfile() } } label: { Label("Profil melden", systemImage: "flag") }
                     .foregroundColor(AppColor.onDarkMuted)
             }
-            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
-            UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title2.bold(), color: .white, prefix: "")
-            HStack(spacing: 28) {
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: {
-                    profileStat(user.followerCount, "Follower")
-                }.buttonStyle(.plain)
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: {
-                    profileStat(user.followingCount, "Gefolgt")
-                }.buttonStyle(.plain)
-            }
+            HStack(spacing:20) {
+                VStack(alignment:.leading,spacing:12) {
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"")
+                    Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                    HStack(spacing:24) {
+                        NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{profileStat(user.followerCount,"Follower")}.buttonStyle(.plain)
+                        NavigationLink {FollowListView(ownerUid:user.uid,kind:"Gefolgt")} label:{profileStat(user.followingCount,"Gefolgt")}.buttonStyle(.plain)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+                AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:88)
+            }.padding(.horizontal,20)
             if !user.vehicleCategories.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(user.vehicleCategories) { VehicleCategoryChip(category: $0) }
@@ -183,7 +171,7 @@ struct UserProfileView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 90)
+        .padding(.top, 64)
         .padding(.bottom, 24)
         .background(AppColor.heroGradientDark)
     }

@@ -149,7 +149,8 @@ final class AuthRepository {
         return user
     }
 
-    func logout() {
+    @MainActor func logout() async {
+        await PushDeviceRegistration.shared.unregister()
         try? auth.signOut()
     }
 
@@ -282,7 +283,8 @@ final class AuthRepository {
     /// AuthRepositoryImpl.updateFcmToken auf Android), damit Cloud Functions Push-Benachrichtigungen
     /// zustellen können (Kommentare, Likes, Verified-Badge usw.).
     func updateFcmToken(uid: String, token: String) async throws {
-        try await db.collection("users").document(uid).updateData(["fcmToken": token])
+        guard auth.currentUser?.uid == uid else { return }
+        try await PushDeviceRegistration.shared.register(token:token)
     }
 
     func updateAvatar(uid: String, jpegData: Data) async throws -> String {

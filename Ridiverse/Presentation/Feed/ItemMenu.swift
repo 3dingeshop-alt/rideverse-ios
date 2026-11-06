@@ -11,6 +11,8 @@ struct ItemMenu<Label: View>: View {
     let onModerate: () -> Void
     let onBlock: () -> Void
     let onReport: () -> Void
+    var onMore:(()->Void)? = nil
+    var onLess:(()->Void)? = nil
     let authorName: String
     @ViewBuilder let label: () -> Label
 
@@ -20,6 +22,9 @@ struct ItemMenu<Label: View>: View {
 
     var body: some View {
         Menu {
+            if !isOwn,let onMore {Button(action:onMore){SwiftUI.Label(featureText("Mehr davon","More like this"),systemImage:"hand.thumbsup")}}
+            if !isOwn,let onLess {Button(action:onLess){SwiftUI.Label(featureText("Weniger davon","Less like this"),systemImage:"hand.thumbsdown")}}
+
             if canDelete {
                 Button(role: .destructive) {
                     confirmDelete = true

@@ -16,6 +16,7 @@ enum FeedTab {
 /// entweder der Vollbild-Shorts-Pager oder die Beitragsliste.
 struct FeedView: View {
     @EnvironmentObject var auth: AuthViewModel
+    @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @StateObject private var vm = FeedViewModel()
 
     /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
@@ -24,6 +25,7 @@ struct FeedView: View {
 
     @State private var tab: FeedTab = .shorts
     @State private var headerHeight: CGFloat = 0
+    @State private var chatUid:String?
     @State private var openUid: String?
     @State private var showSearch = false
     @State private var showCreate = false
@@ -56,6 +58,7 @@ struct FeedView: View {
                     tab = item.isVideo ? .shorts : .feed
                 })
             }
+            .navigationDestination(isPresented:Binding(get:{chatUid != nil},set:{if !$0 {chatUid=nil}})){if let uid=chatUid {ChatView(otherUid:uid)}}
             .navigationDestination(isPresented: Binding(
                 get: { openUid != nil },
                 set: { if !$0 { openUid = nil } }
@@ -66,8 +69,9 @@ struct FeedView: View {
             }
         }
         .task {
-            if let user { await vm.load(user: user) }
+            if let user {await vm.load(user:user);if contentLinks.request>0 {await openContentLink()}}
         }
+        .onChange(of:contentLinks.request){_ in Task {await openContentLink()}}
         .sheet(item: $vm.commentsItem) { item in
             if let user {
                 CommentsSheet(item: item, user: user, vm: vm, onAuthorTap: { uid in
@@ -97,6 +101,13 @@ struct FeedView: View {
         }
     }
 
+    private func openContentLink() async {
+        guard user != nil else{return}
+        if contentLinks.kind=="profile" {openUid=contentLinks.id;return}
+        if contentLinks.kind=="chat" {chatUid=contentLinks.id;return}
+        do {if let item=try await contentLinks.fetch(){vm.includeSearchItem(item);tab=item.isVideo ? .shorts:.feed}else{vm.errorToast=featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")}}
+        catch {vm.errorToast=featureText("Der Inhalt konnte nicht geladen werden. Prüfe deine Verbindung.","Could not load the content. Check your connection.")}
+    }
     private func openAuthor(_ uid: String) {
         if uid == user?.uid {
             onOpenOwnProfile()
@@ -138,20 +149,22 @@ struct FeedView: View {
 
     private var header: some View {
         VStack(spacing:10) {
-            HStack(spacing:18) {
-                Button {tab = .shorts} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
+            HStack(spacing:10) {
+                Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
+                Button {tab = .shorts;vm.followingOnly=true} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? .white:.white.opacity(0.55))}.buttonStyle(.plain)
                 Button {tab = .feed} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
                 Spacer(minLength:0)
                 Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
                 ChatEntryButton(onVideo:tab == .shorts)
                 Button {showCreate=true} label: {Image(systemName:"plus.square").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Beitrag erstellen","Create post"))
-            }.foregroundColor(.white)
+            }.foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.75)
             HStack {
                 Menu {
                     Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
                     ForEach(VehicleCategory.allCases) {category in Button(category.localizedLabel) {vm.selectCategory(category)}}
                 } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(Color.white.opacity(0.1),in:Capsule())}
                 Spacer()
+                Text(vm.viewAllowanceLabel).font(.caption2).foregroundColor(AppColor.onDarkMuted)
                 if vm.activity.total>0 {
                     Menu {
                         Text(vm.activity.label)

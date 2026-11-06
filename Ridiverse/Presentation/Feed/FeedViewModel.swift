@@ -33,11 +33,14 @@ enum UploadState: Equatable {
 final class FeedViewModel: ObservableObject {
     private static let viewLimitCountKey = "shorts_view_limit_count"
     private static let viewLimitWindowStartKey = "shorts_view_limit_window_start"
+    private var viewCountKey:String {Self.viewLimitCountKey+"_"+(currentUserUid ?? "guest")}
+    private var viewStartKey:String {Self.viewLimitWindowStartKey+"_"+(currentUserUid ?? "guest")}
     private static let viewLimitWindowSeconds: TimeInterval = 30 * 60
 
     @Published var items: [FeedItem] = []
     @Published var isLoading = false
     @Published var loadError: String?
+    @Published var followingOnly=false
     @Published var selectedCategory: VehicleCategory?
     @Published var blockedUids: Set<String> = []
     @Published var followingUids: Set<String> = []
@@ -73,6 +76,7 @@ final class FeedViewModel: ObservableObject {
     private func isVisible(_ item: FeedItem) -> Bool {
         if item.isHiddenByModerator && item.authorUid != currentUserUid && currentUserRole == .member { return false }
         if blockedUids.contains(item.authorUid) { return false }
+        if followingOnly && !followingUids.contains(item.authorUid){return false}
         if let selectedCategory { return item.vehicleCategory == selectedCategory }
         return true
     }
@@ -106,7 +110,7 @@ final class FeedViewModel: ObservableObject {
             let views: Int64
             if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
             let engagement = min(1, log(1 + Double(item.likeCount + item.commentCount * 2)) / log(2 + Double(views)))
-            let affinity = min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0)
+            let affinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0))
             let score = freshness * 0.42 + engagement * 0.28 + affinity * 0.1 +
                 (followingUids.contains(item.authorUid) ? 0.14 : 0) +
                 (likedAuthors.contains(item.authorUid) ? 0.06 : 0)
@@ -144,10 +148,18 @@ final class FeedViewModel: ObservableObject {
     func includeSearchItem(_ item: FeedItem) {
         guard !item.isHiddenByModerator, !blockedUids.contains(item.authorUid) else { return }
         selectedCategory = nil
+        followingOnly = false
         if !items.contains(where: { $0.id == item.id }) { items.append(item) }
         searchFocusId = item.id
     }
 
+    func setPreference(_ item:FeedItem,more:Bool) {
+        guard let uid=currentUserUid else{return}
+        let key="interest_\(uid)_\(item.vehicleCategory.rawValue)"
+        UserDefaults.standard.set(max(-100,min(100,UserDefaults.standard.double(forKey:key)+(more ? 12 : -12))),forKey:key)
+        toast=featureText("Gespeichert. Wir berücksichtigen das beim nächsten Laden.","Saved. This will affect your next feed refresh.")
+        // Never reorder the current session because of this action.
+    }
     func recordWatchInterest(_ id:String) {
         guard let uid=currentUserUid,let item=items.first(where:{$0.id==id}),interestRecorded.insert(id).inserted else {return}
         let key="interest_\(uid)_\(item.vehicleCategory.rawValue)"
@@ -219,6 +231,13 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
+    var viewAllowanceLabel:String {
+        if isPlusUser{return "Plus"}
+        let start=UserDefaults.standard.object(forKey:viewStartKey) as? Date
+        let elapsed=start.map{Date().timeIntervalSince($0)} ?? Self.viewLimitWindowSeconds
+        let count=elapsed>=0 && elapsed<Self.viewLimitWindowSeconds ? UserDefaults.standard.integer(forKey:viewCountKey):0
+        return "\(max(0,freeViewsPer30Minutes-count)) / \(freeViewsPer30Minutes) "+featureText("Videos","videos")
+    }
     private func refreshViewLimitState() {
         guard !isPlusUser else {
             viewLimitReached = false
@@ -227,9 +246,9 @@ final class FeedViewModel: ObservableObject {
             return
         }
         let defaults = UserDefaults.standard
-        let count = defaults.integer(forKey: Self.viewLimitCountKey)
+        let count = defaults.integer(forKey: viewCountKey)
         guard count > freeViewsPer30Minutes,
-              let windowStart = defaults.object(forKey: Self.viewLimitWindowStartKey) as? Date else {
+              let windowStart = defaults.object(forKey: viewStartKey) as? Date else {
             viewLimitReached = false
             viewLimitSecondsRemaining = 0
             viewLimitTimer?.cancel()
@@ -237,8 +256,8 @@ final class FeedViewModel: ObservableObject {
         }
         let remaining = max(0, Self.viewLimitWindowSeconds - Date().timeIntervalSince(windowStart))
         guard remaining > 0 else {
-            defaults.removeObject(forKey: Self.viewLimitCountKey)
-            defaults.removeObject(forKey: Self.viewLimitWindowStartKey)
+            defaults.removeObject(forKey: viewCountKey)
+            defaults.removeObject(forKey: viewStartKey)
             viewLimitReached = false
             viewLimitSecondsRemaining = 0
             viewLimitTimer?.cancel()
@@ -265,11 +284,11 @@ final class FeedViewModel: ObservableObject {
         guard !isPlusUser else { return }
         let defaults = UserDefaults.standard
         let now = Date()
-        let windowStart = defaults.object(forKey: Self.viewLimitWindowStartKey) as? Date
+        let windowStart = defaults.object(forKey: viewStartKey) as? Date
         let windowExpired = windowStart.map { now.timeIntervalSince($0) >= Self.viewLimitWindowSeconds } ?? true
-        let nextCount = windowExpired ? 1 : defaults.integer(forKey: Self.viewLimitCountKey) + 1
-        if windowExpired { defaults.set(now, forKey: Self.viewLimitWindowStartKey) }
-        defaults.set(nextCount, forKey: Self.viewLimitCountKey)
+        let nextCount = windowExpired ? 1 : defaults.integer(forKey: viewCountKey) + 1
+        if windowExpired { defaults.set(now, forKey: viewStartKey) }
+        defaults.set(nextCount, forKey: viewCountKey)
         refreshViewLimitState()
     }
 
@@ -543,6 +562,7 @@ final class FeedViewModel: ObservableObject {
             )
             VideoUploadStatus.shared.update(short)
             monitorProcessing(shortId: short.id)
+            ComposerDraft.clear(user.uid)
             uploadState = .success
         } catch {
             draft.processingStatus = "failed"
@@ -595,6 +615,7 @@ final class FeedViewModel: ObservableObject {
                 imageJpegData: imageJpegData
             )
             items.insert(.post(post), at: 0)
+            ComposerDraft.clear(user.uid)
             uploadState = .success
         } catch {
             uploadState = .failure(error.localizedDescription)

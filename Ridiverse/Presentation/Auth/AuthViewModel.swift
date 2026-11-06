@@ -195,11 +195,13 @@ final class AuthViewModel: ObservableObject {
     }
 
     func cancelGoogleProfileCompletion() {
-        repository.logout()
+        Task {
+        await repository.logout()
         GIDSignIn.sharedInstance.signOut()
         needsGoogleProfileCompletion = false
         googleProfileName = ""
         currentUser = nil
+        }
     }
 
     func register(
@@ -257,10 +259,12 @@ final class AuthViewModel: ObservableObject {
 
     /// Abmelden vom "E-Mail bestätigen"-Screen, z.B. um sich mit einem anderen Konto anzumelden.
     func logoutFromVerificationGate() {
-        repository.logout()
+        Task {
+        await repository.logout()
         needsEmailVerification = false
         verificationMessage = nil
         currentUser = nil
+        }
     }
 
     func sendPasswordReset(email: String) async {
@@ -270,11 +274,13 @@ final class AuthViewModel: ObservableObject {
     }
 
     func logout() {
+        Task {
         userListener?.remove()
         userListener = nil
-        repository.logout()
+        await repository.logout()
         currentUser = nil
         errorMessage = nil
+        }
     }
 
     func updateVehicleCategories(_ categories: [VehicleCategory]) async {
@@ -317,6 +323,8 @@ final class AuthViewModel: ObservableObject {
         defer { isDeletingAccount = false }
         do {
             try await repository.deleteAccount(uid: uid)
+            ComposerDraft.clear(uid)
+            CountdownAudio.shared.stopAll()
             userListener?.remove()
             userListener = nil
             currentUser = nil

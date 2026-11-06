@@ -33,7 +33,7 @@ extension Dictionary where Key == String, Value == Any {
         do { try await action() } catch { message = featureText(error.localizedDescription, "This action could not be completed. Please check the setup and try again.") }
     }
     func refresh() async { await perform { try await refreshNow() } }
-    func refreshNow() async throws { postal = try await call("getPostalStatus"); safety = try await call("getSafetyStatus"); RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled")) }
+    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled")) }
     func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow(); message = featureText("Dein kostenloser Brief ist angefragt.", "Your free letter has been requested.") } }
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
@@ -132,7 +132,7 @@ struct SafetyView: View {
                 FeatureCard(title:featureText("Kontakt benachrichtigen","Notify a contact")) {
                     Text(featureText("Ein SOS startet einen Countdown von 60 Sekunden. Danach erhalten deine bestätigten Kontakte eine E-Mail.","SOS starts a 60-second countdown. Your confirmed contacts then receive an email.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                     if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
-                        Text(ride.status).font(.headline)
+                        SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
                         Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }.buttonStyle(SafetyPrimaryStyle())
                     } else {
                         Button { if vm.safety.featureBool("consentAccepted") {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} } label: { Label(featureText("SOS starten","Start SOS"),systemImage:"sos.circle.fill") }.buttonStyle(SafetyPrimaryStyle(danger:true)).disabled(!canStart)
@@ -140,7 +140,7 @@ struct SafetyView: View {
                     }
                 }
                 VStack(spacing:10) {
-                    NavigationLink { SafetyPassView(vm:vm) } label: { SafetyMenuRow(icon:"person.text.rectangle",title:featureText("Notfallpass","Safety pass"),subtitle:featureText("Adresse und Notfallkontakte","Address and emergency contacts")) }.buttonStyle(.plain)
+                    NavigationLink { SafetyPassView(vm:vm) } label: { SafetyMenuRow(icon:"person.text.rectangle",title:featureText("Notfallpass","Safety pass"),subtitle:featureText("Name und bestätigte Notfallkontakte","Name and confirmed emergency contacts")) }.buttonStyle(.plain)
                     NavigationLink { SafetyRideView(vm:vm) } label: { SafetyMenuRow(icon:"figure.outdoor.cycle",title:featureText("Fahrt","Ride"),subtitle:featureText("Bewusst starten und beenden","Start and finish your ride")) }.buttonStyle(.plain)
                     NavigationLink { MobilityMapView() } label: { SafetyMenuRow(icon:"map",title:featureText("In deiner Nähe","Nearby"),subtitle:featureText("Tankstellen und Ladestationen","Fuel and charging stations")) }.buttonStyle(.plain)
                 }
@@ -149,36 +149,55 @@ struct SafetyView: View {
             }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark)
             .navigationTitle("SOS").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
-            .task { await vm.refresh() }.refreshable { await vm.refresh() }.toast($vm.message)
+            .task {await vm.refresh();while !Task.isCancelled {try? await Task.sleep(nanoseconds:5_000_000_000);if !vm.safety.featureRecord("incident").isEmpty {await vm.refresh()}}}.refreshable { await vm.refresh() }.toast($vm.message)
             .confirmationDialog(featureText("Private Sicherheitsmeldung erlauben?","Allow private safety alerts?"),isPresented:$confirmConsent,titleVisibility:.visible) {
                 Button(featureText("Einwilligen und SOS starten","Consent and start SOS")) {Task {await vm.perform {_=try await vm.call("saveSafetyPreferences",["autoOptIn":vm.safety.featureBool("autoOptIn"),"consentVersion":"safety-de-v2"]);try await vm.refreshNow();await ride.begin(mode:.alert)}}}
                 Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
             } message: {Text(featureText("Ich willige ausdrücklich ein, dass RideVerse meine Sicherheitsmeldung, mögliche Sturzhinweise, meinen Namen und die letzte Position für bis zu 120 Minuten an meine bestätigten Kontakte weitergibt. Ich kann die Freigabe beenden.","I explicitly consent to RideVerse sharing my safety alert, possible fall indication, name and latest location with my confirmed contacts for up to 120 minutes. I can stop sharing."))}
         }
     }
-    private var canStart:Bool { vm.safety.featureBool("enabled") && vm.postal.featureBool("addressVerified") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" } }
+    private var canStart:Bool { vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" } }
     private var setupHint:String {
         if !vm.safety.featureBool("enabled") { return featureText("SOS wird gerade eingerichtet. Deinen Notfallpass findest du unten.","SOS is being set up. Your safety pass is below.") }
-        if !vm.postal.featureBool("addressVerified") { return featureText("Bestätige zuerst deine Anschrift im Notfallpass.","First verify your address in the safety pass.") }
+        if !vm.safety.featureBool("profileReady") { return featureText("Vervollständige zuerst deinen Notfallpass.","First complete your safety pass.") }
         return featureText("Füge im Notfallpass mindestens einen bestätigten Kontakt hinzu.","Add at least one confirmed contact in your safety pass.")
     }
 }
 private struct SafetyPassView:View {
     @ObservedObject var vm:SafetyViewModel
     @State private var email=""
+    @State private var first=""
+    @State private var last=""
+    @State private var guardianEmail=""
     var body:some View {
         ScrollView { VStack(alignment:.leading,spacing:20) {
-            NavigationLink { PostalVerificationView(vm:vm) } label: { SafetyMenuRow(icon:vm.postal.featureBool("addressVerified") ? "checkmark.seal.fill":"envelope",title:featureText("Postanschrift","Postal address"),subtitle:vm.postal.featureBool("addressVerified") ? featureText("Bestätigt","Verified"):featureText("Kostenlosen Brief anfordern oder Code eingeben","Request a free letter or enter your code")) }.buttonStyle(.plain)
+            FeatureCard(title:featureText("Dein Name","Your name")) {
+                Text(featureText("Damit deine Kontakte wissen, von wem ein SOS kommt. Keine Postanschrift und kein Briefcode nötig.","So your contacts know who sent an SOS. No postal address or letter code needed.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") {
+                    Text(featureText("Für den Notfallbereich ist zuerst die Zustimmung einer sorgeberechtigten Person nötig.","A legal guardian must approve the safety feature first."))
+                    TextField(featureText("E-Mail der sorgeberechtigten Person","Guardian email"),text:$guardianEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                    Button(featureText("Zustimmung anfragen","Request consent")) {Task {await vm.perform {_=try await vm.call("inviteSafetyGuardian",["email":guardianEmail]);vm.message=featureText("Einladung gesendet.","Invitation sent.")}}}.disabled(vm.busy || !guardianEmail.contains("@"))
+                } else {
+                    TextField(featureText("Vorname","First name"),text:$first).textContentType(.givenName).textFieldStyle(.roundedBorder)
+                    TextField(featureText("Nachname","Last name"),text:$last).textContentType(.familyName).textFieldStyle(.roundedBorder)
+                    Button(featureText("Name speichern","Save name")) {Task {await vm.perform {_=try await vm.call("saveSafetyPass",["firstName":first,"lastName":last]);try await vm.refreshNow()}}}.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || first.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || last.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                }
+            }
             FeatureCard(title:featureText("Deine Notfallkontakte","Your emergency contacts")) {
                 Text(featureText("Bis zu drei Personen. Sie bestätigen deine Einladung per E-Mail und brauchen kein Konto.","Up to three people. They accept your email invitation and do not need an account.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                 ForEach(vm.safety.featureRows("contacts"),id:\.featureIdentity) { contact in
                     HStack { VStack(alignment:.leading,spacing:4) { Text(contact.featureString("email"));Text(featureStatus(contact.featureString("status"))).font(.caption).foregroundColor(AppColor.onDarkMuted) };Spacer();Button(role:.destructive) { Task { await vm.remove(contact.featureString("id")) } } label: { Image(systemName:"trash").padding(10) } }
                 }
                 TextField(featureText("E-Mail-Adresse","Email address"),text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
-                Button(featureText("Kontakt einladen","Invite contact")) { let recipient=email;Task { await vm.invite(recipient);if vm.message==nil {email=""} } }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !email.contains("@") || vm.safety.featureRows("contacts").count>=3 || !vm.postal.featureBool("addressVerified"))
+                Button(featureText("Kontakt einladen","Invite contact")) { let recipient=email;Task { await vm.invite(recipient);if vm.message==nil {email=""} } }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !email.contains("@") || vm.safety.featureRows("contacts").count>=3 || !vm.safety.featureBool("profileReady"))
+            }
+            FeatureCard(title:featureText("SOS von Kontakten empfangen","Receive contact SOS alerts")) {
+                Toggle(featureText("Akustische SOS-Warnungen erlauben","Allow audible SOS alerts"),isOn:Binding(get:{vm.safety.featureBool("receiveEmergencyAlarms")},set:{value in Task {await vm.perform {_=try await vm.call("saveEmergencyAlertPreference",["enabled":value]);try await vm.refreshNow()}}})).disabled(vm.busy).tint(AppColor.volt)
+                Text(featureText("Nur wenn du als bestätigter Notfallkontakt hinterlegt bist. iPhone-Pushs benötigen eine von Apple unterstützte Push-Signierung. Eine E-Mail allein kann dein Handy nicht klingeln lassen.","Only for people who added you as a confirmed emergency contact. iPhone pushes require Apple-supported push signing. Email alone cannot make your phone ring.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                PushReadinessView()
             }
             legalLinks(vm.postal)
-        }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+        }.onAppear {first=vm.safety.featureString("firstName");last=vm.safety.featureString("lastName")}.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
     }
 }
 private struct SafetyRideView:View {
@@ -196,20 +215,20 @@ private struct SafetyRideView:View {
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                 Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consent).tint(AppColor.volt)
-                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !consent || !vm.safety.featureBool("enabled") || !vm.postal.featureBool("addressVerified") || !vm.safety.featureRows("contacts").contains {$0.featureString("status")=="CONFIRMED"})
+                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !consent || !vm.safety.featureBool("enabled") || !vm.safety.featureBool("profileReady") || !vm.safety.featureRows("contacts").contains {$0.featureString("status")=="CONFIRMED"})
                 Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish();await vm.refresh()}}.frame(maxWidth:.infinity,minHeight:44)
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
             }
             FeatureCard(title:featureText("Sturzerkennung","Fall detection")) {
                 Text(featureText("Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 60 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus.","Optional during an active ride: an unusual impact followed by a stop and stillness can start a 60-second SOS countdown. Cancel it with I am safe. A single jolt is not enough.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
-                Toggle(featureText("Sturzerkennung erlauben","Allow fall detection"),isOn:Binding(get:{vm.safety.featureBool("fallDetectionOptIn")},set:{value in Task {await vm.fallDetection(value)}})).tint(AppColor.volt).disabled(vm.busy || !vm.postal.featureBool("addressVerified") || !ride.motionAvailable)
+                Toggle(featureText("Sturzerkennung erlauben","Allow fall detection"),isOn:Binding(get:{vm.safety.featureBool("fallDetectionOptIn")},set:{value in Task {await vm.fallDetection(value)}})).tint(AppColor.volt).disabled(vm.busy || !vm.safety.featureBool("profileReady") || !ride.motionAvailable)
                 Text(featureText("Mit dem Einschalten erlaubst du ausdrücklich, mögliche Sturzhinweise und im Alarmfall deine letzte Position an deine bestätigten Kontakte weiterzugeben. Dafür sind keine Lernfahrten nötig. Die Erkennung kann Stürze übersehen oder Fehlalarme auslösen.","Enabling this explicitly permits possible fall indications and, in an alert, your latest location to be shared with confirmed contacts. No learning rides are required for fall detection. It may miss falls or produce false alarms.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
                 if !ride.motionAvailable {Text(featureText("Auf diesem Gerät ist kein geeigneter Bewegungssensor verfügbar. Manuelles SOS bleibt möglich.","This device has no suitable motion sensor. Manual SOS remains available.")).font(.footnote)}
             }
             DisclosureGroup(featureText("Automatische Erkennung","Automatic detection")) {
                 VStack(alignment:.leading,spacing:14) {
                     Text(featureText("Optional: mindestens drei geeignete Lernfahrten. Mit der Aktivierung willigst du ausdrücklich in die Verarbeitung von Standort, Bewegung und möglichen Sturzhinweisen sowie deren Weitergabe bei einem Alarm an deine bestätigten Kontakte ein.","Optional: at least three suitable learning rides. By enabling this, you explicitly consent to location, motion and possible fall information being processed and shared with confirmed contacts in an alert.")).font(.footnote)
-                    Toggle(featureText("Lernfahrten erlauben","Allow learning rides"),isOn:Binding(get:{vm.safety.featureBool("autoOptIn")},set:{value in if !value {ride.disableAutomatic()};Task {await vm.auto(value)}})).disabled(vm.busy || !vm.postal.featureBool("addressVerified"))
+                    Toggle(featureText("Lernfahrten erlauben","Allow learning rides"),isOn:Binding(get:{vm.safety.featureBool("autoOptIn")},set:{value in if !value {ride.disableAutomatic()};Task {await vm.auto(value)}})).disabled(vm.busy || !vm.safety.featureBool("profileReady"))
                     if vm.safety.featureBool("autoDetectionEnabled") && vm.safety.featureBool("autoOptIn") && vm.safety.featureRecord("learning").featureNumber("count")>=3 {
                         Button(featureText("Automatisch erkennen","Detect automatically")) {Task {await ride.begin(mode:.automatic)}}.buttonStyle(SafetyPrimaryStyle()).disabled(!consent)
                     }
@@ -246,7 +265,7 @@ struct PostalVerificationView:View {
                     Button(featureText("Einladung senden","Send invitation")) {Task {await vm.perform {_=try await vm.call("inviteSafetyGuardian",["email":guardianEmail]);vm.message=featureText("Einladung gesendet.","Invitation sent.")}}}.disabled(vm.busy || !guardianEmail.contains("@"))
                 }
             } else {
-                if vm.postal.featureBool("addressVerified") {
+                if vm.safety.featureBool("profileReady") {
                     Section { Label(featureText("Postanschrift bestätigt","Postal address confirmed"),systemImage:"checkmark.seal.fill"); Text(featureText("Gilt für dein Konto auf Android und iOS. Ein weiterer Briefcode ist nicht erforderlich.","Applies to your account on Android and iOS. No further letter code is required.")).font(.footnote) }
                 }
                 if !request.isEmpty {
@@ -260,7 +279,7 @@ struct PostalVerificationView:View {
                         }
                     }
                 }
-                if canRequest && !vm.postal.featureBool("addressVerified") {
+                if canRequest && !vm.safety.featureBool("profileReady") {
                     Section(featureText("Wohin dürfen wir schreiben?","Where should we send it?")) {
                         TextField(featureText("Vorname","First name"),text:$firstName).textContentType(.givenName)
                         TextField(featureText("Nachname","Last name"),text:$lastName).textContentType(.familyName)
@@ -367,5 +386,28 @@ func featureStatus(_ value:String)->String {
     case "PENDING":return featureText("Prüfung offen","Review pending")
     case "APPROVED":return featureText("Freigeschaltet","Approved")
     default:return value
+    }
+}
+
+struct SafetyControlView: View {
+    @StateObject private var vm=SafetyViewModel()
+    var body: some View {
+        ScrollView {SafetyAdminPanels(vm:vm).padding(20)}.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("SOS-Verwaltung","SOS administration")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+    }
+}
+
+private struct SafetyIncidentStatus:View {
+    let incident:[String:Any]
+    let serverNow:Double
+    @State private var received=Date()
+    var body:some View {
+        TimelineView(.periodic(from:.now,by:1)) {context in
+            let remaining=max(0,(incident.featureNumber("dispatchAt")-serverNow)/1000-context.date.timeIntervalSince(received))
+            if remaining>0 {Text("SOS: \(Int(ceil(remaining))) s").font(.headline).foregroundColor(AppColor.volt)}
+            else if incident.featureNumber("viewerOpenedAt")>0 {Text(featureText("Ein Kontakt hat den geschützten Standort geöffnet.","A contact opened the protected location."))}
+            else if incident.featureString("deliveryState")=="ACCEPTED_BY_MAIL_PROVIDER" {Text(featureText("E-Mail vom Versanddienst angenommen. Zustellung und Lesen sind nicht bestätigt.","Email accepted by the mail provider. Delivery and reading are not confirmed."))}
+            else if incident.featureString("deliveryState")=="RETRY_PENDING" {Text(featureText("E-Mail-Versand wird erneut versucht. Bitte Kontakt direkt erreichen, wenn nötig.","Email submission will be retried. Contact the person directly if needed."))}
+            else {Text(featureText("E-Mail-Versand wird vorbereitet.","Preparing email submission."))}
+        }.onChange(of:serverNow){_ in received=Date()}
     }
 }

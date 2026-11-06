@@ -1,4 +1,5 @@
 import Foundation
+import FirebaseFirestore
 
 /// Firestore-Dokument: shopItems/{id} – kuratierter Shop-Eintrag (Partner-/Affiliate-Link).
 struct ShopItem: Identifiable, Equatable {
@@ -55,6 +56,7 @@ struct RepairEntry: Identifiable, Equatable {
     var communityVerified: Bool
     var imageUrl: String?
     var sourceUrl: String?
+    var checkedAtEpochMillis:Int64 = 0
     var lookupPending: Bool
     var lookupRequestId: String?
 
@@ -71,6 +73,8 @@ struct RepairEntry: Identifiable, Equatable {
         self.communityVerified = data.bool("communityVerified")
         self.imageUrl = data.str("imageUrl")
         self.sourceUrl = data.str("sourceUrl")
+        self.checkedAtEpochMillis = max(data.int64("lastVerifiedAtEpochMillis"),data.int64("researchedAtEpochMillis"))
+        if let stamp=data["researchedAt"] as? Timestamp {self.checkedAtEpochMillis=max(self.checkedAtEpochMillis,Int64(stamp.dateValue().timeIntervalSince1970*1000))}
         self.lookupPending = data.bool("lookupPending")
         self.lookupRequestId = self.lookupPending ? self.id : nil
     }

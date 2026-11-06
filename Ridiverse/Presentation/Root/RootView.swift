@@ -16,6 +16,8 @@ struct RootView: View {
     @StateObject private var updateNotice = UpdateNoticeViewModel()
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
+    @ObservedObject private var contentLinks=ContentLinkRouter.shared
+    @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
     @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
 
     var body: some View {
@@ -39,6 +41,10 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
+            if let id=receivedSafety.incidentId {ReceivedSafetyAlertView(incidentId:id)}
+        }
+        .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
         .task(id: auth.currentUser?.uid) {
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
@@ -46,6 +52,8 @@ struct RootView: View {
         }
         .onOpenURL { url in
             guard url.host == "cellystudio.de", url.path.hasPrefix("/rideverse/share/") else { return }
+            let parts=url.pathComponents
+            if parts.count==5 {contentLinks.open(kind:parts[3],id:parts[4])}
             selectedTab = .feed
         }
         .alert(

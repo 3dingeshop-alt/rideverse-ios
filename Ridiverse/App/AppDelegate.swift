@@ -2,6 +2,7 @@ import UIKit
 import UserNotifications
 import FirebaseMessaging
 import GoogleSignIn
+import FirebaseAuth
 
 /// Kümmert sich um die Push-Benachrichtigungs-Registrierung bei Apple (APNs) und leitet das
 /// resultierende Token an Firebase Cloud Messaging weiter (Pendant zu MainActivity.kt +
@@ -36,14 +37,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
     ) {
         Messaging.messaging().apnsToken = deviceToken
+        Task { @MainActor in PushDeviceRegistration.shared.apnsReady=true;PushDeviceRegistration.shared.registrationFailed=false;await PushDeviceRegistration.shared.resync() }
     }
 
     func application(
         _ application: UIApplication,
         didFailToRegisterForRemoteNotificationsWithError error: Error
     ) {
-        // Nicht fatal: ohne echtes Gerät/Push-Berechtigung (z.B. Simulator) schlägt das erwartbar
-        // fehl – die App funktioniert dann einfach ohne Push-Benachrichtigungen weiter.
+        Task { @MainActor in PushDeviceRegistration.shared.apnsReady=false;PushDeviceRegistration.shared.registrationFailed=true;await PushDeviceRegistration.shared.resync() }
     }
 
     func application(
@@ -58,6 +59,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         guard identifier == BunnyBackgroundUploader.identifier else { completionHandler(); return }
         BunnyBackgroundUploader.shared.completionHandler = completionHandler
         _ = BunnyBackgroundUploader.shared.session
+    }
+
+    func application(_ application:UIApplication,didReceiveRemoteNotification userInfo:[AnyHashable:Any],fetchCompletionHandler completionHandler:@escaping (UIBackgroundFetchResult)->Void) {
+        guard userInfo["recipientUid"] as? String == Auth.auth().currentUser?.uid else {completionHandler(.noData);return}
+        Task { @MainActor in
+            if userInfo["type"] as? String == "safety_cancelled",let id=userInfo["incidentId"] as? String {ReceivedSafetyRouter.shared.stop(id)}
+            completionHandler(.newData)
+        }
     }
 
     // MARK: - MessagingDelegate
@@ -76,7 +85,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         if response.notification.request.identifier == "rideverse-safety-alert" {
             Task { @MainActor in SafetyNotificationRouter.shared.open(); completionHandler() }
-        } else { completionHandler() }
+        } else {
+            let data=response.notification.request.content.userInfo
+            guard data["recipientUid"] as? String == Auth.auth().currentUser?.uid else {completionHandler();return}
+            Task { @MainActor in
+                if let id=data["incidentId"] as? String {ReceivedSafetyRouter.shared.open(id)}
+                else if let id=data["shortId"] as? String {ContentLinkRouter.shared.open(kind:"video",id:id)}
+                else if let id=data["postId"] as? String {ContentLinkRouter.shared.open(kind:"post",id:id)}
+                else if data["conversationId"] != nil,let uid=data["senderUid"] as? String {ContentLinkRouter.shared.open(kind:"chat",id:uid)}
+                else if let uid=data["authorUid"] as? String {ContentLinkRouter.shared.open(kind:"profile",id:uid)}
+                completionHandler()
+            }
+        }
     }
 
     /// Benachrichtigungen auch anzeigen, wenn die App gerade im Vordergrund ist (wie bei TikTok).
@@ -85,7 +105,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .badge, .sound, .list])
+        let data=notification.request.content.userInfo
+        if let recipient=data["recipientUid"] as? String,recipient != Auth.auth().currentUser?.uid {completionHandler([]);return}
+        Task { @MainActor in
+            if data["type"] as? String == "safety_cancelled",let id=data["incidentId"] as? String {ReceivedSafetyRouter.shared.stop(id);completionHandler([]);return}
+            if data["type"] as? String == "safety_countdown",let id=data["incidentId"] as? String,let until=Double(data["dispatchAt"] as? String ?? "0") {ReceivedSafetyRouter.shared.ring(id,until:until)}
+            completionHandler([.banner,.badge,.sound,.list])
+        }
     }
 }
 

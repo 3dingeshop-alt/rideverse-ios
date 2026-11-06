@@ -326,10 +326,13 @@ struct RepairEntryCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 if !entry.description.isEmpty {
+                    Text(featureText("Bedeutung und mögliche Ursachen","Meaning and possible causes")).font(.headline)
                     Text(entry.description)
                         .font(.subheadline)
                         .foregroundColor(AppColor.onDark)
                 }
+                if !entry.solutionSteps.isEmpty {Text(featureText("Nächste Schritte","Next steps")).font(.headline)}
+                Text(featureText("KI kann Fehler machen. Fahrzeug und Modell mit der Quelle abgleichen. Bei Bremsen, Akku oder Hochspannung eine Fachwerkstatt hinzuziehen.","AI can make mistakes. Check the vehicle and model against the source. For brakes, batteries or high voltage, consult a qualified workshop.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
                 ForEach(Array(entry.solutionSteps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .top, spacing: 10) {
                         Text("\(index + 1)")
@@ -344,6 +347,7 @@ struct RepairEntryCard: View {
                     }
                 }
                 if let sourceUrl = entry.sourceUrl, let url = URL(string: sourceUrl), sourceUrl.hasPrefix("https://") {
+                    Text(entry.checkedAtEpochMillis>0 ? featureText("Stand: ","As of: ")+Date(timeIntervalSince1970:Double(entry.checkedAtEpochMillis)/1000).formatted(date:.abbreviated,time:.omitted):featureText("Kein Prüfdatum hinterlegt.","No review date recorded.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
                     Link("Quelle öffnen", destination: url)
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(AppColor.cyan)
