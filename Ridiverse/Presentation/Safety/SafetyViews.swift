@@ -392,7 +392,7 @@ func featureStatus(_ value:String)->String {
 struct SafetyControlView: View {
     @StateObject private var vm=SafetyViewModel()
     var body: some View {
-        ScrollView {SafetyAdminPanels(vm:vm).padding(20)}.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("SOS-Verwaltung","SOS administration")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+        ScrollView {SafetyAdminPanels(vm:vm).padding(20)}.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("SOS-Verwaltung","SOS administration")).navigationBarTitleDisplayMode(.inline).toolbar(.visible,for:.navigationBar).toast($vm.message)
     }
 }
 

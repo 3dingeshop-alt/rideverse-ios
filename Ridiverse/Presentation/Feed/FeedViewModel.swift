@@ -541,7 +541,7 @@ final class FeedViewModel: ObservableObject {
         var preparedURL: URL?
         do {
             let duration = try await VideoPreparation.durationSeconds(of: fileURL)
-            let limit = user.isPlus ? ShortVideo.plusMaxDurationSeconds : ShortVideo.freeMaxDurationSeconds
+            let limit = maxVideoSeconds(for:user)
             if duration > limit {
                 throw FeedRepositoryError.videoTooLong(seconds: duration, limit: limit)
             }
