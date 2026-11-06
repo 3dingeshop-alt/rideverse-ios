@@ -71,6 +71,8 @@ struct FeedView: View {
         .task {
             if let user {await vm.load(user:user);if contentLinks.request>0 {await openContentLink()}}
         }
+        .onAppear {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}
+        .onChange(of:isActive){active in if active {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}}
         .onChange(of:contentLinks.request){_ in Task {await openContentLink()}}
         .sheet(item: $vm.commentsItem) { item in
             if let user {
@@ -128,15 +130,19 @@ struct FeedView: View {
                     Task { await vm.load(user: user) }
                 }
             } else if tab == .shorts {
-                if vm.viewLimitReached {
+                if vm.followingOnly && vm.followingLoading && vm.videos.isEmpty {ProgressView().tint(AppColor.volt).frame(maxWidth:.infinity,maxHeight:.infinity)}
+                else if vm.followingOnly,let error=vm.followingLoadError {ErrorStateView(message:error){Task{await vm.refreshFollowing()}}}
+                else if !vm.followingOnly,let error=vm.videosLoadError,vm.videos.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
+                else if vm.viewLimitReached {
                     ViewLimitBlocker(remainingSeconds: vm.viewLimitSecondsRemaining, onOpenProfile: onOpenOwnProfile)
                 } else if vm.videos.isEmpty {
-                    EmptyStateView(message: "Noch keine ScooterShorts. Sei die/der Erste!", systemImage: "video")
+                    EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch keine passenden Videos.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have no matching videos here yet."):featureText("Noch keine Videos in dieser Kategorie.","No videos in this category yet."),systemImage:"video")
                 } else {
                     ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch, onAuthorTap: openAuthor)
                 }
             } else {
-                if vm.posts.isEmpty {
+                if let error=vm.postsLoadError,vm.posts.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
+                else if vm.posts.isEmpty {
                     EmptyStateView(message: "Noch keine Beiträge im Feed. Poste z.B. ein Bild oder einen Text – etwa für ein Treffen.", systemImage: "text.bubble")
                 } else {
                     PostListView(items: vm.posts, user: user, vm: vm, topInset: 0, onAuthorTap: openAuthor)
@@ -151,8 +157,8 @@ struct FeedView: View {
         VStack(spacing:10) {
             HStack(spacing:10) {
                 Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
-                Button {tab = .shorts;vm.followingOnly=true} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? .white:.white.opacity(0.55))}.buttonStyle(.plain)
-                Button {tab = .feed} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
+                Button {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? .white:.white.opacity(0.55))}.buttonStyle(.plain)
+                Button {tab = .feed;vm.followingOnly=false} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
                 Spacer(minLength:0)
                 Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
                 ChatEntryButton(onVideo:tab == .shorts)

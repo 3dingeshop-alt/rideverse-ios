@@ -1,4 +1,5 @@
 import Foundation
+import FirebaseFunctions
 import FirebaseFirestore
 
 /// Zähler für den Nachrichten-Knopf im Feed: ungelesene Chats + offene Anfragen an mich.
@@ -139,6 +140,12 @@ final class ChatThreadViewModel: ObservableObject {
         messagesListener?.remove()
         conversationListener = nil
         messagesListener = nil
+    }
+
+    func deleteMessage(_ message: ChatMessage) async {
+        guard message.senderUid == myUid else {return}
+        do {_ = try await Functions.functions(region:"europe-west3").httpsCallable("deleteOwnMessage").call(["conversationId":conversationId,"messageId":message.id])}
+        catch {errorToast=error.localizedDescription}
     }
 
     func reportMessage(_ message: ChatMessage) async {

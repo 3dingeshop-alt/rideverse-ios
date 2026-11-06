@@ -193,7 +193,7 @@ private struct ShortPage: View {
                 Button {
                     onAuthorTap(item.authorUid)
                 } label: {
-                    UsernameLabel(username: item.authorUsername, isVerified: item.authorIsVerified, font: .headline.weight(.bold), color: .white)
+                    UsernameLabel(username: item.authorUsername, isVerified: item.authorIsVerified, font: .headline.weight(.bold), color: .white,uid: item.authorUid)
                 }
                 if !isOwn {
                     FollowPill(following: vm.followingUids.contains(item.authorUid)) {

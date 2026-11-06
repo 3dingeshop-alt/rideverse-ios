@@ -40,6 +40,10 @@ final class FeedViewModel: ObservableObject {
     @Published var items: [FeedItem] = []
     @Published var isLoading = false
     @Published var loadError: String?
+    @Published var videosLoadError:String?
+    @Published var postsLoadError:String?
+    @Published var followingLoadError:String?
+    @Published var followingLoading=false
     @Published var followingOnly=false
     @Published var selectedCategory: VehicleCategory?
     @Published var blockedUids: Set<String> = []
@@ -76,14 +80,13 @@ final class FeedViewModel: ObservableObject {
     private func isVisible(_ item: FeedItem) -> Bool {
         if item.isHiddenByModerator && item.authorUid != currentUserUid && currentUserRole == .member { return false }
         if blockedUids.contains(item.authorUid) { return false }
-        if followingOnly && !followingUids.contains(item.authorUid){return false}
         if let selectedCategory { return item.vehicleCategory == selectedCategory }
         return true
     }
 
     var videos: [FeedItem] {
         let candidates = items.filter { item in
-            if case .video = item { return isVisible(item) }
+            if case .video = item { return isVisible(item) && (!followingOnly || followingUids.contains(item.authorUid)) }
             return false
         }
         let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
@@ -188,20 +191,33 @@ final class FeedViewModel: ObservableObject {
         if let b = try? await blocked { blockedUids = b }
         if let f = try? await following { followingUids = f }
 
-        do {
-            await ReportVisibility.shared.refresh()
-            items = try await feedRepo.getFeed()
-            if let ownVideos = try? await feedRepo.getShortsByAuthor(uid: user.uid) {
-                ownVideos.filter { $0.processingStatus == "processing" }.forEach { monitorProcessing(shortId: $0.id) }
-            }
-            rankedVideoIds.removeAll()
-            // Beim Laden wird einmal für alle Videos gerankt; Views/Likes während
-            // der Wiedergabe ändern danach nur Inhalte, nicht die Seitenreihenfolge.
-            _ = videos
-        } catch {
-            loadError = error.localizedDescription
-        }
+        await ReportVisibility.shared.refresh()
+        var loaded:[FeedItem]=[]
+        videosLoadError=nil;postsLoadError=nil
+        do {loaded += try await feedRepo.getVideos()}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
+        do {loaded += try await feedRepo.getPosts()}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
+        items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
+        rankedVideoIds.removeAll();_ = videos
+        if let ownVideos=try? await feedRepo.getShortsByAuthor(uid:user.uid){ownVideos.filter{$0.processingStatus=="processing"}.forEach{monitorProcessing(shortId:$0.id)}}
+        if videosLoadError != nil && postsLoadError != nil {loadError=videosLoadError}
         refreshActivity(user: user)
+    }
+
+    func refreshSocial() async {
+        if let blocked=try? await social.getBlockedUids(){blockedUids=blocked}
+        if let following=try? await social.getFollowingUids(){followingUids=following}
+    }
+    func refreshFollowing() async {
+        guard !followingLoading else{return};followingLoading=true;followingLoadError=nil
+        defer {followingLoading=false}
+        do {
+            let following=try await social.getFollowingUids()
+            let fresh=try await feedRepo.getFollowingVideos(uids:following)
+            followingUids=following
+            let byID=Dictionary(uniqueKeysWithValues:fresh.map{($0.id,$0)})
+            let existing=Set(items.map(\.id))
+            items=items.map{byID[$0.id] ?? $0}+fresh.filter{!existing.contains($0.id)}
+        }catch {followingLoadError=featureText("Deine gefolgten Videos konnten nicht geladen werden. Bitte erneut versuchen.","Could not load videos from followed profiles. Please try again.")}
     }
 
     private func loadViewLimitConfiguration() async {

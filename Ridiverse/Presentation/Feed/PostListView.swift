@@ -74,7 +74,7 @@ private struct PostCard: View {
                 } label: {
                     HStack(spacing: 10) {
                         AuthorAvatar(avatarUrl: post.authorAvatarUrl, username: post.authorUsername, size: 38)
-                        UsernameLabel(username: post.authorUsername, isVerified: post.authorIsVerified, font: .subheadline.weight(.bold))
+                        UsernameLabel(username: post.authorUsername, isVerified: post.authorIsVerified, font: .subheadline.weight(.bold),uid: post.authorUid)
                     }
                 }
                 .buttonStyle(.plain)

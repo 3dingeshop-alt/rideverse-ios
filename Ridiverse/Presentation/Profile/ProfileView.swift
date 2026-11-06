@@ -36,6 +36,9 @@ struct ProfileView: View {
                                         settingsRow(icon: "flag.fill", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
                                     }.buttonStyle(.plain)
                                 }
+                                NavigationLink {CommunityToolsView(mode:"name",user:user)} label:{settingsRow(icon:"pencil",title:featureText("Anzeigename ändern","Change display name"),subtitle:featureText("Einmal alle 24 Stunden","Once every 24 hours"))}.buttonStyle(.plain)
+                                NavigationLink {CommunityToolsView(mode:"blocked")} label:{settingsRow(icon:"person.crop.circle.badge.xmark",title:featureText("Blockierte Nutzer","Blocked profiles"),subtitle:featureText("Blockierungen ansehen und aufheben","Review and remove blocks"))}.buttonStyle(.plain)
+                                if user.role == .admin {NavigationLink {CommunityToolsView(mode:"badges")} label:{settingsRow(icon:"rosette",title:featureText("Community-Abzeichen","Community badges"),subtitle:featureText("Eigene Abzeichen erstellen und verwalten","Create and manage custom badges"))}.buttonStyle(.plain)}
                                 vehicleSection(user)
                                 NavigationLink {
                                     PrivacySettingsView(user: user)
@@ -106,8 +109,8 @@ struct ProfileView: View {
         .onChange(of: avatarItem) { item in
             Task { await uploadAvatar(item) }
         }
-        .alert("Nutzernamen ändern", isPresented: $showUsernameEditor) {
-            TextField("Nutzername", text: $usernameDraft)
+        .alert("Atlas-ID ändern", isPresented: $showUsernameEditor) {
+            TextField("Atlas ID", text: $usernameDraft)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("Abbrechen", role: .cancel) {}
@@ -124,7 +127,7 @@ struct ProfileView: View {
         VStack(alignment:.leading,spacing:16) {
             HStack(alignment:.center,spacing:20) {
                 VStack(alignment:.leading,spacing:8) {
-                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"")
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"",uid: user.uid)
                     Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                     HStack(spacing:24) {
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{stat(user.followerCount,"Follower")}.buttonStyle(.plain)
@@ -135,6 +138,7 @@ struct ProfileView: View {
                     AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:88).overlay(alignment:.bottomTrailing){Image(systemName:"camera.fill").font(.caption).padding(7).background(AppColor.surfaceDark,in:Circle())}
                 }
             }
+            CommunityBadgeRow(badges:user.profileBadges)
             let canChangeUsername = user.usernameChangedAtEpochMillis.map {
                 $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
             } ?? true
@@ -142,7 +146,7 @@ struct ProfileView: View {
                 usernameDraft = user.username
                 showUsernameEditor = true
             } label: {
-                Text(canChangeUsername ? "Nutzernamen ändern" : "Wieder änderbar am \(usernameChangeDate(user.usernameChangedAtEpochMillis))")
+                Text(canChangeUsername ? "Atlas-ID ändern" : "Wieder änderbar am \(usernameChangeDate(user.usernameChangedAtEpochMillis))")
                     .font(.footnote)
                     .foregroundColor(canChangeUsername ? AppColor.volt : Color.white.opacity(0.65))
             }

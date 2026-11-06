@@ -7,6 +7,9 @@ import Foundation
 /// zu lassen.
 struct User: Identifiable, Equatable {
     var uid: String
+    var displayName:String = ""
+    var displayNameChangedAtEpochMillis:Int64? = nil
+    var profileBadges:[ProfileBadge]=[]
     var username: String
     var usernameLower: String
     /// Vom Server gesetzter Zeitpunkt der letzten Namensänderung (Cooldown: 14 Tage).
@@ -76,6 +79,9 @@ struct User: Identifiable, Equatable {
     init(uid: String, data: [String: Any]) {
         self.uid = uid
         self.username = data["username"] as? String ?? ""
+        self.displayName=data["displayName"] as? String ?? self.username
+        self.displayNameChangedAtEpochMillis=(data["displayNameChangedAtEpochMillis"] as? NSNumber)?.int64Value
+        self.profileBadges=(data["profileBadges"] as? [[String:Any]] ?? []).map {ProfileBadge(id:$0["id"] as? String ?? "",name:$0["name"] as? String ?? "",imageUrl:$0["imageUrl"] as? String ?? "")}
         self.usernameLower = data["usernameLower"] as? String ?? ""
         self.usernameChangedAtEpochMillis = (data["usernameChangedAtEpochMillis"] as? NSNumber)?.int64Value
         self.email = data["email"] as? String ?? ""
@@ -121,3 +127,5 @@ struct User: Identifiable, Equatable {
         ]
     }
 }
+
+struct ProfileBadge:Identifiable,Equatable {let id:String;let name:String;let imageUrl:String;var kind:String="COMMUNITY"}

@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseFirestore
 
 /// Rundes Profilbild mit Initiale als Fallback. Wird dort verwendet, wo ein Tipp aufs Profil führt.
 struct AuthorAvatar: View {
@@ -41,17 +42,31 @@ struct UsernameLabel: View {
     var font: Font = .subheadline.weight(.bold)
     var color: Color = AppColor.onDark
     var prefix: String = "@"
+    var uid:String? = nil
+    var displayName:String? = nil
+    @State private var liveName:String?
+    @State private var liveVerified:Bool?
+    @State private var identityListener:ListenerRegistration?
 
     var body: some View {
         HStack(spacing: 5) {
-            Text("\(prefix)\(username)")
+            Text(liveName ?? displayName?.nilIfBlank ?? "\(prefix)\(username)")
                 .font(font)
                 .foregroundColor(color)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            if isVerified {
+            if (uid == nil ? isVerified : liveVerified == true) {
                 VerifiedBadge(size: 16)
             }
-        }
+        }.onAppear {
+            guard identityListener==nil,let uid,!uid.isEmpty else{return}
+            identityListener=Firestore.firestore().collection("users").document(uid).addSnapshotListener {doc,_ in
+                guard let doc else{return}
+                liveName=(doc.data()?["displayName"] as? String)?.nilIfBlank ?? doc.data()?["username"] as? String
+                liveVerified=doc.exists && doc.data()?["isVerified"] as? Bool == true
+            }
+        }.onDisappear {identityListener?.remove();identityListener=nil}
     }
 }
+
+private extension String {var nilIfBlank:String? {trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? nil:self}}

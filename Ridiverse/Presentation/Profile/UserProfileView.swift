@@ -125,8 +125,9 @@ struct UserProfileView: View {
             }
             HStack(spacing:20) {
                 VStack(alignment:.leading,spacing:12) {
-                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"")
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"",uid: user.uid)
                     Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                    CommunityBadgeRow(badges:user.profileBadges)
                     HStack(spacing:24) {
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{profileStat(user.followerCount,"Follower")}.buttonStyle(.plain)
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Gefolgt")} label:{profileStat(user.followingCount,"Gefolgt")}.buttonStyle(.plain)

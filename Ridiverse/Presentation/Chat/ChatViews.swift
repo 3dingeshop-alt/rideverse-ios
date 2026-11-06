@@ -150,7 +150,7 @@ private struct ConversationRow: View {
                 AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 50)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        UsernameLabel(username: other.username, isVerified: other.isVerified, font: .headline, prefix: "")
+                        UsernameLabel(username: other.username, isVerified: other.isVerified, font: .headline, prefix: "",uid:other.uid)
                         Spacer(minLength: 8)
                         Text(chatTimeLabel(conversation.sortKey))
                             .font(.subheadline)
@@ -191,7 +191,7 @@ private struct RequestCard: View {
                     HStack(spacing: 10) {
                         AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            UsernameLabel(username: other.username, isVerified: other.isVerified)
+                            UsernameLabel(username: other.username, isVerified: other.isVerified,uid:other.uid)
                             Text(conversation.isDeclined ? "Abgelehnt – du kannst die Anfrage trotzdem annehmen." : "möchte dir eine Nachricht schicken")
                                 .font(.footnote)
                                 .foregroundColor(AppColor.onDarkMuted)
@@ -232,6 +232,7 @@ private struct RequestCard: View {
 
 /// Ein Chatverlauf in Echtzeit. Neue Kontakte: die erste Nachricht wird als Chat-Anfrage gesendet.
 struct ChatView: View {
+    @State private var deletingMessage:ChatMessage?
     @StateObject private var vm: ChatThreadViewModel
     @State private var draft = ""
 
@@ -279,7 +280,14 @@ struct ChatView: View {
                             ForEach(messages) { message in
                                 ReportedContent(key: "conversations/\(vm.conversationId)/messages/\(message.id)") {
                                 MessageBubble(message: message, isMine: message.senderUid == vm.myUid)
+                                    .confirmationDialog(featureText("Nachricht für beide löschen?","Delete message for both?"),isPresented:Binding(get:{deletingMessage?.id == message.id},set:{if !$0 {deletingMessage=nil}}),titleVisibility:.visible) {
+                                        Button(featureText("Löschen","Delete"),role:.destructive){deletingMessage=nil;Task{await vm.deleteMessage(message)}}
+                                        Button(featureText("Abbrechen","Cancel"),role:.cancel){deletingMessage=nil}
+                                    }
                                     .contextMenu {
+                                        if message.senderUid == vm.myUid {
+                                            Button(role:.destructive) {deletingMessage=message} label:{Label(featureText("Für beide löschen","Delete for both"),systemImage:"trash")}
+                                        }
                                         if message.senderUid != vm.myUid {
                                             Button { Task { await vm.reportMessage(message) } } label: { Label("Nachricht melden", systemImage: "flag") }
                                         }

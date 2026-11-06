@@ -76,26 +76,27 @@ final class FeedRepository {
             .compactMap { $0.data()["targetId"] as? String })
     }
 
-    func getFeed(limit: Int = 30) async throws -> [FeedItem] {
-        async let shortsSnapshot = db.collection("shorts")
-            .order(by: "createdAtEpochMillis", descending: true)
-            .limit(to: limit)
-            .getDocuments()
-        async let postsSnapshot = db.collection("posts")
-            .order(by: "createdAtEpochMillis", descending: true)
-            .limit(to: limit)
-            .getDocuments()
-
-        var items: [FeedItem] = []
-        if let shorts = try? await shortsSnapshot.documents {
-            items += shorts
-                .map { FeedItem.video(ShortVideo(id: $0.documentID, data: $0.data())) }
+    func getVideos(limit:Int=30) async throws -> [FeedItem] {
+        let docs=try await db.collection("shorts").order(by:"createdAtEpochMillis",descending:true).limit(to:limit).getDocuments().documents
+        return docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
+    }
+    func getPosts(limit:Int=30) async throws -> [FeedItem] {
+        let docs=try await db.collection("posts").order(by:"createdAtEpochMillis",descending:true).limit(to:limit).getDocuments().documents
+        return docs.map{.post(Post(id:$0.documentID,data:$0.data()))}
+    }
+    func getFeed(limit:Int=30) async throws -> [FeedItem] {
+        async let videos=getVideos(limit:limit)
+        async let posts=getPosts(limit:limit)
+        return try await (videos+posts).sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
+    }
+    func getFollowingVideos(uids:Set<String>,limit:Int=30) async throws -> [FeedItem] {
+        let authors=Array(uids).sorted();var result:[FeedItem]=[]
+        for start in stride(from:0,to:authors.count,by:30) {
+            let chunk=Array(authors[start..<min(authors.count,start+30)])
+            let docs=try await db.collection("shorts").whereField("authorUid",in:chunk).order(by:"createdAtEpochMillis",descending:true).limit(to:limit).getDocuments().documents
+            result += docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
         }
-        if let posts = try? await postsSnapshot.documents {
-            items += posts
-                .map { FeedItem.post(Post(id: $0.documentID, data: $0.data())) }
-        }
-        return items.sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
+        return Array(result.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}.prefix(limit))
     }
 
     func getShortsByAuthor(uid: String) async throws -> [ShortVideo] {

@@ -76,7 +76,7 @@ struct CommentsSheet: View {
                 Button {
                     onAuthorTap(comment.authorUid)
                 } label: {
-                    UsernameLabel(username: comment.authorUsername, isVerified: comment.authorIsVerified, font: .subheadline.weight(.bold), prefix: "")
+                    UsernameLabel(username: comment.authorUsername, isVerified: comment.authorIsVerified, font: .subheadline.weight(.bold), prefix: "",uid: comment.authorUid)
                 }
                 Text(comment.text)
                     .font(.subheadline)

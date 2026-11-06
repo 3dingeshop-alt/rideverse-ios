@@ -130,6 +130,7 @@ struct AdminView: View {
     private func reportRow(_ report: AdminContentReport) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Text("\(report.type) · @\(report.reporter)").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDark)
+            NavigationLink {ReportedContentDetailView(report:report,resolve:{action in await vm.resolve(report,action:action)})} label:{Label(featureText("Originalinhalt öffnen","Open original content"),systemImage:"arrow.up.right.square")}.tint(AppColor.volt)
             Text("Grund: \(report.reason)").font(.caption).foregroundColor(AppColor.onDarkMuted)
             if !report.excerpt.isEmpty { Text(report.excerpt).font(.caption).foregroundColor(AppColor.onDarkMuted).lineLimit(3) }
             HStack(spacing: 8) {
@@ -158,12 +159,15 @@ struct AdminView: View {
     private func row(_ user: User) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                UsernameLabel(username: user.username, isVerified: user.isVerified, font: .headline, prefix: "")
+                UsernameLabel(username: user.username, isVerified: user.isVerified, font: .headline, prefix: "",uid: user.uid)
                 if user.isBanned {
                     Image(systemName: "nosign").foregroundColor(AppColor.error)
                 }
                 Spacer()
             }
+            Text("@"+user.username).font(.caption).foregroundColor(AppColor.onDarkMuted)
+            CommunityBadgeRow(badges:user.profileBadges)
+            NavigationLink {CommunityToolsView(mode:"badges",targetUid:user.uid)} label:{Label(featureText("Community-Abzeichen vergeben","Award community badges"),systemImage:"rosette")}.tint(AppColor.volt)
             Text(user.email).font(.caption).foregroundColor(AppColor.onDarkMuted)
             HStack(spacing: 10) {
                 RidiverseSecondaryButton(title: user.isVerified ? "Häkchen entziehen" : "Häkchen vergeben") {
