@@ -109,7 +109,7 @@ struct ProfileView: View {
         .onChange(of: avatarItem) { item in
             Task { await uploadAvatar(item) }
         }
-        .alert("Atlas-ID ändern", isPresented: $showUsernameEditor) {
+        .alert(featureText("Atlas-ID ändern", "Change Atlas ID"), isPresented: $showUsernameEditor) {
             TextField("Atlas ID", text: $usernameDraft)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -146,7 +146,7 @@ struct ProfileView: View {
                 usernameDraft = user.username
                 showUsernameEditor = true
             } label: {
-                Text(canChangeUsername ? "Atlas-ID ändern" : "Wieder änderbar am \(usernameChangeDate(user.usernameChangedAtEpochMillis))")
+                Text(canChangeUsername ? featureText("Atlas-ID ändern", "Change Atlas ID") : featureText("Wieder änderbar am ", "Change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis))
                     .font(.footnote)
                     .foregroundColor(canChangeUsername ? AppColor.volt : Color.white.opacity(0.65))
             }
