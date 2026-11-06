@@ -32,6 +32,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    func applicationDidBecomeActive(_ application:UIApplication) {
+        UNUserNotificationCenter.current().getNotificationSettings {settings in
+            if [.authorized,.provisional,.ephemeral].contains(settings.authorizationStatus){DispatchQueue.main.async {application.registerForRemoteNotifications()}}
+        }
+        Task { @MainActor in await PushDeviceRegistration.shared.resync() }
+    }
+
     func application(
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data

@@ -42,10 +42,19 @@ import UserNotifications
             "language":Locale.current.language.languageCode?.identifier ?? "en"
         ])
     }
-    func resync() async {if let token=try? await Messaging.messaging().token(){try? await register(token:token)}}
+    func resync() async {
+        let settings=await UNUserNotificationCenter.current().notificationSettings()
+        notificationsEnabled=[.authorized,.provisional,.ephemeral].contains(settings.authorizationStatus)
+        if let token=Messaging.messaging().fcmToken {try? await register(token:token)}
+    }
     func unregister() async {
-        if let token=try? await Messaging.messaging().token(){_=try? await Functions.functions(region:"europe-west3").httpsCallable("unregisterPushDevice").call(["token":token])}
-        try? await Messaging.messaging().deleteToken()
+        if let token=Messaging.messaging().fcmToken {
+            let endpoint=Functions.functions(region:"europe-west3").httpsCallable("unregisterPushDevice")
+            endpoint.timeoutInterval=3
+            _=try? await endpoint.call(["token":token])
+        }
+        // Signing out must also work offline or without an APNs registration.
+        Messaging.messaging().deleteToken { _ in }
         CountdownAudio.shared.stopAll()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
