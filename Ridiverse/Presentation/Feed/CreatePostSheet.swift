@@ -63,108 +63,100 @@ struct CreatePostSheet: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        Picker("Art", selection: $kind) {
-                            ForEach(Kind.allCases) { kind in Text(kind.rawValue).tag(kind) }
-                        }
-                        .pickerStyle(.segmented)
-                        .onChange(of: kind) { _ in
-                            pickerItem = nil
-                            errorText = nil
-                        }
-
-                        if kind != .text {
-                            PhotosPicker(
-                                selection: $pickerItem,
-                                matching: kind == .video ? PHPickerFilter.videos : PHPickerFilter.images
-                            ) {
-                                HStack(spacing: 10) {
-                                    Image(systemName: kind == .video ? "video.badge.plus" : "photo.badge.plus")
-                                    Text(selectionLabel).lineLimit(1)
-                                    Spacer()
-                                    if isLoadingMedia { ProgressView().tint(AppColor.volt) }
-                                }
-                                .foregroundColor(AppColor.onDark)
-                                .padding(14)
-                                .background(AppColor.surfaceDarkAlt)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            }
-                            .onChange(of: pickerItem) { newItem in
-                                Task { await loadPicked(newItem) }
-                            }
-
-                            if let data = pickedImageData, let image = UIImage(data: data) {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fill)
-                                    .frame(height: 200)
-                                    .frame(maxWidth: .infinity)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            }
-                        }
-
-                        if kind == .video {
-                            VStack(alignment:.leading,spacing:6) {
-                                if allowance.isEmpty {Text(allowanceFailed ? featureText("Upload-Limit konnte nicht geladen werden. Bitte erneut öffnen.","Could not load your upload allowance. Please reopen."):featureText("Verfügbares Kontingent wird geladen …","Loading your upload allowance …"))}
-                                else if allowance.featureBool("isPlus") {Text(featureText("Plus · kein Tageslimit für Video-Uploads","Plus · no daily video upload limit"))}
-                                else {Text(featureText("Heute noch verfügbar: ","Remaining today: ")+String(Int(allowance.featureNumber("remaining")))+" / "+String(Int(allowance.featureNumber("dailyLimit"))));Text(featureText("Gelöschte Videos zählen weiter. Zurücksetzung: ","Deleted videos still count. Resets: ")+Date(timeIntervalSince1970:allowance.featureNumber("resetsAt")/1000).formatted()).font(.caption)}
-                            }.font(.subheadline).foregroundColor(AppColor.onDarkMuted)
-                        }
-                        Text(featureText("Dein Entwurf bleibt auf diesem Gerät für dein Konto gespeichert.","Your draft stays saved on this device for your account.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
-                        Text("Fahrzeug-Kategorie")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(AppColor.onDarkMuted)
-                        VehicleCategorySingleSelectRow(selected: $category)
-
-                        TextField(kind == .text ? "Was gibt's Neues?" : kind == .video ? "Videotitel (Pflicht, max. 80 Zeichen)" : "Beschreibung (optional)", text: $caption, axis: .vertical)
-                            .onChange(of: caption) { value in if kind == .video && value.count > 80 { caption = String(value.prefix(80)) } }
-                            .lineLimit(3...8)
-                            .padding(14)
-                            .background(AppColor.surfaceDarkAlt)
-                            .foregroundColor(AppColor.onDark)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                        if let errorText {
-                            Text(errorText).font(.footnote).foregroundColor(AppColor.error)
-                        }
-
-                        if kind == .video, let user = auth.currentUser {
-                            let limit = user.isPlus ? ShortVideo.plusMaxDurationSeconds : ShortVideo.freeMaxDurationSeconds
-                            let maxLengthText = String(format: NSLocalizedString("feed_max_video_length", comment: "Maximum video duration"), limit)
-                            Text(user.isPlus ? "\(maxLengthText) (Plus)" : maxLengthText)
-                                .font(.footnote)
-                                .foregroundColor(AppColor.onDarkMuted)
-                        }
-                        if kind == .video {
-                            Text("Bis zu 3 Hashtags; Vorschlag: #EScooter  #Xiaomi  #RideVerse")
-                                .font(.footnote)
-                                .foregroundColor(AppColor.onDarkMuted)
-                        }
-
-                        RidiversePrimaryButton(title: "Veröffentlichen", isEnabled: canSubmit) {
-                            submit()
-                        }
-                    }
-                    .padding(20)
-                }
-            }
-            .navigationTitle("Neuer Beitrag")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+            ScrollView {
+                VStack(alignment:.leading,spacing:18) {
+                    kindPicker
+                    mediaPanel
+                    if kind == .video {allowancePanel}
+                    categoryEditor
+                    captionEditor
+                    if let errorText {Text(errorText).font(.footnote).foregroundColor(AppColor.error)}
+                    if kind == .video {videoHints}
+                    RidiversePrimaryButton(title:featureText("Veröffentlichen","Publish"),isEnabled:canSubmit){submit()}
+                }.padding(20)
+            }.background(AppColor.backgroundDark)
+            .navigationTitle(featureText("Neuer Beitrag","New post")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {ToolbarItem(placement:.cancellationAction){Button(featureText("Abbrechen","Cancel")){dismiss()}}}
+        }.preferredColorScheme(.dark)
+        .task {await loadDraftAndAllowance()}
+        .onChange(of:caption){value in if let uid=auth.currentUser?.uid {ComposerDraft.saveCaption(value,uid)}}
+    }
+    private var kindPicker:some View {
+        Picker(featureText("Art","Type"),selection:$kind) {
+            ForEach(Kind.allCases){value in Text(value == .image ? featureText("Bild","Image"):value.rawValue).tag(value)}
+        }.pickerStyle(.segmented).onChange(of:kind){_ in pickerItem=nil;errorText=nil}
+    }
+    @ViewBuilder private var mediaPanel:some View {
+        if kind != .text {
+            VStack(spacing:14) {
+                PhotosPicker(selection:$pickerItem,matching:kind == .video ? PHPickerFilter.videos:PHPickerFilter.images) {
+                    HStack(spacing:10) {
+                        Image(systemName:kind == .video ? "video.badge.plus":"photo.badge.plus")
+                        Text(selectionLabel).lineLimit(1)
+                        Spacer()
+                        if isLoadingMedia {ProgressView().tint(AppColor.volt)}
+                    }.foregroundColor(AppColor.onDark).padding(14).background(AppColor.surfaceDarkAlt,in:RoundedRectangle(cornerRadius:14))
+                }.onChange(of:pickerItem){value in Task {await loadPicked(value)}}
+                if kind == .image,let data=pickedImageData,let image=UIImage(data:data) {
+                    Image(uiImage:image).resizable().scaledToFill().frame(height:200).frame(maxWidth:.infinity).clipped().clipShape(RoundedRectangle(cornerRadius:14))
                 }
             }
         }
-        .preferredColorScheme(.dark)
-        .task {
-            if let uid=auth.currentUser?.uid {caption=ComposerDraft.caption(uid);pickedVideoURL=ComposerDraft.video(uid);pickedImageData=ComposerDraft.image(uid)}
-            do {allowance=(try await Functions.functions(region:"europe-west3").httpsCallable("getShortUploadAllowance").call()).data as? [String:Any] ?? [:]} catch {allowanceFailed=true}
+    }
+    private var categoryEditor:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text(featureText("Fahrzeug-Kategorie","Vehicle category")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDarkMuted)
+            VehicleCategorySingleSelectRow(selected:$category)
         }
-        .onChange(of:caption) {value in if let uid=auth.currentUser?.uid {ComposerDraft.saveCaption(value,uid)}}
+    }
+    private var captionEditor:some View {
+        VStack(alignment:.leading,spacing:8) {
+            TextField(captionPlaceholder,text:$caption,axis:.vertical)
+                .onChange(of:caption){value in if kind == .video && value.count>80 {caption=String(value.prefix(80))}}
+                .lineLimit(3...8).padding(14).background(AppColor.surfaceDarkAlt,in:RoundedRectangle(cornerRadius:14)).foregroundColor(AppColor.onDark)
+            Text(featureText("Dein Entwurf bleibt auf diesem Gerät für dein Konto gespeichert.","Your draft stays saved on this device for your account.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+        }
+    }
+    private var captionPlaceholder:String {
+        switch kind {
+        case .text:return featureText("Was gibt’s Neues?","What's new?")
+        case .image:return featureText("Beschreibung (optional)","Description (optional)")
+        case .video:return featureText("Videotitel (Pflicht, max. 80 Zeichen)","Video title (required, max. 80 characters)")
+        }
+    }
+    private var allowancePanel:some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text(allowanceSummary)
+            if !allowance.isEmpty && !allowance.featureBool("isPlus") {Text(resetSummary).font(.caption)}
+            if allowanceFailed {Button(featureText("Erneut laden","Try again")){Task {await loadAllowance()}}}
+        }.font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+    }
+    private var allowanceSummary:String {
+        if allowance.isEmpty {return allowanceFailed ? featureText("Upload-Limit konnte nicht geladen werden.","Could not load your upload allowance."):featureText("Verfügbares Kontingent wird geladen …","Loading your upload allowance …")}
+        if allowance.featureBool("isPlus"){return featureText("Plus · kein Tageslimit für Video-Uploads","Plus · no daily video upload limit")}
+        let available=Int(allowance.featureNumber("remaining")),limit=Int(allowance.featureNumber("dailyLimit"))
+        return featureText("Heute noch verfügbar: ","Remaining today: ")+"\(available) / \(limit)"
+    }
+    private var resetSummary:String {
+        let date=Date(timeIntervalSince1970:allowance.featureNumber("resetsAt")/1000).formatted()
+        return featureText("Gelöschte Videos zählen weiter. Zurücksetzung: ","Deleted videos still count. Resets: ")+date
+    }
+    private var videoHints:some View {
+        VStack(alignment:.leading,spacing:6) {
+            if let user=auth.currentUser {Text(String(format:NSLocalizedString("feed_max_video_length",comment:""),vm.maxVideoSeconds(for:user)))}
+            Text(featureText("Bis zu 3 Hashtags; Vorschlag: #EScooter  #Xiaomi  #RideVerse","Up to 3 hashtags; suggested: #EScooter  #Xiaomi  #RideVerse"))
+        }.font(.footnote).foregroundColor(AppColor.onDarkMuted)
+    }
+    private func loadAllowance() async {
+        allowanceFailed=false
+        do {
+            let result=try await Functions.functions(region:"europe-west3").httpsCallable("getShortUploadAllowance").call()
+            allowance=result.data as? [String:Any] ?? [:]
+        }catch {allowanceFailed=true}
+    }
+    private func loadDraftAndAllowance() async {
+        if let uid=auth.currentUser?.uid {caption=ComposerDraft.caption(uid);pickedVideoURL=ComposerDraft.video(uid);pickedImageData=ComposerDraft.image(uid)}
+        await loadAllowance()
     }
 
     private var selectionLabel: String {

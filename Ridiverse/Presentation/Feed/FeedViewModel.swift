@@ -527,6 +527,10 @@ final class FeedViewModel: ObservableObject {
 
     // MARK: - Erstellen
 
+    func maxVideoSeconds(for user:User)->Int {
+        let configured=RemoteConfig.remoteConfig()[user.isPlus ? "plus_max_duration_sec":"free_max_duration_sec"].numberValue.intValue
+        return configured>0 ? configured:(user.isPlus ? ShortVideo.plusMaxDurationSeconds:ShortVideo.freeMaxDurationSeconds)
+    }
     func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User) async {
         lastUploadWasVideo = true
         let shortId = UUID().uuidString
