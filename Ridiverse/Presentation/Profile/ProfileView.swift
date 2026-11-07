@@ -32,6 +32,12 @@ struct ProfileView: View {
                                     NavigationLink { SafetyControlView() } label: {
                                         settingsRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich und geprüfte Partner-Apps", "Safety settings and reviewed partner apps"))
                                     }.buttonStyle(.plain)
+                                    NavigationLink { PartnerApplicationsView() } label: {
+                                        settingsRow(icon: "puzzlepiece.extension", title: featureText("API-Anträge", "API applications"), subtitle: featureText("Drittanbieter-Apps mit Testvideo prüfen und freigeben", "Review and approve third-party apps with their test video"))
+                                    }.buttonStyle(.plain)
+                                }
+                                // Gemeldete Inhalte: Admin und vom Admin ernannte Moderatoren.
+                                if user.canModerateReports {
                                     NavigationLink { AdminView(reportsOnly: true) } label: {
                                         settingsRow(icon: "flag.fill", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
                                     }.buttonStyle(.plain)
@@ -92,7 +98,7 @@ struct ProfileView: View {
                         } while !Task.isCancelled
                     }
                 } else {
-                    EmptyStateView(message: "Kein Profil geladen.")
+                    EmptyStateView(message: NSLocalizedString("Kein Profil geladen.", comment: ""))
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -165,7 +171,7 @@ struct ProfileView: View {
     private func stat(_ count: Int64, _ label: String) -> some View {
         VStack(spacing: 2) {
             Text("\(count)").font(.headline).foregroundColor(.white)
-            Text(label).font(.caption).foregroundColor(Color.white.opacity(0.7))
+            Text(NSLocalizedString(label, comment: "")).font(.caption).foregroundColor(Color.white.opacity(0.7))
         }
     }
 
@@ -226,8 +232,10 @@ struct ProfileView: View {
                 .foregroundColor(AppColor.volt)
                 .frame(width: 36)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDark)
-                Text(subtitle).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                // Titel kommen als String (teils schon übersetzt über featureText). NSLocalizedString
+                // übersetzt die übrigen deutschen Schlüssel; Unbekanntes bleibt unverändert.
+                Text(NSLocalizedString(title, comment: "")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDark)
+                Text(NSLocalizedString(subtitle, comment: "")).font(.caption).foregroundColor(AppColor.onDarkMuted)
             }
             Spacer()
         }
@@ -237,7 +245,7 @@ struct ProfileView: View {
     }
 
     private func plusStatusLine(_ user: User) -> String {
-        guard let millis = user.plusExpiresAtEpochMillis else { return "Danke für deine Unterstützung!" }
+        guard let millis = user.plusExpiresAtEpochMillis else { return NSLocalizedString("Danke für deine Unterstützung!", comment: "") }
         let date = Date(timeIntervalSince1970: TimeInterval(millis) / 1000)
         let text = date.formatted(date: .abbreviated, time: .omitted)
         return user.plusAutoRenewing ? "Verlängert sich automatisch am \(text)" : "Gekündigt – Plus bleibt aktiv bis \(text)"
@@ -248,7 +256,7 @@ struct ProfileView: View {
         guard let data = try? await item.loadTransferable(type: Data.self),
               let image = UIImage(data: data),
               let jpeg = CreatePostSheet.downscaledJPEG(image, maxDimension: 800) else {
-            auth.toastMessage = "Das Bild konnte nicht geladen werden."
+            auth.toastMessage = NSLocalizedString("Das Bild konnte nicht geladen werden.", comment: "")
             return
         }
         await auth.updateAvatar(jpegData: jpeg)
@@ -258,7 +266,7 @@ struct ProfileView: View {
 private let usernameChangeCooldownMillis: Int64 = 14 * 24 * 60 * 60 * 1000
 
 private func usernameChangeDate(_ changedAt: Int64?) -> String {
-    guard let changedAt, changedAt > 0 else { return "in 14 Tagen" }
+    guard let changedAt, changedAt > 0 else { return NSLocalizedString("in 14 Tagen", comment: "") }
     let date = Date(timeIntervalSince1970: Double(changedAt + usernameChangeCooldownMillis) / 1000)
     return date.formatted(date: .abbreviated, time: .omitted)
 }

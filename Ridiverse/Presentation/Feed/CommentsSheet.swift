@@ -7,6 +7,9 @@ struct CommentsSheet: View {
     let onAuthorTap: (String) -> Void
 
     @State private var draft = ""
+    /// Kommentar, für den gerade die Melde-Bestätigung offen ist. Ein Tipp auf das Symbol meldet
+    /// nicht mehr sofort, sondern fragt erst nach.
+    @State private var pendingReport: Comment?
 
     private var visibleComments: [Comment] {
         vm.comments.filter { !vm.blockedUids.contains($0.authorUid) && (!$0.isHiddenByModerator || $0.authorUid == user.uid || user.role == .admin) }
@@ -63,6 +66,20 @@ struct CommentsSheet: View {
         .background(AppColor.surfaceDark.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .preferredColorScheme(.dark)
+        .confirmationDialog(
+            String(localized: "feed_report_comment_title"),
+            isPresented: Binding(get: { pendingReport != nil }, set: { if !$0 { pendingReport = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingReport
+        ) { comment in
+            Button(String(localized: "feed_report_action"), role: .destructive) {
+                pendingReport = nil
+                Task { await vm.reportComment(comment) }
+            }
+            Button(String(localized: "common_cancel"), role: .cancel) { pendingReport = nil }
+        } message: { _ in
+            Text(String(localized: "feed_report_comment_message"))
+        }
     }
 
     private func commentRow(_ comment: Comment) -> some View {
@@ -84,7 +101,7 @@ struct CommentsSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if comment.authorUid != user.uid {
-                Button { Task { await vm.reportComment(comment) } } label: {
+                Button { pendingReport = comment } label: {
                     Image(systemName: "exclamationmark.bubble")
                         .font(.system(size: 14))
                         .foregroundColor(AppColor.onDarkMuted)

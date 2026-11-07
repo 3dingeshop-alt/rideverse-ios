@@ -2,7 +2,13 @@ import SwiftUI
 import FirebaseFunctions
 import UIKit
 
-func featureText(_ de: String, _ en: String) -> String { Locale.current.language.languageCode?.identifier == "de" ? de : en }
+/// Zweisprachige Texte: Der deutsche Text dient als Schlüssel in `Localizable.strings`. Gibt es
+/// dort eine Übersetzung für die aktuelle Sprache, wird sie verwendet; sonst Deutsch bzw. Englisch.
+func featureText(_ de: String, _ en: String) -> String {
+    if Locale.current.language.languageCode?.identifier == "de" { return de }
+    let translated = NSLocalizedString(de, comment: "")
+    return translated != de ? translated : en
+}
 extension Dictionary where Key == String, Value == Any {
     func featureString(_ key: String) -> String { self[key] as? String ?? "" }
     func featureNumber(_ key: String) -> Double { (self[key] as? NSNumber)?.doubleValue ?? 0 }
@@ -122,6 +128,10 @@ struct SafetyView: View {
     @StateObject private var vm = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
     @State private var confirmConsent=false
+    /// Antippen statt Halten: SOS erst nach ausdrücklicher Bestätigung.
+    @State private var confirmSos=false
+    private func startSos() { if vm.safety.featureBool("consentAccepted") {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} }
+    private func cancelSos() { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
     var body:some View {
         NavigationStack {
             ScrollView { VStack(alignment:.leading,spacing:22) {
@@ -129,25 +139,31 @@ struct SafetyView: View {
                     Text(featureText("Für den Fall der Fälle.","Ready when you need it.")).font(.largeTitle.bold())
                     Text(featureText("Deine Kontakte. Dein Standort. Nur wenn du es möchtest.","Your contacts. Your location. Only when you choose.")).foregroundColor(AppColor.onDarkMuted)
                 }.padding(.top,12)
-                FeatureCard(title:featureText("Kontakt benachrichtigen","Notify a contact")) {
-                    Text(featureText("Ein SOS startet einen Countdown von 60 Sekunden. Danach erhalten deine bestätigten Kontakte eine E-Mail.","SOS starts a 60-second countdown. Your confirmed contacts then receive an email.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                FeatureCard(title:"SOS") {
+                    Text(featureText("Ein SOS startet einen Countdown von 60 Sekunden. Danach erhalten deine bestätigten Kontakte eine E-Mail und, falls sie RideVerse nutzen, einen App-Alarm. Sie können mit „Ich kümmere mich“ antworten.","SOS starts a 60-second countdown. Your confirmed contacts then receive an email and, if they use RideVerse, an in-app alarm. They can respond with “I'm on it”.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                     if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
                         SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
-                        Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }.buttonStyle(SafetyPrimaryStyle())
+                        CaretakerStatusView(incident:vm.safety.featureRecord("incident"))
+                        Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { cancelSos() }.buttonStyle(SafetyPrimaryStyle())
                     } else {
-                        Button { if vm.safety.featureBool("consentAccepted") {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} } label: { Label(featureText("SOS starten","Start SOS"),systemImage:"sos.circle.fill") }.buttonStyle(SafetyPrimaryStyle(danger:true)).disabled(!canStart)
+                        SosHoldButton(enabled:canStart, onTrigger:{ startSos() }, onTapToConfirm:{ confirmSos=true })
                         if !canStart { Text(setupHint).font(.caption).foregroundColor(AppColor.onDarkMuted) }
                     }
                 }
                 VStack(spacing:10) {
                     NavigationLink { SafetyPassView(vm:vm) } label: { SafetyMenuRow(icon:"person.text.rectangle",title:featureText("Notfallpass","Safety pass"),subtitle:featureText("Name und bestätigte Notfallkontakte","Name and confirmed emergency contacts")) }.buttonStyle(.plain)
-                    NavigationLink { SafetyRideView(vm:vm) } label: { SafetyMenuRow(icon:"figure.outdoor.cycle",title:featureText("Fahrt","Ride"),subtitle:featureText("Bewusst starten und beenden","Start and finish your ride")) }.buttonStyle(.plain)
+                    NavigationLink { SafetyRideView(vm:vm) } label: { SafetyMenuRow(icon:"figure.outdoor.cycle",title:featureText("Fahrt","Ride"),subtitle:featureText("Bewusst starten und beenden, Sturzerkennung","Start and finish your ride, fall detection")) }.buttonStyle(.plain)
+                    NavigationLink { FriendsMapView() } label: { SafetyMenuRow(icon:"person.2.fill",title:featureText("Freunde-Karte","Friends map"),subtitle:featureText("Standort zeitlich begrenzt mit Freunden teilen","Share your location with friends for a limited time")) }.buttonStyle(.plain)
                     NavigationLink { MobilityMapView() } label: { SafetyMenuRow(icon:"map",title:featureText("In deiner Nähe","Nearby"),subtitle:featureText("Tankstellen und Ladestationen","Fuel and charging stations")) }.buttonStyle(.plain)
                 }
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
                 legalLinks(vm.postal)
             }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark)
-            .navigationTitle("SOS").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(featureText("Fahrt & Sicherheit","Ride & safety")).navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog(featureText("SOS jetzt auslösen?","Trigger SOS now?"),isPresented:$confirmSos,titleVisibility:.visible) {
+                Button(featureText("SOS auslösen","Trigger SOS"),role:.destructive) { startSos() }
+                Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
+            } message: { Text(featureText("Es startet ein Countdown von 60 Sekunden. Danach werden deine bestätigten Notfallkontakte per E-Mail und, falls verfügbar, in ihrer App alarmiert.","A 60-second countdown starts. Afterwards your confirmed emergency contacts are alerted by email and, where available, in their app.")) }
             .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
             .task {await vm.refresh();while !Task.isCancelled {try? await Task.sleep(nanoseconds:5_000_000_000);if !vm.safety.featureRecord("incident").isEmpty {await vm.refresh()}}}.refreshable { await vm.refresh() }.toast($vm.message)
             .confirmationDialog(featureText("Private Sicherheitsmeldung erlauben?","Allow private safety alerts?"),isPresented:$confirmConsent,titleVisibility:.visible) {

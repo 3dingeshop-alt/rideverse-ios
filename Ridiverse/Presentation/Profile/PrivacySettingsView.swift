@@ -49,7 +49,7 @@ struct PrivacySettingsView: View {
                     Button("Abbrechen") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "Speichert …" : "Sichern") {
+                    Button(LocalizedStringKey(isSaving ? "Speichert …" : "Sichern")) {
                         Task { await save() }
                     }
                     .disabled(isSaving)
@@ -70,7 +70,7 @@ struct PrivacySettingsView: View {
             )
             dismiss()
         } catch {
-            errorMessage = "Die Einstellungen konnten nicht gespeichert werden. Bitte prüfe deine Verbindung und versuche es erneut."
+            errorMessage = NSLocalizedString("Die Einstellungen konnten nicht gespeichert werden. Bitte prüfe deine Verbindung und versuche es erneut.", comment: "")
         }
         isSaving = false
     }

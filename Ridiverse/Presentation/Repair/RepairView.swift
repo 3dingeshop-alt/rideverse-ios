@@ -76,7 +76,7 @@ final class RepairViewModel: ObservableObject {
                 isLookingUp = false
                 return
             }
-            lookupStatus = "Deine Suche ist vorgemerkt. Unser Recherche-Assistent prüft den Fehlercode anhand verlässlicher Quellen. Das kann ein paar Minuten dauern. Sobald ein geprüfter Treffer bereitsteht, findest du ihn hier."
+            lookupStatus = NSLocalizedString("Deine Suche ist vorgemerkt. Unser Recherche-Assistent prüft den Fehlercode anhand verlässlicher Quellen. Das kann ein paar Minuten dauern. Sobald ein geprüfter Treffer bereitsteht, findest du ihn hier.", comment: "")
             lookupListener = repo.observeLookupRequest(id: requestId) { [weak self] data in
                 Task { @MainActor in
                     guard let self, self.lookupGeneration == generation else { return }
@@ -111,8 +111,8 @@ final class RepairViewModel: ObservableObject {
                         self.isLookingUp = false
                         self.lookupStatus = nil
                         self.lookupError = status == "not_found"
-                            ? "Die KI hat keinen ausreichend belegten Treffer gefunden und nichts gespeichert."
-                            : (data.string("lastError").isEmpty ? "Die Recherche ist fehlgeschlagen. Bitte später erneut versuchen." : data.string("lastError"))
+                            ? NSLocalizedString("Die KI hat keinen ausreichend belegten Treffer gefunden und nichts gespeichert.", comment: "")
+                            : (data.string("lastError").isEmpty ? NSLocalizedString("Die Recherche ist fehlgeschlagen. Bitte später erneut versuchen.", comment: "") : data.string("lastError"))
                     }
                 }
             }
@@ -234,7 +234,7 @@ struct RepairView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    RidiverseChip(title: "Alle", isSelected: vm.vehicleFilter == nil, onDark: false) {
+                    RidiverseChip(title: VehicleCategory.allVehiclesLabel, isSelected: vm.vehicleFilter == nil, onDark: false) {
                         vm.vehicleFilter = nil
                         Task { await vm.search() }
                     }
@@ -253,7 +253,7 @@ struct RepairView: View {
             } else if let error = vm.loadError, vm.entries.isEmpty {
                 ErrorStateView(message: error) { Task { await vm.search() } }
             } else if vm.entries.isEmpty {
-                EmptyStateView(message: "Keine Einträge gefunden. Nutze den Reiter „Fehlercode“, um einen neuen Code nachzuschlagen.", systemImage: "wrench")
+                EmptyStateView(message: NSLocalizedString("Keine Einträge gefunden. Nutze den Reiter „Fehlercode“, um einen neuen Code nachzuschlagen.", comment: ""), systemImage: "wrench")
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -302,11 +302,11 @@ struct RepairEntryCard: View {
             .buttonStyle(.plain)
 
             HStack(spacing: 8) {
-                RidiverseChip(title: entry.difficulty.germanLabel, onDark: false)
+                RidiverseChip(title: NSLocalizedString(entry.difficulty.germanLabel, comment: ""), onDark: false)
                 if entry.communityVerified {
-                    RidiverseChip(title: "Community-geprüft", isSelected: true)
+                    RidiverseChip(title: NSLocalizedString("Community-geprüft", comment: ""), isSelected: true)
                 } else {
-                    RidiverseChip(title: "KI-generiert", onDark: false)
+                    RidiverseChip(title: NSLocalizedString("KI-generiert", comment: ""), onDark: false)
                 }
             }
 

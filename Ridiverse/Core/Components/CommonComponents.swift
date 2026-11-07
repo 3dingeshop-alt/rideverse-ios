@@ -124,6 +124,7 @@ struct VehicleCategoryMultiSelectRow: View {
                         }
                     }
                 }
+                VehicleCategoryComingSoonChip()
             }
         }
     }
@@ -141,8 +142,24 @@ struct VehicleCategorySingleSelectRow: View {
                         selected = category
                     }
                 }
+                VehicleCategoryComingSoonChip()
             }
         }
+    }
+}
+
+/// Nicht auswählbarer Hinweis am Ende der Kategorie-Auswahl.
+struct VehicleCategoryComingSoonChip: View {
+    var body: some View {
+        Text(String(localized: "vehicle_categories_coming_soon"))
+            .font(.subheadline)
+            .foregroundColor(AppColor.onDarkMuted)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .overlay(Capsule().stroke(AppColor.onDarkMuted.opacity(0.4), lineWidth: 1))
+            .accessibilityAddTraits(.isStaticText)
     }
 }
 

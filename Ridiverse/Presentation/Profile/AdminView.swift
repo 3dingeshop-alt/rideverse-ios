@@ -61,6 +61,18 @@ final class AdminViewModel: ObservableObject {
         }
     }
 
+    /// Admin: Moderator-Rolle vergeben/entziehen (Cloud Function setModerator).
+    func toggleModerator(_ user: User) async {
+        let newValue = !user.isModerator
+        do {
+            _ = try await functions.httpsCallable("setModerator").call(["uid": user.uid, "enabled": newValue])
+            update(user.uid) { $0.isModerator = newValue }
+            toast = newValue ? featureText("Zum Moderator ernannt.", "Appointed as moderator.") : featureText("Moderator-Rolle entzogen.", "Moderator role removed.")
+        } catch {
+            toast = error.localizedDescription
+        }
+    }
+
     func toggleBanned(_ user: User) async {
         let newValue = !user.isBanned
         do {
@@ -82,8 +94,13 @@ final class AdminViewModel: ObservableObject {
 /// Moderation (nur für Admin-Konten sichtbar; serverseitig zusätzlich durch die Firestore-Regeln geschützt).
 struct AdminView: View {
     var reportsOnly = false
+    @EnvironmentObject private var auth: AuthViewModel
     @StateObject private var vm = AdminViewModel()
     @State private var query = ""
+    @State private var moderatorTarget: User?
+
+    /// Nur der Admin darf Konten sperren; Moderatoren bearbeiten ausschließlich Meldungen.
+    private var isAdmin: Bool { auth.currentUser?.role == .admin }
 
     var body: some View {
         ZStack {
@@ -125,12 +142,28 @@ struct AdminView: View {
         .onChange(of: query) { newValue in
             Task { await vm.search(newValue) }
         }
+        .confirmationDialog(
+            moderatorTarget.map { $0.isModerator ? String(format: featureText("@%@ die Moderator-Rolle entziehen?", "Remove moderator role from @%@?"), $0.username) : String(format: featureText("@%@ zum Moderator ernennen?", "Make @%@ a moderator?"), $0.username) } ?? "",
+            isPresented: Binding(get: { moderatorTarget != nil }, set: { if !$0 { moderatorTarget = nil } }),
+            titleVisibility: .visible,
+            presenting: moderatorTarget
+        ) { target in
+            Button(target.isModerator ? featureText("Rolle entziehen", "Remove role") : featureText("Ernennen", "Appoint"), role: target.isModerator ? .destructive : nil) {
+                moderatorTarget = nil
+                Task { await vm.toggleModerator(target) }
+            }
+            Button(featureText("Abbrechen", "Cancel"), role: .cancel) { moderatorTarget = nil }
+        } message: { target in
+            if !target.isModerator {
+                Text(featureText("Moderatoren sehen gemeldete Inhalte und können sie freigeben, verdecken oder löschen. Konten sperren kann weiterhin nur der Admin.", "Moderators see reported content and can approve, hide or delete it. Only the admin can ban accounts."))
+            }
+        }
     }
 
     private func reportRow(_ report: AdminContentReport) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Text("\(report.type) · @\(report.reporter)").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDark)
-            NavigationLink {ReportedContentDetailView(report:report,resolve:{action in await vm.resolve(report,action:action)})} label:{Label(featureText("Originalinhalt öffnen","Open original content"),systemImage:"arrow.up.right.square")}.tint(AppColor.volt)
+            NavigationLink {ReportedContentDetailView(report:report,resolve:{action in await vm.resolve(report,action:action)},canBan:isAdmin)} label:{Label(featureText("Originalinhalt öffnen","Open original content"),systemImage:"arrow.up.right.square")}.tint(AppColor.volt)
             Text("Grund: \(report.reason)").font(.caption).foregroundColor(AppColor.onDarkMuted)
             if !report.excerpt.isEmpty { Text(report.excerpt).font(.caption).foregroundColor(AppColor.onDarkMuted).lineLimit(3) }
             HStack(spacing: 8) {
@@ -141,7 +174,7 @@ struct AdminView: View {
             }
             HStack(spacing: 8) {
                 if report.type != "profile" { reportButton("Löschen", action: "delete", report: report, destructive: true) }
-                if report.type != "repair" { reportButton("Account sperren", action: "ban", report: report, destructive: true) }
+                if isAdmin && report.type != "repair" { reportButton("Account sperren", action: "ban", report: report, destructive: true) }
             }
         }
         .padding(14)
@@ -169,6 +202,14 @@ struct AdminView: View {
             CommunityBadgeRow(badges:user.profileBadges)
             NavigationLink {CommunityToolsView(mode:"badges",targetUid:user.uid)} label:{Label(featureText("Community-Abzeichen vergeben","Award community badges"),systemImage:"rosette")}.tint(AppColor.volt)
             Text(user.email).font(.caption).foregroundColor(AppColor.onDarkMuted)
+            if user.role == .admin {
+                RidiverseChip(title: "Admin", isSelected: true)
+            } else {
+                if user.isModerator { RidiverseChip(title: featureText("Moderator", "Moderator"), isSelected: true) }
+                RidiverseSecondaryButton(title: LocalizedStringKey(user.isModerator ? featureText("Moderator-Rolle entziehen", "Remove moderator role") : featureText("Zum Moderator ernennen", "Make moderator"))) {
+                    moderatorTarget = user
+                }
+            }
             HStack(spacing: 10) {
                 RidiverseSecondaryButton(title: user.isVerified ? "Häkchen entziehen" : "Häkchen vergeben") {
                     Task { await vm.toggleVerified(user) }

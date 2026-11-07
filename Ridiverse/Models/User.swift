@@ -31,6 +31,11 @@ struct User: Identifiable, Equatable {
     var createdAtEpochMillis: Int64
     var followListVisibility: String = "EVERYONE"
     var chatRequestsPrivacy: String = "EVERYONE"
+    /// Vom Admin ernannter Moderator (nur serverseitig setzbar, wird nie vom Client geschrieben):
+    /// Zugriff auf "Gemeldete Inhalte", aber keine Kontosperren.
+    var isModerator: Bool = false
+    /// Admin oder Moderator.
+    var canModerateReports: Bool { role == .admin || isModerator }
 
     /// Vom Server aus Google Play übernommen (nur Anzeige).
     var plusExpiresAtEpochMillis: Int64? = nil
@@ -97,6 +102,7 @@ struct User: Identifiable, Equatable {
         self.isVerified = data["isVerified"] as? Bool ?? false
         self.avatarUrl = data["avatarUrl"] as? String
         self.isBanned = data["isBanned"] as? Bool ?? false
+        self.isModerator = data["isModerator"] as? Bool ?? false
         self.fcmToken = data["fcmToken"] as? String
         self.followerCount = (data["followerCount"] as? NSNumber)?.int64Value ?? 0
         self.followingCount = (data["followingCount"] as? NSNumber)?.int64Value ?? 0

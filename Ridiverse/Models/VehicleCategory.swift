@@ -6,8 +6,11 @@ import Foundation
 enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     case moped = "MOPED"
     case simson = "SIMSON"
+    /// Anzeige: "Bike" (früher "E-Bike"); Schlüssel unverändert.
     case eMotorcycle = "E_MOTORCYCLE"
     case eScooter = "E_SCOOTER"
+    /// Anzeige: "Mountainbike" (ersetzt "E-Fahrrad"). Schlüssel bleibt `E_BIKE`, damit ältere
+    /// App-Versionen neue Beiträge weiter lesen können und bestehende Daten mitwandern.
     case eBike = "E_BIKE"
 
     var id: String { rawValue }

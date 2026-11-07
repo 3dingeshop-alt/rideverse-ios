@@ -16,6 +16,10 @@ import AudioToolbox
     enum Mode: Equatable { case ride, automatic, alert }
     @Published var status = ""
     @Published var hasAlert = false
+    /// Ende des Countdowns (Wandzeit) für das Vollbild mit großer Abbrechen-Schaltfläche; nil = kein Countdown.
+    @Published var countdownEndsAt: Date?
+    /// true, wenn der laufende Countdown von der Sturzerkennung ausgelöst wurde.
+    @Published var countdownIsFall = false
     private let location = CLLocationManager()
     private let motion = CMMotionManager()
     private let api = SafetyViewModel()
@@ -146,6 +150,7 @@ import AudioToolbox
             dispatchAt = now + max(0,(response.featureNumber("dispatchAt") - serverNow)/1000)
             alertEnd = now + max(0,(response.featureNumber("endsAt") - serverNow)/1000)
             CountdownAudio.shared.start(key:"caller", seconds:max(0,dispatchAt-now))
+            countdownEndsAt = Date().addingTimeInterval(max(0,dispatchAt-now)); countdownIsFall = automatic
             AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
             let content = UNMutableNotificationContent(); content.title = "RideVerse SOS"; content.body = featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil))
@@ -162,24 +167,24 @@ import AudioToolbox
         let now = ProcessInfo.processInfo.systemUptime
         if let id = incidentId {
             if now >= alertEnd {
-                _ = try? await api.call("stopSafetyAlert", ["incidentId":id]); incidentId = nil; hasAlert = false; CountdownAudio.shared.stop(key:"caller"); latest = nil
+                _ = try? await api.call("stopSafetyAlert", ["incidentId":id]); incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller"); latest = nil
                 status = featureText("Standortfreigabe abgelaufen.", "Location sharing expired.")
                 if rideId == nil && !watching { stopLocal() }; return
             }
             let remaining = Int(max(0,dispatchAt-now))
             status = remaining > 0 ? "SOS: \(remaining) s · " + featureText("Mir geht’s gut zum Abbrechen", "Tap I am safe to cancel") : featureText("Standortfreigabe aktiv – Versandstatus in der App prüfen.", "Location sharing active – check email submission status in the app.")
-            if remaining <= 0 { CountdownAudio.shared.stop(key:"caller") }
+            if remaining <= 0 { CountdownAudio.shared.stop(key:"caller"); countdownEndsAt = nil }
             if remaining > 0 && remaining % 10 == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate) }
             if now - lastUpload >= 15, !uploading, let coordinate = coordinate() {
                 uploading = true; defer { uploading = false }; lastUpload = now
-                if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]), !response.featureBool("active") { incidentId = nil; hasAlert = false; CountdownAudio.shared.stop(key:"caller") }
+                if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]), !response.featureBool("active") { incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller") }
             }
         } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { await trigger(automatic:true) }
     }
     func cancelAlert() async {
         guard let id = incidentId else { return }
         do {
-            _ = try await api.call("stopSafetyAlert", ["incidentId":id]); incidentId = nil; hasAlert = false; CountdownAudio.shared.stop(key:"caller")
+            _ = try await api.call("stopSafetyAlert", ["incidentId":id]); incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller")
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
             status = featureText("Sicherheitsmeldung beendet.", "Safety alert ended.")
             if rideId == nil && !watching { stopLocal() }
@@ -195,7 +200,7 @@ import AudioToolbox
         CountdownAudio.shared.stop(key:"caller")
         timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
         recognition = RideRecognition()
-        latest = nil; previous = nil; running = false; rideId = nil; incidentId = nil; hasAlert = false; CountdownAudio.shared.stop(key:"caller"); watching = false; pendingMode = nil
+        latest = nil; previous = nil; running = false; rideId = nil; incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller"); watching = false; pendingMode = nil
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
     }
 }

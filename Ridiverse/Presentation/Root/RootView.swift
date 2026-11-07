@@ -19,6 +19,7 @@ struct RootView: View {
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
     @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
+    @ObservedObject private var rideSafety = RideSafetyMonitor.shared
 
     var body: some View {
         ZStack {
@@ -43,6 +44,12 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
             if let id=receivedSafety.incidentId {ReceivedSafetyAlertView(incidentId:id)}
+        }
+        // SOS-/Sturz-Countdown als Vollbild mit großer Abbrechen-Schaltfläche, unabhängig vom offenen Tab.
+        .fullScreenCover(isPresented:Binding(get:{rideSafety.countdownEndsAt != nil && auth.currentUser != nil},set:{_ in})) {
+            if let endsAt = rideSafety.countdownEndsAt {
+                SosCountdownOverlay(endsAt:endsAt,isFall:rideSafety.countdownIsFall) { Task { await rideSafety.cancelAlert() } }
+            }
         }
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }

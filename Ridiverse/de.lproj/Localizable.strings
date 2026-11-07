@@ -181,11 +181,11 @@
 "Öffnet die Abo-Verwaltung bei Google Play" = "Öffnet die Abo-Verwaltung bei Google Play";
 "vehicle_category_e_scooter" = "E-Scooter";
 "vehicle_category_moped" = "Moped";
-"vehicle_category_e_bike" = "E-Fahrrad";
-"vehicle_category_e_motorcycle" = "E-Bike";
+"vehicle_category_e_bike" = "Mountainbike";
+"vehicle_category_e_motorcycle" = "Bike";
 "vehicle_category_simson" = "Simson";
 "common_all" = "Alle";
-"vehicle_categories_tagline" = "Moped · Simson · E-Bike · E-Scooter · E-Fahrrad";
+"vehicle_categories_tagline" = "Moped · Simson · Bike · E-Scooter · Mountainbike";
 "app_name" = "Rideverse";
 "login_title" = "Willkommen zurück";
 "login_email" = "E-Mail";
@@ -585,3 +585,11 @@
 "reported_hide" = "Wieder einklappen";
 "reported_sent" = "Gemeldet. Der Inhalt bleibt für dich eingeklappt.";
 "reported_report" = "Inhalt melden";
+"feed_report_comment_title" = "Kommentar melden?";
+"feed_report_comment_message" = "Die Meldung geht an das Moderationsteam. Du siehst diesen Kommentar danach nicht mehr.";
+"feed_report_post_title" = "Beitrag melden?";
+"feed_report_post_message" = "Die Meldung geht an das Moderationsteam. Du siehst diesen Beitrag danach nicht mehr.";
+"feed_menu_report_post" = "Beitrag melden";
+"feed_report_action" = "Melden";
+"feed_content_desc_report_comment" = "Kommentar melden";
+"vehicle_categories_coming_soon" = "Weitere Fahrzeugkategorien kommen bald";

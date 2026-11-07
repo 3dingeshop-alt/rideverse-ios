@@ -33,6 +33,17 @@ struct ReceivedSafetyAlertView:View {
                         Link(featureText("Standort auf Karte öffnen","Open location on map"),destination:url)
                     } else {Text(featureText("Noch keine Position verfügbar.","No location available yet."))}
                 } else {ProgressView()}
+                // "Ich kümmere mich": Die auslösende Person und andere Kontakte sehen, dass jemand reagiert.
+                if !failed && !state.isEmpty {
+                    CaretakerStatusView(incident:state)
+                    if state.featureBool("iAmCaring") {
+                        Text(featureText("Du hast „Ich kümmere mich“ gemeldet.","You responded “I'm on it”.")).foregroundColor(AppColor.volt)
+                    } else {
+                        Button(featureText("Ich kümmere mich","I'm on it")) {
+                            Task { await api.perform { _ = try await api.call("acknowledgeSafetyAlert",["incidentId":incidentId]) }; retry+=1 }
+                        }.buttonStyle(SafetyPrimaryStyle()).disabled(api.busy)
+                    }
+                }
                 Text(featureText("Bei akuter Gefahr 112. RideVerse ersetzt keinen Rettungsdienst.","In an emergency call local emergency services. RideVerse does not replace them.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
             }.padding(24)}.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle("RideVerse SOS").navigationBarTitleDisplayMode(.inline)
             .toolbar {ToolbarItem(placement:.confirmationAction){Button(featureText("Schließen","Close")){dismiss()}}}

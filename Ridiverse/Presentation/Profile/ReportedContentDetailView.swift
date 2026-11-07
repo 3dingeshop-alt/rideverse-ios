@@ -14,6 +14,8 @@ import FirebaseFunctions
 struct ReportedContentDetailView:View {
     let report:AdminContentReport
     var resolve:(String) async -> Void
+    /// Konten sperren nur der Admin; Moderatoren sehen den Knopf nicht (Server erzwingt es auch).
+    var canBan:Bool = true
     @StateObject private var vm=ReportedContentModel()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -69,7 +71,7 @@ struct ReportedContentDetailView:View {
             action(featureText("Falschmeldung / Freigeben","Dismiss / Allow"),"dismiss")
             if !["profile","repair"].contains(type){action(featureText("Inhalt verdecken","Hide content"),"hide")}
             if type != "profile" {action(featureText("Inhalt löschen","Delete content"),"delete",true)}
-            if type != "repair" {action(featureText("Account sperren","Ban account"),"ban",true)}
+            if canBan && type != "repair" {action(featureText("Account sperren","Ban account"),"ban",true)}
         }
     }
     private func action(_ title:String,_ value:String,_ destructive:Bool=false)->some View {
