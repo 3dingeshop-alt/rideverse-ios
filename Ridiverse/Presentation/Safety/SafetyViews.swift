@@ -153,6 +153,7 @@ struct SafetyView: View {
                 VStack(spacing:10) {
                     NavigationLink { SafetyPassView(vm:vm) } label: { SafetyMenuRow(icon:"person.text.rectangle",title:featureText("Notfallpass","Safety pass"),subtitle:featureText("Name und bestätigte Notfallkontakte","Name and confirmed emergency contacts")) }.buttonStyle(.plain)
                     NavigationLink { SafetyRideView(vm:vm) } label: { SafetyMenuRow(icon:"figure.outdoor.cycle",title:featureText("Fahrt","Ride"),subtitle:featureText("Bewusst starten und beenden, Sturzerkennung","Start and finish your ride, fall detection")) }.buttonStyle(.plain)
+                    NavigationLink { HazardsView() } label: { SafetyMenuRow(icon:"exclamationmark.triangle.fill",title:featureText("Meldungen","Reports"),subtitle:featureText("Unfälle, Kontrollen und Gefahren – nur im Stand","Accidents, checks and hazards – only while stationary")) }.buttonStyle(.plain)
                     NavigationLink { FriendsMapView() } label: { SafetyMenuRow(icon:"person.2.fill",title:featureText("Freunde-Karte","Friends map"),subtitle:featureText("Standort zeitlich begrenzt mit Freunden teilen","Share your location with friends for a limited time")) }.buttonStyle(.plain)
                     NavigationLink { MobilityMapView() } label: { SafetyMenuRow(icon:"map",title:featureText("In deiner Nähe","Nearby"),subtitle:featureText("Tankstellen und Ladestationen","Fuel and charging stations")) }.buttonStyle(.plain)
                 }

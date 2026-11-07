@@ -107,16 +107,21 @@ final class FeedViewModel: ObservableObject {
             return item.isLiked(by: uid)
         }.map(\.authorUid))
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        let seen = Set((UserDefaults.standard.string(forKey: "seen_\(uid ?? "guest")") ?? "").split(separator: ",").map(String.init))
         var remaining = candidates.map { item -> (FeedItem, Double) in
             let ageHours = Double(max(0, now - item.createdAtEpochMillis)) / 3_600_000
             let freshness = exp(-log(2.0) * ageHours / 72.0)
             let views: Int64
             if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
-            let engagement = min(1, log(1 + Double(item.likeCount + item.commentCount * 2)) / log(2 + Double(views)))
+            // Geglättete Interaktionsrate: neue Videos mit wenigen Aufrufen werden nicht über- oder unterschätzt.
+            let engagement = min(1, max(0, (Double(item.likeCount) + Double(item.commentCount) * 2 + 1) / (Double(views) + 20) * 4))
             let affinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0))
-            let score = freshness * 0.42 + engagement * 0.28 + affinity * 0.1 +
-                (followingUids.contains(item.authorUid) ? 0.14 : 0) +
-                (likedAuthors.contains(item.authorUid) ? 0.06 : 0)
+            let authorAffinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_author_\(item.authorUid)") / 20.0))
+            let score = freshness * 0.32 + engagement * 0.26 + affinity * 0.12 + authorAffinity * 0.12 +
+                (followingUids.contains(item.authorUid) ? 0.12 : 0) +
+                (likedAuthors.contains(item.authorUid) ? 0.04 : 0) -
+                (seen.contains(item.id) ? 0.30 : 0) +
+                Double.random(in: 0..<0.04) // etwas Abwechslung je Sitzung
             return (item, score)
         }
 
@@ -156,10 +161,40 @@ final class FeedViewModel: ObservableObject {
         searchFocusId = item.id
     }
 
+    // MARK: Empfehlungs-Signale (lokal pro Konto)
+    private func nudge(_ suffix: String, _ delta: Double) {
+        guard let uid = currentUserUid else { return }
+        let key = "interest_\(uid)_\(suffix)"
+        UserDefaults.standard.set(max(-100, min(100, UserDefaults.standard.double(forKey: key) + delta)), forKey: key)
+    }
+    private func markSeen(_ id: String) {
+        guard let uid = currentUserUid else { return }
+        let key = "seen_\(uid)"
+        var list = (UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").map(String.init).filter { $0 != id }
+        list.append(id)
+        UserDefaults.standard.set(list.suffix(400).joined(separator: ","), forKey: key)
+    }
+    private var activeVideoId: String?
+    private var activeSince = Date()
+    /// Verweildauer als Signal: schnell weggewischt = weniger, lange geschaut = mehr.
+    private func recordDwell(next: String) {
+        if let previous = activeVideoId, previous != next, let item = items.first(where: { $0.id == previous }) {
+            let dwell = Date().timeIntervalSince(activeSince)
+            if dwell < 2 { nudge(item.vehicleCategory.rawValue, -2); nudge("author_\(item.authorUid)", -3) }
+            else if dwell >= 8 { nudge(item.vehicleCategory.rawValue, 2); nudge("author_\(item.authorUid)", 3) }
+        }
+        activeVideoId = next
+        activeSince = Date()
+    }
+    /// Likes und Folgen als starke Interessen-Signale.
+    func recordLikeInterest(_ item: FeedItem) { nudge(item.vehicleCategory.rawValue, 4); nudge("author_\(item.authorUid)", 6) }
+    func recordFollowInterest(_ authorUid: String, following: Bool) { nudge("author_\(authorUid)", following ? 10 : -10) }
+
     func setPreference(_ item:FeedItem,more:Bool) {
         guard let uid=currentUserUid else{return}
         let key="interest_\(uid)_\(item.vehicleCategory.rawValue)"
         UserDefaults.standard.set(max(-100,min(100,UserDefaults.standard.double(forKey:key)+(more ? 12 : -12))),forKey:key)
+        nudge("author_\(item.authorUid)", more ? 8 : -15)
         toast=featureText("Gespeichert. Wir berücksichtigen das beim nächsten Laden.","Saved. This will affect your next feed refresh.")
         // Never reorder the current session because of this action.
     }
@@ -309,7 +344,9 @@ final class FeedViewModel: ObservableObject {
     }
 
     func onVideoViewed(_ shortId: String) {
+        recordDwell(next: shortId)
         guard viewedIds.insert(shortId).inserted else { return }
+        markSeen(shortId)
         Task { await feedRepo.incrementViewCount(shortId: shortId) }
         recordShortView()
     }
@@ -397,6 +434,7 @@ final class FeedViewModel: ObservableObject {
     func toggleLike(_ item: FeedItem, user: User) async {
         guard let current = items.first(where: { $0.id == item.id }) else { return }
         let wasLiked = current.isLiked(by: user.uid)
+        if !wasLiked { recordLikeInterest(current) }
         replace(applyLike(current, uid: user.uid, like: !wasLiked))
         do {
             try await feedRepo.setLike(item: current, userUid: user.uid, liked: !wasLiked)
@@ -413,6 +451,7 @@ final class FeedViewModel: ObservableObject {
     func toggleFollow(authorUid: String, user: User) async {
         guard authorUid != user.uid else { return }
         let wasFollowing = followingUids.contains(authorUid)
+        recordFollowInterest(authorUid, following: !wasFollowing)
         if wasFollowing { followingUids.remove(authorUid) } else { followingUids.insert(authorUid) }
         do {
             if wasFollowing {

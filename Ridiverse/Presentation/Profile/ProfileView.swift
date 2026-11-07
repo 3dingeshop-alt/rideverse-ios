@@ -77,6 +77,8 @@ struct ProfileView: View {
                                 }
                                 if !user.isPlus {
                                     settingsRow(icon: "star.circle", title: "Rideverse Plus", subtitle: "Das Abo lässt sich aktuell nur in der Android-App abschließen.")
+                                    Text(featureText("Mit Plus: höhere Upload-Qualität · Videos bis 120 statt 30 Sekunden · unbegrenzt Videos schauen (kostenlos: 30 Videos in 30 Minuten) · Meldungen-Karte · früher Zugang zum kommenden KI-Feature", "With Plus: higher upload quality · videos up to 120 instead of 30 seconds · unlimited watching (free: 30 videos per 30 minutes) · reports map · early access to the upcoming AI feature"))
+                                        .font(.footnote).foregroundColor(AppColor.onDarkMuted)
                                 }
                                 RidiverseSecondaryButton(title: "Ausloggen") { auth.logout() }
                                 RidiverseSecondaryButton(title: auth.isDeletingAccount ? "Wird gelöscht …" : "Konto löschen", isEnabled: !auth.isDeletingAccount, isDestructive: true) {
