@@ -114,14 +114,19 @@ final class FeedViewModel: ObservableObject {
             let views: Int64
             if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
             // Geglättete Interaktionsrate: neue Videos mit wenigen Aufrufen werden nicht über- oder unterschätzt.
-            let engagement = min(1, max(0, (Double(item.likeCount) + Double(item.commentCount) * 2 + 1) / (Double(views) + 20) * 4))
+            let interactions: Double = Double(item.likeCount) + Double(item.commentCount) * 2.0 + 1.0
+            let smoothedRate: Double = interactions / (Double(views) + 20.0)
+            let engagement: Double = min(1.0, max(0.0, smoothedRate * 4.0))
             let affinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0))
             let authorAffinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_author_\(item.authorUid)") / 20.0))
-            let score = freshness * 0.32 + engagement * 0.26 + affinity * 0.12 + authorAffinity * 0.12 +
-                (followingUids.contains(item.authorUid) ? 0.12 : 0) +
-                (likedAuthors.contains(item.authorUid) ? 0.04 : 0) -
-                (seen.contains(item.id) ? 0.30 : 0) +
-                Double.random(in: 0..<0.04) // etwas Abwechslung je Sitzung
+            var score: Double = freshness * 0.32
+            score += engagement * 0.26
+            score += affinity * 0.12
+            score += authorAffinity * 0.12
+            if followingUids.contains(item.authorUid) { score += 0.12 }
+            if likedAuthors.contains(item.authorUid) { score += 0.04 }
+            if seen.contains(item.id) { score -= 0.30 }
+            score += Double.random(in: 0..<0.04) // etwas Abwechslung je Sitzung
             return (item, score)
         }
 
