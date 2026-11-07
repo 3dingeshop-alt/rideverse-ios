@@ -222,6 +222,7 @@ struct FriendsMapView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                BetaBadge()
                 Text(featureText("Nur bestätigte Freunde (ihr folgt euch gegenseitig) sehen deinen Standort – und nur, wenn du ihn bewusst für eine begrenzte Zeit freigibst. Standardmäßig bist du unsichtbar.", "Only confirmed friends (you follow each other) can see your location – and only when you deliberately share it for a limited time. By default you are invisible."))
                     .font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                 Map(coordinateRegion: $region, annotationItems: model.friends) { friend in

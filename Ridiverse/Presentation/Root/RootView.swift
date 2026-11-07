@@ -85,20 +85,20 @@ struct RootView: View {
     private var mainTabs: some View {
         TabView(selection: $selectedTab) {
             FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed)
-                .tabItem { Label("Feed", systemImage: "play.rectangle.fill") }
+                .tabItem { Label("Feed", systemImage: "play.rectangle") }
                 .tag(AppTab.feed)
             GarageView()
-                .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }
+                .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver") }
                 .tag(AppTab.garage)
             RepairView()
-                .tabItem { Label("Reparatur", systemImage: "gearshape.fill") }
+                .tabItem { Label("Reparatur", systemImage: "gearshape") }
                 .tag(AppTab.repair)
             SafetyView()
                 .id(safetyNotifications.request)
-                .tabItem { Label("SOS", systemImage: "cross.case.fill") }
+                .tabItem { Label("SOS", systemImage: "cross.case") }
                 .tag(AppTab.safety)
             ProfileView()
-                .tabItem { Label("Profil", systemImage: "person.circle.fill") }
+                .tabItem { Label("Profil", systemImage: "person.circle") }
                 .tag(AppTab.profile)
         }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }

@@ -4,34 +4,31 @@ struct ProfileMediaGrid:View {
     let videos:[ShortVideo]
     let posts:[Post]
     var own=false
-    @State private var showingPosts=false
     @State private var visible=30
     private let columns=[GridItem(.flexible(),spacing:3),GridItem(.flexible(),spacing:3),GridItem(.flexible(),spacing:3)]
     var body:some View {
         VStack(spacing:14) {
-            HStack(spacing:28) {
-                Button {showingPosts=false;visible=30} label:{Label(featureText("Videos","Videos"),systemImage:"play.rectangle").foregroundColor(showingPosts ? AppColor.onDarkMuted:AppColor.volt)}
-                Button {showingPosts=true;visible=30} label:{Label(featureText("Beiträge","Posts"),systemImage:"square.grid.3x3").foregroundColor(showingPosts ? AppColor.volt:AppColor.onDarkMuted)}
-            }.font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,minHeight:44)
-            if showingPosts {
-                if posts.isEmpty {empty}
-                LazyVGrid(columns:columns,spacing:3) {
-                    ForEach(posts.prefix(visible)) {post in
-                        NavigationLink {ContentDestinationView(item:.post(post))} label:{tile(image:post.imageUrl,title:post.text,symbol:"photo.on.rectangle",detail:"\(post.likeCount) ♥")}.buttonStyle(.plain)
-                    }
-                }
-            } else {
-                if videos.isEmpty {empty}
-                LazyVGrid(columns:columns,spacing:3) {
-                    ForEach(videos.prefix(visible)) {video in
-                        NavigationLink {
-                            if own && video.processingStatus != "ready" {OwnVideoDetailView(video:video)} else {ContentDestinationView(item:.video(video))}
-                        } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play.fill",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)")}.buttonStyle(.plain)
-                    }
-                }
+            Label(featureText("Inhalte","Content"),systemImage:"square.grid.3x3").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.volt).frame(maxWidth:.infinity,minHeight:44)
+            if contents.isEmpty {empty}
+            LazyVGrid(columns:columns,spacing:3) {
+                ForEach(Array(contents.prefix(visible)),id:\.stableMediaID) { item in mediaLink(item) }
             }
-            if visible<(showingPosts ? posts.count:videos.count){Button(featureText("Mehr anzeigen","Show more")){visible+=30}.font(.subheadline).padding(8)}
+            if visible < contents.count {Button(featureText("Mehr anzeigen","Show more")){visible+=30}.font(.subheadline).padding(8)}
         }.foregroundColor(AppColor.onDark)
+    }
+    private var contents:[FeedItem] {
+        let combined = videos.map {FeedItem.video($0)} + posts.map {FeedItem.post($0)}
+        return combined.sorted {a,b in a.createdAtEpochMillis == b.createdAtEpochMillis ? a.stableMediaID < b.stableMediaID : a.createdAtEpochMillis > b.createdAtEpochMillis}
+    }
+    @ViewBuilder private func mediaLink(_ item:FeedItem)->some View {
+        switch item {
+        case .video(let video):
+            NavigationLink {
+                if own && video.processingStatus != "ready" {OwnVideoDetailView(video:video)} else {ContentDestinationView(item:item)}
+            } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)")}.buttonStyle(.plain)
+        case .post(let post):
+            NavigationLink {ContentDestinationView(item:item)} label:{tile(image:post.imageUrl,title:post.text,symbol:"photo.on.rectangle",detail:"\(post.likeCount) ♥")}.buttonStyle(.plain)
+        }
     }
     private var empty:some View {Text(featureText("Hier erscheinen deine Inhalte.","Content appears here.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted).frame(maxWidth:.infinity,minHeight:130)}
     private func tile(image:String?,title:String,symbol:String,detail:String)->some View {
@@ -83,3 +80,5 @@ struct ContentDestinationView:View {
         .toast($vm.toast).toast($vm.errorToast,isError:true)
     }
 }
+
+private extension FeedItem {var stableMediaID:String {(isVideo ? "video:":"post:")+id}}

@@ -23,6 +23,10 @@ func hazardEmoji(_ category: String) -> String {
     ["ACCIDENT": "💥", "POLICE": "👮", "AMBULANCE": "🚑", "FIRE": "🚒", "TOW": "🛻", "OBSTACLE": "⚠️", "ROAD_CLOSED": "⛔"][category] ?? "•"
 }
 
+func hazardSymbol(_ category:String)->String {
+    ["ACCIDENT":"car.side", "POLICE":"shield", "AMBULANCE":"cross.case", "FIRE":"flame", "TOW":"truck.box", "OBSTACLE":"exclamationmark.triangle", "ROAD_CLOSED":"nosign"][category] ?? "exclamationmark.triangle"
+}
+
 struct HazardPin: Identifiable {
     let id: String
     let category: String
@@ -35,6 +39,7 @@ struct HazardPin: Identifiable {
 @MainActor
 final class HazardsModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var reports: [HazardPin] = []
+    @Published var ownReports: [HazardPin] = []
     @Published var busy = false
     @Published var message: String?
     @Published var moving = false
@@ -104,6 +109,20 @@ final class HazardsModel: NSObject, ObservableObject, CLLocationManagerDelegate 
         plusRequired = false
     }
 
+    func loadOwn() async {
+        do {
+            let result=try await functions.httpsCallable("getOwnHazardReports").call().data as? [String:Any] ?? [:]
+            ownReports=(result["reports"] as? [[String:Any]] ?? []).compactMap {row in
+                guard let id=row["id"] as? String,let lat=row["latitude"] as? Double,let lon=row["longitude"] as? Double else{return nil}
+                return HazardPin(id:id,category:row["category"] as? String ?? "",coordinate:CLLocationCoordinate2D(latitude:lat,longitude:lon),distanceMeters:0,createdAt:(row["createdAt"] as? NSNumber)?.doubleValue ?? 0,confirmations:(row["confirmations"] as? NSNumber)?.intValue ?? 1)
+            }
+        } catch {message=error.localizedDescription}
+    }
+    func deleteOwn(_ id:String) async {
+        guard !busy else{return};busy=true;defer {busy=false}
+        do {_=try await functions.httpsCallable("deleteHazardReport").call(["reportId":id]);await loadOwn();reports.removeAll {$0.id==id};message=featureText("Deine Meldung wurde gelöscht.","Your report was deleted.")}
+        catch {message=error.localizedDescription}
+    }
     func load() async { await withPosition { location, speed in try await self.fetch(location, speed) } }
 
     func submit(_ category: String) async {
@@ -111,6 +130,7 @@ final class HazardsModel: NSObject, ObservableObject, CLLocationManagerDelegate 
             let result = try await self.functions.httpsCallable("submitHazardReport").call(["category": category, "location": self.payload(location), "speedMps": speed]).data as? [String: Any] ?? [:]
             self.message = (result["merged"] as? Bool == true) ? featureText("Danke! Die bestehende Meldung wurde bestätigt.", "Thanks! The existing report was confirmed.")
                 : featureText("Danke! Deine Meldung ist für 1–12 Stunden sichtbar.", "Thanks! Your report is visible for 1–12 hours.")
+            await self.loadOwn()
             if !self.plusRequired { try? await self.fetch(location, speed) }
         }
     }
@@ -121,13 +141,14 @@ final class HazardsModel: NSObject, ObservableObject, CLLocationManagerDelegate 
 struct HazardsView: View {
     @StateObject private var model = HazardsModel()
     @State private var pending: String?
+    @State private var pendingDelete: String?
     @State private var region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 51.1, longitude: 10.4), span: MKCoordinateSpan(latitudeDelta: 8, longitudeDelta: 8))
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                FeatureCard(title: featureText("Meldungen", "Reports")) {
+                FeatureCard(title: featureText("Meldungen", "Reports"),beta:true) {
                     Text(featureText("Melde Unfälle, Kontrollen und Gefahren für andere Fahrer. Melden ist kostenlos, die Karte gibt es mit RideVerse Plus. Beides geht nur im Stand – während der Fahrt ist es gesperrt.", "Report accidents, checks and hazards for other riders. Reporting is free, the map is part of RideVerse Plus. Both only work while stationary – locked while riding."))
                         .font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                     if model.moving {
@@ -139,7 +160,7 @@ struct HazardsView: View {
                         ForEach(hazardCategories, id: \.self) { category in
                             Button { pending = category } label: {
                                 VStack(spacing: 4) {
-                                    Text(hazardEmoji(category)).font(.title2)
+                                    Image(systemName:hazardSymbol(category)).font(.title2).foregroundColor(AppColor.volt)
                                     Text(hazardLabel(category)).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 72)
@@ -151,6 +172,18 @@ struct HazardsView: View {
                     if model.busy { ProgressView().tint(AppColor.volt) }
                     if let message = model.message { Text(message).font(.footnote) }
                 }
+                FeatureCard(title:featureText("Deine Meldungen","Your reports")) {
+                    if model.ownReports.isEmpty {Text(featureText("Keine aktiven eigenen Meldungen.","No active reports of your own.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)}
+                    ForEach(model.ownReports) {pin in
+                        HStack {
+                            Image(systemName:hazardSymbol(pin.category)).foregroundColor(AppColor.volt)
+                            VStack(alignment:.leading) {Text(hazardLabel(pin.category));Text(Date(timeIntervalSince1970:pin.createdAt/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundColor(AppColor.onDarkMuted)}
+                            Spacer()
+                            Button(role:.destructive) {pendingDelete=pin.id} label:{Image(systemName:"trash").frame(width:44,height:44)}.disabled(model.busy).accessibilityLabel(featureText("Meldung löschen","Delete report"))
+                        }
+                    }
+                    Button(featureText("Eigene Meldungen aktualisieren","Refresh your reports")){Task {await model.loadOwn()}}.font(.caption).disabled(model.busy)
+                }
                 FeatureCard(title: featureText("Meldungen-Karte", "Reports map")) {
                     if model.plusRequired {
                         Text(featureText("Die Meldungen-Karte ist Teil von RideVerse Plus. Du findest Plus im Profil unter „Einstellungen und Verwaltung“.", "The reports map is part of RideVerse Plus. You can find Plus in your profile under “Settings and administration”."))
@@ -158,7 +191,7 @@ struct HazardsView: View {
                     } else {
                         Map(coordinateRegion: $region, annotationItems: model.reports) { pin in
                             MapAnnotation(coordinate: pin.coordinate) {
-                                Text(hazardEmoji(pin.category)).font(.title2).padding(4).background(Color.black.opacity(0.55), in: Circle())
+                                Image(systemName:hazardSymbol(pin.category)).font(.title2).foregroundColor(AppColor.volt).padding(4).background(Color.black.opacity(0.55), in: Circle())
                             }
                         }
                         .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -167,7 +200,7 @@ struct HazardsView: View {
                         }
                         ForEach(model.reports.prefix(30)) { pin in
                             HStack(spacing: 10) {
-                                Text(hazardEmoji(pin.category)).font(.headline)
+                                Image(systemName:hazardSymbol(pin.category)).font(.headline).foregroundColor(AppColor.volt)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(hazardLabel(pin.category)).font(.subheadline.weight(.semibold))
                                     Text(String(format: "%.1f km · ", pin.distanceMeters / 1000) + Date(timeIntervalSince1970: pin.createdAt / 1000).formatted(.relative(presentation: .named)) + (pin.confirmations > 1 ? " · \(pin.confirmations)×" : ""))
@@ -188,7 +221,11 @@ struct HazardsView: View {
         .foregroundColor(AppColor.onDark)
         .navigationTitle(featureText("Meldungen", "Reports"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await model.load(); fit() }
+        .task { await model.loadOwn(); await model.load(); fit() }
+        .confirmationDialog(featureText("Eigene Meldung löschen?","Delete your report?"),isPresented:Binding(get:{pendingDelete != nil},set:{if !$0 {pendingDelete=nil}}),titleVisibility:.visible) {
+            Button(featureText("Löschen","Delete"),role:.destructive) {if let id=pendingDelete {pendingDelete=nil;Task {await model.deleteOwn(id);fit()}}}
+            Button(featureText("Abbrechen","Cancel"),role:.cancel) {pendingDelete=nil}
+        } message:{Text(featureText("Deine Meldung wird zurückgezogen. Bestätigungen anderer Personen bleiben erhalten.","Your report is withdrawn. Other people's confirmations remain."))}
         .confirmationDialog(pending.map { String(format: featureText("„%@“ melden?", "Report “%@”?"), hazardLabel($0)) } ?? "",
                             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
             Button(featureText("Melden", "Report")) { if let category = pending { pending = nil; Task { await model.submit(category); fit() } } }

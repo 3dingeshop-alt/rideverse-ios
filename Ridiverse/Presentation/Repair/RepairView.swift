@@ -20,6 +20,21 @@ final class RepairViewModel: ObservableObject {
     @Published var lookupError: String?
     @Published var lookupStatus: String?
 
+    struct RecentLookup:Codable,Identifiable {
+        let category:String,brand:String,model:String,code:String
+        var id:String {[category,brand,model,code].joined(separator:"|").lowercased()}
+    }
+    @Published var recent:[RecentLookup]=[]
+    private var historyOwner:String?
+    private func rememberLookup() {
+        guard let uid=historyOwner else{return}
+        let item=RecentLookup(category:lookupCategory.rawValue,brand:lookupBrand.trimmingCharacters(in:.whitespacesAndNewlines),model:lookupModel.trimmingCharacters(in:.whitespacesAndNewlines),code:lookupCode.trimmingCharacters(in:.whitespacesAndNewlines))
+        recent=Array(([item]+recent.filter {$0.id != item.id}).prefix(10))
+        if let data=try? JSONEncoder().encode(recent) {UserDefaults.standard.set(data,forKey:"repair-history-"+uid)}
+    }
+    func repeatLookup(_ item:RecentLookup) async {lookupCategory=VehicleCategory(rawValue:item.category) ?? .eScooter;lookupBrand=item.brand;lookupModel=item.model;lookupCode=item.code;await lookup()}
+    func clearRecent() {if let uid=historyOwner {UserDefaults.standard.removeObject(forKey:"repair-history-"+uid)};recent=[]}
+    var matchingRecent:[RecentLookup] {recent.filter {$0.category==lookupCategory.rawValue && (lookupBrand.isEmpty || $0.brand.caseInsensitiveCompare(lookupBrand) == .orderedSame) && (lookupModel.isEmpty || $0.model.caseInsensitiveCompare(lookupModel) == .orderedSame)}}
     private let repo = RepairRepository()
     private let garage = GarageRepository()
     private var lookupListener: ListenerRegistration?
@@ -27,6 +42,8 @@ final class RepairViewModel: ObservableObject {
     private var lookupGeneration = 0
 
     func prefill(user: User) async {
+        historyOwner=user.uid
+        recent=UserDefaults.standard.data(forKey:"repair-history-"+user.uid).flatMap {try? JSONDecoder().decode([RecentLookup].self,from:$0)} ?? []
         let vehicles = (try? await garage.getScooters(ownerUid: user.uid)) ?? []
         if let selected = vehicles.first(where: { $0.isSelected }) ?? vehicles.first {
             if lookupBrand != selected.brand || lookupModel != selected.model || lookupCategory != selected.vehicleCategory {
@@ -60,6 +77,7 @@ final class RepairViewModel: ObservableObject {
         let model = lookupModel.trimmingCharacters(in: .whitespaces)
         let code = lookupCode.trimmingCharacters(in: .whitespaces)
         guard !brand.isEmpty, !model.isEmpty, !code.isEmpty else { return }
+        rememberLookup()
         lookupGeneration += 1
         let generation = lookupGeneration
         isLookingUp = true
@@ -210,11 +228,21 @@ struct RepairView: View {
                 if let result = vm.lookupResult {
                     RepairEntryCard(entry: result, expanded: true)
                 }
+                recentLookups
             }
             .padding(20)
         }
     }
 
+    private var recentLookups:some View {
+        FeatureCard(title:featureText("Zuletzt nachgeschlagen","Recent lookups")) {
+            if vm.matchingRecent.isEmpty {Text(featureText("Deine letzten Fehlercodes für dieses Fahrzeug erscheinen hier.","Your recent error codes for this vehicle appear here.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)}
+            ForEach(vm.matchingRecent) {item in
+                Button {Task {await vm.repeatLookup(item)}} label:{HStack {VStack(alignment:.leading) {Text(item.code).font(.headline);Text(item.brand+" "+item.model).font(.caption)};Spacer();Image(systemName:"arrow.up.right")}.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,5)}.disabled(vm.isLookingUp)
+            }
+            if !vm.recent.isEmpty {Button(featureText("Verlauf löschen","Clear history")){vm.clearRecent()}.font(.caption)}
+        }
+    }
     private var imageSection:some View {
         VStack(spacing:18) {
             Image(systemName:"camera.viewfinder").font(.system(size:48,weight:.light)).foregroundColor(AppColor.onDarkMuted)

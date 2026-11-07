@@ -28,46 +28,27 @@ struct ProfileView: View {
                             ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true).padding(.top,12)
                             DisclosureGroup(isExpanded:$showSettings) {
                             VStack(alignment: .leading, spacing: 20) {
-                                if user.role == .admin {
-                                    NavigationLink { SafetyControlView() } label: {
-                                        settingsRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich und geprüfte Partner-Apps", "Safety settings and reviewed partner apps"))
-                                    }.buttonStyle(.plain)
-                                    NavigationLink { PartnerApplicationsView() } label: {
-                                        settingsRow(icon: "puzzlepiece.extension", title: featureText("API-Anträge", "API applications"), subtitle: featureText("Drittanbieter-Apps mit Testvideo prüfen und freigeben", "Review and approve third-party apps with their test video"))
-                                    }.buttonStyle(.plain)
-                                }
-                                // Gemeldete Inhalte: Admin und vom Admin ernannte Moderatoren.
-                                if user.canModerateReports {
-                                    NavigationLink { AdminView(reportsOnly: true) } label: {
-                                        settingsRow(icon: "flag.fill", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
-                                    }.buttonStyle(.plain)
-                                }
+                                settingsHeading(featureText("Account","Account"))
                                 NavigationLink {CommunityToolsView(mode:"name",user:user)} label:{settingsRow(icon:"pencil",title:featureText("Anzeigename ändern","Change display name"),subtitle:featureText("Einmal alle 24 Stunden","Once every 24 hours"))}.buttonStyle(.plain)
-                                NavigationLink {CommunityToolsView(mode:"blocked")} label:{settingsRow(icon:"person.crop.circle.badge.xmark",title:featureText("Blockierte Nutzer","Blocked profiles"),subtitle:featureText("Blockierungen ansehen und aufheben","Review and remove blocks"))}.buttonStyle(.plain)
-                                if user.role == .admin {NavigationLink {CommunityToolsView(mode:"badges")} label:{settingsRow(icon:"rosette",title:featureText("Community-Abzeichen","Community badges"),subtitle:featureText("Eigene Abzeichen erstellen und verwalten","Create and manage custom badges"))}.buttonStyle(.plain)}
                                 vehicleSection(user)
+                                settingsHeading(featureText("Privatsphäre","Privacy"))
+                                NavigationLink {CommunityToolsView(mode:"blocked")} label:{settingsRow(icon:"person.crop.circle.badge.xmark",title:featureText("Blockierte Nutzer","Blocked profiles"),subtitle:featureText("Blockierungen ansehen und aufheben","Review and remove blocks"))}.buttonStyle(.plain)
                                 NavigationLink {
                                     PrivacySettingsView(user: user)
                                 } label: {
-                                    settingsRow(icon: "hand.raised.fill", title: "Privatsphäre", subtitle: "Follower-Listen und Chat-Anfragen")
+                                    settingsRow(icon: "hand.raised", title: "Privatsphäre", subtitle: "Follower-Listen und Chat-Anfragen")
                                 }
                                 .buttonStyle(.plain)
+                                settingsHeading(featureText("Nachrichten","Messages"))
                                 NavigationLink {
                                     ChatListView()
                                 } label: {
-                                    settingsRow(icon: "paperplane.fill", title: "Nachrichten", subtitle: "Deine Chats und Chat-Anfragen")
+                                    settingsRow(icon: "paperplane", title: "Nachrichten", subtitle: "Deine Chats und Chat-Anfragen")
                                 }
                                 .buttonStyle(.plain)
-                                if user.role == .admin {
-                                    NavigationLink {
-                                        AdminView()
-                                    } label: {
-                                        settingsRow(icon: "checkmark.shield", title: "Moderation", subtitle: "Häkchen vergeben, Nutzer sperren")
-                                    }
-                                    .buttonStyle(.plain)
-                                }
+                                settingsHeading(featureText("Rideverse Plus","Rideverse Plus"))
                                 if user.isPlus {
-                                    settingsRow(icon: "star.circle.fill", title: "Rideverse Plus aktiv", subtitle: plusStatusLine(user))
+                                    settingsRow(icon: "star.circle", title: "Rideverse Plus aktiv", subtitle: plusStatusLine(user))
                                     // Das Abo wird über Google Play abgerechnet (auf iOS gibt es keinen Kauf),
                                     // darum führt die Verwaltung dorthin und nicht zu Apple.
                                     Link(destination: URL(string: "https://play.google.com/store/account/subscriptions?package=com.scootverse.app")!) {
@@ -80,6 +61,34 @@ struct ProfileView: View {
                                     Text(featureText("Mit Plus: höhere Upload-Qualität · Videos bis 120 statt 30 Sekunden · unbegrenzt Videos schauen (kostenlos: 30 Videos in 30 Minuten) · Meldungen-Karte · früher Zugang zum kommenden KI-Feature", "With Plus: higher upload quality · videos up to 120 instead of 30 seconds · unlimited watching (free: 30 videos per 30 minutes) · reports map · early access to the upcoming AI feature"))
                                         .font(.footnote).foregroundColor(AppColor.onDarkMuted)
                                 }
+                                if user.canModerateReports {
+                                settingsHeading(featureText("Moderation","Moderation"))
+                                if user.role == .admin {
+                                    NavigationLink { SafetyControlView() } label: {
+                                        settingsRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich und geprüfte Partner-Apps", "Safety settings and reviewed partner apps"))
+                                    }.buttonStyle(.plain)
+                                    NavigationLink { PartnerApplicationsView() } label: {
+                                        settingsRow(icon: "puzzlepiece.extension", title: featureText("API-Anträge", "API applications"), subtitle: featureText("Drittanbieter-Apps mit Testvideo prüfen und freigeben", "Review and approve third-party apps with their test video"))
+                                    }.buttonStyle(.plain)
+                                }
+                                // Gemeldete Inhalte: Admin und vom Admin ernannte Moderatoren.
+                                if user.canModerateReports {
+                                    NavigationLink { AdminView(reportsOnly: true) } label: {
+                                        settingsRow(icon: "flag", title: "Gemeldete Inhalte", subtitle: "Videos, Kommentare, Nachrichten und Profile prüfen")
+                                    }.buttonStyle(.plain)
+                                }
+                                if user.role == .admin {NavigationLink {CommunityToolsView(mode:"badges")} label:{settingsRow(icon:"rosette",title:featureText("Community-Abzeichen","Community badges"),subtitle:featureText("Eigene Abzeichen erstellen und verwalten","Create and manage custom badges"))}.buttonStyle(.plain)}
+                                if user.role == .admin {
+                                    NavigationLink {
+                                        AdminView()
+                                    } label: {
+                                        settingsRow(icon: "checkmark.shield", title: "Moderation", subtitle: "Häkchen vergeben, Nutzer sperren")
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                }
+                                Divider().overlay(AppColor.onDarkMuted.opacity(0.2))
+                                settingsHeading(featureText("Gefahrenzone","Danger zone"))
                                 RidiverseSecondaryButton(title: "Ausloggen") { auth.logout() }
                                 RidiverseSecondaryButton(title: auth.isDeletingAccount ? "Wird gelöscht …" : "Konto löschen", isEnabled: !auth.isDeletingAccount, isDestructive: true) {
                                     confirmDelete = true
@@ -227,6 +236,9 @@ struct ProfileView: View {
         }
     }
 
+    private func settingsHeading(_ title:String)->some View {
+        Text(title.uppercased()).font(.caption.weight(.semibold)).foregroundColor(AppColor.onDarkMuted).padding(.top,8)
+    }
     private func settingsRow(icon: String, title: String, subtitle: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: icon)
