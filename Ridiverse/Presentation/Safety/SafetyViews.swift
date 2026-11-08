@@ -130,20 +130,13 @@ struct SafetyView: View {
     var body:some View {
         NavigationStack {
             ScrollView { VStack(alignment:.leading,spacing:22) {
-                VStack(alignment:.leading,spacing:8) {
-                    Text(featureText("Für den Fall der Fälle.","Ready when you need it.")).font(.largeTitle.bold())
-                    Text(featureText("Deine Kontakte. Dein Standort. Nur wenn du es möchtest.","Your contacts. Your location. Only when you choose.")).foregroundColor(AppColor.onDarkMuted)
-                }.padding(.top,12)
                 if !vm.safety.featureRecord("incident").isEmpty {
                     NavigationLink {SafetyRideView(vm:vm)} label:{Label(featureText("Aktive Sicherheitsmeldung öffnen","Open active safety alert"),systemImage:"exclamationmark.circle").font(.headline).foregroundColor(AppColor.error).frame(maxWidth:.infinity,alignment:.leading).padding(16).background(AppColor.surfaceDark,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                 }
-                VStack(spacing:10) {
-                    NavigationLink { SafetyPassView(vm:vm) } label: { SafetyMenuRow(icon:"person.text.rectangle",title:featureText("Notfallpass","Safety pass"),subtitle:featureText("Name und bestätigte Notfallkontakte","Name and confirmed emergency contacts")) }.buttonStyle(.plain)
-                    NavigationLink { SafetyRideView(vm:vm) } label: { SafetyMenuRow(icon:"figure.outdoor.cycle",title:featureText("Fahrt & SOS","Ride & SOS"),subtitle:featureText("Bewusst starten und beenden, Sturzerkennung","Start and finish your ride, fall detection")) }.buttonStyle(.plain)
-                    NavigationLink { HazardsView() } label: { SafetyMenuRow(icon:"exclamationmark.triangle",title:featureText("Meldungen","Reports"),subtitle:featureText("Unfälle, Kontrollen und Gefahren – nur im Stand","Accidents, checks and hazards – only while stationary")) }.buttonStyle(.plain)
-                    NavigationLink { FriendsMapView() } label: { SafetyMenuRow(icon:"person.2",title:featureText("Freunde-Karte","Friends map"),subtitle:featureText("Standort zeitlich begrenzt mit Freunden teilen","Share your location with friends for a limited time")) }.buttonStyle(.plain)
-                    NavigationLink { MobilityMapView() } label: { SafetyMenuRow(icon:"map",title:featureText("In deiner Nähe","Nearby"),subtitle:featureText("Tankstellen und Ladestationen","Fuel and charging stations")) }.buttonStyle(.plain)
-                }
+                // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Weitere Funktionen liegen unter „Mehr“.
+                SafetySOSCard(vm:vm)
+                NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.volt,in:RoundedRectangle(cornerRadius:15)) }.buttonStyle(.plain)
+                NavigationLink { SafetyMoreView(vm:vm) } label: { SafetyMenuRow(icon:"ellipsis.circle",title:featureText("Mehr","More"),subtitle:featureText("Fahrt, Freunde-Karte, Meldungen, In deiner Nähe","Ride, friends map, reports, nearby")) }.buttonStyle(.plain)
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
                 legalLinks(vm.postal)
             }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark)
@@ -152,6 +145,20 @@ struct SafetyView: View {
             .task {await vm.refresh();while !Task.isCancelled {try? await Task.sleep(nanoseconds:5_000_000_000);if !vm.safety.featureRecord("incident").isEmpty {await vm.refresh()}}}.refreshable { await vm.refresh() }.toast($vm.message)
 
         }
+    }
+}
+
+/// Getrennter Bereich: alles außer dem SOS-Auslöser.
+private struct SafetyMoreView: View {
+    @ObservedObject var vm:SafetyViewModel
+    var body:some View {
+        ScrollView { VStack(spacing:10) {
+            NavigationLink { SafetyRideView(vm:vm) } label: { SafetyMenuRow(icon:"figure.outdoor.cycle",title:featureText("Fahrt & Sturzerkennung","Ride & fall detection"),subtitle:featureText("Bewusst starten und beenden, Sturzerkennung","Start and finish your ride, fall detection")) }.buttonStyle(.plain)
+            NavigationLink { FriendsMapView() } label: { SafetyMenuRow(icon:"person.2",title:featureText("Freunde-Karte","Friends map"),subtitle:featureText("Standort zeitlich begrenzt mit Freunden teilen","Share your location with friends for a limited time")) }.buttonStyle(.plain)
+            NavigationLink { HazardsView() } label: { SafetyMenuRow(icon:"exclamationmark.triangle",title:featureText("Meldungen","Reports"),subtitle:featureText("Unfälle, Kontrollen und Gefahren – nur im Stand","Accidents, checks and hazards – only while stationary")) }.buttonStyle(.plain)
+            NavigationLink { MobilityMapView() } label: { SafetyMenuRow(icon:"map",title:featureText("In deiner Nähe","Nearby"),subtitle:featureText("Tankstellen und Ladestationen","Fuel and charging stations")) }.buttonStyle(.plain)
+        }.padding(20) }.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark)
+        .navigationTitle(featureText("Mehr","More")).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -234,7 +241,6 @@ private struct SafetyRideView:View {
     @State private var consent=false
     var body:some View {
         ScrollView { VStack(alignment:.leading,spacing:20) {
-            SafetySOSCard(vm:vm)
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                 Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consent).tint(AppColor.volt)

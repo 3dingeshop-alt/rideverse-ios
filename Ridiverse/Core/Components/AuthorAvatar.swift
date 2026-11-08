@@ -44,13 +44,16 @@ struct UsernameLabel: View {
     var prefix: String = "@"
     var uid:String? = nil
     var displayName:String? = nil
+    /// Zeigt die eindeutige @-ID zusätzlich und zurückhaltend. Rechte und Zuordnung laufen weiter über die UID.
+    var showHandle = false
+    @State private var liveHandle:String?
     @State private var liveName:String?
     @State private var liveVerified:Bool?
     @State private var identityListener:ListenerRegistration?
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(liveName ?? displayName?.nilIfBlank ?? "\(prefix)\(username)")
+            Text(liveName ?? displayName?.nilIfBlank ?? (showHandle ? (liveHandle ?? username) : "\(prefix)\(username)"))
                 .font(font)
                 .foregroundColor(color)
                 .lineLimit(1)
@@ -58,11 +61,15 @@ struct UsernameLabel: View {
             if (uid == nil ? isVerified : liveVerified == true) {
                 VerifiedBadge(size: 16)
             }
+            if showHandle, let handle = (liveHandle ?? username).nilIfBlank, handle.caseInsensitiveCompare(liveName ?? displayName?.nilIfBlank ?? handle) != .orderedSame {
+                Text("@\(handle)").font(.caption).foregroundColor(color.opacity(0.6)).lineLimit(1).truncationMode(.tail)
+            }
         }.onAppear {
             guard identityListener==nil,let uid,!uid.isEmpty else{return}
             identityListener=Firestore.firestore().collection("users").document(uid).addSnapshotListener {doc,_ in
                 guard let doc else{return}
                 liveName=(doc.data()?["displayName"] as? String)?.nilIfBlank ?? doc.data()?["username"] as? String
+                liveHandle=(doc.data()?["username"] as? String)?.nilIfBlank
                 liveVerified=doc.exists && doc.data()?["isVerified"] as? Bool == true
             }
         }.onDisappear {identityListener?.remove();identityListener=nil}

@@ -33,7 +33,7 @@ struct FollowListView: View {
                     } label: {
                         HStack(spacing: 12) {
                             AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 44)
-                            UsernameLabel(username: user.username, isVerified: user.isVerified, font: .subheadline.weight(.semibold), prefix: "",uid: user.uid)
+                            UsernameLabel(username: user.username, isVerified: user.isVerified, font: .subheadline.weight(.semibold), prefix: "",uid: user.uid, showHandle: true)
                         }
                         .padding(.vertical, 4)
                     }

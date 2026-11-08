@@ -4,6 +4,7 @@ import CoreMotion
 import FirebaseAuth
 import UserNotifications
 import AudioToolbox
+import FirebaseFunctions
 
 @MainActor final class SafetyNotificationRouter: ObservableObject {
     static let shared = SafetyNotificationRouter()
@@ -20,6 +21,8 @@ import AudioToolbox
     @Published var countdownEndsAt: Date?
     /// true, wenn der laufende Countdown von der Sturzerkennung ausgelöst wurde.
     @Published var countdownIsFall = false
+    /// Übermittlungsstand: "" · PENDING (lokal aktiv, Server wird angefragt) · RETRYING · CONFIRMED (Server hat den Alarm registriert).
+    @Published var delivery = ""
     private let location = CLLocationManager()
     private let motion = CMMotionManager()
     private let api = SafetyViewModel()
@@ -32,6 +35,12 @@ import AudioToolbox
     private var distance = 0.0
     private var rideId: String?
     private var incidentId: String?
+    /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
+    private var localAlert = false
+    /// Erhöht sich bei Start/Abbruch; verspätete Serverantworten eines alten Alarms werden verworfen.
+    private var alertGeneration = 0
+    private var rideAutomatic = false
+    private var lastMoving = 0.0
     private var watching = false
     private var automaticAllowed = false
     private var fallDetectionEnabled = false
@@ -61,7 +70,13 @@ import AudioToolbox
         guard !requesting else { return }; requesting = true; defer { requesting = false }
         ownerUid = Auth.auth().currentUser?.uid
         guard signedIn else { return }
+        // SOS reagiert sofort lokal (Countdown, Warnton, Vollbild); der Server wird parallel angefragt.
+        if mode == .alert { startLocalAlert(automatic: false) }
         do {
+            if mode == .alert {
+                // Nur der Zeitversatz zum Server; der Alarm wartet nicht darauf.
+                Task { if let state = try? await api.call("getSafetyStatus") { serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970 } }
+            } else {
             let state = try await api.call("getSafetyStatus")
             serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970
             guard state.featureBool("enabled"), state.featureBool("profileReady") else { status = featureText("Notfallpass noch nicht freigeschaltet.", "Safety pass is not enabled yet."); return }
@@ -71,6 +86,7 @@ import AudioToolbox
             learnedAverage = state.featureRecord("learning").featureNumber("averageSpeedMps")
             if mode == .automatic {
                 guard state.featureBool("autoOptIn"), automaticAllowed, state.featureRecord("learning").featureNumber("count") >= 3 else { status = featureText("Es fehlen Lernfahrten oder die gesonderte Freischaltung.", "Learning rides or separate enablement are missing."); return }
+            }
             }
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             if location.authorizationStatus == .notDetermined {
@@ -83,7 +99,7 @@ import AudioToolbox
                 pendingMode = mode; location.requestAlwaysAuthorization(); status = featureText("Automatische Fahrterkennung benötigt die bewusst erteilte Hintergrundfreigabe.", "Automatic ride detection requires explicit background permission."); return
             }
             if mode == .ride && rideId == nil {
-                let response = try await api.call("startSafetyRide", ["automatic": false]); rideId = response.featureString("rideId"); recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
+                let response = try await api.call("startSafetyRide", ["automatic": false]); rideId = response.featureString("rideId"); rideAutomatic = false; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
             }
             if mode == .automatic { watching = true }
             if location.authorizationStatus == .authorizedAlways || location.authorizationStatus == .authorizedWhenInUse {
@@ -94,19 +110,20 @@ import AudioToolbox
                 motion.startDeviceMotionUpdates(to: .main) { [weak self] sample, _ in
                     guard let sample else { return }
                     let x = sample.userAcceleration.x + sample.gravity.x, y = sample.userAcceleration.y + sample.gravity.y, z = sample.userAcceleration.z + sample.gravity.z
-                    Task { @MainActor in self?.recognition.motion(at: sample.timestamp, g: sqrt(x*x + y*y + z*z)) }
+                    let m = sqrt(x*x + y*y + z*z)
+                    Task { @MainActor in if m > 0 { self?.recognition.motion(at: sample.timestamp, g: m, ux: x/m, uy: y/m, uz: z/m) } }
                 }
             } else if motion.isAccelerometerAvailable {
                 motion.accelerometerUpdateInterval = 0.02
                 motion.startAccelerometerUpdates(to: .main) { [weak self] sample, _ in
                     guard let sample else { return }
                     let a = sample.acceleration
-                    Task { @MainActor in self?.recognition.motion(at: sample.timestamp, g: sqrt(a.x*a.x + a.y*a.y + a.z*a.z)) }
+                    let m = sqrt(a.x*a.x + a.y*a.y + a.z*a.z)
+                    Task { @MainActor in if m > 0 { self?.recognition.motion(at: sample.timestamp, g: m, ux: a.x/m, uy: a.y/m, uz: a.z/m) } }
                 }
             }
             running = true
-            if mode == .alert { await trigger() }
-            else { status = featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.", "Ride active – location stays on this device.") }
+            if mode != .alert { status = featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.", "Ride active – location stays on this device.") }
             startTimer()
         } catch { status = featureText(error.localizedDescription, "The safety feature could not start.") }
     }
@@ -121,6 +138,7 @@ import AudioToolbox
         guard signedIn else { stopLocal(); return }
         guard let value = values.last, value.horizontalAccuracy >= 0, value.horizontalAccuracy <= 200, abs(value.timestamp.timeIntervalSinceNow) < 120 else { return }
         latest = value
+        if rideId != nil, value.speed > 1.5 { lastMoving = ProcessInfo.processInfo.systemUptime }
         if rideId != nil {
             if let previous { let seconds = value.timestamp.timeIntervalSince(previous.timestamp), meters = value.distance(from: previous)
                 if seconds >= 1, seconds <= 30, meters / seconds >= 1, meters / seconds <= 55, value.horizontalAccuracy <= 30, previous.horizontalAccuracy <= 30 { distance += meters; movingSeconds += seconds }
@@ -131,7 +149,7 @@ import AudioToolbox
         let auto = recognition.fix(at: capturedAt, speed: value.speed, accuracy: value.horizontalAccuracy, learnedAverage: learnedAverage)
         if watching && automaticAllowed && rideId == nil && auto && !requesting {
             requesting = true
-            Task { defer { requesting = false }; do { let response = try await api.call("startSafetyRide", ["automatic": true,"learningKey":learnedKey]); rideId = response.featureString("rideId"); recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil } catch { status = featureText(error.localizedDescription, "Automatic ride start failed.");watching=false;if rideId == nil && incidentId == nil { stopLocal() } } }
+            Task { defer { requesting = false }; do { let response = try await api.call("startSafetyRide", ["automatic": true,"learningKey":learnedKey]); rideId = response.featureString("rideId"); rideAutomatic = true; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil } catch { status = featureText(error.localizedDescription, "Automatic ride start failed.");watching=false;if rideId == nil && !localAlert { stopLocal() } } }
         }
         if timer == nil { startTimer() }
     }
@@ -139,22 +157,79 @@ import AudioToolbox
         guard let latest, abs(latest.timestamp.timeIntervalSinceNow) <= 120, latest.horizontalAccuracy <= 200 else { return nil }
         return ["latitude":latest.coordinate.latitude,"longitude":latest.coordinate.longitude,"accuracy":latest.horizontalAccuracy,"capturedAt":(latest.timestamp.timeIntervalSince1970 + serverOffset)*1000]
     }
-    private func trigger(automatic: Bool = false) async {
-        guard incidentId == nil, signedIn else { return }
-        do {
-            var data: [String: Any] = ["automatic":automatic]; if let coordinate = coordinate() { data["location"] = coordinate }
-            let response = try await api.call("triggerSafetyAlert", data)
-            incidentId = response.featureString("incidentId"); hasAlert = true
-            let now = ProcessInfo.processInfo.systemUptime
-            let serverNow = response.featureNumber("serverNow") > 0 ? response.featureNumber("serverNow") : (Date().timeIntervalSince1970 + serverOffset) * 1000
-            dispatchAt = now + max(0,(response.featureNumber("dispatchAt") - serverNow)/1000)
-            alertEnd = now + max(0,(response.featureNumber("endsAt") - serverNow)/1000)
-            CountdownAudio.shared.start(key:"caller", seconds:max(0,dispatchAt-now))
-            countdownEndsAt = Date().addingTimeInterval(max(0,dispatchAt-now)); countdownIsFall = automatic
-            AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
-            let content = UNMutableNotificationContent(); content.title = "RideVerse SOS"; content.body = featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil))
-        } catch { status = featureText("Alarm NICHT beauftragt. Verbindung prüfen; bei akuter Gefahr 112.", "Alert NOT submitted. Check connectivity; contact emergency services if needed.") }
+    /// Startet den Alarm lokal und sofort; die Serveranfrage läuft parallel in submitAlert.
+    private func startLocalAlert(automatic: Bool) {
+        guard !localAlert, signedIn else { return }
+        localAlert = true; alertGeneration += 1
+        let generation = alertGeneration
+        let now = ProcessInfo.processInfo.systemUptime
+        dispatchAt = now + 60; alertEnd = now + 7200
+        hasAlert = true; countdownIsFall = automatic; countdownEndsAt = Date().addingTimeInterval(60); delivery = "PENDING"
+        CountdownAudio.shared.start(key:"caller", seconds:60)
+        AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
+        status = featureText("SOS läuft – Übermittlung wird gestartet. Jetzt abbrechen, wenn es dir gut geht.", "SOS running – submitting now. Cancel if you are safe.")
+        let content = UNMutableNotificationContent(); content.title = "RideVerse SOS"; content.body = featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil))
+        startTimer()
+        Task { await submitAlert(generation: generation, automatic: automatic) }
+    }
+    private func isDefinitive(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        guard nsError.domain == FunctionsErrorDomain, let code = FunctionsErrorCode(rawValue: nsError.code) else { return false }
+        return [.permissionDenied, .failedPrecondition, .invalidArgument, .unauthenticated, .resourceExhausted].contains(code)
+    }
+    /// Server-Alarm mit Wiederholungen. Der Server legt je Konto höchstens einen aktiven Alarm an (idempotent), Wiederholungen
+    /// erzeugen also keine doppelten Alarme. Nach einem Abbruch wird eine verspätete Antwort nie wieder aktiviert.
+    private func submitAlert(generation: Int, automatic: Bool) async {
+        var attempt = 0
+        while generation == alertGeneration {
+            do {
+                var data: [String: Any] = ["automatic":automatic]; if let coordinate = coordinate() { data["location"] = coordinate }
+                let response = try await api.call("triggerSafetyAlert", data)
+                let id = response.featureString("incidentId")
+                if generation != alertGeneration { if !localAlert, !id.isEmpty { _ = await stopRemote(id) }; return }
+                incidentId = id; delivery = "CONFIRMED"
+                let now = ProcessInfo.processInfo.systemUptime
+                let serverNow = response.featureNumber("serverNow") > 0 ? response.featureNumber("serverNow") : (Date().timeIntervalSince1970 + serverOffset) * 1000
+                dispatchAt = now + max(0,(response.featureNumber("dispatchAt") - serverNow)/1000)
+                alertEnd = now + max(0,(response.featureNumber("endsAt") - serverNow)/1000)
+                countdownEndsAt = Date().addingTimeInterval(max(0,dispatchAt-now))
+                status = featureText("SOS beim Server registriert – Kontakte werden nach dem Countdown benachrichtigt.", "SOS registered on the server – contacts are notified after the countdown.")
+                return
+            } catch {
+                if generation != alertGeneration { return }
+                if isDefinitive(error) {
+                    localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""
+                    CountdownAudio.shared.stop(key:"caller")
+                    status = featureText("SOS konnte nicht ausgelöst werden: ", "SOS could not be triggered: ") + error.localizedDescription + featureText(" Bei Gefahr 112 rufen.", " Call emergency services if in danger.")
+                    if rideId == nil && !watching { stopLocal() }
+                    return
+                }
+                delivery = "RETRYING"
+                status = featureText("Keine Verbindung – SOS NICHT beim Server registriert. Wiederholung läuft. Bei Gefahr 112 rufen.", "No connection – SOS NOT registered on the server. Retrying. Call emergency services if in danger.")
+                try? await Task.sleep(nanoseconds: UInt64(min(8, 2 << min(attempt, 2))) * 1_000_000_000); attempt += 1
+            }
+        }
+    }
+    /// Beendet einen Server-Alarm mit Wiederholungen; ohne bekannte ID wird der aktive Alarm erst nachgeschlagen.
+    private func stopRemote(_ knownId: String?) async -> Bool {
+        for attempt in 0..<6 {
+            do {
+                var id = knownId
+                if id == nil {
+                    let state = try await api.call("getSafetyStatus")
+                    let found = state.featureRecord("incident").featureString("id")
+                    if found.isEmpty { return true }
+                    id = found
+                }
+                _ = try await api.call("stopSafetyAlert", ["incidentId": id ?? ""])
+                return true
+            } catch {
+                if isDefinitive(error) { return true }
+                try? await Task.sleep(nanoseconds: UInt64(min(8, 2 << min(attempt, 2))) * 1_000_000_000)
+            }
+        }
+        return false
     }
     private func startTimer() {
         timer?.invalidate()
@@ -165,42 +240,52 @@ import AudioToolbox
     private func tick() async {
         guard signedIn else { stopLocal(); return }
         let now = ProcessInfo.processInfo.systemUptime
-        if let id = incidentId {
+        if localAlert {
             if now >= alertEnd {
-                _ = try? await api.call("stopSafetyAlert", ["incidentId":id]); incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller"); latest = nil
+                await cancelAlert()
                 status = featureText("Standortfreigabe abgelaufen.", "Location sharing expired.")
-                if rideId == nil && !watching { stopLocal() }; return
+                return
             }
             let remaining = Int(max(0,dispatchAt-now))
-            status = remaining > 0 ? "SOS: \(remaining) s · " + featureText("Mir geht’s gut zum Abbrechen", "Tap I am safe to cancel") : featureText("Standortfreigabe aktiv – Versandstatus in der App prüfen.", "Location sharing active – check email submission status in the app.")
-            if remaining <= 0 { CountdownAudio.shared.stop(key:"caller"); countdownEndsAt = nil }
-            if remaining > 0 && remaining % 10 == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate) }
-            if now - lastUpload >= 15, !uploading, let coordinate = coordinate() {
-                uploading = true; defer { uploading = false }; lastUpload = now
-                if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]), !response.featureBool("active") { incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller") }
+            let confirmed = delivery == "CONFIRMED"
+            if remaining > 0 { status = "SOS: \(remaining) s · " + (confirmed ? "" : featureText("noch nicht beim Server · ", "not on server yet · ")) + featureText("Mir geht’s gut zum Abbrechen", "Tap I am safe to cancel") }
+            else {
+                status = confirmed ? featureText("Standortfreigabe aktiv – Versandstatus in der App prüfen.", "Location sharing active – check email submission status in the app.") : featureText("SOS NICHT übermittelt – Verbindung prüfen, Wiederholung läuft. Bei Gefahr 112 rufen.", "SOS NOT submitted – check connection, retrying. Call emergency services if in danger.")
+                CountdownAudio.shared.stop(key:"caller"); countdownEndsAt = nil
             }
-        } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { await trigger(automatic:true) }
+            if remaining > 0 && remaining % 10 == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate) }
+            if let id = incidentId, now - lastUpload >= 15, !uploading, let coordinate = coordinate() {
+                uploading = true; defer { uploading = false }; lastUpload = now
+                if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]), !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller") }
+            }
+        } else if rideId != nil && rideAutomatic && now - lastMoving > 600 {
+            // Fahrtende: automatisch gestartete Fahrt, seit 10 Minuten keine Bewegung.
+            await finish()
+        } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
     }
+    /// Abbrechen wirkt sofort lokal; die Beendigung auf dem Server läuft danach mit Wiederholungen.
     func cancelAlert() async {
-        guard let id = incidentId else { return }
-        do {
-            _ = try await api.call("stopSafetyAlert", ["incidentId":id]); incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller")
-            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
-            status = featureText("Sicherheitsmeldung beendet.", "Safety alert ended.")
-            if rideId == nil && !watching { stopLocal() }
-        } catch { status = featureText("Serverfreigabe konnte nicht beendet werden. Verbindung prüfen und erneut versuchen.", "Could not stop sharing on the server. Check connectivity and retry.") }
+        let id = incidentId, had = localAlert
+        localAlert = false; alertGeneration += 1; incidentId = nil
+        hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller")
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
+        guard had || id != nil else { return }
+        status = featureText("Sicherheitsmeldung wird beendet …", "Ending safety alert …")
+        let done = await stopRemote(id)
+        status = done ? featureText("Sicherheitsmeldung beendet.", "Safety alert ended.") : featureText("Lokal beendet, aber der Server konnte nicht erreicht werden. Bitte erneut „Mir geht’s gut“ wählen.", "Ended locally, but the server could not be reached. Please tap I am safe again.")
+        if rideId == nil && !watching && !localAlert { stopLocal() }
     }
     func finish() async {
-        if incidentId != nil { await cancelAlert(); if incidentId != nil { return } }
+        if localAlert { await cancelAlert() }
         if rideId != nil { _ = try? await api.call("finishSafetyRide", ["summary":["movingSeconds":movingSeconds,"distanceMeters":distance,"averageSpeedMps":movingSeconds > 0 ? distance/movingSeconds : 0]]) }
         stopLocal()
     }
-    func disableAutomatic() { watching = false; if rideId == nil && incidentId == nil { stopLocal() } }
+    func disableAutomatic() { watching = false; if rideId == nil && !localAlert { stopLocal() } }
     func stopLocal() {
         CountdownAudio.shared.stop(key:"caller")
         timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
         recognition = RideRecognition()
-        latest = nil; previous = nil; running = false; rideId = nil; incidentId = nil; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller"); watching = false; pendingMode = nil
+        latest = nil; previous = nil; running = false; rideId = nil; incidentId = nil; localAlert = false; alertGeneration += 1; delivery = ""; rideAutomatic = false; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller"); watching = false; pendingMode = nil
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
     }
 }

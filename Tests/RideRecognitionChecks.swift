@@ -24,7 +24,7 @@ import Foundation
             for event in events {
                 let values = event.fields
                 switch values["kind"] as! String {
-                case "motion": detector.motion(at: event.time, g: values["g"] as! Double)
+                case "motion": detector.motion(at: event.time, g: values["g"] as! Double, ux: values["ux"] as? Double ?? .nan, uy: values["uy"] as? Double ?? .nan, uz: values["uz"] as? Double ?? .nan)
                 case "fix": _ = detector.fix(at: event.time, speed: values["speed"] as? Double ?? .nan, accuracy: values["accuracy"] as? Double ?? 5, learnedAverage: 6)
                 case "check":
                     let actual = detector.possibleFall(at: event.time)

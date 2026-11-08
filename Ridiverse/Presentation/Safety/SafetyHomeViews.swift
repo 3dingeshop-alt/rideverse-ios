@@ -77,6 +77,7 @@ struct SosCountdownOverlay: View {
     let endsAt: Date
     let isFall: Bool
     let onCancel: () -> Void
+    @ObservedObject private var ride = RideSafetyMonitor.shared
 
     var body: some View {
         ZStack {
@@ -92,6 +93,13 @@ struct SosCountdownOverlay: View {
                             .font(.system(size: 120, weight: .black)).foregroundColor(.white).monospacedDigit()
                     }
                     Text(featureText("Sekunden", "seconds")).font(.headline).foregroundColor(.white.opacity(0.8))
+                    // Ehrlicher Übermittlungsstand: „registriert“ erst, wenn der Server den Alarm bestätigt hat.
+                    switch ride.delivery {
+                    case "CONFIRMED": Text(featureText("Beim Server registriert – Kontakte werden nach dem Countdown benachrichtigt.", "Registered on the server – contacts are notified after the countdown.")).font(.subheadline).foregroundColor(Color(red: 0.72, green: 0.96, blue: 0.75)).multilineTextAlignment(.center)
+                    case "RETRYING": Text(featureText("Keine Verbindung – SOS ist noch NICHT beim Server. Wiederholung läuft. Bei Gefahr 112 rufen.", "No connection – SOS is NOT on the server yet. Retrying. Call emergency services if in danger.")).font(.subheadline).foregroundColor(Color(red: 1, green: 0.82, blue: 0.48)).multilineTextAlignment(.center)
+                    case "PENDING": Text(featureText("Wird an den Server übermittelt …", "Submitting to the server …")).font(.subheadline).foregroundColor(.white.opacity(0.8)).multilineTextAlignment(.center)
+                    default: EmptyView()
+                    }
                 }
                 .padding(.top, 40)
                 Spacer()

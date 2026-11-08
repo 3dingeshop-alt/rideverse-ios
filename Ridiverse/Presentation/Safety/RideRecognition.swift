@@ -18,11 +18,21 @@ struct RideRecognition {
     private var stoppedAfterImpact = false
     private var reported = false
     private var reportedAt: TimeInterval?
+    // Lage des Geräts (Einheitsvektor). Ein Schlagloch ändert die Lage eines montierten Handys nicht, ein echter Sturz fast immer.
+    // Fehlt der Vektor (NaN), wird dieses Merkmal nicht verlangt. Verhalten identisch zu Android.
+    private var calm: (Double, Double, Double)?
+    private var before: (Double, Double, Double)?
+    private var after: (Double, Double, Double)?
+    private var impactPeak = 0.0
+    private var lastMatch: TimeInterval = 0
 
-    mutating func motion(at: TimeInterval, g: Double) {
+    mutating func motion(at: TimeInterval, g: Double, ux: Double = .nan, uy: Double = .nan, uz: Double = .nan) {
         guard at.isFinite, at > lastMotion, g.isFinite, g >= 0 else { return }
-        if at - lastMotion > 0.5 { stillSince = nil }
+        // Das Betriebssystem kann Sensordaten gebündelt liefern; Lücken bis 2 s sind keine Bewegung.
+        if at - lastMotion > 2 { stillSince = nil }
         lastMotion = at; latestG = g
+        let vectorKnown = ux.isFinite && uy.isFinite && uz.isFinite
+        if impact == nil, vectorKnown, abs(g - 1) < 0.12 { calm = (ux, uy, uz) }
         if abs(g - previousG) > 0.12 { recentMotion = at }
         previousG = g
         if g < 0.4 { freeFall = at }
@@ -31,27 +41,47 @@ struct RideRecognition {
         let cooldownEnded = reportedAt.map { at - $0 >= 120 } ?? true
         if impact == nil, freshTravel, (g >= 3.5 || (g >= 3 && airborne)), cooldownEnded {
             impact = at; stillSince = nil; stoppedAfterImpact = false; reported = false
+            impactPeak = g; before = calm; after = nil
         }
         if let impact {
+            if g > impactPeak { impactPeak = g }
             if at - impact > 45 { self.impact = nil; stillSince = nil; stoppedAfterImpact = false }
-            else if abs(g - 1) < 0.12 { if stillSince == nil { stillSince = at } }
+            else if abs(g - 1) < 0.12 {
+                if stillSince == nil { stillSince = at }
+                if vectorKnown { after = (ux, uy, uz) }
+            }
             else { stillSince = nil }
         }
     }
+    /// Echter Sturz = das Gerät liegt danach anders (mind. 30°) oder der Aufprall war sehr hart (≥ 6 g). Ohne Lagedaten nicht verlangt.
+    private func orientationPlausible() -> Bool {
+        guard let b = before, let a = after else { return true }
+        if impactPeak >= 6 { return true }
+        let dot = max(-1, min(1, b.0 * a.0 + b.1 * a.1 + b.2 * a.2))
+        return acos(dot) >= 30 * Double.pi / 180
+    }
     mutating func fix(at: TimeInterval, speed: Double, accuracy: Double, learnedAverage: Double) -> Bool {
-        guard at.isFinite, at > lastSpeedAt, speed.isFinite, speed >= 0, accuracy.isFinite, accuracy >= 0, accuracy <= 30 else { movementSince = nil; return false }
+        guard at.isFinite, at > lastSpeedAt, speed.isFinite, speed >= 0, accuracy.isFinite, accuracy >= 0, accuracy <= 30 else {
+            if movementSince != nil, at.isFinite, at - lastMatch <= 20, at > lastSpeedAt { return false }
+            movementSince = nil; return false
+        }
         if speed > 3 { if travelSince == nil || lastSpeed <= 3 || at - lastSpeedAt > 10 { travelSince = at } }
         else { travelSince = nil }
         lastSpeed = speed; lastSpeedAt = at
         if let impact, at - impact >= 0, at - impact <= 20, speed < 2 { stoppedAfterImpact = true }
-        guard learnedAverage.isFinite, learnedAverage >= 1, speed >= max(2, learnedAverage * 0.6), speed <= min(55, learnedAverage * 1.4), at - recentMotion >= 0, at - recentMotion <= 30, at - lastMotion >= 0, at - lastMotion <= 1, latestG >= 0.5, latestG <= 2 else { movementSince = nil; return false }
+        guard learnedAverage.isFinite, learnedAverage >= 1, speed >= max(2, learnedAverage * 0.6), speed <= min(55, learnedAverage * 1.4), at - recentMotion >= 0, at - recentMotion <= 30, at - lastMotion >= 0, at - lastMotion <= 2, latestG >= 0.5, latestG <= 2 else {
+            // Kurze Unterbrechung (Ampel, Kreuzung) bis 20 s setzt die Erkennung nicht zurück, zählt aber nicht mit.
+            if movementSince != nil, at - lastMatch <= 20 { return false }
+            movementSince = nil; return false
+        }
+        lastMatch = at
         if movementSince == nil { movementSince = at }
         return at - (movementSince ?? at) >= 180
     }
     mutating func possibleFall(at: TimeInterval) -> Bool {
         guard at.isFinite, !reported, let impact, stoppedAfterImpact, at - impact >= 0, at - impact <= 45,
-              let stillSince, at - stillSince >= 15, at - lastMotion >= 0, at - lastMotion <= 1,
-              at - lastSpeedAt >= 0, at - lastSpeedAt <= 10, lastSpeed < 2 else { return false }
+              let stillSince, at - stillSince >= 15, at - lastMotion >= 0, at - lastMotion <= 2,
+              at - lastSpeedAt >= 0, at - lastSpeedAt <= 10, lastSpeed < 2, orientationPlausible() else { return false }
         reported = true; reportedAt = at; self.impact = nil; self.stillSince = nil
         return true
     }

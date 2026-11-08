@@ -191,7 +191,7 @@ private struct RequestCard: View {
                     HStack(spacing: 10) {
                         AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            UsernameLabel(username: other.username, isVerified: other.isVerified,uid:other.uid)
+                            UsernameLabel(username: other.username, isVerified: other.isVerified,uid:other.uid, showHandle: true)
                             Text(conversation.isDeclined ? "Abgelehnt – du kannst die Anfrage trotzdem annehmen." : "möchte dir eine Nachricht schicken")
                                 .font(.footnote)
                                 .foregroundColor(AppColor.onDarkMuted)
