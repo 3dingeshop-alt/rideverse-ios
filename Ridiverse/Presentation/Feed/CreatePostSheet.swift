@@ -72,9 +72,12 @@ struct CreatePostSheet: View {
                     captionEditor
                     if let errorText {Text(errorText).font(.footnote).foregroundColor(AppColor.error)}
                     if kind == .video {videoHints}
-                    RidiversePrimaryButton(title:LocalizedStringKey(featureText("Veröffentlichen","Publish")),isEnabled:canSubmit){submit()}
                 }.padding(20)
             }.background(AppColor.backgroundDark)
+            .safeAreaInset(edge: .bottom) {
+                RidiversePrimaryButton(title:LocalizedStringKey(featureText("Veröffentlichen","Publish")),isEnabled:canSubmit){submit()}
+                    .padding(.horizontal,20).padding(.vertical,12).background(AppColor.backgroundDark)
+            }
             .navigationTitle(featureText("Neuer Beitrag","New post")).navigationBarTitleDisplayMode(.inline)
             .toolbar {ToolbarItem(placement:.cancellationAction){Button(featureText("Abbrechen","Cancel")){dismiss()}}}
         }.preferredColorScheme(.dark)
@@ -111,6 +114,11 @@ struct CreatePostSheet: View {
     }
     private var captionEditor:some View {
         VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Text(kind == .video ? featureText("Titel", "Title") : featureText("Beschreibung", "Description")).font(.subheadline.weight(.semibold))
+                Spacer()
+                if kind == .video { Text("\(caption.count)/80").font(.caption.monospacedDigit()).foregroundColor(AppColor.onDarkMuted) }
+            }
             TextField(captionPlaceholder,text:$caption,axis:.vertical)
                 .onChange(of:caption){value in if kind == .video && value.count>80 {caption=String(value.prefix(80))}}
                 .lineLimit(3...8).padding(14).background(AppColor.surfaceDarkAlt,in:RoundedRectangle(cornerRadius:14)).foregroundColor(AppColor.onDark)

@@ -123,6 +123,14 @@ private struct ShortPage: View {
         ZStack {
             Color.black
 
+            if case .video(let short) = item, let thumbnail = short.thumbnailUrl, let url = URL(string: thumbnail) {
+                GeometryReader { geometry in
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill().frame(width: geometry.size.width, height: geometry.size.height).blur(radius: 28).opacity(0.4).clipped()
+                    } placeholder: { Color.black }
+                }.allowsHitTesting(false)
+            }
+
             if item.isHiddenByModerator && isOwn {
                 Label("Vom Moderator gesperrt – nur für dich sichtbar", systemImage: "eye.slash.fill")
                     .font(.caption.weight(.semibold))
@@ -167,21 +175,20 @@ private struct ShortPage: View {
                     .allowsHitTesting(false)
             }
 
-            HStack(alignment: .bottom) {
-                infoColumn
-                Spacer(minLength: 12)
-                actionRail
-            }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 20)
-            .frame(maxHeight: .infinity, alignment: .bottom)
+            infoColumn
+                .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                .padding(.leading, 16).padding(.trailing, 84).padding(.bottom, 24)
+                .frame(maxHeight: .infinity, alignment: .bottomLeading)
+            actionRail.padding(.trailing, 10).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
         .contentShape(Rectangle())
-        .onTapGesture { paused.toggle() }
+        .onTapGesture { paused.toggle(); vm.feedChromeQuiet = !paused }
         .clipped()
         .task(id:isFeedActive && isActive && !paused) {
             guard isFeedActive && isActive && !paused else {return}
-            do {try await Task.sleep(nanoseconds:3_000_000_000);try Task.checkCancellation();vm.recordWatchInterest(item.id)} catch {}
+            vm.feedChromeQuiet = false
+            do {try await Task.sleep(nanoseconds:3_000_000_000);try Task.checkCancellation();vm.feedChromeQuiet = true;vm.recordWatchInterest(item.id)} catch {}
         }
         .onAppear { if isFeedActive && isActive { vm.onVideoViewed(item.id) } }
         .onChange(of: isActive) { active in if isFeedActive && active { vm.onVideoViewed(item.id) } }
@@ -223,7 +230,7 @@ private struct ShortPage: View {
     }
 
     private var actionRail: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             Button {
                 onAuthorTap(item.authorUid)
             } label: {
@@ -232,7 +239,7 @@ private struct ShortPage: View {
             }
 
             RailButton(
-                systemImage: item.isLiked(by: user.uid) ? "heart.fill" : "heart",
+                systemImage: "heart.fill",
                 tint: item.isLiked(by: user.uid) ? AppColor.magenta : .white,
                 count: item.likeCount
             ) {
@@ -276,11 +283,10 @@ struct RailIcon: View {
     var body: some View {
         VStack(spacing: 2) {
             Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(tint)
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundColor(tint.opacity(0.92))
                 .frame(width: 46, height: 46)
-                .background(Color.black.opacity(0.35))
-                .clipShape(Circle())
+                .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
             if let count {
                 Text("\(count)")
                     .font(.caption.weight(.semibold))
@@ -388,7 +394,8 @@ struct ShortVideoPlayer: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PlayerContainerView {
         let view = PlayerContainerView()
-        view.backgroundColor = .black
+        view.backgroundColor = .clear
+        view.isOpaque = false
         // Videos retain their uploaded aspect ratio; landscape clips are letterboxed, not cropped.
         view.playerLayer.videoGravity = .resizeAspect
         let holdGesture = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleFastForward(_:)))

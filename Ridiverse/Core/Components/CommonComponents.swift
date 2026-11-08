@@ -1,5 +1,24 @@
 import SwiftUI
 
+/// A stable loading layout instead of an isolated spinner on an empty page.
+struct ContentLoadingView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            ProgressView(featureText("Inhalte werden geladen …", "Loading content …")).tint(AppColor.volt).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+            ForEach(0..<3) { _ in
+                HStack(spacing: 14) {
+                    RoundedRectangle(cornerRadius: 14).fill(AppColor.surfaceDarkAlt).frame(width: 68, height: 68)
+                    VStack(alignment: .leading, spacing: 10) {
+                        RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceDarkAlt).frame(height: 12)
+                        RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceDarkAlt).frame(width: 120, height: 10)
+                    }
+                }.accessibilityHidden(true)
+            }
+            Spacer(minLength: 0)
+        }.padding(20).padding(.top, 80).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
 struct RidiversePrimaryButton: View {
     let title: LocalizedStringKey
     var isLoading: Bool = false
@@ -14,7 +33,7 @@ struct RidiversePrimaryButton: View {
                 } else {
                     Text(title)
                         .font(.headline)
-                        .foregroundColor(AppColor.onBrand)
+                        .foregroundColor(isEnabled ? AppColor.onBrand : AppColor.onDarkMuted)
                         .lineLimit(1)
                 }
             }

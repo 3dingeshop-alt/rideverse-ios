@@ -8,14 +8,15 @@ struct CommunityBadgeRow:View {
     let badges:[ProfileBadge]
     var body:some View {
         if !badges.isEmpty {
-            VStack(alignment:.leading,spacing:6){
-                Text(featureText("Community-Abzeichen","Community badges")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+            ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing:8){
                 ForEach(badges.filter{$0.kind == "COMMUNITY"}){badge in
-                    HStack(spacing:8){
-                        AsyncImage(url:URL(string:badge.imageUrl)){image in image.resizable().scaledToFit()} placeholder:{Image(systemName:"rosette")}.frame(width:28,height:28)
-                        Text(badge.name).font(.footnote).foregroundColor(AppColor.onDark)
-                    }
+                    HStack(spacing:6){
+                        AsyncImage(url:URL(string:badge.imageUrl)){image in image.resizable().scaledToFit()} placeholder:{Image(systemName:"rosette")}.frame(width:22,height:22)
+                        Text(badge.name).font(.caption.weight(.semibold)).foregroundColor(AppColor.onDark).lineLimit(1)
+                    }.padding(.horizontal,10).padding(.vertical,7).background(AppColor.surfaceDarkAlt,in:Capsule())
                 }
+            }
             }
         }
     }

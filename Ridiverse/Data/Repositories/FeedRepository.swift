@@ -144,21 +144,19 @@ final class FeedRepository {
         }
     }
 
-    /// Setzt oder entfernt den Like. Die Firestore-Regeln erlauben genau diese Änderung
-    /// (likedUids +/- eigene UID, likeCount +/- 1).
-    func setLike(item: FeedItem, userUid: String, liked: Bool) async throws {
-        let ref = db.collection(collectionName(for: item)).document(item.id)
-        if liked {
-            try await ref.updateData([
-                "likedUids": FieldValue.arrayUnion([userUid]),
-                "likeCount": FieldValue.increment(Int64(1)),
-            ])
-        } else {
-            try await ref.updateData([
-                "likedUids": FieldValue.arrayRemove([userUid]),
-                "likeCount": FieldValue.increment(Int64(-1)),
-            ])
+    /// Likes are written exclusively by the authenticated server function.
+    func setLike(item: FeedItem, userUid: String, liked: Bool) async throws -> (uids: [String], count: Int) {
+        guard Auth.auth().currentUser?.uid == userUid else {
+            throw NSError(domain: "FeedLike", code: 401, userInfo: [NSLocalizedDescriptionKey: "Bitte erneut anmelden."])
         }
+        let result = try await functions.httpsCallable("setFeedLike").call([
+            "collection": collectionName(for: item), "contentId": item.id, "liked": liked,
+        ])
+        guard let data = result.data as? [String: Any], let count = data["likeCount"] as? NSNumber,
+              let uids = data["likedUids"] as? [String] else {
+            throw NSError(domain: "FeedLike", code: 500, userInfo: [NSLocalizedDescriptionKey: "Ungültige Serverantwort."])
+        }
+        return (uids, count.intValue)
     }
 
     func incrementViewCount(shortId: String) async {
@@ -210,7 +208,7 @@ final class FeedRepository {
                 metadata.contentType = "image/jpeg"
                 _ = try await ref.putDataAsync(imageJpegData, metadata: metadata)
                 post.imageUrl = try await ref.downloadURL().absoluteString
-                try await db.collection("posts").document(postId).setData(post.asFirestoreData)
+                try await db.collection("posts").document(postId).updateData(["imageUrl": post.imageUrl ?? ""])
             }
         } catch {
             try? await db.collection("posts").document(postId).delete()

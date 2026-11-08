@@ -124,7 +124,7 @@ struct FeedView: View {
     private var content: some View {
         if let user {
             if vm.isLoading && vm.items.isEmpty {
-                ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContentLoadingView()
             } else if let error = vm.loadError, vm.items.isEmpty {
                 ErrorStateView(message: error) {
                     Task { await vm.load(user: user) }
@@ -178,9 +178,11 @@ struct FeedView: View {
                     } label: {Label(String(vm.activity.total),systemImage:"bell.badge").font(.caption.weight(.semibold)).padding(8)}
                 }
             }.foregroundColor(.white)
-        }.padding(.horizontal,18).padding(.top,6).padding(.bottom,10)
+                .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
+                .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
+        }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
-        .background(tab == .feed ? Color.black : Color.black.opacity(0.2))
+        .background(tab == .feed ? Color.black : Color.clear)
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
     }

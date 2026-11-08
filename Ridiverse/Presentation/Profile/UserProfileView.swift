@@ -125,7 +125,7 @@ struct UserProfileView: View {
             }
             HStack(spacing:20) {
                 VStack(alignment:.leading,spacing:12) {
-                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"",uid: user.uid)
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title2.bold(),color:.white,prefix:"",uid: user.uid)
                     Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                     CommunityBadgeRow(badges:user.profileBadges)
                     HStack(spacing:24) {
@@ -133,7 +133,7 @@ struct UserProfileView: View {
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Gefolgt")} label:{profileStat(user.followingCount,"Gefolgt")}.buttonStyle(.plain)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
-                AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:88)
+                AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:80)
             }.padding(.horizontal,20)
             if !user.vehicleCategories.isEmpty {
                 HStack(spacing: 6) {

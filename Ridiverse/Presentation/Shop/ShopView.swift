@@ -223,7 +223,7 @@ struct ShopView: View {
                     }
 
                     if vm.isLoading && vm.items.isEmpty {
-                        ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        ContentLoadingView()
                     } else if let error = vm.loadError, vm.items.isEmpty {
                         ErrorStateView(message: error) {
                             if let user = auth.currentUser { Task { await vm.load(user: user) } }

@@ -1,6 +1,8 @@
 import Foundation
 import FirebaseCore
 import FirebaseRemoteConfig
+import FirebaseFirestore
+import Combine
 
 /// Neue Aktivität auf den eigenen Inhalten seit dem letzten Antippen der Benachrichtigungsleiste.
 struct ActivitySummary: Equatable {
@@ -45,6 +47,7 @@ final class FeedViewModel: ObservableObject {
     @Published var followingLoadError:String?
     @Published var followingLoading=false
     @Published var followingOnly=false
+    @Published var feedChromeQuiet = false
     @Published var selectedCategory: VehicleCategory?
     @Published var blockedUids: Set<String> = []
     @Published var followingUids: Set<String> = []
@@ -74,6 +77,40 @@ final class FeedViewModel: ObservableObject {
     private var freeViewsPer30Minutes = 30
     private var viewLimitTimer: Task<Void, Never>?
     private var processingTasks: [String: Task<Void, Never>] = [:]
+    private var pendingLikes = Set<String>()
+    private var likeObservation: AnyCancellable?
+    private var likeListeners: [ListenerRegistration] = []
+
+    init() {
+        // Update hearts/counts across profile and feed without replacing items,
+        // changing pager keys or recomputing the recommendation order.
+        likeObservation = $items.map { items in
+            items.map { "\($0.isVideo ? "shorts" : "posts")/\($0.id)" }.sorted()
+        }.removeDuplicates().sink { [weak self] paths in
+            guard let self else { return }
+            self.likeListeners.forEach { $0.remove() }
+            self.likeListeners = paths.map { path in
+                Firestore.firestore().document(path).addSnapshotListener { [weak self] snapshot, _ in
+                    guard let data = snapshot?.data() else { return }
+                    let uids = data["likedUids"] as? [String] ?? []
+                    let count = (data["likeCount"] as? NSNumber)?.intValue ?? 0
+                    Task { @MainActor [weak self] in
+                        guard let self, let index = self.items.firstIndex(where: {
+                            "\($0.isVideo ? "shorts" : "posts")/\($0.id)" == path
+                        }) else { return }
+                        switch self.items[index] {
+                        case .video(var video):
+                            video.likedUids = uids; video.likeCount = count; self.items[index] = .video(video)
+                        case .post(var post):
+                            post.likedUids = uids; post.likeCount = count; self.items[index] = .post(post)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    deinit { likeListeners.forEach { $0.remove() } }
 
     // MARK: - Sichtbare Inhalte
 
@@ -405,49 +442,31 @@ final class FeedViewModel: ObservableObject {
 
     // MARK: - Liken
 
-    private func applyLike(_ item: FeedItem, uid: String, like: Bool) -> FeedItem {
-        switch item {
-        case .video(var short):
-            let has = short.likedUids.contains(uid)
-            if like && !has {
-                short.likedUids.append(uid)
-                short.likeCount += 1
-            } else if !like && has {
-                short.likedUids.removeAll { $0 == uid }
-                short.likeCount = max(0, short.likeCount - 1)
-            }
-            return .video(short)
-        case .post(var post):
-            let has = post.likedUids.contains(uid)
-            if like && !has {
-                post.likedUids.append(uid)
-                post.likeCount += 1
-            } else if !like && has {
-                post.likedUids.removeAll { $0 == uid }
-                post.likeCount = max(0, post.likeCount - 1)
-            }
-            return .post(post)
-        }
-    }
-
     private func replace(_ newItem: FeedItem) {
-        if let index = items.firstIndex(where: { $0.id == newItem.id }) {
+        if let index = items.firstIndex(where: { $0.id == newItem.id && $0.isVideo == newItem.isVideo }) {
             items[index] = newItem
         }
     }
 
     func toggleLike(_ item: FeedItem, user: User) async {
-        guard let current = items.first(where: { $0.id == item.id }) else { return }
+        let key = "\(item.isVideo ? "shorts" : "posts")/\(item.id)"
+        guard pendingLikes.insert(key).inserted else { return }
+        defer { pendingLikes.remove(key) }
+        guard let current = items.first(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
         let wasLiked = current.isLiked(by: user.uid)
         if !wasLiked { recordLikeInterest(current) }
-        replace(applyLike(current, uid: user.uid, like: !wasLiked))
         do {
-            try await feedRepo.setLike(item: current, userUid: user.uid, liked: !wasLiked)
-        } catch {
-            if let latest = items.first(where: { $0.id == item.id }) {
-                replace(applyLike(latest, uid: user.uid, like: wasLiked))
+            let confirmed = try await feedRepo.setLike(item: current, userUid: user.uid, liked: !wasLiked)
+            guard currentUserUid == user.uid,
+                  let index = items.firstIndex(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
+            switch items[index] {
+            case .video(var video):
+                video.likedUids = confirmed.uids; video.likeCount = confirmed.count; items[index] = .video(video)
+            case .post(var post):
+                post.likedUids = confirmed.uids; post.likeCount = confirmed.count; items[index] = .post(post)
             }
-            errorToast = "Like konnte nicht gespeichert werden."
+        } catch {
+            errorToast = featureText("Like konnte nicht gespeichert werden.", "Could not save the like.")
         }
     }
 

@@ -141,10 +141,10 @@ struct ProfileView: View {
     }
 
     private func header(_ user: User) -> some View {
-        VStack(alignment:.leading,spacing:16) {
+        VStack(alignment:.leading,spacing:12) {
             HStack(alignment:.center,spacing:20) {
                 VStack(alignment:.leading,spacing:8) {
-                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title.bold(),color:.white,prefix:"",uid: user.uid)
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title2.bold(),color:.white,prefix:"",uid: user.uid)
                     Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
                     HStack(spacing:24) {
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{stat(user.followerCount,"Follower")}.buttonStyle(.plain)
@@ -152,13 +152,14 @@ struct ProfileView: View {
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
                 PhotosPicker(selection:$avatarItem,matching:.images) {
-                    AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:88).overlay(alignment:.bottomTrailing){Image(systemName:"camera.fill").font(.caption).padding(7).background(AppColor.surfaceDark,in:Circle())}
+                    AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:80).overlay(alignment:.bottomTrailing){Image(systemName:"camera").font(.caption).padding(7).background(AppColor.surfaceDark,in:Circle())}
                 }
             }
             CommunityBadgeRow(badges:user.profileBadges)
             let canChangeUsername = user.usernameChangedAtEpochMillis.map {
                 $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
             } ?? true
+            HStack(spacing: 8) {
             Button {
                 usernameDraft = user.username
                 showUsernameEditor = true
@@ -166,10 +167,12 @@ struct ProfileView: View {
                 Text(canChangeUsername ? featureText("Atlas-ID ändern", "Change Atlas ID") : featureText("Wieder änderbar am ", "Change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis))
                     .font(.footnote)
                     .foregroundColor(canChangeUsername ? AppColor.volt : Color.white.opacity(0.65))
+                    .padding(.horizontal,12).padding(.vertical,8).background(AppColor.surfaceDarkAlt,in:Capsule())
             }
             .disabled(!canChangeUsername)
             if user.isPlus {
-                RidiverseChip(title: "Plus", isSelected: true)
+                Label("Plus", systemImage:"sparkles").font(.caption.weight(.semibold)).foregroundColor(AppColor.volt).padding(.horizontal,12).padding(.vertical,8).background(AppColor.surfaceDarkAlt,in:Capsule())
+            }
             }
         }
         .frame(maxWidth: .infinity)
