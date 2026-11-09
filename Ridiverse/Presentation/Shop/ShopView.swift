@@ -295,9 +295,7 @@ struct ShopView: View {
                 RidiverseSecondaryButton(title: "Zum Angebot") { openURL(url) }
             }
         }
-        .padding(14)
-        .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .rvCard(padding: 14)
     }
 }
 

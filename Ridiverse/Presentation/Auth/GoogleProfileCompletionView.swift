@@ -33,7 +33,7 @@ struct GoogleProfileCompletionView: View {
                                 username = authViewModel.googleProfileName
                             }
                             .font(.footnote.weight(.semibold))
-                            .foregroundColor(AppColor.cyan)
+                            .foregroundColor(AppColor.accent)
                         }
                         RidiverseTextField(label: "Nutzername", text: $username)
                         UsernameAvailabilityHint(state: authViewModel.usernameAvailability)

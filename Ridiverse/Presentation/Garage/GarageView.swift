@@ -100,7 +100,7 @@ struct GarageView: View {
                                 .font(.footnote.weight(.semibold))
                                 .foregroundColor(AppColor.textPrimary)
                                 .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
-                                .rvGlass(cornerRadius: 18)
+                                .rvGlass(cornerRadius: RVRadius.l)
                         }
                     }
                     .padding(.horizontal, RVSpacing.xl)

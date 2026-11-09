@@ -107,7 +107,7 @@ struct SafetyPrimaryStyle: ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
         configuration.label.font(.headline).frame(maxWidth:.infinity,minHeight:52)
             .foregroundColor(danger ? .white : AppColor.onBrand)
-            .background(danger ? AppColor.error : AppColor.volt,in:RoundedRectangle(cornerRadius:15))
+            .background(danger ? AppColor.error : AppColor.volt,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.35)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
     }
@@ -121,7 +121,7 @@ private struct SafetyMenuRow: View {
             Image(systemName:icon).font(.title3).foregroundColor(AppColor.accent).frame(width:42,height:46)
             VStack(alignment:.leading,spacing:4) { HStack {Text(title).font(.headline).foregroundColor(AppColor.textPrimary);if ["exclamationmark.triangle","person.2","figure.outdoor.cycle"].contains(icon) {BetaBadge()}};Text(subtitle).font(.caption).foregroundColor(AppColor.textSecondary) }
             Spacer(minLength:8);Image(systemName:"chevron.right").font(.caption.weight(.bold)).foregroundColor(AppColor.textSecondary)
-        }.padding(14).background(AppColor.surface,in:RoundedRectangle(cornerRadius:18))
+        }.padding(14).background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous)).overlay(RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous).stroke(AppColor.separator,lineWidth:0.5))
     }
 }
 struct SafetyView: View {
@@ -135,7 +135,7 @@ struct SafetyView: View {
                 // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Fahrt, Freunde-Karte, Meldungen und Karte liegen im ☰-Menü des Profils.
                 RideStatusCard()
                 SafetySOSCard(vm:vm)
-                NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.volt,in:RoundedRectangle(cornerRadius:15)) }.buttonStyle(.plain)
+                NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.volt,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 legalLinks(vm.postal)
             }.padding(20) }.background(AppColor.background).foregroundColor(AppColor.textPrimary)
@@ -249,7 +249,7 @@ struct SafetyRideView:View {
                         Button(featureText("Automatisch erkennen","Detect automatically")) {Task {await ride.begin(mode:.automatic)}}.buttonStyle(SafetyPrimaryStyle()).disabled(!consent)
                     }
                 }.padding(.top,14)
-            }.padding(20).background(AppColor.surface,in:RoundedRectangle(cornerRadius:20)).tint(AppColor.accent)
+            }.padding(20).background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous)).tint(AppColor.accent)
         }.padding(20) }.background(AppColor.background).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Fahrt & Sicherheit","Ride & safety")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
     }
 }

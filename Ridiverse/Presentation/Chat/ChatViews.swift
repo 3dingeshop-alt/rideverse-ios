@@ -336,10 +336,11 @@ struct ChatView: View {
             HStack(spacing: 10) {
                 TextField(vm.conversation == nil ? "Chat-Anfrage schreiben …" : "Nachricht", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
-                    .padding(12)
+                    .font(.subheadline)
+                    .padding(.horizontal, RVSpacing.m + 2).padding(.vertical, 9)
                     .background(AppColor.surfaceElevated)
                     .foregroundColor(AppColor.textPrimary)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .onChange(of: draft) { value in
                         if value.count > ChatMessage.maxLength { draft = String(value.prefix(ChatMessage.maxLength)) }
                     }
@@ -356,7 +357,7 @@ struct ChatView: View {
                             Image(systemName: "paperplane.fill").foregroundColor(AppColor.onBrand)
                         }
                     }
-                    .frame(width: 46, height: 46)
+                    .frame(width: 40, height: 40)
                     .background(AppColor.brandGradient)
                     .clipShape(Circle())
                 }
@@ -391,7 +392,7 @@ private struct MessageBubble: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
                 Text(chatTimeLabel(message.createdAtEpochMillis))
                     .font(.caption2)
                     .foregroundColor(AppColor.textSecondary)

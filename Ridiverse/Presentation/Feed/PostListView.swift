@@ -160,6 +160,6 @@ private struct PostCard: View {
         }
         .padding(14)
         .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
     }
 }

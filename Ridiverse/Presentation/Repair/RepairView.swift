@@ -165,15 +165,16 @@ struct RepairView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
 
-                    HStack(spacing:10) {
+                    // Kompakte Auswahl statt großer Kacheln: Symbol und Beschriftung nebeneinander, 40 pt hoch.
+                    HStack(spacing:RVSpacing.s) {
                         ForEach(Mode.allCases) { option in
                             Button { mode=option } label: {
-                                VStack(spacing:9) {
-                                    Image(systemName:option == .lookup ? "number.square" : option == .database ? "books.vertical" : "camera.viewfinder").font(.title3)
-                                    Text(featureText(option.rawValue,option == .lookup ? "Error code" : option == .database ? "Database" : "Image diagnosis")).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                                }.frame(maxWidth:.infinity,minHeight:79)
+                                HStack(spacing:6) {
+                                    Image(systemName:option == .lookup ? "number.square" : option == .database ? "books.vertical" : "camera.viewfinder").font(.subheadline)
+                                    Text(featureText(option.rawValue,option == .lookup ? "Error code" : option == .database ? "Database" : "Image diagnosis")).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                }.frame(maxWidth:.infinity,minHeight:40)
                                 .foregroundColor(mode == option ? AppColor.onBrand : AppColor.textPrimary)
-                                .background(mode == option ? AppColor.volt : AppColor.surface,in:RoundedRectangle(cornerRadius:17))
+                                .background(mode == option ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated),in:Capsule())
                             }.buttonStyle(.plain)
                         }
                     }.padding(.horizontal,20)
@@ -203,12 +204,12 @@ struct RepairView: View {
                 if vm.isLookingUp, let status = vm.lookupStatus {
                     HStack(alignment: .top, spacing: 10) {
                         ProgressView().tint(AppColor.accent)
-                        Text(status).font(.footnote).foregroundColor(AppColor.cyan)
+                        Text(status).font(.footnote).foregroundColor(AppColor.accent)
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppColor.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(AppColor.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
                 }
                 Text("Fahrzeugtyp").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textSecondary)
                 VehicleCategorySingleSelectRow(selected: $vm.lookupCategory)
@@ -315,7 +316,7 @@ struct RepairEntryCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(entry.errorCode) · \(entry.vehicleCategory.localizedLabel) \(entry.brand) \(entry.model)")
                             .font(.caption.weight(.semibold))
-                            .foregroundColor(AppColor.cyan)
+                            .foregroundColor(AppColor.accent)
                             .lineLimit(1)
                         Text(entry.title)
                             .font(.headline)
@@ -378,13 +379,13 @@ struct RepairEntryCard: View {
                     Text(entry.checkedAtEpochMillis>0 ? featureText("Stand: ","As of: ")+Date(timeIntervalSince1970:Double(entry.checkedAtEpochMillis)/1000).formatted(date:.abbreviated,time:.omitted):featureText("Kein Prüfdatum hinterlegt.","No review date recorded.")).font(.caption).foregroundColor(AppColor.textSecondary)
                     Link("Quelle öffnen", destination: url)
                         .font(.footnote.weight(.semibold))
-                        .foregroundColor(AppColor.cyan)
+                        .foregroundColor(AppColor.accent)
                 }
             }
         }
         .padding(14)
         .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
     }
 }
 

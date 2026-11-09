@@ -103,7 +103,7 @@ struct PartnerApplicationsView: View {
                     .pickerStyle(.segmented)
                     if vm.busy { ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity) }
                     if let error = vm.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
-                    if let info = vm.info { Text(info).font(.footnote).foregroundColor(AppColor.cyan) }
+                    if let info = vm.info { Text(info).font(.footnote).foregroundColor(AppColor.accent) }
                     if !vm.busy && visible.isEmpty {
                         Text(featureText("Keine Anträge in dieser Ansicht.", "No applications in this view.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                     }
@@ -194,7 +194,7 @@ struct PartnerApplicationsView: View {
                 }
                 .buttonStyle(.plain)
                 Link(featureText("Testvideo auf YouTube öffnen", "Open test video on YouTube"), destination: url)
-                    .font(.footnote.weight(.semibold)).foregroundColor(AppColor.cyan)
+                    .font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
             } else {
                 Text(featureText("Kein Testvideo hinterlegt.", "No test video provided.")).font(.footnote).foregroundColor(AppColor.error)
             }
@@ -206,7 +206,7 @@ struct PartnerApplicationsView: View {
                 if let url = URL(string: partner.website), !partner.website.isEmpty { Link(featureText("Webseite", "Website"), destination: url) }
                 if let url = URL(string: partner.privacyUrl), !partner.privacyUrl.isEmpty { Link(featureText("Datenschutz", "Privacy policy"), destination: url) }
             }
-            .font(.footnote.weight(.semibold)).foregroundColor(AppColor.cyan)
+            .font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
 
             switch partner.status {
             case "PENDING":

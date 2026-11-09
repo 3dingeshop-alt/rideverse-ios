@@ -157,22 +157,25 @@ struct FeedView: View {
 
     // MARK: - Kopfleiste
 
+    /// Textfarbe der Kopfleiste: über Videos immer hell, in der Beitragsliste folgt sie Hell/Dunkel.
+    private var headerInk: Color { tab == .feed ? AppColor.textPrimary : Color.white }
+
     private var header: some View {
         VStack(spacing:10) {
             HStack(spacing:10) {
-                Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
-                Button {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? .white:.white.opacity(0.55))}.buttonStyle(.plain)
-                Button {tab = .feed;vm.followingOnly=false} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? .white : .white.opacity(0.55))}.buttonStyle(.plain)
+                Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
+                Button {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? headerInk:headerInk.opacity(0.55))}.buttonStyle(.plain)
+                Button {tab = .feed;vm.followingOnly=false} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
                 Spacer(minLength:0)
                 Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
                 ChatEntryButton(onVideo:tab == .shorts)
                 Button {showCreate=true} label: {Image(systemName:"plus.square").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Beitrag erstellen","Create post"))
-            }.foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.75)
+            }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
             HStack {
                 Menu {
                     Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
                     ForEach(VehicleCategory.allCases) {category in Button(category.localizedLabel) {vm.selectCategory(category)}}
-                } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(Color.white.opacity(0.1),in:Capsule())}
+                } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(headerInk.opacity(0.1),in:Capsule())}
                 Spacer()
                 Text(vm.viewAllowanceLabel).font(.caption2).foregroundColor(AppColor.textSecondary)
                 if vm.activity.total>0 {
@@ -181,12 +184,12 @@ struct FeedView: View {
                         Button(featureText("Als gelesen markieren","Mark as read")) {if let user {vm.markActivitySeen(user:user)}}
                     } label: {Label(String(vm.activity.total),systemImage:"bell.badge").font(.caption.weight(.semibold)).padding(8)}
                 }
-            }.foregroundColor(.white)
+            }.foregroundColor(headerInk)
                 .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
-        .background(tab == .feed ? Color.black : Color.clear)
+        .background(tab == .feed ? AppColor.background : Color.clear)
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
     }

@@ -27,7 +27,7 @@ struct EmailVerificationView: View {
                     if let message = authViewModel.verificationMessage {
                         Text(message)
                             .font(.footnote)
-                            .foregroundColor(AppColor.cyan)
+                            .foregroundColor(AppColor.accent)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
                     }
@@ -45,7 +45,7 @@ struct EmailVerificationView: View {
                         Task { await authViewModel.resendVerificationEmail() }
                     }
                     .font(.subheadline)
-                    .foregroundColor(AppColor.cyan)
+                    .foregroundColor(AppColor.accent)
 
                     Button("Abmelden") {
                         authViewModel.logoutFromVerificationGate()

@@ -162,10 +162,7 @@ struct UserProfileView: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(AppColor.textSecondary.opacity(0.5), lineWidth: 1)
-                        )
+                        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 20)
@@ -194,7 +191,7 @@ struct UserProfileView: View {
     private func contentRow(icon: String, title: String, likes: Int, comments: Int) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .foregroundColor(AppColor.cyan)
+                .foregroundColor(AppColor.accent)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).lineLimit(2).font(.subheadline).foregroundColor(AppColor.textPrimary)

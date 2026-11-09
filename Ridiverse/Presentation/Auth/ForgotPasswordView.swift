@@ -22,7 +22,7 @@ struct ForgotPasswordView: View {
                         if let message = authViewModel.passwordResetMessage {
                             Text(message)
                                 .font(.footnote)
-                                .foregroundColor(AppColor.cyan)
+                                .foregroundColor(AppColor.accent)
                         }
 
                         RidiversePrimaryButton(

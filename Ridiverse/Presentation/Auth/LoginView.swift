@@ -36,7 +36,7 @@ struct LoginView: View {
                         showForgotPassword = true
                     }
                     .font(.footnote)
-                    .foregroundColor(AppColor.cyan)
+                    .foregroundColor(AppColor.accent)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 24)
 
@@ -78,6 +78,7 @@ struct LoginView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(AppColor.separator, lineWidth: 1))
                     }
                     .disabled(authViewModel.isLoading)
                     .padding(.horizontal, 24)
@@ -86,7 +87,7 @@ struct LoginView: View {
                         showRegister = true
                     }
                     .font(.subheadline)
-                    .foregroundColor(AppColor.cyan)
+                    .foregroundColor(AppColor.accent)
                     .padding(.top, 8)
 
                     Spacer(minLength: 40)

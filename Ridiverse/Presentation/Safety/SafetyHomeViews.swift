@@ -256,7 +256,7 @@ struct FriendsMapView: View {
                         Text(Date(timeIntervalSince1970: friend.capturedAt / 1000), style: .relative).font(.caption).foregroundColor(AppColor.textSecondary)
                     }
                 }
-                Divider().background(Color.white.opacity(0.1))
+                Divider().overlay(AppColor.separator)
                 if model.sharing {
                     Text(featureText("Sichtbar für deine Freunde bis ", "Visible to your friends until ") + Date(timeIntervalSince1970: model.myExpiresAt / 1000).formatted(date: .omitted, time: .shortened))
                         .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)

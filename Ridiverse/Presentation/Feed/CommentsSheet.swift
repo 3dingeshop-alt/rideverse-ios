@@ -44,10 +44,11 @@ struct CommentsSheet: View {
 
             HStack(spacing: 10) {
                 TextField("Kommentar schreiben …", text: $draft)
-                    .padding(12)
+                    .font(.subheadline)
+                    .padding(.horizontal, RVSpacing.m + 2).padding(.vertical, 9)
                     .background(AppColor.surfaceElevated)
                     .foregroundColor(AppColor.textPrimary)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .clipShape(Capsule())
                 Button {
                     let text = draft
                     draft = ""
@@ -55,7 +56,7 @@ struct CommentsSheet: View {
                 } label: {
                     Image(systemName: "paperplane.fill")
                         .foregroundColor(AppColor.onBrand)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 40, height: 40)
                         .background(AppColor.brandGradient)
                         .clipShape(Circle())
                 }
