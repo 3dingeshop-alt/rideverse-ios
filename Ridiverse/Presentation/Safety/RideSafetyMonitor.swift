@@ -23,6 +23,8 @@ import FirebaseFunctions
     @Published var countdownIsFall = false
     /// Übermittlungsstand: "" · PENDING (lokal aktiv, Server wird angefragt) · RETRYING · CONFIRMED (Server hat den Alarm registriert).
     @Published var delivery = ""
+    /// Ob gerade eine Fahrt läuft (sichtbare Statusanzeige im SOS-Tab, auf der SOS-Startseite und im Fahrt-Bereich).
+    @Published var rideActive = false
     private let location = CLLocationManager()
     private let motion = CMMotionManager()
     private let api = SafetyViewModel()
@@ -33,7 +35,7 @@ import FirebaseFunctions
     private var previous: CLLocation?
     private var movingSeconds = 0.0
     private var distance = 0.0
-    private var rideId: String?
+    private var rideId: String? { didSet { rideActive = rideId != nil } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false

@@ -87,18 +87,26 @@ struct GarageView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottomTrailing) {
-                AppColor.background.ignoresSafeArea()
+                GarageBackdrop(photoUrl: activeScooter?.photoUrl)
 
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Garage")
-                        .font(.largeTitle.bold())
-                        .foregroundColor(AppColor.textPrimary)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
+                VStack(alignment: .leading, spacing: RVSpacing.l) {
+                    HStack(alignment: .center) {
+                        Text("Garage")
+                            .font(.largeTitle.bold())
+                            .foregroundColor(AppColor.textPrimary)
+                        Spacer()
+                        NavigationLink { MobilityMapView() } label: {
+                            Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "fuelpump.fill")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(AppColor.textPrimary)
+                                .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
+                                .rvGlass(cornerRadius: 18)
+                        }
+                    }
+                    .padding(.horizontal, RVSpacing.xl)
+                    .padding(.top, RVSpacing.m)
 
-                    NavigationLink { MobilityMapView() } label: {
-                        Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "map.fill")
-                    }.padding(.horizontal, 20).foregroundColor(AppColor.accent)
+                    if let active = activeScooter { activeHeader(active) }
                     if vm.isLoading && vm.scooters.isEmpty {
                         ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if let error = vm.loadError, vm.scooters.isEmpty {
@@ -168,6 +176,24 @@ struct GarageView: View {
         .toast($vm.toast, isError: true)
     }
 
+    /// Das aktive Fahrzeug bestimmt den Hintergrund (vorhandenes `photoUrl`, keine neue Datenhaltung).
+    private var activeScooter: ScooterProfile? { vm.scooters.first(where: { $0.isSelected }) ?? vm.scooters.first }
+
+    private func activeHeader(_ scooter: ScooterProfile) -> some View {
+        VStack(alignment: .leading, spacing: RVSpacing.xs) {
+            Text(featureText("Aktives Fahrzeug", "Active vehicle").uppercased())
+                .font(.caption.weight(.semibold)).tracking(0.4).foregroundColor(AppColor.textSecondary)
+            Text(scooter.nickname.isEmpty ? "\(scooter.brand) \(scooter.model)" : scooter.nickname)
+                .font(.system(size: 30, weight: .bold)).foregroundColor(AppColor.textPrimary).lineLimit(2)
+            Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
+                .font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(1)
+        }
+        .padding(.horizontal, RVSpacing.xl)
+        .padding(.top, 120)
+        .padding(.bottom, RVSpacing.s)
+        .animation(.easeInOut(duration: 0.35), value: scooter.id)
+    }
+
     private func card(_ scooter: ScooterProfile) -> some View {
         HStack(spacing: 14) {
             Button { photoVehicleId = scooter.id; showPhotoPicker = true } label: {
@@ -196,7 +222,7 @@ struct GarageView: View {
             } label: {
                 Image(systemName: scooter.isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 24))
-                    .foregroundColor(scooter.isSelected ? AppColor.volt : AppColor.textSecondary)
+                    .foregroundColor(scooter.isSelected ? AppColor.accent : AppColor.textSecondary)
             }
             Button {
                 pendingDelete = scooter
@@ -206,9 +232,48 @@ struct GarageView: View {
                     .foregroundColor(AppColor.textSecondary)
             }
         }
-        .padding(14)
-        .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(RVSpacing.m + 2)
+        .rvGlass(cornerRadius: RVRadius.l)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Hintergrund der Garage: Foto des aktiven Fahrzeugs, bildfüllend zugeschnitten, mit Verlauf zur
+/// Hintergrundfarbe – Texte bleiben in Hell und Dunkel lesbar. Ohne Foto die normale Fläche.
+private struct GarageBackdrop: View {
+    let photoUrl: String?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                AppColor.background
+                if let photoUrl, let url = URL(string: photoUrl) {
+                    AsyncImage(url: url, transaction: Transaction(animation: .easeInOut(duration: 0.35))) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                                .frame(width: geo.size.width, height: geo.size.height * 0.62)
+                                .clipped()
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height * 0.62)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .id(photoUrl)
+                    LinearGradient(
+                        stops: [
+                            .init(color: AppColor.background.opacity(scheme == .dark ? 0.6 : 0.55), location: 0),
+                            .init(color: AppColor.background.opacity(scheme == .dark ? 0.35 : 0.3), location: 0.22),
+                            .init(color: AppColor.background.opacity(scheme == .dark ? 0.7 : 0.65), location: 0.42),
+                            .init(color: AppColor.background, location: 0.62),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .accessibilityHidden(true)
     }
 }
 

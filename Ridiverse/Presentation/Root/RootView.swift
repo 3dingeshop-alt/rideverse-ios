@@ -11,6 +11,7 @@ enum AppTab: Hashable {
 /// Navigationsweiche: zuerst die Simson-Splash-Animation, dann je nach Anmeldestatus Login oder
 /// die Haupt-TabView (Feed, Garage, Reparatur, Shop, Profil).
 struct RootView: View {
+    @ObservedObject private var rideMonitor = RideSafetyMonitor.shared
     @EnvironmentObject var auth: AuthViewModel
     @Environment(\.openURL) private var openURL
     @StateObject private var updateNotice = UpdateNoticeViewModel()
@@ -96,6 +97,8 @@ struct RootView: View {
             SafetyView()
                 .id(safetyNotifications.request)
                 .tabItem { Label("SOS", systemImage: "cross.case") }
+                // Sichtbarer Fahrtstatus: Kennzeichnung am SOS-Tab, solange eine Fahrt läuft.
+                .badge(rideMonitor.rideActive ? Text(featureText("Fahrt", "Ride")) : nil)
                 .tag(AppTab.safety)
             ProfileView()
                 .tabItem { Label("Profil", systemImage: "person.circle") }

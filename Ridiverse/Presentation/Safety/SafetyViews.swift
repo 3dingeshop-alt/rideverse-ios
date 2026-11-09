@@ -134,6 +134,7 @@ struct SafetyView: View {
                     NavigationLink {SafetyRideView(vm:vm)} label:{Label(featureText("Aktive Sicherheitsmeldung öffnen","Open active safety alert"),systemImage:"exclamationmark.circle").font(.headline).foregroundColor(AppColor.error).frame(maxWidth:.infinity,alignment:.leading).padding(16).background(AppColor.surface,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                 }
                 // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Fahrt, Freunde-Karte, Meldungen und Karte liegen im ☰-Menü des Profils.
+                RideStatusCard()
                 SafetySOSCard(vm:vm)
                 NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.volt,in:RoundedRectangle(cornerRadius:15)) }.buttonStyle(.plain)
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
@@ -226,6 +227,7 @@ struct SafetyRideView:View {
     @State private var consent=false
     var body:some View {
         ScrollView { VStack(alignment:.leading,spacing:20) {
+            RideStatusCard()
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consent).tint(AppColor.accent)
@@ -239,6 +241,7 @@ struct SafetyRideView:View {
                 Text(featureText("Mit dem Einschalten erlaubst du ausdrücklich, mögliche Sturzhinweise und im Alarmfall deine letzte Position an deine bestätigten Kontakte weiterzugeben. Dafür sind keine Lernfahrten nötig. Die Erkennung kann Stürze übersehen oder Fehlalarme auslösen.","Enabling this explicitly permits possible fall indications and, in an alert, your latest location to be shared with confirmed contacts. No learning rides are required for fall detection. It may miss falls or produce false alarms.")).font(.footnote).foregroundColor(AppColor.textSecondary)
                 if !ride.motionAvailable {Text(featureText("Auf diesem Gerät ist kein geeigneter Bewegungssensor verfügbar. Manuelles SOS bleibt möglich.","This device has no suitable motion sensor. Manual SOS remains available.")).font(.footnote)}
             }
+            FallTestCard(rideActive: ride.rideActive)
             DisclosureGroup(featureText("Automatische Erkennung","Automatic detection")) {
                 VStack(alignment:.leading,spacing:14) {
                     Text(featureText("Optional: mindestens drei geeignete Lernfahrten. Mit der Aktivierung willigst du ausdrücklich in die Verarbeitung von Standort, Bewegung und möglichen Sturzhinweisen sowie deren Weitergabe bei einem Alarm an deine bestätigten Kontakte ein.","Optional: at least three suitable learning rides. By enabling this, you explicitly consent to location, motion and possible fall information being processed and shared with confirmed contacts in an alert.")).font(.footnote)

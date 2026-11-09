@@ -25,12 +25,53 @@ struct RideRecognition {
     private var after: (Double, Double, Double)?
     private var impactPeak = 0.0
     private var lastMatch: TimeInterval = 0
+    // Nur für die Diagnose (Sturztest), ohne Einfluss auf die Erkennung.
+    private var sessionPeak = 0.0
+    private var reportedImpactPeak = 0.0
+    private var reportedOrientation: Double?
+
+    static let impactG = 3.5
+    static let impactAfterFreeFallG = 3.0
+    static let hardImpactG = 6.0
+    static let stillSeconds = 15.0
+    static let orientationChangeDegrees = 30.0
+
+    /// Lesende Momentaufnahme für den Sturztest – identisch zu Android `RideDetection.Diagnostics`.
+    struct Diagnostics {
+        let currentG: Double
+        let sessionPeakG: Double
+        let impactDetected: Bool
+        let impactPeakG: Double
+        let stoppedAfterImpact: Bool
+        let stillSeconds: Double
+        let orientationChangeDegrees: Double?
+        let alreadyReported: Bool
+    }
+
+    func diagnostics(at: TimeInterval) -> Diagnostics {
+        Diagnostics(
+            currentG: latestG,
+            sessionPeakG: sessionPeak,
+            impactDetected: impact != nil || reported,
+            impactPeakG: impact != nil ? impactPeak : reportedImpactPeak,
+            stoppedAfterImpact: stoppedAfterImpact || reported,
+            stillSeconds: impact != nil ? (stillSince.map { at - $0 } ?? 0) : (reported ? Self.stillSeconds : 0),
+            orientationChangeDegrees: impact != nil ? orientationDegrees() : reportedOrientation,
+            alreadyReported: reported
+        )
+    }
+
+    private func orientationDegrees() -> Double? {
+        guard let b = before, let a = after else { return nil }
+        return acos(max(-1, min(1, b.0 * a.0 + b.1 * a.1 + b.2 * a.2))) * 180 / Double.pi
+    }
 
     mutating func motion(at: TimeInterval, g: Double, ux: Double = .nan, uy: Double = .nan, uz: Double = .nan) {
         guard at.isFinite, at > lastMotion, g.isFinite, g >= 0 else { return }
         // Das Betriebssystem kann Sensordaten gebündelt liefern; Lücken bis 2 s sind keine Bewegung.
         if at - lastMotion > 2 { stillSince = nil }
         lastMotion = at; latestG = g
+        if g > sessionPeak { sessionPeak = g }
         let vectorKnown = ux.isFinite && uy.isFinite && uz.isFinite
         if impact == nil, vectorKnown, abs(g - 1) < 0.12 { calm = (ux, uy, uz) }
         if abs(g - previousG) > 0.12 { recentMotion = at }
@@ -82,6 +123,7 @@ struct RideRecognition {
         guard at.isFinite, !reported, let impact, stoppedAfterImpact, at - impact >= 0, at - impact <= 45,
               let stillSince, at - stillSince >= 15, at - lastMotion >= 0, at - lastMotion <= 2,
               at - lastSpeedAt >= 0, at - lastSpeedAt <= 10, lastSpeed < 2, orientationPlausible() else { return false }
+        reportedImpactPeak = impactPeak; reportedOrientation = orientationDegrees()
         reported = true; reportedAt = at; self.impact = nil; self.stillSince = nil
         return true
     }
