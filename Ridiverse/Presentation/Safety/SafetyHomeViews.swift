@@ -19,8 +19,8 @@ struct SosHoldButton: View {
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.12), lineWidth: 10)
-                Circle().trim(from: 0, to: progress).stroke(Color.white, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
+                Circle().stroke(AppColor.textSecondary.opacity(0.18), lineWidth: 10)
+                Circle().trim(from: 0, to: progress).stroke(AppColor.textPrimary, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
                 Circle().fill(enabled ? AppColor.error : AppColor.surface).padding(18)
                 VStack(spacing: 2) {
                     Text("SOS").font(.system(size: 44, weight: .black)).foregroundColor(.white)

@@ -319,10 +319,10 @@ struct FollowPill: View {
                 .font(.caption.weight(.bold))
                 .lineLimit(1)
                 .fixedSize()
-                .foregroundColor(following ? .white : AppColor.onBrand)
+                .foregroundColor(following ? AppColor.textPrimary : AppColor.onBrand)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(following ? AnyShapeStyle(Color.white.opacity(0.18)) : AnyShapeStyle(AppColor.brandGradient))
+                .background(following ? AnyShapeStyle(AppColor.surfaceElevated) : AnyShapeStyle(AppColor.brandGradient))
                 .clipShape(Capsule())
         }
     }
