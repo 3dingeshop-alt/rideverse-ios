@@ -36,7 +36,7 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                (tab == .shorts ? Color.black : AppColor.backgroundDark).ignoresSafeArea()
+                (tab == .shorts ? Color.black : AppColor.background).ignoresSafeArea()
                 if tab == .feed {
                     // Feed-Tab: Kopfleiste und Liste untereinander (nichts überlagert sich), damit der
                     // Name, "Folgen" und das Menü jedes Beitrags immer sichtbar sind.
@@ -45,9 +45,13 @@ struct FeedView: View {
                         content
                     }
                 } else {
-                    // Shorts: Vollbild-Video, Kopfleiste liegt darüber.
-                    content
-                    header
+                    // Shorts: Vollbild-Video, Kopfleiste liegt darüber. Über Videos immer dunkle Darstellung (wie TikTok),
+                    // unabhängig von Hell/Dunkel – Texte bleiben lesbar.
+                    Group {
+                        content
+                        header
+                    }
+                    .environment(\.colorScheme, .dark)
                 }
                 uploadOverlay
             }
@@ -130,7 +134,7 @@ struct FeedView: View {
                     Task { await vm.load(user: user) }
                 }
             } else if tab == .shorts {
-                if vm.followingOnly && vm.followingLoading && vm.videos.isEmpty {ProgressView().tint(AppColor.volt).frame(maxWidth:.infinity,maxHeight:.infinity)}
+                if vm.followingOnly && vm.followingLoading && vm.videos.isEmpty {ProgressView().tint(AppColor.accent).frame(maxWidth:.infinity,maxHeight:.infinity)}
                 else if vm.followingOnly,let error=vm.followingLoadError {ErrorStateView(message:error){Task{await vm.refreshFollowing()}}}
                 else if !vm.followingOnly,let error=vm.videosLoadError,vm.videos.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
                 else if vm.viewLimitReached {
@@ -170,7 +174,7 @@ struct FeedView: View {
                     ForEach(VehicleCategory.allCases) {category in Button(category.localizedLabel) {vm.selectCategory(category)}}
                 } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(Color.white.opacity(0.1),in:Capsule())}
                 Spacer()
-                Text(vm.viewAllowanceLabel).font(.caption2).foregroundColor(AppColor.onDarkMuted)
+                Text(vm.viewAllowanceLabel).font(.caption2).foregroundColor(AppColor.textSecondary)
                 if vm.activity.total>0 {
                     Menu {
                         Text(vm.activity.label)
@@ -226,13 +230,13 @@ private struct ViewLimitBlocker: View {
         VStack(spacing: 12) {
             Image(systemName: "lock.fill")
                 .font(.system(size: 36))
-                .foregroundColor(AppColor.onDarkMuted)
+                .foregroundColor(AppColor.textSecondary)
             Text("Anschau-Limit erreicht")
                 .font(.headline)
                 .foregroundColor(.white)
             Text(String(format: NSLocalizedString("ios_feed_view_limit_message_format", comment: "Shorts viewing limit with remaining time"), countdown))
                 .font(.subheadline)
-                .foregroundColor(AppColor.onDarkMuted)
+                .foregroundColor(AppColor.textSecondary)
                 .multilineTextAlignment(.center)
             Button("Zum Profil", action: onOpenProfile)
                 .font(.headline)

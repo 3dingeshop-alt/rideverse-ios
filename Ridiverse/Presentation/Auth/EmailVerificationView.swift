@@ -8,7 +8,7 @@ struct EmailVerificationView: View {
 
     var body: some View {
         ZStack {
-            AppColor.heroGradientDark.ignoresSafeArea()
+            AppColor.heroGradient.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 20) {
                     Spacer(minLength: 60)
@@ -20,7 +20,7 @@ struct EmailVerificationView: View {
 
                     Text("Wir haben eine Bestätigungs-E-Mail an \(authViewModel.repository.currentUserEmail ?? "") geschickt. Bitte öffne den Link darin, um dein Konto zu aktivieren.")
                         .font(.subheadline)
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
 
@@ -51,7 +51,7 @@ struct EmailVerificationView: View {
                         authViewModel.logoutFromVerificationGate()
                     }
                     .font(.footnote)
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
                     .padding(.top, 4)
 
                     Spacer(minLength: 40)

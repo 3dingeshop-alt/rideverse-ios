@@ -92,7 +92,7 @@ struct PartnerApplicationsView: View {
 
     var body: some View {
         ZStack {
-            AppColor.backgroundDark.ignoresSafeArea()
+            AppColor.background.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Picker("", selection: $filter) {
@@ -101,11 +101,11 @@ struct PartnerApplicationsView: View {
                         Text(featureText("Abgelehnt", "Declined")).tag(Filter.closed)
                     }
                     .pickerStyle(.segmented)
-                    if vm.busy { ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity) }
+                    if vm.busy { ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity) }
                     if let error = vm.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
                     if let info = vm.info { Text(info).font(.footnote).foregroundColor(AppColor.cyan) }
                     if !vm.busy && visible.isEmpty {
-                        Text(featureText("Keine Anträge in dieser Ansicht.", "No applications in this view.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                        Text(featureText("Keine Anträge in dieser Ansicht.", "No applications in this view.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                     }
                     ForEach(visible) { card($0) }
                 }
@@ -115,7 +115,7 @@ struct PartnerApplicationsView: View {
         }
         .navigationTitle(featureText("API-Anträge", "API applications"))
         .navigationBarTitleDisplayMode(.inline)
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
         .task { await vm.load() }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
             if let pending = confirm {
@@ -164,12 +164,12 @@ struct PartnerApplicationsView: View {
     @ViewBuilder
     private func card(_ partner: PartnerApplication) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(partner.name).font(.headline).foregroundColor(AppColor.onDark)
+            Text(partner.name).font(.headline).foregroundColor(AppColor.textPrimary)
             Text([partner.developerName, partner.developerEmail].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                .font(.footnote).foregroundColor(AppColor.textSecondary)
             if partner.submittedAt > 0 {
                 Text(featureText("Eingereicht: ", "Submitted: ") + Date(timeIntervalSince1970: Double(partner.submittedAt) / 1000).formatted(date: .abbreviated, time: .shortened))
-                    .font(.caption).foregroundColor(AppColor.onDarkMuted)
+                    .font(.caption).foregroundColor(AppColor.textSecondary)
             }
             if !partner.platforms.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -199,8 +199,8 @@ struct PartnerApplicationsView: View {
                 Text(featureText("Kein Testvideo hinterlegt.", "No test video provided.")).font(.footnote).foregroundColor(AppColor.error)
             }
             if !partner.description.isEmpty {
-                Text(featureText("Geplante Integration", "Planned integration")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDark)
-                Text(partner.description).font(.subheadline).foregroundColor(AppColor.onDark)
+                Text(featureText("Geplante Integration", "Planned integration")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                Text(partner.description).font(.subheadline).foregroundColor(AppColor.textPrimary)
             }
             HStack(spacing: 16) {
                 if let url = URL(string: partner.website), !partner.website.isEmpty { Link(featureText("Webseite", "Website"), destination: url) }
@@ -214,7 +214,7 @@ struct PartnerApplicationsView: View {
                     get: { reviewed.contains(partner.id) },
                     set: { if $0 { reviewed.insert(partner.id) } else { reviewed.remove(partner.id) } }
                 ))
-                .font(.footnote).foregroundColor(AppColor.onDark).tint(AppColor.volt)
+                .font(.footnote).foregroundColor(AppColor.textPrimary).tint(AppColor.accent)
                 RidiversePrimaryButton(title: LocalizedStringKey(featureText("Freigeben", "Approve")),
                                        isEnabled: !vm.busy && reviewed.contains(partner.id) && (!partner.websiteApplication || (partner.emailVerified && !partner.videoUrl.isEmpty))) {
                     confirm = (partner, "approve")
@@ -227,7 +227,7 @@ struct PartnerApplicationsView: View {
             case "APPROVED":
                 if let state = partner.accessEmailState {
                     Text(state == "SENT" ? featureText("Abruflink wurde per E-Mail versendet.", "Retrieval link was emailed.") : featureText("Abruflink wird versendet …", "Retrieval link is being sent …"))
-                        .font(.caption).foregroundColor(AppColor.onDarkMuted)
+                        .font(.caption).foregroundColor(AppColor.textSecondary)
                 }
                 if partner.websiteApplication {
                     RidiverseSecondaryButton(title: LocalizedStringKey(featureText("Abruflink erneut senden", "Send retrieval link again")), isEnabled: !vm.busy) {
@@ -239,11 +239,11 @@ struct PartnerApplicationsView: View {
                 }
             default:
                 Text(partner.status == "REVOKED" ? featureText("Zugang gesperrt.", "Access revoked.") : featureText("Antrag abgelehnt.", "Application declined."))
-                    .font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
             }
         }
         .padding(14)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

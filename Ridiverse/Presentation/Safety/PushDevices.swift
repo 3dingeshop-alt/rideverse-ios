@@ -64,8 +64,8 @@ struct PushReadinessView:View {
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
             Label(state.apnsReady ? featureText("Apple-Push-Registrierung vorhanden","Apple push registration available"):featureText("Apple-Push-Registrierung fehlt","Apple push registration unavailable"),systemImage:state.apnsReady ? "checkmark.circle":"bell.slash").font(.caption)
-            if !state.apnsReady {Text(featureText("Bei deiner Sideloadly-Installation sind normale iPhone-Pushs derzeit nicht eingerichtet. Lokale SOS-Warnungen funktionieren unabhängig davon.","Ordinary iPhone pushes are not currently configured for this Sideloadly installation. Local SOS alerts work independently.")).font(.caption).foregroundColor(AppColor.onDarkMuted)}
-            Text(featureText("Ton und Sperrbildschirm-Anzeige richten sich nach deinen iPhone-Einstellungen. Entfernte Mitteilungstöne können nicht unbegrenzt klingeln.","Sound and lock-screen display follow your iPhone settings. Remote notification sounds cannot ring indefinitely.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+            if !state.apnsReady {Text(featureText("Bei deiner Sideloadly-Installation sind normale iPhone-Pushs derzeit nicht eingerichtet. Lokale SOS-Warnungen funktionieren unabhängig davon.","Ordinary iPhone pushes are not currently configured for this Sideloadly installation. Local SOS alerts work independently.")).font(.caption).foregroundColor(AppColor.textSecondary)}
+            Text(featureText("Ton und Sperrbildschirm-Anzeige richten sich nach deinen iPhone-Einstellungen. Entfernte Mitteilungstöne können nicht unbegrenzt klingeln.","Sound and lock-screen display follow your iPhone settings. Remote notification sounds cannot ring indefinitely.")).font(.caption).foregroundColor(AppColor.textSecondary)
             if !state.notificationsEnabled {Button(featureText("Mitteilungseinstellungen öffnen","Open notification settings")){if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}.font(.caption)}
         }.task {await state.resync()}
     }

@@ -30,8 +30,8 @@ struct RootView: View {
                 .transition(.opacity)
             } else if auth.isCheckingSession {
                 ZStack {
-                    AppColor.backgroundDark.ignoresSafeArea()
-                    ProgressView().tint(AppColor.volt)
+                    AppColor.background.ignoresSafeArea()
+                    ProgressView().tint(AppColor.accent)
                 }
             } else if auth.needsEmailVerification {
                 EmailVerificationView()
@@ -41,7 +41,7 @@ struct RootView: View {
                 LoginView()
             }
         }
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
         .sheet(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
             if let id=receivedSafety.incidentId {ReceivedSafetyAlertView(incidentId:id)}
         }
@@ -103,6 +103,6 @@ struct RootView: View {
         }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
-        .tint(AppColor.volt)
+        .tint(AppColor.accent)
     }
 }

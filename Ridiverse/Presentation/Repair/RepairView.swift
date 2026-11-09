@@ -157,11 +157,11 @@ struct RepairView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Reparatur")
                         .font(.largeTitle.bold())
-                        .foregroundColor(AppColor.onDark)
+                        .foregroundColor(AppColor.textPrimary)
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
 
@@ -172,13 +172,13 @@ struct RepairView: View {
                                     Image(systemName:option == .lookup ? "number.square" : option == .database ? "books.vertical" : "camera.viewfinder").font(.title3)
                                     Text(featureText(option.rawValue,option == .lookup ? "Error code" : option == .database ? "Database" : "Image diagnosis")).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                                 }.frame(maxWidth:.infinity,minHeight:79)
-                                .foregroundColor(mode == option ? AppColor.onBrand : AppColor.onDark)
-                                .background(mode == option ? AppColor.volt : AppColor.surfaceDark,in:RoundedRectangle(cornerRadius:17))
+                                .foregroundColor(mode == option ? AppColor.onBrand : AppColor.textPrimary)
+                                .background(mode == option ? AppColor.volt : AppColor.surface,in:RoundedRectangle(cornerRadius:17))
                             }.buttonStyle(.plain)
                         }
                     }.padding(.horizontal,20)
                     if mode != .image {
-                        Text(featureText("KI kann Fehler machen.","AI can make mistakes.")).font(.subheadline.bold()).foregroundColor(AppColor.volt).padding(.horizontal,20)
+                        Text(featureText("KI kann Fehler machen.","AI can make mistakes.")).font(.subheadline.bold()).foregroundColor(AppColor.accent).padding(.horizontal,20)
                     }
                     switch mode {
                     case .lookup: lookupSection
@@ -202,15 +202,15 @@ struct RepairView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if vm.isLookingUp, let status = vm.lookupStatus {
                     HStack(alignment: .top, spacing: 10) {
-                        ProgressView().tint(AppColor.volt)
+                        ProgressView().tint(AppColor.accent)
                         Text(status).font(.footnote).foregroundColor(AppColor.cyan)
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppColor.surfaceDark)
+                    .background(AppColor.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                Text("Fahrzeugtyp").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDarkMuted)
+                Text("Fahrzeugtyp").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textSecondary)
                 VehicleCategorySingleSelectRow(selected: $vm.lookupCategory)
                 RidiverseTextField(label: "Marke", text: $vm.lookupBrand, capitalization: .words)
                 RidiverseTextField(label: "Modell", text: $vm.lookupModel, capitalization: .words)
@@ -236,7 +236,7 @@ struct RepairView: View {
 
     private var recentLookups:some View {
         FeatureCard(title:featureText("Zuletzt nachgeschlagen","Recent lookups")) {
-            if vm.matchingRecent.isEmpty {Text(featureText("Deine letzten Fehlercodes für dieses Fahrzeug erscheinen hier.","Your recent error codes for this vehicle appear here.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)}
+            if vm.matchingRecent.isEmpty {Text(featureText("Deine letzten Fehlercodes für dieses Fahrzeug erscheinen hier.","Your recent error codes for this vehicle appear here.")).font(.footnote).foregroundColor(AppColor.textSecondary)}
             ForEach(vm.matchingRecent) {item in
                 Button {Task {await vm.repeatLookup(item)}} label:{HStack {VStack(alignment:.leading) {Text(item.code).font(.headline);Text(item.brand+" "+item.model).font(.caption)};Spacer();Image(systemName:"arrow.up.right")}.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,5)}.disabled(vm.isLookingUp)
             }
@@ -245,9 +245,9 @@ struct RepairView: View {
     }
     private var imageSection:some View {
         VStack(spacing:18) {
-            Image(systemName:"camera.viewfinder").font(.system(size:48,weight:.light)).foregroundColor(AppColor.onDarkMuted)
-            Text(featureText("Dein Fahrzeug im Blick.","A closer look at your vehicle.")).font(.title2.bold()).foregroundColor(AppColor.onDark)
-            Text(featureText("Die Bilddiagnose kommt später. Bis dahin helfen dir Fehlercodes und die Datenbank.","Image diagnosis is coming later. For now, use error codes and the database.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted).multilineTextAlignment(.center)
+            Image(systemName:"camera.viewfinder").font(.system(size:48,weight:.light)).foregroundColor(AppColor.textSecondary)
+            Text(featureText("Dein Fahrzeug im Blick.","A closer look at your vehicle.")).font(.title2.bold()).foregroundColor(AppColor.textPrimary)
+            Text(featureText("Die Bilddiagnose kommt später. Bis dahin helfen dir Fehlercodes und die Datenbank.","Image diagnosis is coming later. For now, use error codes and the database.")).font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
             Button(featureText("Fehlercode nachschlagen","Look up an error code")) {mode = .lookup}.buttonStyle(SafetyPrimaryStyle())
         }.padding(28).frame(maxHeight:.infinity)
     }
@@ -277,7 +277,7 @@ struct RepairView: View {
             }
 
             if vm.isLoading && vm.entries.isEmpty {
-                ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = vm.loadError, vm.entries.isEmpty {
                 ErrorStateView(message: error) { Task { await vm.search() } }
             } else if vm.entries.isEmpty {
@@ -319,12 +319,12 @@ struct RepairEntryCard: View {
                             .lineLimit(1)
                         Text(entry.title)
                             .font(.headline)
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 6)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                 }
             }
             .buttonStyle(.plain)
@@ -346,7 +346,7 @@ struct RepairEntryCard: View {
                         case .success(let image):
                             image.resizable().aspectRatio(contentMode: .fill)
                         default:
-                            Rectangle().fill(AppColor.surfaceDarkAlt)
+                            Rectangle().fill(AppColor.surfaceElevated)
                         }
                     }
                     .frame(height: 160)
@@ -357,10 +357,10 @@ struct RepairEntryCard: View {
                     Text(featureText("Bedeutung und mögliche Ursachen","Meaning and possible causes")).font(.headline)
                     Text(entry.description)
                         .font(.subheadline)
-                        .foregroundColor(AppColor.onDark)
+                        .foregroundColor(AppColor.textPrimary)
                 }
                 if !entry.solutionSteps.isEmpty {Text(featureText("Nächste Schritte","Next steps")).font(.headline)}
-                Text(featureText("KI kann Fehler machen. Fahrzeug und Modell mit der Quelle abgleichen. Bei Bremsen, Akku oder Hochspannung eine Fachwerkstatt hinzuziehen.","AI can make mistakes. Check the vehicle and model against the source. For brakes, batteries or high voltage, consult a qualified workshop.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                Text(featureText("KI kann Fehler machen. Fahrzeug und Modell mit der Quelle abgleichen. Bei Bremsen, Akku oder Hochspannung eine Fachwerkstatt hinzuziehen.","AI can make mistakes. Check the vehicle and model against the source. For brakes, batteries or high voltage, consult a qualified workshop.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 ForEach(Array(entry.solutionSteps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .top, spacing: 10) {
                         Text("\(index + 1)")
@@ -371,11 +371,11 @@ struct RepairEntryCard: View {
                             .clipShape(Circle())
                         Text(step)
                             .font(.subheadline)
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                     }
                 }
                 if let sourceUrl = entry.sourceUrl, let url = URL(string: sourceUrl), sourceUrl.hasPrefix("https://") {
-                    Text(entry.checkedAtEpochMillis>0 ? featureText("Stand: ","As of: ")+Date(timeIntervalSince1970:Double(entry.checkedAtEpochMillis)/1000).formatted(date:.abbreviated,time:.omitted):featureText("Kein Prüfdatum hinterlegt.","No review date recorded.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                    Text(entry.checkedAtEpochMillis>0 ? featureText("Stand: ","As of: ")+Date(timeIntervalSince1970:Double(entry.checkedAtEpochMillis)/1000).formatted(date:.abbreviated,time:.omitted):featureText("Kein Prüfdatum hinterlegt.","No review date recorded.")).font(.caption).foregroundColor(AppColor.textSecondary)
                     Link("Quelle öffnen", destination: url)
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(AppColor.cyan)
@@ -383,7 +383,7 @@ struct RepairEntryCard: View {
             }
         }
         .padding(14)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
@@ -402,7 +402,7 @@ private struct RepairFeedbackControl: View {
                     reported=true;message=featureText("Der Admin prüft deinen Hinweis. Der Eintrag bleibt bis zur Entscheidung verfügbar.","The admin will review your report. The entry remains available until a decision.")
                 }catch{message=featureText(error.localizedDescription,"The report could not be submitted.")} }
             }.disabled(busy||reported||entry.id.isEmpty)
-            if let message { Text(message).font(.caption).foregroundColor(AppColor.onDarkMuted) }
+            if let message { Text(message).font(.caption).foregroundColor(AppColor.textSecondary) }
         }
     }
 }

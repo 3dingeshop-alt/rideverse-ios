@@ -113,12 +113,12 @@ struct ShopView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("Shop")
                             .font(.largeTitle.bold())
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                         Spacer()
                         // Nur mit Verifizierungs-Häkchen (der Server prüft das zusätzlich).
                         if auth.currentUser?.isVerified == true {
@@ -137,7 +137,7 @@ struct ShopView: View {
                     if let user = auth.currentUser {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
-                                Image(systemName: "magnifyingglass").foregroundColor(AppColor.onDarkMuted)
+                                Image(systemName: "magnifyingglass").foregroundColor(AppColor.textSecondary)
                                 TextField("Modell oder Produkt suchen", text: Binding(
                                     get: { vm.searchQuery },
                                     set: { value in Task { await vm.setSearchQuery(value, user: user) } }
@@ -153,13 +153,13 @@ struct ShopView: View {
                                             searchFocused = false
                                         }
                                     } label: {
-                                        Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.onDarkMuted)
+                                        Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary)
                                     }
                                 }
                             }
                             .padding(.horizontal, 12)
                             .frame(height: 42)
-                            .background(AppColor.surfaceDark)
+                            .background(AppColor.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                             if !vm.modelSuggestions.isEmpty {
@@ -172,9 +172,9 @@ struct ShopView: View {
                                             }
                                         } label: {
                                             HStack {
-                                                Text("\(model.brand) \(model.model)").foregroundColor(AppColor.onDark)
+                                                Text("\(model.brand) \(model.model)").foregroundColor(AppColor.textPrimary)
                                                 Spacer()
-                                                Text(model.vehicleCategory.localizedLabel).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                                                Text(model.vehicleCategory.localizedLabel).font(.caption).foregroundColor(AppColor.textSecondary)
                                             }
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 10)
@@ -183,12 +183,12 @@ struct ShopView: View {
                                         .buttonStyle(.plain)
                                     }
                                 }
-                                .background(AppColor.surfaceDark)
+                                .background(AppColor.surface)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
                             if let model = vm.searchModelLabel ?? vm.selectedModelLabel {
                                 Text(vm.searchModelLabel == nil ? "Passendes Zubehör für \(model) (aus deiner Garage)" : "Passend für \(model)")
-                                    .font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                                    .font(.footnote).foregroundColor(AppColor.textSecondary)
                             }
                         }
                         .padding(.horizontal, 20)
@@ -265,7 +265,7 @@ struct ShopView: View {
                     case .success(let image):
                         image.resizable().aspectRatio(contentMode: .fill)
                     default:
-                        Rectangle().fill(AppColor.surfaceDarkAlt)
+                        Rectangle().fill(AppColor.surfaceElevated)
                     }
                 }
                 .frame(height: 160)
@@ -275,20 +275,20 @@ struct ShopView: View {
             HStack(alignment: .top) {
                 Text(item.title)
                     .font(.headline)
-                    .foregroundColor(AppColor.onDark)
+                    .foregroundColor(AppColor.textPrimary)
                     .lineLimit(2)
                 Spacer(minLength: 8)
                 if !item.priceLabel.isEmpty {
                     Text(item.priceLabel)
                         .font(.subheadline.weight(.bold))
-                        .foregroundColor(AppColor.volt)
+                        .foregroundColor(AppColor.accent)
                         .lineLimit(1)
                 }
             }
             if !item.description.isEmpty {
                 Text(item.description)
                     .font(.footnote)
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
                     .lineLimit(4)
             }
             if let url = URL(string: item.affiliateUrl), !item.affiliateUrl.isEmpty {
@@ -296,7 +296,7 @@ struct ShopView: View {
             }
         }
         .padding(14)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
@@ -324,7 +324,7 @@ struct AddProductSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         RidiverseTextField(label: "Titel", text: $title, capitalization: .sentences)
@@ -354,7 +354,7 @@ struct AddProductSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
     }
 
     private func save() async {

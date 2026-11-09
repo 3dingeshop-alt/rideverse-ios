@@ -13,8 +13,8 @@ struct CommunityBadgeRow:View {
                 ForEach(badges.filter{$0.kind == "COMMUNITY"}){badge in
                     HStack(spacing:6){
                         AsyncImage(url:URL(string:badge.imageUrl)){image in image.resizable().scaledToFit()} placeholder:{Image(systemName:"rosette")}.frame(width:22,height:22)
-                        Text(badge.name).font(.caption.weight(.semibold)).foregroundColor(AppColor.onDark).lineLimit(1)
-                    }.padding(.horizontal,10).padding(.vertical,7).background(AppColor.surfaceDarkAlt,in:Capsule())
+                        Text(badge.name).font(.caption.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                    }.padding(.horizontal,10).padding(.vertical,7).background(AppColor.surfaceElevated,in:Capsule())
                 }
             }
             }
@@ -74,13 +74,13 @@ struct CommunityToolsView:View {
     var body:some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16){
-                if vm.busy {ProgressView().tint(AppColor.volt)}
+                if vm.busy {ProgressView().tint(AppColor.accent)}
                 if let error=vm.error {Text(error).foregroundColor(AppColor.error)}
                 if mode == "name" {nameSection}
                 if mode == "blocked" {blockedSection}
                 if mode == "badges" {badgesSection}
             }.padding(20)
-        }.background(AppColor.backgroundDark).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        }.background(AppColor.background).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .task {draft=mode == "name" ? (user?.displayName.isEmpty == false ? user!.displayName : user?.username ?? "") : "";vm.run{try await vm.load(mode,target:targetUid)}}
         .onChange(of:item){newItem in
             guard let newItem else{return}
@@ -94,9 +94,9 @@ struct CommunityToolsView:View {
     }
     private var nameSection:some View {
         VStack(alignment:.leading,spacing:16){
-            Text(featureText("Dein Anzeigename muss nicht eindeutig sein. Du kannst ihn alle 24 Stunden ändern. Deine eindeutige @Atlas-ID bleibt erhalten.","Your display name does not have to be unique. Change it once every 24 hours. Your unique @Atlas ID stays the same.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+            Text(featureText("Dein Anzeigename muss nicht eindeutig sein. Du kannst ihn alle 24 Stunden ändern. Deine eindeutige @Atlas-ID bleibt erhalten.","Your display name does not have to be unique. Change it once every 24 hours. Your unique @Atlas ID stays the same.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             RidiverseTextField(label:LocalizedStringKey(featureText("Anzeigename","Display name")),text:$draft)
-            if nextChange > Date() {Text(featureText("Wieder änderbar: ","Change again: ")+nextChange.formatted()).font(.footnote).foregroundColor(AppColor.onDarkMuted)}
+            if nextChange > Date() {Text(featureText("Wieder änderbar: ","Change again: ")+nextChange.formatted()).font(.footnote).foregroundColor(AppColor.textSecondary)}
             RidiversePrimaryButton(title:LocalizedStringKey(featureText("Speichern","Save")),isEnabled:!vm.busy && (1...40).contains(draft.trimmingCharacters(in:.whitespacesAndNewlines).count) && nextChange <= Date()) {
                 vm.run{_ = try await vm.call("updateDisplayName",["displayName":draft]);dismiss()}
             }
@@ -104,11 +104,11 @@ struct CommunityToolsView:View {
     }
     private var blockedSection:some View {
         VStack(alignment:.leading,spacing:16){
-            if !vm.busy && vm.blocked.isEmpty {Text(featureText("Du hast niemanden blockiert.","You have not blocked anyone.")).foregroundColor(AppColor.onDarkMuted)}
+            if !vm.busy && vm.blocked.isEmpty {Text(featureText("Du hast niemanden blockiert.","You have not blocked anyone.")).foregroundColor(AppColor.textSecondary)}
             ForEach(vm.blocked){row in
                 VStack(alignment:.leading,spacing:8){
                     UsernameLabel(username:row.user?.username ?? featureText("Gelöschtes Profil","Deleted profile"),isVerified:false,uid:row.id)
-                    if let user=row.user {Text("@"+user.username).font(.caption).foregroundColor(AppColor.onDarkMuted)}
+                    if let user=row.user {Text("@"+user.username).font(.caption).foregroundColor(AppColor.textSecondary)}
                     RidiverseSecondaryButton(title:LocalizedStringKey(featureText("Entblockieren","Unblock")),isEnabled:!vm.busy){vm.run{try await vm.unblock(row.id)}}
                 }
             }
@@ -116,7 +116,7 @@ struct CommunityToolsView:View {
     }
     private var badgesSection:some View {
         VStack(alignment:.leading,spacing:16){
-            Text(featureText("Nur vom Admin vergebene Community-Abzeichen. Keine offizielle Verifizierung.","Community badges awarded only by the admin. They do not indicate official verification.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+            Text(featureText("Nur vom Admin vergebene Community-Abzeichen. Keine offizielle Verifizierung.","Community badges awarded only by the admin. They do not indicate official verification.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             if targetUid == nil {createBadgeSection}
             ForEach(vm.badges){badge in
                 CommunityBadgeRow(badges:[badge])
@@ -131,7 +131,7 @@ struct CommunityToolsView:View {
     private var createBadgeSection:some View {
         VStack(alignment:.leading,spacing:12){
             RidiverseTextField(label:LocalizedStringKey(featureText("Abzeichenname","Badge name")),text:$draft)
-            PhotosPicker(selection:$item,matching:.images){Label(imageBase64 == nil ? featureText("Bild auswählen","Select image") : featureText("Bild ausgewählt – ändern","Image selected – change"),systemImage:"photo")}.tint(AppColor.volt).disabled(vm.busy)
+            PhotosPicker(selection:$item,matching:.images){Label(imageBase64 == nil ? featureText("Bild auswählen","Select image") : featureText("Bild ausgewählt – ändern","Image selected – change"),systemImage:"photo")}.tint(AppColor.accent).disabled(vm.busy)
             RidiversePrimaryButton(title:LocalizedStringKey(featureText("Abzeichen erstellen","Create badge")),isEnabled:!vm.busy && imageBase64 != nil && (1...40).contains(draft.trimmingCharacters(in:.whitespacesAndNewlines).count)) {
                 vm.run {_ = try await vm.call("createProfileBadge",["name":draft,"imageBase64":imageBase64!]);draft="";imageBase64=nil;try await vm.load(mode,target:nil)}
             }

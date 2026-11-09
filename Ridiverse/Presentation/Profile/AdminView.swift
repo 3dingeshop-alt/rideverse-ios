@@ -104,7 +104,7 @@ struct AdminView: View {
 
     var body: some View {
         ZStack {
-            AppColor.backgroundDark.ignoresSafeArea()
+            AppColor.background.ignoresSafeArea()
             VStack(spacing: 12) {
                 if !reportsOnly { RidiverseTextField(label: "Nutzername suchen", text: $query)
                     .padding(.horizontal, 16)
@@ -112,17 +112,17 @@ struct AdminView: View {
                 }
 
                 if vm.isLoading {
-                    ProgressView().tint(AppColor.volt).padding()
+                    ProgressView().tint(AppColor.accent).padding()
                 }
                 ScrollView {
                     LazyVStack(spacing: 10) {
                         if reportsOnly {
                         HStack { Text("Gemeldete Inhalte (\(vm.reports.count))").font(.headline); Spacer() }
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                         ForEach(vm.reports) { report in
                             reportRow(report)
                         }
-                        if vm.reports.isEmpty { Text("Keine offenen Meldungen").foregroundColor(AppColor.onDarkMuted) }
+                        if vm.reports.isEmpty { Text("Keine offenen Meldungen").foregroundColor(AppColor.textSecondary) }
                         }
                         if !reportsOnly {
                         ForEach(vm.users) { user in
@@ -162,10 +162,10 @@ struct AdminView: View {
 
     private func reportRow(_ report: AdminContentReport) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("\(report.type) · @\(report.reporter)").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDark)
-            NavigationLink {ReportedContentDetailView(report:report,resolve:{action in await vm.resolve(report,action:action)},canBan:isAdmin)} label:{Label(featureText("Originalinhalt öffnen","Open original content"),systemImage:"arrow.up.right.square")}.tint(AppColor.volt)
-            Text("Grund: \(report.reason)").font(.caption).foregroundColor(AppColor.onDarkMuted)
-            if !report.excerpt.isEmpty { Text(report.excerpt).font(.caption).foregroundColor(AppColor.onDarkMuted).lineLimit(3) }
+            Text("\(report.type) · @\(report.reporter)").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+            NavigationLink {ReportedContentDetailView(report:report,resolve:{action in await vm.resolve(report,action:action)},canBan:isAdmin)} label:{Label(featureText("Originalinhalt öffnen","Open original content"),systemImage:"arrow.up.right.square")}.tint(AppColor.accent)
+            Text("Grund: \(report.reason)").font(.caption).foregroundColor(AppColor.textSecondary)
+            if !report.excerpt.isEmpty { Text(report.excerpt).font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(3) }
             HStack(spacing: 8) {
                 reportButton("Falschmeldung", action: "dismiss", report: report)
                 if !["profile","repair"].contains(report.type) {
@@ -179,7 +179,7 @@ struct AdminView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
@@ -198,10 +198,10 @@ struct AdminView: View {
                 }
                 Spacer()
             }
-            Text("@"+user.username).font(.caption).foregroundColor(AppColor.onDarkMuted)
+            Text("@"+user.username).font(.caption).foregroundColor(AppColor.textSecondary)
             CommunityBadgeRow(badges:user.profileBadges)
-            NavigationLink {CommunityToolsView(mode:"badges",targetUid:user.uid)} label:{Label(featureText("Community-Abzeichen vergeben","Award community badges"),systemImage:"rosette")}.tint(AppColor.volt)
-            Text(user.email).font(.caption).foregroundColor(AppColor.onDarkMuted)
+            NavigationLink {CommunityToolsView(mode:"badges",targetUid:user.uid)} label:{Label(featureText("Community-Abzeichen vergeben","Award community badges"),systemImage:"rosette")}.tint(AppColor.accent)
+            Text(user.email).font(.caption).foregroundColor(AppColor.textSecondary)
             if user.role == .admin {
                 RidiverseChip(title: "Admin", isSelected: true)
             } else {
@@ -220,7 +220,7 @@ struct AdminView: View {
             }
         }
         .padding(14)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

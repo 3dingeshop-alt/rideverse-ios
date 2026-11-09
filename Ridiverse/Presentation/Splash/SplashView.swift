@@ -11,6 +11,11 @@ struct SplashView: View {
     @State private var startDate = Date()
 
     var body: some View {
+        // Markenmoment: Splash bleibt in beiden Modi dunkel.
+        animatedSplash.environment(\.colorScheme, .dark)
+    }
+
+    private var animatedSplash: some View {
         TimelineView(.animation) { timeline in
             let elapsed = timeline.date.timeIntervalSince(startDate)
             let progress = CGFloat(min(max(elapsed / rideDuration, 0), 1))
@@ -18,7 +23,7 @@ struct SplashView: View {
             let wordmarkScale = 0.7 + 0.3 * SplashPainter.easeOutBack(wordmarkProgress)
             ZStack {
                 LinearGradient(
-                    colors: [Color(hex: 0x070910), Color(hex: 0x10131A), AppColor.backgroundDark],
+                    colors: [Color(hex: 0x070910), Color(hex: 0x10131A), Color(hex: 0x07080B)], // Markenmoment: Splash bleibt in beiden Modi dunkel
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -38,7 +43,7 @@ struct SplashView: View {
                         .minimumScaleFactor(0.6)
                     Text(VehicleCategory.categoriesSummary)
                         .font(.footnote.weight(.medium))
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }

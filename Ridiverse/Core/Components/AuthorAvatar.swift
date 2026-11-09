@@ -40,7 +40,7 @@ struct UsernameLabel: View {
     let username: String
     let isVerified: Bool
     var font: Font = .subheadline.weight(.bold)
-    var color: Color = AppColor.onDark
+    var color: Color = AppColor.textPrimary
     var prefix: String = "@"
     var uid:String? = nil
     var displayName:String? = nil

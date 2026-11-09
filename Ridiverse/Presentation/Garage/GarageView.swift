@@ -87,20 +87,20 @@ struct GarageView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottomTrailing) {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
 
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Garage")
                         .font(.largeTitle.bold())
-                        .foregroundColor(AppColor.onDark)
+                        .foregroundColor(AppColor.textPrimary)
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
 
                     NavigationLink { MobilityMapView() } label: {
                         Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "map.fill")
-                    }.padding(.horizontal, 20).foregroundColor(AppColor.volt)
+                    }.padding(.horizontal, 20).foregroundColor(AppColor.accent)
                     if vm.isLoading && vm.scooters.isEmpty {
-                        ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if let error = vm.loadError, vm.scooters.isEmpty {
                         ErrorStateView(message: error) {
                             if let uid = auth.currentUser?.uid { Task { await vm.load(uid: uid) } }
@@ -183,11 +183,11 @@ struct GarageView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(scooter.nickname.isEmpty ? "\(scooter.brand) \(scooter.model)" : scooter.nickname)
                     .font(.headline)
-                    .foregroundColor(AppColor.onDark)
+                    .foregroundColor(AppColor.textPrimary)
                     .lineLimit(1)
                 Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
                     .font(.caption)
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -196,18 +196,18 @@ struct GarageView: View {
             } label: {
                 Image(systemName: scooter.isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 24))
-                    .foregroundColor(scooter.isSelected ? AppColor.volt : AppColor.onDarkMuted)
+                    .foregroundColor(scooter.isSelected ? AppColor.volt : AppColor.textSecondary)
             }
             Button {
                 pendingDelete = scooter
             } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 18))
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
             }
         }
         .padding(14)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
@@ -249,10 +249,10 @@ struct AddScooterSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Fahrzeugtyp").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDarkMuted)
+                        Text("Fahrzeugtyp").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textSecondary)
                         VehicleCategorySingleSelectRow(selected: $category)
 
                         RidiverseTextField(label: "Marke", text: $brand, capitalization: .words)
@@ -285,7 +285,7 @@ struct AddScooterSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
             }
         }
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
     }
 
     @ViewBuilder

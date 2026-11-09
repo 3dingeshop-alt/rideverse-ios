@@ -20,8 +20,8 @@ struct FeedSearchView: View {
                         else { Task { await open(row) } }
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(row.featureString("title")).foregroundColor(AppColor.onDark)
-                            Text("@\(row.featureString("username")) · \(row.featureString("collection"))").font(.caption).foregroundColor(AppColor.onDarkMuted)
+                            Text(row.featureString("title")).foregroundColor(AppColor.textPrimary)
+                            Text("@\(row.featureString("username")) · \(row.featureString("collection"))").font(.caption).foregroundColor(AppColor.textSecondary)
                         }
                     }.disabled(busy)
                 }

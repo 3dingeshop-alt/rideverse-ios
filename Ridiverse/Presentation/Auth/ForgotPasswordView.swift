@@ -10,12 +10,12 @@ struct ForgotPasswordView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         Text("Gib deine E-Mail-Adresse ein. Falls dazu ein Konto existiert, schicken wir dir einen Link zum Zurücksetzen.")
                             .font(.subheadline)
-                            .foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(AppColor.textSecondary)
 
                         RidiverseTextField(label: "E-Mail", text: $email, keyboardType: .emailAddress)
 

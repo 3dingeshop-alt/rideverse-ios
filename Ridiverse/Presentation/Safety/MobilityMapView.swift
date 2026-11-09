@@ -81,22 +81,22 @@ struct MobilityMapView:View {
     @State private var consent=false
     var body:some View {
         ScrollView {VStack(alignment:.leading,spacing:18) {
-            if !vm.vehicle.isEmpty {Label(vm.vehicle,systemImage:"bicycle").font(.subheadline).foregroundColor(AppColor.onDarkMuted)}
+            if !vm.vehicle.isEmpty {Label(vm.vehicle,systemImage:"bicycle").font(.subheadline).foregroundColor(AppColor.textSecondary)}
             Picker(featureText("Stationen","Stations"),selection:$vm.electric) {Text(featureText("Tankstellen","Fuel")).tag(false);Text(featureText("Laden","Charging")).tag(true)}.pickerStyle(.segmented).disabled(vm.busy)
-            if !consent {Text(featureText("Die Umgebungssuche verwendet deinen Standort und Apple Karten. Eine passende Steckdose und freien Zugang bitte vor Ort prüfen.","Nearby search uses your location and Apple Maps. Check socket compatibility and access before charging.")).font(.subheadline).foregroundColor(AppColor.onDarkMuted)}
+            if !consent {Text(featureText("Die Umgebungssuche verwendet deinen Standort und Apple Karten. Eine passende Steckdose und freien Zugang bitte vor Ort prüfen.","Nearby search uses your location and Apple Maps. Check socket compatibility and access before charging.")).font(.subheadline).foregroundColor(AppColor.textSecondary)}
             Button {consent=true;vm.load()} label: {Label(vm.busy ? featureText("Suche läuft …","Searching …") : featureText("In meiner Nähe suchen","Search nearby"),systemImage:"location.fill")}.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
             if consent && vm.searched {
-                Map(coordinateRegion:$vm.region,annotationItems:vm.stations) {station in MapAnnotation(coordinate:station.coordinate) {Image(systemName:vm.electric ? "bolt.circle.fill":"fuelpump.circle.fill").font(.title).foregroundColor(AppColor.volt).padding(5).background(.black,in:Circle())}}.frame(height:340).clipShape(RoundedRectangle(cornerRadius:20))
-                Text(vm.attribution).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                Map(coordinateRegion:$vm.region,annotationItems:vm.stations) {station in MapAnnotation(coordinate:station.coordinate) {Image(systemName:vm.electric ? "bolt.circle.fill":"fuelpump.circle.fill").font(.title).foregroundColor(AppColor.accent).padding(5).background(.black,in:Circle())}}.frame(height:340).clipShape(RoundedRectangle(cornerRadius:20))
+                Text(vm.attribution).font(.caption).foregroundColor(AppColor.textSecondary)
                 if vm.stations.isEmpty {Text(featureText("Keine Stationen in deiner Nähe gefunden.","No nearby stations found."))}
                 ForEach(vm.stations) {station in
                     FeatureCard(title:station.name) {
-                        Text(station.address).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
-                        Text(station.detail).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                        Text(station.address).font(.subheadline).foregroundColor(AppColor.textSecondary)
+                        Text(station.detail).font(.caption).foregroundColor(AppColor.textSecondary)
                         Button {let item=MKMapItem(placemark:MKPlacemark(coordinate:station.coordinate));item.name=station.name;item.openInMaps(launchOptions:nil)} label: {Label(featureText("In Karten öffnen","Open in Maps"),systemImage:"arrow.up.right")}.font(.subheadline.weight(.semibold)).frame(minHeight:40)
                     }
                 }
             }
-        }.padding(20)}.background(AppColor.backgroundDark).foregroundColor(AppColor.onDark).navigationTitle(featureText("In deiner Nähe","Nearby")).navigationBarTitleDisplayMode(.inline).task {await vm.configure()}.onDisappear {vm.cancel()}.toast($vm.message)
+        }.padding(20)}.background(AppColor.background).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("In deiner Nähe","Nearby")).navigationBarTitleDisplayMode(.inline).task {await vm.configure()}.onDisappear {vm.cancel()}.toast($vm.message)
     }
 }

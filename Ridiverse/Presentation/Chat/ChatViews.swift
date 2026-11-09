@@ -12,9 +12,9 @@ struct ChatEntryButton: View {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "paperplane.fill")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(onVideo ? AppColor.onMedia : AppColor.textPrimary)
                     .frame(width: 44, height: 44)
-                    .background(onVideo ? Color.black.opacity(0.45) : AppColor.surfaceDarkAlt)
+                    .background(onVideo ? Color.black.opacity(0.45) : AppColor.surfaceElevated)
                     .clipShape(Circle())
                 if badge.count > 0 {
                     Text(badge.count > 9 ? "9+" : "\(badge.count)")
@@ -46,7 +46,7 @@ struct ChatListView: View {
 
     var body: some View {
         ZStack {
-            AppColor.backgroundDark.ignoresSafeArea()
+            AppColor.background.ignoresSafeArea()
             VStack(spacing: 8) {
                 Picker("Bereich", selection: $tab) {
                     Text("Chats").tag(Tab.chats)
@@ -57,7 +57,7 @@ struct ChatListView: View {
                 .padding(.top, 8)
 
                 if vm.isLoading {
-                    ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = vm.loadError {
                     ErrorStateView(message: error)
                 } else if tab == .chats {
@@ -110,7 +110,7 @@ struct ChatListView: View {
                     if !vm.outgoing.isEmpty {
                         Text("GESENDET")
                             .font(.footnote)
-                            .foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(AppColor.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.leading, 20)
                             .padding(.top, 18)
@@ -154,12 +154,12 @@ private struct ConversationRow: View {
                         Spacer(minLength: 8)
                         Text(chatTimeLabel(conversation.sortKey))
                             .font(.subheadline)
-                            .foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(AppColor.textSecondary)
                     }
                     HStack(alignment: .top) {
                         Text(preview)
                             .font(unread ? .subheadline.weight(.semibold) : .subheadline)
-                            .foregroundColor(unread ? AppColor.onDark : AppColor.onDarkMuted)
+                            .foregroundColor(unread ? AppColor.textPrimary : AppColor.textSecondary)
                             .lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if unread {
@@ -171,7 +171,7 @@ private struct ConversationRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
-            Divider().background(AppColor.onDarkMuted.opacity(0.3)).padding(.leading, 78)
+            Divider().background(AppColor.textSecondary.opacity(0.3)).padding(.leading, 78)
         }
     }
 }
@@ -194,17 +194,17 @@ private struct RequestCard: View {
                             UsernameLabel(username: other.username, isVerified: other.isVerified,uid:other.uid, showHandle: true)
                             Text(conversation.isDeclined ? "Abgelehnt – du kannst die Anfrage trotzdem annehmen." : "möchte dir eine Nachricht schicken")
                                 .font(.footnote)
-                                .foregroundColor(AppColor.onDarkMuted)
+                                .foregroundColor(AppColor.textSecondary)
                         }
                         Spacer(minLength: 6)
                         Text(chatTimeLabel(conversation.createdAtEpochMillis))
                             .font(.footnote)
-                            .foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(AppColor.textSecondary)
                     }
                     if !conversation.lastMessageText.isEmpty {
                         Text("„\(conversation.lastMessageText)“")
                             .font(.subheadline)
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                             .lineLimit(3)
                             .multilineTextAlignment(.leading)
                     }
@@ -223,7 +223,7 @@ private struct RequestCard: View {
             }
         }
         .padding(14)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
@@ -242,7 +242,7 @@ struct ChatView: View {
 
     var body: some View {
         ZStack {
-            AppColor.backgroundDark.ignoresSafeArea()
+            AppColor.background.ignoresSafeArea()
             VStack(spacing: 0) {
                 messageArea
                 bottomBar
@@ -304,7 +304,7 @@ struct ChatView: View {
                 }
             }
         } else {
-            ProgressView().tint(AppColor.volt).frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -320,7 +320,7 @@ struct ChatView: View {
             VStack(spacing: 10) {
                 Text(String(format: NSLocalizedString("chat_request_decision_bar_text", comment: "Chat request notice"), vm.other.username))
                     .font(.footnote)
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
                     .multilineTextAlignment(.center)
                 HStack(spacing: 10) {
                     RidiverseSecondaryButton(title: "Ablehnen", isDestructive: true) { Task { await vm.decline() } }
@@ -328,7 +328,7 @@ struct ChatView: View {
                 }
             }
             .padding(16)
-            .background(AppColor.surfaceDark)
+            .background(AppColor.surface)
         } else if let conversation = vm.conversation, conversation.isPending, conversation.requestedBy == me {
             infoBar("Anfrage gesendet. Du kannst weiterschreiben, sobald @\(vm.other.username) sie annimmt.")
         } else if let conversation = vm.conversation, conversation.isDeclined, conversation.requestedBy == me {
@@ -338,8 +338,8 @@ struct ChatView: View {
                 TextField(vm.conversation == nil ? "Chat-Anfrage schreiben …" : "Nachricht", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .padding(12)
-                    .background(AppColor.surfaceDarkAlt)
-                    .foregroundColor(AppColor.onDark)
+                    .background(AppColor.surfaceElevated)
+                    .foregroundColor(AppColor.textPrimary)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .onChange(of: draft) { value in
                         if value.count > ChatMessage.maxLength { draft = String(value.prefix(ChatMessage.maxLength)) }
@@ -370,11 +370,11 @@ struct ChatView: View {
     private func infoBar(_ text: String) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundColor(AppColor.onDarkMuted)
+            .foregroundColor(AppColor.textSecondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(16)
-            .background(AppColor.surfaceDark)
+            .background(AppColor.surface)
     }
 }
 
@@ -388,14 +388,14 @@ private struct MessageBubble: View {
             VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
                 Text(message.text)
                     .font(.body)
-                    .foregroundColor(isMine ? AppColor.onBrand : AppColor.onDark)
+                    .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceDarkAlt))
+                    .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 Text(chatTimeLabel(message.createdAtEpochMillis))
                     .font(.caption2)
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
                     .padding(.horizontal, 6)
             }
             if !isMine { Spacer(minLength: 60) }

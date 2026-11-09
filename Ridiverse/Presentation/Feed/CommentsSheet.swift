@@ -19,16 +19,16 @@ struct CommentsSheet: View {
         VStack(spacing: 0) {
             Text("Kommentare")
                 .font(.headline)
-                .foregroundColor(AppColor.onDark)
+                .foregroundColor(AppColor.textPrimary)
                 .padding(.top, 18)
                 .padding(.bottom, 10)
 
             if vm.commentsLoading {
-                ProgressView().tint(AppColor.volt).frame(maxHeight: .infinity)
+                ProgressView().tint(AppColor.accent).frame(maxHeight: .infinity)
             } else if visibleComments.isEmpty {
                 Text("Noch keine Kommentare. Sei der/die Erste!")
                     .font(.subheadline)
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
                     .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -45,8 +45,8 @@ struct CommentsSheet: View {
             HStack(spacing: 10) {
                 TextField("Kommentar schreiben …", text: $draft)
                     .padding(12)
-                    .background(AppColor.surfaceDarkAlt)
-                    .foregroundColor(AppColor.onDark)
+                    .background(AppColor.surfaceElevated)
+                    .foregroundColor(AppColor.textPrimary)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 Button {
                     let text = draft
@@ -63,9 +63,9 @@ struct CommentsSheet: View {
             }
             .padding(16)
         }
-        .background(AppColor.surfaceDark.ignoresSafeArea())
+        .background(AppColor.surface.ignoresSafeArea())
         .presentationDetents([.medium, .large])
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
         .confirmationDialog(
             String(localized: "feed_report_comment_title"),
             isPresented: Binding(get: { pendingReport != nil }, set: { if !$0 { pendingReport = nil } }),
@@ -97,14 +97,14 @@ struct CommentsSheet: View {
                 }
                 Text(comment.text)
                     .font(.subheadline)
-                    .foregroundColor(AppColor.onDark)
+                    .foregroundColor(AppColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if comment.authorUid != user.uid {
                 Button { pendingReport = comment } label: {
                     Image(systemName: "exclamationmark.bubble")
                         .font(.system(size: 14))
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                         .frame(width: 30, height: 30)
                 }
             }
@@ -114,7 +114,7 @@ struct CommentsSheet: View {
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 15))
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                         .frame(width: 30, height: 30)
                 }
             }

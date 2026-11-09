@@ -73,14 +73,14 @@ struct CreatePostSheet: View {
                     if let errorText {Text(errorText).font(.footnote).foregroundColor(AppColor.error)}
                     if kind == .video {videoHints}
                 }.padding(20)
-            }.background(AppColor.backgroundDark)
+            }.background(AppColor.background)
             .safeAreaInset(edge: .bottom) {
                 RidiversePrimaryButton(title:LocalizedStringKey(featureText("Veröffentlichen","Publish")),isEnabled:canSubmit){submit()}
-                    .padding(.horizontal,20).padding(.vertical,12).background(AppColor.backgroundDark)
+                    .padding(.horizontal,20).padding(.vertical,12).background(AppColor.background)
             }
             .navigationTitle(featureText("Neuer Beitrag","New post")).navigationBarTitleDisplayMode(.inline)
             .toolbar {ToolbarItem(placement:.cancellationAction){Button(featureText("Abbrechen","Cancel")){dismiss()}}}
-        }.preferredColorScheme(.dark)
+        }.rideverseAppearance()
         .task {await loadDraftAndAllowance()}
         .onChange(of:caption){value in if let uid=auth.currentUser?.uid {ComposerDraft.saveCaption(value,uid)}}
     }
@@ -97,8 +97,8 @@ struct CreatePostSheet: View {
                         Image(systemName:kind == .video ? "video.badge.plus":"photo.badge.plus")
                         Text(selectionLabel).lineLimit(1)
                         Spacer()
-                        if isLoadingMedia {ProgressView().tint(AppColor.volt)}
-                    }.foregroundColor(AppColor.onDark).padding(14).background(AppColor.surfaceDarkAlt,in:RoundedRectangle(cornerRadius:14))
+                        if isLoadingMedia {ProgressView().tint(AppColor.accent)}
+                    }.foregroundColor(AppColor.textPrimary).padding(14).background(AppColor.surfaceElevated,in:RoundedRectangle(cornerRadius:14))
                 }.onChange(of:pickerItem){value in Task {await loadPicked(value)}}
                 if kind == .image,let data=pickedImageData,let image=UIImage(data:data) {
                     Image(uiImage:image).resizable().scaledToFill().frame(height:200).frame(maxWidth:.infinity).clipped().clipShape(RoundedRectangle(cornerRadius:14))
@@ -108,7 +108,7 @@ struct CreatePostSheet: View {
     }
     private var categoryEditor:some View {
         VStack(alignment:.leading,spacing:10) {
-            Text(featureText("Fahrzeug-Kategorie","Vehicle category")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onDarkMuted)
+            Text(featureText("Fahrzeug-Kategorie","Vehicle category")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textSecondary)
             VehicleCategorySingleSelectRow(selected:$category)
         }
     }
@@ -117,12 +117,12 @@ struct CreatePostSheet: View {
             HStack {
                 Text(kind == .video ? featureText("Titel", "Title") : featureText("Beschreibung", "Description")).font(.subheadline.weight(.semibold))
                 Spacer()
-                if kind == .video { Text("\(caption.count)/80").font(.caption.monospacedDigit()).foregroundColor(AppColor.onDarkMuted) }
+                if kind == .video { Text("\(caption.count)/80").font(.caption.monospacedDigit()).foregroundColor(AppColor.textSecondary) }
             }
             TextField(captionPlaceholder,text:$caption,axis:.vertical)
                 .onChange(of:caption){value in if kind == .video && value.count>80 {caption=String(value.prefix(80))}}
-                .lineLimit(3...8).padding(14).background(AppColor.surfaceDarkAlt,in:RoundedRectangle(cornerRadius:14)).foregroundColor(AppColor.onDark)
-            Text(featureText("Dein Entwurf bleibt auf diesem Gerät für dein Konto gespeichert.","Your draft stays saved on this device for your account.")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                .lineLimit(3...8).padding(14).background(AppColor.surfaceElevated,in:RoundedRectangle(cornerRadius:14)).foregroundColor(AppColor.textPrimary)
+            Text(featureText("Dein Entwurf bleibt auf diesem Gerät für dein Konto gespeichert.","Your draft stays saved on this device for your account.")).font(.caption).foregroundColor(AppColor.textSecondary)
         }
     }
     private var captionPlaceholder:String {
@@ -137,7 +137,7 @@ struct CreatePostSheet: View {
             Text(allowanceSummary)
             if !allowance.isEmpty && !allowance.featureBool("isPlus") {Text(resetSummary).font(.caption)}
             if allowanceFailed {Button(featureText("Erneut laden","Try again")){Task {await loadAllowance()}}}
-        }.font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+        }.font(.subheadline).foregroundColor(AppColor.textSecondary)
     }
     private var allowanceSummary:String {
         if allowance.isEmpty {return allowanceFailed ? featureText("Upload-Limit konnte nicht geladen werden.","Could not load your upload allowance."):featureText("Verfügbares Kontingent wird geladen …","Loading your upload allowance …")}
@@ -155,7 +155,7 @@ struct CreatePostSheet: View {
         VStack(alignment:.leading,spacing:6) {
             if let user=auth.currentUser {Text(String(format:NSLocalizedString("feed_max_video_length",comment:""),vm.maxVideoSeconds(for:user)))}
             Text(featureText("Bis zu 3 Hashtags; Vorschlag: #EScooter  #Xiaomi  #RideVerse","Up to 3 hashtags; suggested: #EScooter  #Xiaomi  #RideVerse"))
-        }.font(.footnote).foregroundColor(AppColor.onDarkMuted)
+        }.font(.footnote).foregroundColor(AppColor.textSecondary)
     }
     private func loadAllowance() async {
         allowanceFailed=false

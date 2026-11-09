@@ -19,15 +19,15 @@ struct GoogleProfileCompletionView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         Text("Profil fertigstellen")
                             .font(.title2.bold())
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                         Text("Dein Google-Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Rideverse-Profil anlegen können.")
                             .font(.footnote)
-                            .foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(AppColor.textSecondary)
                         if !authViewModel.googleProfileName.isEmpty && username.isEmpty {
                             Button("Google-Name übernehmen: \(authViewModel.googleProfileName)") {
                                 username = authViewModel.googleProfileName
@@ -39,7 +39,7 @@ struct GoogleProfileCompletionView: View {
                         UsernameAvailabilityHint(state: authViewModel.usernameAvailability)
                         Text("Deine Fahrzeuge")
                             .font(.headline)
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                         VehicleCategoryMultiSelectRow(selected: $selectedCategories)
                         DatePicker(
                             "Geburtsdatum",
@@ -47,8 +47,8 @@ struct GoogleProfileCompletionView: View {
                             in: ...Date(),
                             displayedComponents: .date
                         )
-                        .foregroundColor(AppColor.onDark)
-                        .tint(AppColor.volt)
+                        .foregroundColor(AppColor.textPrimary)
+                        .tint(AppColor.accent)
                         if let error = authViewModel.errorMessage {
                             Text(error)
                                 .font(.footnote)
@@ -73,7 +73,7 @@ struct GoogleProfileCompletionView: View {
                 }
             }
             .navigationTitle("Google-Anmeldung")
-            .toolbarBackground(AppColor.backgroundDark, for: .navigationBar)
+            .toolbarBackground(AppColor.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") {
@@ -83,7 +83,7 @@ struct GoogleProfileCompletionView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
         .task(id: username) { await authViewModel.checkUsernameAvailability(username) }
     }
 }

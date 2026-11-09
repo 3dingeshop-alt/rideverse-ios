@@ -28,13 +28,13 @@ struct ReportedContentDetailView:View {
         ScrollView {
             VStack(alignment:.leading,spacing:16){
                 if let error=vm.error {Text(error).foregroundColor(AppColor.error)}
-                if vm.data == nil && vm.error == nil {ProgressView().tint(AppColor.volt)}
-                if vm.data?["missing"] as? Bool == true {Text(featureText("Dieser Inhalt wurde bereits entfernt.","This content has already been removed.")).foregroundColor(AppColor.onDarkMuted)}
+                if vm.data == nil && vm.error == nil {ProgressView().tint(AppColor.accent)}
+                if vm.data?["missing"] as? Bool == true {Text(featureText("Dieser Inhalt wurde bereits entfernt.","This content has already been removed.")).foregroundColor(AppColor.textSecondary)}
                 if !target.isEmpty {originalContent}
-                Text(report.reason).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                Text(report.reason).font(.footnote).foregroundColor(AppColor.textSecondary)
                 moderationActions
             }.padding(16)
-        }.background(AppColor.backgroundDark)
+        }.background(AppColor.background)
         .navigationTitle(featureText("Gemeldeter Inhalt","Reported content")).navigationBarTitleDisplayMode(.inline)
         .task {await vm.load(report.id)}
         .onAppear {active=true}.onDisappear {active=false}
@@ -45,23 +45,23 @@ struct ReportedContentDetailView:View {
             if let media {
                 if let video=media["videoUrl"] as? String,let url=URL(string:video),!video.isEmpty {ShortVideoPlayer(url:url,isActive:active && phase == .active).frame(height:420).clipShape(RoundedRectangle(cornerRadius:14))}
                 if let image=media["imageUrl"] as? String,let url=URL(string:image){AsyncImage(url:url){image in image.resizable().scaledToFit()} placeholder:{ProgressView()}.frame(maxHeight:400)}
-                Text(featureText("Kontext","Context")).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                Text(featureText("Kontext","Context")).font(.caption).foregroundColor(AppColor.textSecondary)
                 author(media)
-                Text((media["caption"] as? String) ?? (media["text"] as? String) ?? "").foregroundColor(AppColor.onDark)
+                Text((media["caption"] as? String) ?? (media["text"] as? String) ?? "").foregroundColor(AppColor.textPrimary)
             }
             if type == "profile" {
                 UsernameLabel(username:target["username"] as? String ?? "",isVerified:false,uid:vm.data?["targetId"] as? String)
-                Text("@"+(target["username"] as? String ?? "")).foregroundColor(AppColor.onDarkMuted)
+                Text("@"+(target["username"] as? String ?? "")).foregroundColor(AppColor.textSecondary)
             }
-            if type == "repair" {Text((target["description"] as? String) ?? (target["meaning"] as? String) ?? (target["title"] as? String) ?? "").foregroundColor(AppColor.onDark)}
+            if type == "repair" {Text((target["description"] as? String) ?? (target["meaning"] as? String) ?? (target["title"] as? String) ?? "").foregroundColor(AppColor.textPrimary)}
         }
     }
     private var reportedText:some View {
         VStack(alignment:.leading,spacing:12){
-            Text(type == "comment" ? featureText("Gemeldeter Kommentar","Reported comment") : featureText("Gemeldete Nachricht","Reported message")).font(.headline).foregroundColor(AppColor.volt)
+            Text(type == "comment" ? featureText("Gemeldeter Kommentar","Reported comment") : featureText("Gemeldete Nachricht","Reported message")).font(.headline).foregroundColor(AppColor.accent)
             author(target)
-            Text(target["text"] as? String ?? "").font(.body).foregroundColor(AppColor.onDark).textSelection(.enabled)
-        }.padding(16).frame(maxWidth:.infinity,alignment:.leading).background(AppColor.surfaceDark).clipShape(RoundedRectangle(cornerRadius:14))
+            Text(target["text"] as? String ?? "").font(.body).foregroundColor(AppColor.textPrimary).textSelection(.enabled)
+        }.padding(16).frame(maxWidth:.infinity,alignment:.leading).background(AppColor.surface).clipShape(RoundedRectangle(cornerRadius:14))
     }
     private func author(_ row:[String:Any])->some View {
         UsernameLabel(username:(row["authorUsername"] as? String) ?? (row["senderUsername"] as? String) ?? "",isVerified:false,uid:(row["authorUid"] as? String) ?? (row["senderUid"] as? String))

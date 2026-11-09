@@ -134,7 +134,7 @@ private struct ShortPage: View {
             if item.isHiddenByModerator && isOwn {
                 Label("Vom Moderator gesperrt – nur für dich sichtbar", systemImage: "eye.slash.fill")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(AppColor.volt)
+                    .foregroundStyle(AppColor.accent)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(Color.black.opacity(0.7), in: Capsule())
@@ -146,7 +146,7 @@ private struct ShortPage: View {
             if case .video(let short) = item, let url = URL(string: short.videoUrl), !short.videoUrl.isEmpty {
                 if short.processingStatus == "processing" {
                     VStack(spacing: 12) {
-                        ProgressView().tint(AppColor.volt)
+                        ProgressView().tint(AppColor.accent)
                         Text(NSLocalizedString("feed_status_video_processing", comment: "Video is being processed"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white)

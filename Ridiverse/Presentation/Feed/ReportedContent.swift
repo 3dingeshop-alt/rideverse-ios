@@ -67,22 +67,22 @@ struct ReportedContent<Content: View>: View {
     var body: some View {
         if reports.contains(key) && !revealed {
             VStack(spacing: 10) {
-                Image(systemName: "flag.fill").foregroundColor(AppColor.volt)
+                Image(systemName: "flag.fill").foregroundColor(AppColor.accent)
                 Text("reported_collapsed_title").font(.subheadline.weight(.semibold))
                 Text("reported_collapsed_body").font(.caption).multilineTextAlignment(.center)
-                Button("reported_show") { revealed = true }.foregroundColor(AppColor.volt)
+                Button("reported_show") { revealed = true }.foregroundColor(AppColor.accent)
             }
-            .foregroundColor(AppColor.onDark)
+            .foregroundColor(AppColor.textPrimary)
             .padding(18)
             .frame(maxWidth: .infinity)
-            .background(AppColor.surfaceDark, in: RoundedRectangle(cornerRadius: 14))
+            .background(AppColor.surface, in: RoundedRectangle(cornerRadius: 14))
         } else if fullscreen {
             content().overlay(alignment: .top) {
                 if reports.contains(key) {
                     Button("reported_hide") { revealed = false }
-                        .font(.caption).foregroundColor(AppColor.volt)
+                        .font(.caption).foregroundColor(AppColor.accent)
                         .padding(10)
-                        .background(AppColor.surfaceDark, in: Capsule())
+                        .background(AppColor.surface, in: Capsule())
                         .padding(.top, 180)
                 }
             }
@@ -90,7 +90,7 @@ struct ReportedContent<Content: View>: View {
             VStack(spacing: 8) {
                 if reports.contains(key) {
                     Button("reported_hide") { revealed = false }
-                        .font(.caption).foregroundColor(AppColor.volt)
+                        .font(.caption).foregroundColor(AppColor.accent)
                 }
                 content()
             }

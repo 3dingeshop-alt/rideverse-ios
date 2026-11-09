@@ -65,7 +65,7 @@ private struct PostCard: View {
             if post.isHiddenByModerator && isOwn {
                 Label("Vom Moderator gesperrt – nur für dich sichtbar", systemImage: "eye.slash.fill")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(AppColor.volt)
+                    .foregroundStyle(AppColor.accent)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 10) {
@@ -102,7 +102,7 @@ private struct PostCard: View {
                 ) {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                         .frame(width: 32, height: 32)
                 }
             }
@@ -115,7 +115,7 @@ private struct PostCard: View {
                     case .success(let image):
                         image.resizable().aspectRatio(contentMode: .fit)
                     default:
-                        Rectangle().fill(AppColor.surfaceDarkAlt).frame(height: 220)
+                        Rectangle().fill(AppColor.surfaceElevated).frame(height: 220)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -126,7 +126,7 @@ private struct PostCard: View {
             if !post.text.isEmpty {
                 Text(post.text)
                     .font(post.type == .text ? .title3.weight(.medium) : .body)
-                    .foregroundColor(AppColor.onDark)
+                    .foregroundColor(AppColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let link = firstURL(in: post.text) {
                     LinkPreviewCard(url: link)
@@ -139,27 +139,27 @@ private struct PostCard: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: liked ? "heart.fill" : "heart")
-                            .foregroundColor(liked ? AppColor.magenta : AppColor.onDark)
-                        Text("\(post.likeCount)").foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(liked ? AppColor.magenta : AppColor.textPrimary)
+                        Text("\(post.likeCount)").foregroundColor(AppColor.textSecondary)
                     }
                 }
                 Button {
                     Task { await vm.openComments(.post(post)) }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "bubble.right").foregroundColor(AppColor.onDark)
-                        Text("\(post.commentCount)").foregroundColor(AppColor.onDarkMuted)
+                        Image(systemName: "bubble.right").foregroundColor(AppColor.textPrimary)
+                        Text("\(post.commentCount)").foregroundColor(AppColor.textSecondary)
                     }
                 }
                 ShareLink(item: "Schau dir diesen Beitrag auf Rideverse an: @\(post.authorUsername)\nhttps://cellystudio.de/rideverse/share/post/\(post.id)") {
-                    Image(systemName: "square.and.arrow.up").foregroundColor(AppColor.onDark)
+                    Image(systemName: "square.and.arrow.up").foregroundColor(AppColor.textPrimary)
                 }
                 Spacer()
             }
             .font(.subheadline)
         }
         .padding(14)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

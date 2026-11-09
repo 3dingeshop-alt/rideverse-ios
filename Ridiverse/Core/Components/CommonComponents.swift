@@ -4,13 +4,13 @@ import SwiftUI
 struct ContentLoadingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ProgressView(featureText("Inhalte werden geladen …", "Loading content …")).tint(AppColor.volt).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+            ProgressView(featureText("Inhalte werden geladen …", "Loading content …")).tint(AppColor.accent).font(.footnote).foregroundColor(AppColor.textSecondary)
             ForEach(0..<3) { _ in
                 HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 14).fill(AppColor.surfaceDarkAlt).frame(width: 68, height: 68)
+                    RoundedRectangle(cornerRadius: 14).fill(AppColor.surfaceElevated).frame(width: 68, height: 68)
                     VStack(alignment: .leading, spacing: 10) {
-                        RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceDarkAlt).frame(height: 12)
-                        RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceDarkAlt).frame(width: 120, height: 10)
+                        RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceElevated).frame(height: 12)
+                        RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceElevated).frame(width: 120, height: 10)
                     }
                 }.accessibilityHidden(true)
             }
@@ -33,14 +33,14 @@ struct RidiversePrimaryButton: View {
                 } else {
                     Text(title)
                         .font(.headline)
-                        .foregroundColor(isEnabled ? AppColor.onBrand : AppColor.onDarkMuted)
+                        .foregroundColor(isEnabled ? AppColor.onBrand : AppColor.textSecondary)
                         .lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 50)
-            .background(isEnabled ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceDarkAlt))
-            .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
+            .frame(height: 48)
+            .background(isEnabled ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
+            .clipShape(RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
         }
         .disabled(!isEnabled || isLoading)
     }
@@ -56,14 +56,11 @@ struct RidiverseSecondaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
-                .foregroundColor(isDestructive ? AppColor.error : AppColor.onDark)
+                .foregroundColor(isDestructive ? AppColor.error : AppColor.textPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(isDestructive ? AppColor.error.opacity(0.6) : AppColor.onDarkMuted.opacity(0.5), lineWidth: 1)
-                )
+                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
         }
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.5)
@@ -88,10 +85,12 @@ struct RidiverseTextField: View {
                     .textInputAutocapitalization(capitalization)
             }
         }
-        .padding(14)
-        .background(AppColor.surfaceDarkAlt)
-        .foregroundColor(AppColor.onDark)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .font(.body)
+        .padding(.horizontal, RVSpacing.m + 2)
+        .frame(minHeight: 46)
+        .background(AppColor.surfaceElevated)
+        .foregroundColor(AppColor.textPrimary)
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
     }
 }
 
@@ -105,13 +104,13 @@ struct RidiverseChip: View {
 
     var body: some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
+            .font(.footnote.weight(.semibold))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .foregroundColor(isSelected ? AppColor.onBrand : AppColor.onDark)
-            .background(isSelected ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(onDark ? Color.black.opacity(0.45) : AppColor.surfaceDarkAlt))
+            .padding(.horizontal, RVSpacing.m)
+            .padding(.vertical, 7)
+            .foregroundColor(isSelected ? AppColor.onBrand : AppColor.textPrimary)
+            .background(isSelected ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(onDark ? Color.black.opacity(0.45) : AppColor.surfaceElevated))
             .clipShape(Capsule())
             .contentShape(Capsule())
             .onTapGesture { action?() }
@@ -171,13 +170,13 @@ struct VehicleCategorySingleSelectRow: View {
 struct VehicleCategoryComingSoonChip: View {
     var body: some View {
         Text(String(localized: "vehicle_categories_coming_soon"))
-            .font(.subheadline)
-            .foregroundColor(AppColor.onDarkMuted)
+            .font(.footnote)
+            .foregroundColor(AppColor.textSecondary)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .overlay(Capsule().stroke(AppColor.onDarkMuted.opacity(0.4), lineWidth: 1))
+            .padding(.horizontal, RVSpacing.m)
+            .padding(.vertical, 7)
+            .overlay(Capsule().stroke(AppColor.textSecondary.opacity(0.4), lineWidth: 1))
             .accessibilityAddTraits(.isStaticText)
     }
 }
@@ -189,11 +188,13 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: systemImage)
-                .font(.system(size: 40))
-                .foregroundColor(AppColor.onDarkMuted)
+                .font(.system(size: 34, weight: .light))
+                .foregroundColor(AppColor.textSecondary)
+                .frame(width: 72, height: 72)
+                .background(AppColor.surfaceElevated, in: Circle())
             Text(message)
                 .font(.subheadline)
-                .foregroundColor(AppColor.onDarkMuted)
+                .foregroundColor(AppColor.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(32)
@@ -212,7 +213,7 @@ struct ErrorStateView: View {
                 .foregroundColor(AppColor.error)
             Text(message)
                 .font(.subheadline)
-                .foregroundColor(AppColor.onDarkMuted)
+                .foregroundColor(AppColor.textSecondary)
                 .multilineTextAlignment(.center)
             if let onRetry {
                 RidiverseSecondaryButton(title: "Erneut versuchen", action: onRetry)

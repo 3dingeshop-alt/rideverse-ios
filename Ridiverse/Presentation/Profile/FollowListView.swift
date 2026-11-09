@@ -19,9 +19,9 @@ struct FollowListView: View {
 
     var body: some View {
         ZStack {
-            AppColor.backgroundDark.ignoresSafeArea()
+            AppColor.background.ignoresSafeArea()
             if isLoading {
-                ProgressView().tint(AppColor.volt)
+                ProgressView().tint(AppColor.accent)
             } else if failed {
                 ErrorStateView(message: "Die Liste konnte nicht geladen werden.") { Task { await load() } }
             } else if users.isEmpty {
@@ -37,7 +37,7 @@ struct FollowListView: View {
                         }
                         .padding(.vertical, 4)
                     }
-                    .listRowBackground(AppColor.surfaceDark)
+                    .listRowBackground(AppColor.surface)
                 }
                 .scrollContentBackground(.hidden)
             }

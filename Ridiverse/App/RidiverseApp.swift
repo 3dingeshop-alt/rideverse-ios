@@ -28,7 +28,7 @@ struct RidiverseApp: App {
             } else {
                 RootView()
                     .environmentObject(authViewModel)
-                    .tint(AppColor.volt)
+                    .tint(AppColor.accent)
             }
         }
     }
@@ -36,7 +36,7 @@ struct RidiverseApp: App {
     private static func configureAppearance() {
         let tabAppearance = UITabBarAppearance()
         tabAppearance.configureWithOpaqueBackground()
-        tabAppearance.backgroundColor = UIColor(AppColor.surfaceDark)
+        tabAppearance.backgroundColor = UIColor(AppColor.surface)
         UITabBar.appearance().standardAppearance = tabAppearance
         UITabBar.appearance().scrollEdgeAppearance = tabAppearance
 
@@ -52,21 +52,21 @@ struct RidiverseApp: App {
 struct ConfigMissingView: View {
     var body: some View {
         ZStack {
-            AppColor.backgroundDark.ignoresSafeArea()
+            AppColor.background.ignoresSafeArea()
             VStack(spacing: 14) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 44))
                     .foregroundColor(AppColor.warning)
                 Text("Firebase-Konfiguration fehlt")
                     .font(.title3.bold())
-                    .foregroundColor(AppColor.onDark)
+                    .foregroundColor(AppColor.textPrimary)
                 Text("Die Datei GoogleService-Info.plist wurde nicht mit in die App gebaut. Lege sie in den Ordner Ridiverse/Resources, bevor du den Build startest (siehe README_IOS.md).")
                     .font(.subheadline)
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
                     .multilineTextAlignment(.center)
             }
             .padding(32)
         }
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
     }
 }

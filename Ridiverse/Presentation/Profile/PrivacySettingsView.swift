@@ -40,8 +40,8 @@ struct PrivacySettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(AppColor.backgroundDark)
-            .foregroundStyle(AppColor.onDark)
+            .background(AppColor.background)
+            .foregroundStyle(AppColor.textPrimary)
             .navigationTitle("Privatsphäre")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -56,7 +56,7 @@ struct PrivacySettingsView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
     }
 
     @MainActor private func save() async {

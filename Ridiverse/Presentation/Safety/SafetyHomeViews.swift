@@ -21,7 +21,7 @@ struct SosHoldButton: View {
             ZStack {
                 Circle().stroke(Color.white.opacity(0.12), lineWidth: 10)
                 Circle().trim(from: 0, to: progress).stroke(Color.white, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
-                Circle().fill(enabled ? AppColor.error : AppColor.surfaceDark).padding(18)
+                Circle().fill(enabled ? AppColor.error : AppColor.surface).padding(18)
                 VStack(spacing: 2) {
                     Text("SOS").font(.system(size: 44, weight: .black)).foregroundColor(.white)
                     Text(progress > 0 ? "\(Int(ceil((1 - progress) * holdSeconds))) s" : featureText("Halten", "Hold"))
@@ -40,7 +40,7 @@ struct SosHoldButton: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { if enabled { onTapToConfirm() } }
             Text(featureText("3 Sekunden gedrückt halten – oder antippen und bestätigen.", "Hold for 3 seconds – or tap and confirm."))
-                .font(.footnote).foregroundColor(AppColor.onDarkMuted).multilineTextAlignment(.center)
+                .font(.footnote).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
     }
@@ -127,7 +127,7 @@ struct CaretakerStatusView: View {
         let labels = (incident["caretakers"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }
         if !labels.isEmpty {
             Text(featureText("Kümmert sich: ", "Taking care: ") + labels.joined(separator: ", "))
-                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.volt)
+                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(AppColor.volt.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
         }
@@ -232,11 +232,11 @@ struct FriendsMapView: View {
             VStack(alignment: .leading, spacing: 16) {
                 BetaBadge()
                 Text(featureText("Nur bestätigte Freunde (ihr folgt euch gegenseitig) sehen deinen Standort – und nur, wenn du ihn bewusst für eine begrenzte Zeit freigibst. Standardmäßig bist du unsichtbar.", "Only confirmed friends (you follow each other) can see your location – and only when you deliberately share it for a limited time. By default you are invisible."))
-                    .font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                    .font(.subheadline).foregroundColor(AppColor.textSecondary)
                 Map(coordinateRegion: $region, annotationItems: model.friends) { friend in
                     MapAnnotation(coordinate: friend.coordinate) {
                         VStack(spacing: 2) {
-                            Image(systemName: "person.circle.fill").font(.title).foregroundColor(AppColor.volt)
+                            Image(systemName: "person.circle.fill").font(.title).foregroundColor(AppColor.accent)
                             Text("@" + friend.username).font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 2).background(Color.black.opacity(0.6), in: Capsule()).foregroundColor(.white)
                         }
                     }
@@ -247,21 +247,21 @@ struct FriendsMapView: View {
                 if model.friends.isEmpty {
                     Text(model.friendCount == 0 ? featureText("Noch keine bestätigten Freunde. Folgt euch gegenseitig, um euch hier zu sehen.", "No confirmed friends yet. Follow each other to see each other here.")
                          : featureText("Gerade teilt kein Freund seinen Standort.", "No friend is sharing their location right now."))
-                        .font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                        .font(.footnote).foregroundColor(AppColor.textSecondary)
                 }
                 ForEach(model.friends) { friend in
                     HStack {
                         Text("@" + friend.username).font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text(Date(timeIntervalSince1970: friend.capturedAt / 1000), style: .relative).font(.caption).foregroundColor(AppColor.onDarkMuted)
+                        Text(Date(timeIntervalSince1970: friend.capturedAt / 1000), style: .relative).font(.caption).foregroundColor(AppColor.textSecondary)
                     }
                 }
                 Divider().background(Color.white.opacity(0.1))
                 if model.sharing {
                     Text(featureText("Sichtbar für deine Freunde bis ", "Visible to your friends until ") + Date(timeIntervalSince1970: model.myExpiresAt / 1000).formatted(date: .omitted, time: .shortened))
-                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.volt)
+                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
                     Text(featureText("Die Position wird aktualisiert, solange dieser Bildschirm geöffnet ist. Danach bleibt die letzte Position bis zum Ablauf sichtbar.", "Your position updates while this screen is open. Afterwards the last position stays visible until the share expires."))
-                        .font(.caption).foregroundColor(AppColor.onDarkMuted)
+                        .font(.caption).foregroundColor(AppColor.textSecondary)
                     Button(featureText("Freigabe jetzt beenden", "Stop sharing now")) { Task { await model.stop() } }
                         .buttonStyle(SafetyPrimaryStyle(danger: true)).disabled(model.busy)
                 } else {
@@ -276,8 +276,8 @@ struct FriendsMapView: View {
             }
             .padding(20)
         }
-        .background(AppColor.backgroundDark)
-        .foregroundColor(AppColor.onDark)
+        .background(AppColor.background)
+        .foregroundColor(AppColor.textPrimary)
         .navigationTitle(featureText("Freunde-Karte", "Friends map"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load() }

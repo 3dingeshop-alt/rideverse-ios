@@ -60,7 +60,7 @@ struct LinkPreviewCard: View {
                         if let img = phase.image {
                             img.resizable().aspectRatio(contentMode: .fill)
                         } else {
-                            Rectangle().fill(AppColor.surfaceDarkAlt)
+                            Rectangle().fill(AppColor.surfaceElevated)
                         }
                     }
                     .frame(width: 72, height: 72)
@@ -69,16 +69,16 @@ struct LinkPreviewCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(loader.preview?.domain.isEmpty == false ? loader.preview!.domain : (url.host ?? ""))
                         .font(.caption2)
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                         .lineLimit(1)
                     Text(loader.preview?.title.isEmpty == false ? loader.preview!.title : url.absoluteString)
                         .font(.subheadline.weight(.bold))
-                        .foregroundColor(AppColor.onDark)
+                        .foregroundColor(AppColor.textPrimary)
                         .lineLimit(2)
                     if let description = loader.preview?.description, !description.isEmpty {
                         Text(description)
                             .font(.caption)
-                            .foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(AppColor.textSecondary)
                             .lineLimit(2)
                     }
                 }
@@ -86,7 +86,7 @@ struct LinkPreviewCard: View {
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppColor.surfaceDarkAlt)
+            .background(AppColor.surfaceElevated)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)

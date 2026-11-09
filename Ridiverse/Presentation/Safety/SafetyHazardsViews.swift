@@ -150,7 +150,7 @@ struct HazardsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 FeatureCard(title: featureText("Meldungen", "Reports"),beta:true) {
                     Text(featureText("Melde Unfälle, Kontrollen und Gefahren für andere Fahrer. Melden ist kostenlos, die Karte gibt es mit RideVerse Plus. Beides geht nur im Stand – während der Fahrt ist es gesperrt.", "Report accidents, checks and hazards for other riders. Reporting is free, the map is part of RideVerse Plus. Both only work while stationary – locked while riding."))
-                        .font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                        .font(.subheadline).foregroundColor(AppColor.textSecondary)
                     if model.moving {
                         Text(featureText("Während der Fahrt gesperrt. Bitte zuerst sicher anhalten.", "Locked while riding. Please stop safely first."))
                             .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.error).padding(12)
@@ -160,24 +160,24 @@ struct HazardsView: View {
                         ForEach(hazardCategories, id: \.self) { category in
                             Button { pending = category } label: {
                                 VStack(spacing: 4) {
-                                    Image(systemName:hazardSymbol(category)).font(.title2).foregroundColor(AppColor.volt)
+                                    Image(systemName:hazardSymbol(category)).font(.title2).foregroundColor(AppColor.accent)
                                     Text(hazardLabel(category)).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 72)
-                                .background(AppColor.surfaceDarkAlt, in: RoundedRectangle(cornerRadius: 16))
+                                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: 16))
                             }
                             .buttonStyle(.plain).disabled(model.busy)
                         }
                     }
-                    if model.busy { ProgressView().tint(AppColor.volt) }
+                    if model.busy { ProgressView().tint(AppColor.accent) }
                     if let message = model.message { Text(message).font(.footnote) }
                 }
                 FeatureCard(title:featureText("Deine Meldungen","Your reports")) {
-                    if model.ownReports.isEmpty {Text(featureText("Keine aktiven eigenen Meldungen.","No active reports of your own.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)}
+                    if model.ownReports.isEmpty {Text(featureText("Keine aktiven eigenen Meldungen.","No active reports of your own.")).font(.footnote).foregroundColor(AppColor.textSecondary)}
                     ForEach(model.ownReports) {pin in
                         HStack {
-                            Image(systemName:hazardSymbol(pin.category)).foregroundColor(AppColor.volt)
-                            VStack(alignment:.leading) {Text(hazardLabel(pin.category));Text(Date(timeIntervalSince1970:pin.createdAt/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundColor(AppColor.onDarkMuted)}
+                            Image(systemName:hazardSymbol(pin.category)).foregroundColor(AppColor.accent)
+                            VStack(alignment:.leading) {Text(hazardLabel(pin.category));Text(Date(timeIntervalSince1970:pin.createdAt/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundColor(AppColor.textSecondary)}
                             Spacer()
                             Button(role:.destructive) {pendingDelete=pin.id} label:{Image(systemName:"trash").frame(width:44,height:44)}.disabled(model.busy).accessibilityLabel(featureText("Meldung löschen","Delete report"))
                         }
@@ -187,24 +187,24 @@ struct HazardsView: View {
                 FeatureCard(title: featureText("Meldungen-Karte", "Reports map")) {
                     if model.plusRequired {
                         Text(featureText("Die Meldungen-Karte ist Teil von RideVerse Plus. Du findest Plus im Profil unter „Einstellungen und Verwaltung“.", "The reports map is part of RideVerse Plus. You can find Plus in your profile under “Settings and administration”."))
-                            .font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                            .font(.subheadline).foregroundColor(AppColor.textSecondary)
                     } else {
                         Map(coordinateRegion: $region, annotationItems: model.reports) { pin in
                             MapAnnotation(coordinate: pin.coordinate) {
-                                Image(systemName:hazardSymbol(pin.category)).font(.title2).foregroundColor(AppColor.volt).padding(4).background(Color.black.opacity(0.55), in: Circle())
+                                Image(systemName:hazardSymbol(pin.category)).font(.title2).foregroundColor(AppColor.accent).padding(4).background(Color.black.opacity(0.55), in: Circle())
                             }
                         }
                         .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         if model.reports.isEmpty {
-                            Text(featureText("Keine aktuellen Meldungen im Umkreis von 25 km.", "No current reports within 25 km.")).font(.footnote).foregroundColor(AppColor.onDarkMuted)
+                            Text(featureText("Keine aktuellen Meldungen im Umkreis von 25 km.", "No current reports within 25 km.")).font(.footnote).foregroundColor(AppColor.textSecondary)
                         }
                         ForEach(model.reports.prefix(30)) { pin in
                             HStack(spacing: 10) {
-                                Image(systemName:hazardSymbol(pin.category)).font(.headline).foregroundColor(AppColor.volt)
+                                Image(systemName:hazardSymbol(pin.category)).font(.headline).foregroundColor(AppColor.accent)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(hazardLabel(pin.category)).font(.subheadline.weight(.semibold))
                                     Text(String(format: "%.1f km · ", pin.distanceMeters / 1000) + Date(timeIntervalSince1970: pin.createdAt / 1000).formatted(.relative(presentation: .named)) + (pin.confirmations > 1 ? " · \(pin.confirmations)×" : ""))
-                                        .font(.caption).foregroundColor(AppColor.onDarkMuted)
+                                        .font(.caption).foregroundColor(AppColor.textSecondary)
                                 }
                             }
                         }
@@ -212,13 +212,13 @@ struct HazardsView: View {
                     Button(featureText("Karte aktualisieren", "Refresh map")) { Task { await model.load(); fit() } }
                         .buttonStyle(SafetyPrimaryStyle()).disabled(model.busy)
                     Text(featureText("Meldungen können veraltet oder falsch sein. Keine Benachrichtigungen während der Fahrt.", "Reports can be outdated or wrong. No notifications while riding."))
-                        .font(.caption).foregroundColor(AppColor.onDarkMuted)
+                        .font(.caption).foregroundColor(AppColor.textSecondary)
                 }
             }
             .padding(20)
         }
-        .background(AppColor.backgroundDark)
-        .foregroundColor(AppColor.onDark)
+        .background(AppColor.background)
+        .foregroundColor(AppColor.textPrimary)
         .navigationTitle(featureText("Meldungen", "Reports"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadOwn(); await model.load(); fit() }

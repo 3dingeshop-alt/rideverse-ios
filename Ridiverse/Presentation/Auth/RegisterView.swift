@@ -21,19 +21,19 @@ struct RegisterView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.backgroundDark.ignoresSafeArea()
+                AppColor.background.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         Text("Deine Fahrzeuge")
                             .font(.headline)
-                            .foregroundColor(AppColor.onDark)
+                            .foregroundColor(AppColor.textPrimary)
                         Text("Wähle mindestens eine Kategorie – damit personalisieren wir Feed, Garage, Shop und die Reparatur-Datenbank für dich.")
                             .font(.footnote)
-                            .foregroundColor(AppColor.onDarkMuted)
+                            .foregroundColor(AppColor.textSecondary)
 
                         VehicleCategoryMultiSelectRow(selected: $selectedCategories)
 
-                        Divider().background(AppColor.onDarkMuted.opacity(0.3))
+                        Divider().background(AppColor.textSecondary.opacity(0.3))
 
                         RidiverseTextField(label: "Nutzername", text: $username)
                         UsernameAvailabilityHint(state: authViewModel.usernameAvailability)
@@ -46,8 +46,8 @@ struct RegisterView: View {
                             in: ...Date(),
                             displayedComponents: .date
                         )
-                        .foregroundColor(AppColor.onDark)
-                        .tint(AppColor.volt)
+                        .foregroundColor(AppColor.textPrimary)
+                        .tint(AppColor.accent)
 
                         if let error = authViewModel.errorMessage {
                             Text(error)
@@ -79,14 +79,14 @@ struct RegisterView: View {
                 }
             }
             .navigationTitle("Registrieren")
-            .toolbarBackground(AppColor.backgroundDark, for: .navigationBar)
+            .toolbarBackground(AppColor.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { dismiss() }
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .rideverseAppearance()
         .task(id: username) { await authViewModel.checkUsernameAvailability(username) }
     }
 }
@@ -100,9 +100,9 @@ struct UsernameAvailabilityHint: View {
             case .idle:
                 EmptyView()
             case .checking:
-                Text("Nutzername wird geprüft …").foregroundColor(AppColor.onDarkMuted)
+                Text("Nutzername wird geprüft …").foregroundColor(AppColor.textSecondary)
             case .available:
-                Text("Nutzername ist verfügbar.").foregroundColor(AppColor.volt)
+                Text("Nutzername ist verfügbar.").foregroundColor(AppColor.accent)
             case .taken:
                 Text("Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen.").foregroundColor(AppColor.error)
             case .invalid:

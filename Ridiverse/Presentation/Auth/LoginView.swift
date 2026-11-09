@@ -10,7 +10,7 @@ struct LoginView: View {
 
     var body: some View {
         ZStack {
-            AppColor.heroGradientDark.ignoresSafeArea()
+            AppColor.heroGradient.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 20) {
                     Spacer(minLength: 60)
@@ -21,7 +21,7 @@ struct LoginView: View {
 
                     Text("\(VehicleCategory.categoriesSummary) – eine Community.")
                         .font(.subheadline)
-                        .foregroundColor(AppColor.onDarkMuted)
+                        .foregroundColor(AppColor.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
 

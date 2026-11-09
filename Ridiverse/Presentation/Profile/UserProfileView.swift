@@ -93,9 +93,9 @@ struct UserProfileView: View {
 
     var body: some View {
         ZStack {
-            AppColor.backgroundDark.ignoresSafeArea()
+            AppColor.background.ignoresSafeArea()
             if vm.isLoading && vm.user == nil {
-                ProgressView().tint(AppColor.volt)
+                ProgressView().tint(AppColor.accent)
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
             } else if let user = vm.user {
@@ -121,12 +121,12 @@ struct UserProfileView: View {
         VStack(spacing: 12) {
             if user.uid != session.currentUser?.uid {
                 Button { Task { await vm.reportProfile() } } label: { Label("Profil melden", systemImage: "flag") }
-                    .foregroundColor(AppColor.onDarkMuted)
+                    .foregroundColor(AppColor.textSecondary)
             }
             HStack(spacing:20) {
                 VStack(alignment:.leading,spacing:12) {
-                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.title2.bold(),color:.white,prefix:"",uid: user.uid)
-                    Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.onDarkMuted)
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.system(size:28,weight:.bold),color:AppColor.textPrimary,prefix:"",uid: user.uid)
+                    Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
                     CommunityBadgeRow(badges:user.profileBadges)
                     HStack(spacing:24) {
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{profileStat(user.followerCount,"Follower")}.buttonStyle(.plain)
@@ -158,13 +158,13 @@ struct UserProfileView: View {
                 } label: {
                     Text("Nachricht")
                         .font(.headline)
-                        .foregroundColor(AppColor.onDark)
+                        .foregroundColor(AppColor.textPrimary)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
                         .overlay(
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(AppColor.onDarkMuted.opacity(0.5), lineWidth: 1)
+                                .stroke(AppColor.textSecondary.opacity(0.5), lineWidth: 1)
                         )
                 }
                 .buttonStyle(.plain)
@@ -174,20 +174,20 @@ struct UserProfileView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 64)
         .padding(.bottom, 24)
-        .background(AppColor.heroGradientDark)
+        .background(AppColor.background)
     }
 
     private func profileStat(_ count: Int64, _ title: String) -> some View {
         VStack(spacing: 2) {
-            Text("\(count)").font(.headline).foregroundColor(.white)
-            Text(title).font(.caption).foregroundColor(Color.white.opacity(0.7))
+            Text("\(count)").font(.system(size:20,weight:.bold)).foregroundColor(AppColor.textPrimary)
+            Text(title).font(.subheadline).foregroundColor(AppColor.textSecondary)
         }
     }
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
             .font(.headline)
-            .foregroundColor(AppColor.onDark)
+            .foregroundColor(AppColor.textPrimary)
             .padding(.top, 10)
     }
 
@@ -197,14 +197,14 @@ struct UserProfileView: View {
                 .foregroundColor(AppColor.cyan)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).lineLimit(2).font(.subheadline).foregroundColor(AppColor.onDark)
+                Text(title).lineLimit(2).font(.subheadline).foregroundColor(AppColor.textPrimary)
                 Text(String(format: NSLocalizedString("profile_other_likes_comments", comment: "Like and comment counts"), likes, comments))
-                    .font(.caption).foregroundColor(AppColor.onDarkMuted)
+                    .font(.caption).foregroundColor(AppColor.textSecondary)
             }
             Spacer()
         }
         .padding(12)
-        .background(AppColor.surfaceDark)
+        .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
