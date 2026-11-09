@@ -19,15 +19,28 @@ struct FeedSearchView: View {
                         if row.featureString("collection") == "users" { onUser(row.featureString("id")); dismiss() }
                         else { Task { await open(row) } }
                     } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(row.featureString("title")).foregroundColor(AppColor.textPrimary)
-                            Text("@\(row.featureString("username")) · \(row.featureString("collection"))").font(.caption).foregroundColor(AppColor.textSecondary)
+                        HStack(spacing: RVSpacing.m) {
+                            Image(systemName: resultSymbol(row.featureString("collection")))
+                                .font(.system(size: 15, weight: .semibold)).foregroundColor(AppColor.accent)
+                                .frame(width: 36, height: 36).background(AppColor.surfaceElevated, in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.featureString("title")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(2)
+                                Text("@\(row.featureString("username")) · \(resultKind(row.featureString("collection")))").font(.caption).foregroundColor(AppColor.textSecondary)
+                            }
                         }
+                        .padding(.vertical, 4)
                     }.disabled(busy)
+                    .listRowBackground(AppColor.background)
+                    .listRowSeparatorTint(AppColor.separator)
                 }
                 if query.trimmingCharacters(in: .whitespaces).count >= 2 && rows.isEmpty && !busy && message == nil { Text(featureText("Keine Treffer.", "No results.")) }
-            }.searchable(text:$query,prompt:featureText("Titel, Text, Hashtag oder Nutzername", "Title, text, hashtag or username"))
-                .navigationTitle(featureText("Community durchsuchen", "Search the community"))
+            }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(AppColor.background)
+                .searchable(text:$query,placement:.navigationBarDrawer(displayMode:.always),prompt:featureText("Titel, Text, Hashtag oder Nutzername", "Title, text, hashtag or username"))
+                .navigationTitle(featureText("Suche", "Search"))
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button(featureText("Schließen", "Close")) { dismiss() } } }
                 .task(id:query) {
                     guard query.trimmingCharacters(in:.whitespaces).count >= 2 else { rows=[];return }
@@ -39,6 +52,8 @@ struct FeedSearchView: View {
                 }.toast($message,isError:true)
         }
     }
+    private func resultSymbol(_ collection:String)->String { collection=="users" ? "person.fill" : collection=="shorts" ? "play.fill" : "text.bubble.fill" }
+    private func resultKind(_ collection:String)->String { collection=="users" ? featureText("Fahrer","Rider") : collection=="shorts" ? "Video" : featureText("Beitrag","Post") }
     private func open(_ row:[String:Any]) async {
         busy=true;defer{busy=false}
         do {

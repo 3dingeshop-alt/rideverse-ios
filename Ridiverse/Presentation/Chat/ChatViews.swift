@@ -163,7 +163,7 @@ private struct ConversationRow: View {
                             .lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if unread {
-                            Circle().fill(AppColor.volt).frame(width: 10, height: 10).padding(.top, 4)
+                            Circle().fill(AppColor.accent).frame(width: 10, height: 10).padding(.top, 4)
                         }
                     }
                 }
@@ -171,7 +171,7 @@ private struct ConversationRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
-            Divider().background(AppColor.textSecondary.opacity(0.3)).padding(.leading, 78)
+            Rectangle().fill(AppColor.separator).frame(height: 0.5).padding(.leading, 78)
         }
     }
 }
@@ -189,7 +189,7 @@ private struct RequestCard: View {
             } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
-                        AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 44)
+                        AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 50)
                         VStack(alignment: .leading, spacing: 2) {
                             UsernameLabel(username: other.username, isVerified: other.isVerified,uid:other.uid, showHandle: true)
                             Text(conversation.isDeclined ? "Abgelehnt – du kannst die Anfrage trotzdem annehmen." : "möchte dir eine Nachricht schicken")
@@ -222,11 +222,10 @@ private struct RequestCard: View {
                 }
             }
         }
-        .padding(14)
-        .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Flache Listenzeile wie Chats und Feed: kein Kartenhintergrund, feine Trennlinie.
         .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { Rectangle().fill(AppColor.separator).frame(height: 0.5) }
     }
 }
 

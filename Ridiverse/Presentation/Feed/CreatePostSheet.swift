@@ -92,16 +92,25 @@ struct CreatePostSheet: View {
     @ViewBuilder private var mediaPanel:some View {
         if kind != .text {
             VStack(spacing:14) {
+                // Hochwertige Auswahlfläche statt grauem Balken: großes Symbol, klare Beschriftung, gestrichelte Kontur.
                 PhotosPicker(selection:$pickerItem,matching:kind == .video ? PHPickerFilter.videos:PHPickerFilter.images) {
-                    HStack(spacing:10) {
-                        Image(systemName:kind == .video ? "video.badge.plus":"photo.badge.plus")
-                        Text(selectionLabel).lineLimit(1)
-                        Spacer()
-                        if isLoadingMedia {ProgressView().tint(AppColor.accent)}
-                    }.foregroundColor(AppColor.textPrimary).padding(14).background(AppColor.surfaceElevated,in:RoundedRectangle(cornerRadius:14))
+                    VStack(spacing:RVSpacing.s) {
+                        if isLoadingMedia { ProgressView().tint(AppColor.accent) }
+                        else {
+                            Image(systemName:kind == .video ? "video.badge.plus":"photo.badge.plus")
+                                .font(.system(size:26,weight:.semibold)).foregroundColor(AppColor.onBrand)
+                                .frame(width:56,height:56).background(AppColor.brandGradient,in:Circle())
+                        }
+                        Text(selectionLabel).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                        Text(kind == .video ? featureText("Hochformat empfohlen", "Portrait recommended") : featureText("Wird automatisch verkleinert, ohne Standortdaten", "Resized automatically, without location data"))
+                            .font(.caption).foregroundColor(AppColor.textSecondary)
+                    }
+                    .frame(maxWidth:.infinity).frame(height:150)
+                    .background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous))
+                    .overlay(RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous).stroke(AppColor.separator,style:StrokeStyle(lineWidth:1,dash:[6,4])))
                 }.onChange(of:pickerItem){value in Task {await loadPicked(value)}}
                 if kind == .image,let data=pickedImageData,let image=UIImage(data:data) {
-                    Image(uiImage:image).resizable().scaledToFill().frame(height:200).frame(maxWidth:.infinity).clipped().clipShape(RoundedRectangle(cornerRadius:14))
+                    Image(uiImage:image).resizable().scaledToFill().frame(height:220).frame(maxWidth:.infinity).clipped().clipShape(RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous))
                 }
             }
         }
@@ -121,7 +130,7 @@ struct CreatePostSheet: View {
             }
             TextField(captionPlaceholder,text:$caption,axis:.vertical)
                 .onChange(of:caption){value in if kind == .video && value.count>80 {caption=String(value.prefix(80))}}
-                .lineLimit(3...8).padding(14).background(AppColor.surfaceElevated,in:RoundedRectangle(cornerRadius:14)).foregroundColor(AppColor.textPrimary)
+                .lineLimit(3...8).padding(RVSpacing.m).background(AppColor.surfaceElevated,in:RoundedRectangle(cornerRadius:RVRadius.m,style:.continuous)).foregroundColor(AppColor.textPrimary)
             Text(featureText("Dein Entwurf bleibt auf diesem Gerät für dein Konto gespeichert.","Your draft stays saved on this device for your account.")).font(.caption).foregroundColor(AppColor.textSecondary)
         }
     }

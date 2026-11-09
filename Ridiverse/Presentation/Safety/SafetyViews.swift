@@ -96,10 +96,9 @@ struct FeatureCard<Content: View>: View {
     let content: () -> Content
     init(title: String, beta: Bool = false, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.beta = beta; self.content = content }
     var body: some View {
-        VStack(alignment:.leading,spacing:14) { HStack {Text(title).font(.headline);if beta {BetaBadge()}}; content() }
-            .frame(maxWidth:.infinity,alignment:.leading).padding(20)
-            .background(AppColor.surface,in:RoundedRectangle(cornerRadius:20))
-            .overlay(RoundedRectangle(cornerRadius:20).stroke(Color.white.opacity(0.06)))
+        VStack(alignment:.leading,spacing:RVSpacing.m) { HStack(spacing:RVSpacing.s) {Text(title).font(.headline).foregroundColor(AppColor.textPrimary);if beta {BetaBadge()}}; content() }
+            .frame(maxWidth:.infinity,alignment:.leading)
+            .rvCard()
     }
 }
 struct SafetyPrimaryStyle: ButtonStyle {
