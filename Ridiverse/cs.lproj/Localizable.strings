@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Dopis se připravuje";
 "Brief unterwegs" = "Dopis je na cestě";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Poloha se aktualizuje každých pár sekund, i na pozadí. Sdílení je vidět v oznámení a skončí automaticky nebo tlačítkem „Ukončit sdílení“.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Dnes už nejsou k dispozici žádná nahrání videí.";
+"upload_quota_one_today" = "Dnes můžeš nahrát ještě jedno video.";
+"upload_quota_remaining_today" = "Počet dalších videí, která dnes můžeš nahrát: %d.";

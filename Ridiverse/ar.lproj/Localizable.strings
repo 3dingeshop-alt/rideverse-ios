@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "الرسالة قيد التجهيز";
 "Brief unterwegs" = "الرسالة في الطريق";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "يتم تحديث موقعك كل بضع ثوانٍ، حتى في الخلفية. يظهر إشعار أثناء المشاركة، وتنتهي تلقائيًا أو عبر «إيقاف المشاركة».";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "لا توجد تحميلات فيديو متبقية اليوم.";
+"upload_quota_one_today" = "يمكنك تحميل فيديو آخر اليوم.";
+"upload_quota_remaining_today" = "عدد الفيديوهات الإضافية المتاحة للتحميل اليوم: %d.";

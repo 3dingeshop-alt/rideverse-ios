@@ -609,3 +609,8 @@
 "Speichert …" = "Saving …";
 "Die Einstellungen konnten nicht gespeichert werden. Bitte prüfe deine Verbindung und versuche es erneut." = "The settings could not be saved. Please check your connection and try again.";
 "Die KI hat keinen ausreichend belegten Treffer gefunden und nichts gespeichert." = "The AI found no sufficiently supported match and saved nothing.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "No video uploads left today.";
+"upload_quota_one_today" = "You can upload one more video today.";
+"upload_quota_remaining_today" = "You can upload %d more videos today.";

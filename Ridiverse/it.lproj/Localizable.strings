@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Lettera in preparazione";
 "Brief unterwegs" = "Lettera in viaggio";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "La tua posizione si aggiorna ogni pochi secondi, anche in background. Una notifica mostra la condivisione; termina da sola o con «Interrompi condivisione».";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Non ci sono altri caricamenti video disponibili oggi.";
+"upload_quota_one_today" = "Oggi puoi caricare ancora un video.";
+"upload_quota_remaining_today" = "Oggi puoi caricare ancora %d video.";

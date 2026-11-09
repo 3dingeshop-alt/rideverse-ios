@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Лист готується";
 "Brief unterwegs" = "Лист у дорозі";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Ваше місцеперебування оновлюється кожні кілька секунд, також у фоні. Сповіщення показує, що ви ділитеся місцем; воно закінчується саме або кнопкою «Зупинити».";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "На сьогодні більше немає доступних завантажень відео.";
+"upload_quota_one_today" = "Сьогодні можна завантажити ще одне відео.";
+"upload_quota_remaining_today" = "Ще можна завантажити відео сьогодні: %d.";

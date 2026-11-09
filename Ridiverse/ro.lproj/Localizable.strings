@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Scrisoarea este în pregătire";
 "Brief unterwegs" = "Scrisoarea este pe drum";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Poziția ta se actualizează la câteva secunde, inclusiv în fundal. O notificare arată partajarea; se încheie automat sau cu „Oprește partajarea”.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Nu mai sunt încărcări video disponibile astăzi.";
+"upload_quota_one_today" = "Astăzi mai poți încărca un videoclip.";
+"upload_quota_remaining_today" = "Astăzi mai poți încărca %d videoclipuri.";

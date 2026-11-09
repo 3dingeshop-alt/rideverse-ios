@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "List jest przygotowywany";
 "Brief unterwegs" = "List w drodze";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Twoja pozycja jest aktualizowana co kilka sekund, także w tle. Powiadomienie pokazuje udostępnianie; kończy się automatycznie lub przyciskiem „Zakończ udostępnianie”.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Na dziś nie zostały już żadne przesłania filmów.";
+"upload_quota_one_today" = "Dzisiaj możesz przesłać jeszcze jeden film.";
+"upload_quota_remaining_today" = "Liczba dodatkowych filmów, które możesz dziś przesłać: %d.";

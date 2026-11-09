@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "A levél előkészítés alatt";
 "Brief unterwegs" = "A levél úton van";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "A pozíciód néhány másodpercenként frissül, háttérben is. Egy értesítés mutatja a megosztást; automatikusan vagy a „Megosztás leállítása” gombbal ér véget.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Ma már nem tölthetsz fel több videót.";
+"upload_quota_one_today" = "Ma még egy videót feltölthetsz.";
+"upload_quota_remaining_today" = "Ma még %d videót feltölthetsz.";

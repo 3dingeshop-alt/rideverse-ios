@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "手紙を準備中";
 "Brief unterwegs" = "手紙は配送中";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "位置情報は数秒ごとに、バックグラウンドでも更新されます。共有中は通知が表示され、自動的に、または「共有を停止」で終了します。";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "今日アップロードできる動画は残っていません。";
+"upload_quota_one_today" = "今日はあと1本の動画をアップロードできます。";
+"upload_quota_remaining_today" = "今日はあと%d本の動画をアップロードできます。";

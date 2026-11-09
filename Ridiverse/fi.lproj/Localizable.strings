@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Kirjettä valmistellaan";
 "Brief unterwegs" = "Kirje on matkalla";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Sijaintisi päivittyy muutaman sekunnin välein myös taustalla. Ilmoitus näyttää jaon, ja se päättyy automaattisesti tai valinnalla ”Lopeta jakaminen”.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Tälle päivälle ei ole enää videolatauksia jäljellä.";
+"upload_quota_one_today" = "Voit ladata vielä yhden videon tänään.";
+"upload_quota_remaining_today" = "Voit ladata tänään vielä %d videota.";

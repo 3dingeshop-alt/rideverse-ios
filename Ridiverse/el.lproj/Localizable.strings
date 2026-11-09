@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Η επιστολή ετοιμάζεται";
 "Brief unterwegs" = "Η επιστολή είναι καθ’ οδόν";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Η θέση σας ενημερώνεται κάθε λίγα δευτερόλεπτα, ακόμη και στο παρασκήνιο. Μια ειδοποίηση δείχνει την κοινοποίηση· τελειώνει αυτόματα ή με «Διακοπή κοινοποίησης».";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Δεν απομένουν μεταφορτώσεις βίντεο για σήμερα.";
+"upload_quota_one_today" = "Μπορείς να ανεβάσεις ένα ακόμη βίντεο σήμερα.";
+"upload_quota_remaining_today" = "Μπορείς να ανεβάσεις ακόμη %d βίντεο σήμερα.";

@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "पत्र तैयार हो रहा है";
 "Brief unterwegs" = "पत्र रास्ते में है";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "आपकी लोकेशन हर कुछ सेकंड में अपडेट होती है, बैकग्राउंड में भी। एक सूचना शेयरिंग दिखाती है; यह अपने आप या «शेयरिंग बंद करें» से खत्म होती है।";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "आज वीडियो अपलोड करने की सीमा पूरी हो गई है।";
+"upload_quota_one_today" = "आज आप एक और वीडियो अपलोड कर सकते हैं।";
+"upload_quota_remaining_today" = "आज आप %d और वीडियो अपलोड कर सकते हैं।";

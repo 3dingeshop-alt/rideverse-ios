@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Carta en preparación";
 "Brief unterwegs" = "Carta en camino";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Tu posición se actualiza cada pocos segundos, también en segundo plano. Una notificación muestra que compartes; termina sola o con «Dejar de compartir».";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "No quedan subidas de vídeo disponibles hoy.";
+"upload_quota_one_today" = "Hoy puedes subir un vídeo más.";
+"upload_quota_remaining_today" = "Hoy puedes subir %d vídeos más.";

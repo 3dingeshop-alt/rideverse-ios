@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Brev forberedes";
 "Brief unterwegs" = "Brev er undervejs";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Din position opdateres hvert par sekunder, også i baggrunden. En notifikation viser delingen, og den slutter automatisk eller med „Stop deling“.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Ingen videouploads tilbage i dag.";
+"upload_quota_one_today" = "Du kan uploade én video mere i dag.";
+"upload_quota_remaining_today" = "Du kan uploade %d videoer mere i dag.";

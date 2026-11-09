@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Surat sedang disiapkan";
 "Brief unterwegs" = "Surat dalam perjalanan";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Posisimu diperbarui setiap beberapa detik, juga di latar belakang. Notifikasi menampilkan pembagian ini; berakhir otomatis atau lewat «Hentikan berbagi».";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Tidak ada lagi unggahan video untuk hari ini.";
+"upload_quota_one_today" = "Kamu masih bisa mengunggah satu video hari ini.";
+"upload_quota_remaining_today" = "Kamu masih bisa mengunggah %d video hari ini.";

@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Thư đang được chuẩn bị";
 "Brief unterwegs" = "Thư đang trên đường";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Vị trí của bạn được cập nhật vài giây một lần, cả khi chạy nền. Một thông báo cho biết đang chia sẻ; việc chia sẻ tự kết thúc hoặc bằng «Dừng chia sẻ».";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Hôm nay không còn lượt tải video lên.";
+"upload_quota_one_today" = "Hôm nay bạn có thể tải lên thêm một video.";
+"upload_quota_remaining_today" = "Hôm nay bạn có thể tải lên thêm %d video.";

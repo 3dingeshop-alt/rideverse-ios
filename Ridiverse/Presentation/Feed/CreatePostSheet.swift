@@ -142,8 +142,10 @@ struct CreatePostSheet: View {
     private var allowanceSummary:String {
         if allowance.isEmpty {return allowanceFailed ? featureText("Upload-Limit konnte nicht geladen werden.","Could not load your upload allowance."):featureText("Verfügbares Kontingent wird geladen …","Loading your upload allowance …")}
         if allowance.featureBool("isPlus"){return featureText("Plus · kein Tageslimit für Video-Uploads","Plus · no daily video upload limit")}
-        let available=Int(allowance.featureNumber("remaining")),limit=Int(allowance.featureNumber("dailyLimit"))
-        return featureText("Heute noch verfügbar: ","Remaining today: ")+"\(available) / \(limit)"
+        let available = max(0, Int(allowance.featureNumber("remaining")))
+        if available == 0 { return NSLocalizedString("upload_quota_none_today", comment: "No free upload slots") }
+        if available == 1 { return NSLocalizedString("upload_quota_one_today", comment: "One free upload slot") }
+        return String(format: NSLocalizedString("upload_quota_remaining_today", comment: "Remaining free upload slots"), available)
     }
     private var resetSummary:String {
         let date=Date(timeIntervalSince1970:allowance.featureNumber("resetsAt")/1000).formatted()

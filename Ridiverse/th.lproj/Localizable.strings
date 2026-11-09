@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "กำลังเตรียมจดหมาย";
 "Brief unterwegs" = "จดหมายอยู่ระหว่างทาง";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "ตำแหน่งของคุณอัปเดตทุกไม่กี่วินาที แม้ทำงานอยู่เบื้องหลัง จะมีการแจ้งเตือนขณะแชร์ และสิ้นสุดเองหรือเมื่อกด “หยุดแชร์”";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "วันนี้ไม่มีสิทธิ์อัปโหลดวิดีโอเหลือแล้ว";
+"upload_quota_one_today" = "วันนี้คุณยังอัปโหลดวิดีโอได้อีก 1 รายการ";
+"upload_quota_remaining_today" = "วันนี้คุณยังอัปโหลดวิดีโอได้อีก %d รายการ";

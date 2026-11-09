@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "信件准备中";
 "Brief unterwegs" = "信件在途中";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "你的位置每隔几秒更新一次，后台也会更新。共享期间会显示通知，到期自动结束，也可点“停止共享”。";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "今天没有剩余的视频上传次数。";
+"upload_quota_one_today" = "今天还可以上传 1 个视频。";
+"upload_quota_remaining_today" = "今天还可以上传 %d 个视频。";

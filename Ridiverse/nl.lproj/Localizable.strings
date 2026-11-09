@@ -1055,3 +1055,8 @@
 "Brief wird vorbereitet" = "Brief wordt voorbereid";
 "Brief unterwegs" = "Brief onderweg";
 "Die Position wird alle paar Sekunden aktualisiert – auch im Hintergrund. Eine Benachrichtigung zeigt die Freigabe an; sie endet automatisch oder per „Freigabe beenden“." = "Je positie wordt om de paar seconden bijgewerkt, ook op de achtergrond. Een melding toont het delen; het stopt automatisch of met “Delen stoppen”.";
+
+// Remaining upload capacity, never consumed uploads.
+"upload_quota_none_today" = "Vandaag zijn er geen video-uploads meer beschikbaar.";
+"upload_quota_one_today" = "Je kunt vandaag nog één video uploaden.";
+"upload_quota_remaining_today" = "Je kunt vandaag nog %d video’s uploaden.";
