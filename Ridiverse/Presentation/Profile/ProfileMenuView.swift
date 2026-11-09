@@ -81,6 +81,10 @@ struct ProfileMenuView: View {
                             NavigationLink { AdminView(reportsOnly: true) } label: {
                                 RVListRow(icon: "flag", title: featureText("Gemeldete Inhalte", "Reported content"), subtitle: featureText("Videos, Kommentare, Nachrichten und Profile prüfen", "Review videos, comments, messages and profiles"))
                             }.buttonStyle(.plain)
+                            RVDivider()
+                            NavigationLink { HazardModerationView() } label: {
+                                RVListRow(icon: "exclamationmark.triangle", title: featureText("Meldungen moderieren", "Moderate reports"), subtitle: featureText("Gefahrenmeldungen mit Text, Bild und Standort prüfen", "Review hazard reports with text, image and location"))
+                            }.buttonStyle(.plain)
                             if user.role == .admin {
                                 RVDivider()
                                 NavigationLink { AdminView() } label: {
