@@ -22,7 +22,8 @@ struct RideRecognition {
     // Fehlt der Vektor (NaN), wird dieses Merkmal nicht verlangt. Verhalten identisch zu Android.
     private var calm: (Double, Double, Double)?
     private var before: (Double, Double, Double)?
-    private var after: (Double, Double, Double)?
+    // Größte Lageänderung seit dem Aufprall; einmal erreicht, bleibt sie erreicht (wie Android `maxOrientation`).
+    private var maxOrientation: Double?
     private var impactPeak = 0.0
     private var lastMatch: TimeInterval = 0
     // Nur für die Diagnose (Sturztest), ohne Einfluss auf die Erkennung.
@@ -67,8 +68,7 @@ struct RideRecognition {
     }
 
     private func orientationDegrees() -> Double? {
-        guard let b = before, let a = after else { return nil }
-        return acos(max(-1, min(1, b.0 * a.0 + b.1 * a.1 + b.2 * a.2))) * 180 / Double.pi
+        before == nil ? nil : maxOrientation
     }
 
     mutating func motion(at: TimeInterval, g: Double, ux: Double = .nan, uy: Double = .nan, uz: Double = .nan) {
@@ -87,24 +87,26 @@ struct RideRecognition {
         let cooldownEnded = reportedAt.map { at - $0 >= 120 } ?? true
         if impact == nil, freshTravel, (g >= 3.5 || (g >= 3 && airborne)), cooldownEnded {
             impact = at; stillSince = nil; stoppedAfterImpact = false; reported = false
-            impactPeak = g; before = calm; after = nil
+            impactPeak = g; before = calm; maxOrientation = nil
         }
         if let impact {
             if g > impactPeak { impactPeak = g }
             if at - impact > 45 { self.impact = nil; stillSince = nil; stoppedAfterImpact = false }
             else if abs(g - 1) < 0.12 {
                 if stillSince == nil { stillSince = at }
-                if vectorKnown { after = (ux, uy, uz) }
+                if vectorKnown, let b = before {
+                    let degrees = acos(max(-1, min(1, b.0 * ux + b.1 * uy + b.2 * uz))) * 180 / Double.pi
+                    if degrees > (maxOrientation ?? -1) { maxOrientation = degrees }
+                }
             }
             else { stillSince = nil }
         }
     }
-    /// Echter Sturz = das Gerät liegt danach anders (mind. 30°) oder der Aufprall war sehr hart (≥ 6 g). Ohne Lagedaten nicht verlangt.
+    /// Echter Sturz = das Gerät lag nach dem Aufprall zeitweise anders (mind. 30°, größter Wert zählt) oder der Aufprall war sehr hart (≥ 6 g). Ohne Lagedaten nicht verlangt.
     private func orientationPlausible() -> Bool {
-        guard let b = before, let a = after else { return true }
-        if impactPeak >= 6 { return true }
-        let dot = max(-1, min(1, b.0 * a.0 + b.1 * a.1 + b.2 * a.2))
-        return acos(dot) >= 30 * Double.pi / 180
+        guard let degrees = orientationDegrees() else { return true }
+        if impactPeak >= Self.hardImpactG { return true }
+        return degrees >= Self.orientationChangeDegrees
     }
     mutating func fix(at: TimeInterval, speed: Double, accuracy: Double, learnedAverage: Double) -> Bool {
         guard at.isFinite, at > lastSpeedAt, speed.isFinite, speed >= 0, accuracy.isFinite, accuracy >= 0, accuracy <= 30 else {

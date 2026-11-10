@@ -1102,5 +1102,88 @@
     "expected": false
    }
   ]
+ },
+ {
+  "name": "orientation change stays reached when phone settles back slightly",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98.0,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 20,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 102.2,
+    "g": 1,
+    "ux": 0.26,
+    "uy": 0,
+    "uz": 0.966,
+    "repeat": 151,
+    "step": 0.1
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 114.9,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 115.3,
+    "expected": true
+   }
+  ]
  }
 ]
