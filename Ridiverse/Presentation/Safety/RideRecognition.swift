@@ -61,6 +61,11 @@ struct RideRecognition {
         )
     }
 
+    /// Lesend: Wäre ein Aufprall jetzt als „während der Fahrt“ gewertet? Wie Android `travelReady`.
+    func travelReady(at: TimeInterval) -> Bool {
+        travelSince.map { at - $0 >= 5 } == true && at - lastSpeedAt >= 0 && at - lastSpeedAt <= 10 && lastSpeed > 3
+    }
+
     private func orientationDegrees() -> Double? {
         guard let b = before, let a = after else { return nil }
         return acos(max(-1, min(1, b.0 * a.0 + b.1 * a.1 + b.2 * a.2))) * 180 / Double.pi

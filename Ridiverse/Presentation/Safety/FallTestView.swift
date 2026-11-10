@@ -141,14 +141,17 @@ struct RideStatusCard: View {
     @ObservedObject private var ride = RideSafetyMonitor.shared
     var body: some View {
         if ride.rideActive {
-            HStack(spacing: RVSpacing.m) {
-                Circle().fill(AppColor.accent).frame(width: 10, height: 10)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(featureText("Fahrt aktiv", "Ride active")).font(.headline).foregroundColor(AppColor.textPrimary)
-                    Text(featureText("Sicherheitsfunktion läuft – auch im Hintergrund.", "Safety feature running – also in the background.")).font(.caption).foregroundColor(AppColor.textSecondary)
+            VStack(alignment: .leading, spacing: RVSpacing.s + 2) {
+                HStack(spacing: RVSpacing.m) {
+                    Circle().fill(AppColor.accent).frame(width: 10, height: 10)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(featureText("Fahrt aktiv", "Ride active")).font(.headline).foregroundColor(AppColor.textPrimary)
+                        Text(featureText("Sicherheitsfunktion läuft – auch im Hintergrund.", "Safety feature running – also in the background.")).font(.caption).foregroundColor(AppColor.textSecondary)
+                    }
+                    Spacer()
+                    Button(featureText("Beenden", "Finish")) { Task { await ride.finish() } }.foregroundColor(AppColor.error)
                 }
-                Spacer()
-                Button(featureText("Beenden", "Finish")) { Task { await ride.finish() } }.foregroundColor(AppColor.error)
+                if let check = ride.rideCheck { RideCheckPanel(check: check) }
             }
             .padding(RVSpacing.m + 2)
             .background(AppColor.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))

@@ -35,7 +35,7 @@ import FirebaseFunctions
     private var previous: CLLocation?
     private var movingSeconds = 0.0
     private var distance = 0.0
-    private var rideId: String? { didSet { rideActive = rideId != nil } }
+    private var rideId: String? { didSet { rideActive = rideId != nil; if rideId == nil { rideCheck = nil } } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false
@@ -46,8 +46,15 @@ import FirebaseFunctions
     private var watching = false
     private var automaticAllowed = false
     private var fallDetectionEnabled = false
+    private var fallOptIn = false
+    /// Lesende Live-Diagnose der laufenden Fahrt (nur Anzeige, keine Wirkung auf die Erkennung). Android: `RideCheck`.
+    @Published var rideCheck: RideCheck?
     var motionAvailable: Bool { motion.isDeviceMotionAvailable || motion.isAccelerometerAvailable }
-    func setFallDetection(_ enabled: Bool) { fallDetectionEnabled = enabled; if !enabled { recognition = RideRecognition() } }
+    func setFallDetection(_ enabled: Bool, optIn: Bool? = nil) {
+        fallDetectionEnabled = enabled
+        if let optIn { fallOptIn = optIn }
+        if !enabled { recognition = RideRecognition() }
+    }
     private var learnedAverage = 0.0
     private var learnedKey = ""
     private var serverOffset = 0.0
@@ -84,6 +91,7 @@ import FirebaseFunctions
             guard state.featureBool("enabled"), state.featureBool("profileReady") else { status = featureText("Notfallpass noch nicht freigeschaltet.", "Safety pass is not enabled yet."); return }
             automaticAllowed = state.featureBool("autoDetectionEnabled")
             fallDetectionEnabled = state.featureBool("fallDetectionEnabled")
+            fallOptIn = state.featureBool("fallDetectionOptIn")
             learnedKey = state.featureString("learningKey")
             learnedAverage = state.featureRecord("learning").featureNumber("averageSpeedMps")
             if mode == .automatic {
@@ -264,6 +272,20 @@ import FirebaseFunctions
             // Fahrtende: automatisch gestartete Fahrt, seit 10 Minuten keine Bewegung.
             await finish()
         } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
+        publishRideCheck(now: now)
+    }
+
+    private func publishRideCheck(now: TimeInterval) {
+        guard rideId != nil else { if rideCheck != nil { rideCheck = nil }; return }
+        let fresh = latest.flatMap { abs($0.timestamp.timeIntervalSinceNow) <= 10 && $0.speed >= 0 ? $0 : nil }
+        rideCheck = RideCheck(
+            fallActive: fallDetectionEnabled && motionAvailable,
+            reason: !motionAvailable ? .noSensor : !fallOptIn ? .optInOff : !fallDetectionEnabled ? .globallyOff : nil,
+            speedKmh: fresh.map { $0.speed * 3.6 },
+            accuracyMeters: latest?.horizontalAccuracy,
+            travelReady: recognition.travelReady(at: now),
+            diagnostics: recognition.diagnostics(at: now)
+        )
     }
     /// Abbrechen wirkt sofort lokal; die Beendigung auf dem Server läuft danach mit Wiederholungen.
     func cancelAlert() async {

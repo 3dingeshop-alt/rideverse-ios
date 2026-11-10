@@ -39,7 +39,7 @@ extension Dictionary where Key == String, Value == Any {
         do { try await action() } catch { message = featureText(error.localizedDescription, "This action could not be completed. Please check the setup and try again.") }
     }
     func refresh() async { await perform { try await refreshNow() } }
-    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled")) }
+    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn")) }
     func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow(); message = featureText("Dein kostenloser Brief ist angefragt.", "Your free letter has been requested.") } }
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
@@ -49,7 +49,7 @@ extension Dictionary where Key == String, Value == Any {
         if !enabled { RideSafetyMonitor.shared.setFallDetection(false) }
         _ = try await call("saveSafetyPreferences", ["fallDetectionOptIn":enabled, "consentVersion":"safety-de-v2"])
         try await refreshNow()
-        RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"))
+        RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn"))
     } }
     func loadAdmin(reset: Bool = true) async { await perform {
         if reset { queue = []; cursor = nil; queueLoaded = false }
@@ -237,6 +237,11 @@ struct SafetyRideView:View {
             FeatureCard(title:featureText("Sturzerkennung","Fall detection"),beta:true) {
                 Text(featureText("Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 60 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus.","Optional during an active ride: an unusual impact followed by a stop and stillness can start a 60-second SOS countdown. Cancel it with I am safe. A single jolt is not enough.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 Toggle(featureText("Sturzerkennung erlauben","Allow fall detection"),isOn:Binding(get:{vm.safety.featureBool("fallDetectionOptIn")},set:{value in Task {await vm.fallDetection(value)}})).tint(AppColor.accent).disabled(vm.busy || !vm.safety.featureBool("profileReady") || !ride.motionAvailable)
+                // Ehrlicher Hinweis: Der persönliche Schalter allein reicht nicht, solange die automatische Erkennung global aus ist.
+                if vm.safety.featureBool("fallDetectionOptIn") && !vm.safety.featureBool("fallDetectionEnabled") {
+                    Text(featureText("Achtung: Die Sturzerkennung ist derzeit nicht aktiv, weil die automatische Erkennung in der SOS-Verwaltung noch nicht freigeschaltet ist. Manuelles SOS funktioniert.", "Note: fall detection is currently inactive because automatic detection is not yet enabled in SOS administration. Manual SOS works."))
+                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.warning)
+                }
                 Text(featureText("Mit dem Einschalten erlaubst du ausdrücklich, mögliche Sturzhinweise und im Alarmfall deine letzte Position an deine bestätigten Kontakte weiterzugeben. Dafür sind keine Lernfahrten nötig. Die Erkennung kann Stürze übersehen oder Fehlalarme auslösen.","Enabling this explicitly permits possible fall indications and, in an alert, your latest location to be shared with confirmed contacts. No learning rides are required for fall detection. It may miss falls or produce false alarms.")).font(.footnote).foregroundColor(AppColor.textSecondary)
                 if !ride.motionAvailable {Text(featureText("Auf diesem Gerät ist kein geeigneter Bewegungssensor verfügbar. Manuelles SOS bleibt möglich.","This device has no suitable motion sensor. Manual SOS remains available.")).font(.footnote)}
             }
