@@ -73,14 +73,17 @@ struct CreatePostSheet: View {
                     if let errorText {Text(errorText).font(.footnote).foregroundColor(AppColor.error)}
                     if kind == .video {videoHints}
                 }.padding(20)
-            }.background(AppColor.background)
+            }.scrollContentBackground(.hidden).background(Color.clear)
             .safeAreaInset(edge: .bottom) {
                 RidiversePrimaryButton(title:LocalizedStringKey(featureText("Veröffentlichen","Publish")),isEnabled:canSubmit){submit()}
-                    .padding(.horizontal,20).padding(.vertical,12).background(AppColor.background)
+                    .padding(.horizontal,20).padding(.vertical,12).background(.ultraThinMaterial)
             }
             .navigationTitle(featureText("Neuer Beitrag","New post")).navigationBarTitleDisplayMode(.inline)
             .toolbar {ToolbarItem(placement:.cancellationAction){Button(featureText("Abbrechen","Cancel")){dismiss()}}}
+            .toolbarBackground(.hidden, for: .navigationBar)
         }.rideverseAppearance()
+        // Durchscheinendes Glas-Sheet wie die Suche (Android: `rvSheetGlass`).
+        .rvGlassSheet()
         .task {await loadDraftAndAllowance()}
         .onChange(of:caption){value in if let uid=auth.currentUser?.uid {ComposerDraft.saveCaption(value,uid)}}
     }
@@ -106,7 +109,7 @@ struct CreatePostSheet: View {
                             .font(.caption).foregroundColor(AppColor.textSecondary)
                     }
                     .frame(maxWidth:.infinity).frame(height:150)
-                    .background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous))
+                    .background(AppColor.fieldGlass,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous))
                     .overlay(RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous).stroke(AppColor.separator,style:StrokeStyle(lineWidth:1,dash:[6,4])))
                 }.onChange(of:pickerItem){value in Task {await loadPicked(value)}}
                 if kind == .image,let data=pickedImageData,let image=UIImage(data:data) {
@@ -130,7 +133,7 @@ struct CreatePostSheet: View {
             }
             TextField(captionPlaceholder,text:$caption,axis:.vertical)
                 .onChange(of:caption){value in if kind == .video && value.count>80 {caption=String(value.prefix(80))}}
-                .lineLimit(3...8).padding(RVSpacing.m).background(AppColor.surfaceElevated,in:RoundedRectangle(cornerRadius:RVRadius.m,style:.continuous)).foregroundColor(AppColor.textPrimary)
+                .lineLimit(3...8).padding(RVSpacing.m).background(AppColor.fieldGlass,in:RoundedRectangle(cornerRadius:RVRadius.m,style:.continuous)).foregroundColor(AppColor.textPrimary)
             Text(featureText("Dein Entwurf bleibt auf diesem Gerät für dein Konto gespeichert.","Your draft stays saved on this device for your account.")).font(.caption).foregroundColor(AppColor.textSecondary)
         }
     }

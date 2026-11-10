@@ -46,9 +46,10 @@ struct CommentsSheet: View {
                 TextField("Kommentar schreiben …", text: $draft)
                     .font(.subheadline)
                     .padding(.horizontal, RVSpacing.m + 2).padding(.vertical, 9)
-                    .background(AppColor.surfaceElevated)
+                    .background(AppColor.fieldGlass)
                     .foregroundColor(AppColor.textPrimary)
                     .clipShape(Capsule())
+                    .overlay(Capsule().stroke(AppColor.separator, lineWidth: 0.5))
                 Button {
                     let text = draft
                     draft = ""
@@ -64,9 +65,9 @@ struct CommentsSheet: View {
             }
             .padding(16)
         }
-        .background(AppColor.surface.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .rideverseAppearance()
+        .rvGlassSheet()
         .confirmationDialog(
             String(localized: "feed_report_comment_title"),
             isPresented: Binding(get: { pendingReport != nil }, set: { if !$0 { pendingReport = nil } }),

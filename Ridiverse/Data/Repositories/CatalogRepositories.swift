@@ -28,13 +28,21 @@ final class GarageRepository {
         return docs.map { ScooterProfile(id: $0.documentID, data: $0.data()) }
     }
 
-    func addScooter(_ scooter: ScooterProfile) async throws {
+    /// Legt ein Fahrzeug an und gibt die neue ID zurück (für ein direkt danach hochgeladenes Foto).
+    @discardableResult
+    func addScooter(_ scooter: ScooterProfile) async throws -> String {
         let isFirst = try await garage(scooter.ownerUid).getDocuments().documents.isEmpty
         let ref = garage(scooter.ownerUid).document()
         var toSave = scooter
         toSave.id = ref.documentID
         toSave.isSelected = scooter.isSelected || isFirst
         try await ref.setData(toSave.asFirestoreData)
+        return ref.documentID
+    }
+
+    /// Ändert nur den angezeigten Namen (Spitzname) eines eigenen Fahrzeugs; Marke/Modell bleiben.
+    func renameScooter(ownerUid: String, scooterId: String, nickname: String) async throws {
+        try await garage(ownerUid).document(scooterId).updateData(["nickname": String(nickname.prefix(40))])
     }
 
     func deleteScooter(ownerUid: String, scooterId: String) async throws {

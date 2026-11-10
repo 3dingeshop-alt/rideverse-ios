@@ -41,8 +41,30 @@ struct RVSearchField: View {
         }
         .padding(.horizontal, RVSpacing.m)
         .frame(height: 36)
-        .background(AppColor.surfaceElevated, in: Capsule())
+        .background(AppColor.fieldGlass, in: Capsule())
+        .overlay(Capsule().stroke(AppColor.separator, lineWidth: 0.5))
     }
+}
+
+extension AppColor {
+    /// Feine, durchscheinende Füllung für Eingabefelder auf Glasflächen (statt dunkler Vollfläche). Android: `rvFieldGlass`.
+    static var fieldGlass: Color { textPrimary.opacity(0.07) }
+}
+
+/// Durchscheinender Sheet-Hintergrund (Suche, Upload, Kommentare): Inhalt dahinter bleibt weichgezeichnet sichtbar.
+/// `presentationBackground` gibt es erst ab iOS 16.4; darunter bleibt der normale Sheet-Hintergrund.
+private struct RVGlassSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) {
+            content.presentationBackground(.ultraThinMaterial).presentationCornerRadius(RVRadius.xl)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func rvGlassSheet() -> some View { modifier(RVGlassSheet()) }
 }
 
 /// Abschnittsüberschrift in Listen und Menüs.
