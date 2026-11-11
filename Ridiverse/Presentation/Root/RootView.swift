@@ -15,6 +15,7 @@ struct RootView: View {
     @EnvironmentObject var auth: AuthViewModel
     @Environment(\.openURL) private var openURL
     @StateObject private var updateNotice = UpdateNoticeViewModel()
+    @StateObject private var legalConsent = LegalConsentViewModel()
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
@@ -38,6 +39,8 @@ struct RootView: View {
                 EmailVerificationView()
             } else if auth.currentUser != nil {
                 mainTabs
+                    // Pflicht-Zustimmung zu Nutzungsbedingungen (neue Konten und neue Fassungen).
+                    .legalConsentGate(uid: auth.currentUser?.uid, model: legalConsent)
             } else {
                 LoginView()
             }

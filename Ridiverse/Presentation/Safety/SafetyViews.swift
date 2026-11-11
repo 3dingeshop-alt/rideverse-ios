@@ -157,7 +157,7 @@ private struct SafetySOSCard:View {
     private func cancelSos() { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
     var body:some View {
 FeatureCard(title:"SOS",beta:true) {
-                    Text(featureText("Ein SOS startet einen Countdown von 60 Sekunden. Danach erhalten deine bestätigten Kontakte eine E-Mail und, falls sie RideVerse nutzen, einen App-Alarm. Sie können mit „Ich kümmere mich“ antworten.","SOS starts a 60-second countdown. Your confirmed contacts then receive an email and, if they use RideVerse, an in-app alarm. They can respond with “I'm on it”.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
+                    Text(featureText("Ein SOS startet einen Countdown von 60 Sekunden. Danach erhalten deine bestätigten Kontakte eine E-Mail, auf Wunsch eine WhatsApp und, falls sie RideVerse nutzen, einen App-Alarm. Sie können mit „Ich kümmere mich“ antworten.","SOS starts a 60-second countdown. Your confirmed contacts then receive an email, a WhatsApp message if they opted in and, if they use RideVerse, an in-app alarm. They can respond with “I'm on it”.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                     if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
                         SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
                         CaretakerStatusView(incident:vm.safety.featureRecord("incident"))
@@ -204,9 +204,11 @@ private struct SafetyPassView:View {
                 }
             }
             FeatureCard(title:featureText("Deine Notfallkontakte","Your emergency contacts")) {
-                Text(featureText("Bis zu drei Personen. Sie bestätigen deine Einladung per E-Mail und brauchen kein Konto.","Up to three people. They accept your email invitation and do not need an account.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
+                Text(featureText("Bis zu drei Personen. Sie bestätigen deine Einladung per E-Mail und brauchen kein Konto. Dabei können sie zusätzlich WhatsApp-Meldungen an ihre Handynummer einschalten.","Up to three people. They accept your email invitation and do not need an account. They can also turn on WhatsApp alerts to their mobile number.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 ForEach(vm.safety.featureRows("contacts"),id:\.featureIdentity) { contact in
-                    HStack { VStack(alignment:.leading,spacing:4) { Text(contact.featureString("email"));Text(featureStatus(contact.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary) };Spacer();Button(role:.destructive) { Task { await vm.remove(contact.featureString("id")) } } label: { Image(systemName:"trash").padding(10) } }
+                    HStack { VStack(alignment:.leading,spacing:4) { Text(contact.featureString("email"));Text(featureStatus(contact.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary)
+                        // WhatsApp schaltet der Kontakt selbst auf seiner Bestätigungsseite frei (eigene Nummer, eigene Zustimmung).
+                        if contact.featureBool("whatsapp") { Label(featureText("Auch per WhatsApp","Also via WhatsApp")+" "+contact.featureString("whatsappPhone"),systemImage:"message.fill").font(.caption).foregroundColor(AppColor.accent) } };Spacer();Button(role:.destructive) { Task { await vm.remove(contact.featureString("id")) } } label: { Image(systemName:"trash").padding(10) } }
                 }
                 TextField(featureText("E-Mail-Adresse","Email address"),text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
                 Button(featureText("Kontakt einladen","Invite contact")) { let recipient=email;Task { await vm.invite(recipient);if vm.message==nil {email=""} } }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !email.contains("@") || vm.safety.featureRows("contacts").count>=3 || !vm.safety.featureBool("profileReady"))
