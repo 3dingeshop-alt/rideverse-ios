@@ -37,6 +37,8 @@ final class FeedViewModel: ObservableObject {
     private static let viewLimitWindowStartKey = "shorts_view_limit_window_start"
     private var viewCountKey:String {Self.viewLimitCountKey+"_"+(currentUserUid ?? "guest")}
     private var viewStartKey:String {Self.viewLimitWindowStartKey+"_"+(currentUserUid ?? "guest")}
+    private var viewBonusKey:String {"shorts_view_limit_bonus_"+(currentUserUid ?? "guest")}
+    private static let rewardViews = 5
     private static let viewLimitWindowSeconds: TimeInterval = 30 * 60
 
     @Published var items: [FeedItem] = []
@@ -66,6 +68,8 @@ final class FeedViewModel: ObservableObject {
     @Published private(set) var currentUserRole: UserRole = .member
 
     private let feedRepo = FeedRepository()
+    private let uploadAd = RewardedAdPresenter()
+    private let feedAd = RewardedAdPresenter()
     private let social = SocialRepository()
     private var viewedIds = Set<String>()
     private var interestRecorded = Set<String>()
@@ -252,6 +256,8 @@ final class FeedViewModel: ObservableObject {
         currentUserUid = user.uid
         currentUserRole = user.role
         isPlusUser = user.isPlus
+        // Einwilligung (UMP) früh klären, damit Anzeigen bereitstehen; ohne eingetragene Anzeigen-IDs und für Plus passiert nichts.
+        if !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled { Task { _ = await AdService.shared.prepare(for: user) } }
         if isPlusUser {
             viewLimitReached = false
             viewLimitTimer?.cancel()
@@ -329,7 +335,9 @@ final class FeedViewModel: ObservableObject {
         let start=UserDefaults.standard.object(forKey:viewStartKey) as? Date
         let elapsed=start.map{Date().timeIntervalSince($0)} ?? Self.viewLimitWindowSeconds
         let count=elapsed>=0 && elapsed<Self.viewLimitWindowSeconds ? UserDefaults.standard.integer(forKey:viewCountKey):0
-        return "\(max(0,freeViewsPer30Minutes-count)) / \(freeViewsPer30Minutes) "+featureText("Videos","videos")
+        // Nenner bleibt das Basis-Limit (z. B. 30); die Werbe-Prämie erhöht nur die noch freigegebenen Videos, nie die Obergrenze.
+        let remaining=min(freeViewsPer30Minutes,max(0,effectiveViewLimit()-count))
+        return "\(remaining) / \(freeViewsPer30Minutes) "+featureText("Videos","videos")
     }
     private func refreshViewLimitState() {
         guard !isPlusUser else {
@@ -340,7 +348,7 @@ final class FeedViewModel: ObservableObject {
         }
         let defaults = UserDefaults.standard
         let count = defaults.integer(forKey: viewCountKey)
-        guard count > freeViewsPer30Minutes,
+        guard count > effectiveViewLimit(),
               let windowStart = defaults.object(forKey: viewStartKey) as? Date else {
             viewLimitReached = false
             viewLimitSecondsRemaining = 0
@@ -351,6 +359,7 @@ final class FeedViewModel: ObservableObject {
         guard remaining > 0 else {
             defaults.removeObject(forKey: viewCountKey)
             defaults.removeObject(forKey: viewStartKey)
+            defaults.removeObject(forKey: viewBonusKey)
             viewLimitReached = false
             viewLimitSecondsRemaining = 0
             viewLimitTimer?.cancel()
@@ -359,6 +368,37 @@ final class FeedViewModel: ObservableObject {
         viewLimitReached = true
         viewLimitSecondsRemaining = Int(ceil(remaining))
         scheduleViewLimitRefresh()
+    }
+
+    /// Basis-Limit plus Werbe-Prämie – nur innerhalb des laufenden 30-Minuten-Fensters; danach wieder nur das Basis-Limit.
+    private func effectiveViewLimit() -> Int {
+        let defaults = UserDefaults.standard
+        guard let start = defaults.object(forKey: viewStartKey) as? Date,
+              Date().timeIntervalSince(start) >= 0, Date().timeIntervalSince(start) < Self.viewLimitWindowSeconds else { return freeViewsPer30Minutes }
+        return freeViewsPer30Minutes + defaults.integer(forKey: viewBonusKey)
+    }
+
+    /// Werbung ansehen → 5 weitere Videos im laufenden Fenster. Die Obergrenze (Basis-Limit) und der nächste Countdown bleiben unberührt.
+    func watchAdForMoreViews(user: User) async {
+        guard !isPlusUser, AdConfig.feedAdsEnabled, await AdService.shared.prepare(for: user) else {
+            errorToast = featureText("Die Werbung konnte gerade nicht geladen werden. Bitte versuche es gleich noch einmal.", "The ad could not be loaded right now. Please try again shortly.")
+            return
+        }
+        switch await feedAd.present(unitID: AdConfig.rewardedFeedID, userID: user.uid, customData: nil) {
+        case .rewarded:
+            let defaults = UserDefaults.standard
+            let now = Date()
+            let start = defaults.object(forKey: viewStartKey) as? Date
+            if start.map({ now.timeIntervalSince($0) >= Self.viewLimitWindowSeconds }) ?? true {
+                defaults.set(now, forKey: viewStartKey); defaults.set(0, forKey: viewCountKey); defaults.set(0, forKey: viewBonusKey)
+            }
+            defaults.set(defaults.integer(forKey: viewBonusKey) + Self.rewardViews, forKey: viewBonusKey)
+            refreshViewLimitState()
+            toast = featureText("+5 Videos freigeschaltet", "+5 videos unlocked")
+        case .cancelled: break
+        case .unavailable:
+            errorToast = featureText("Die Werbung konnte gerade nicht geladen werden. Bitte versuche es gleich noch einmal.", "The ad could not be loaded right now. Please try again shortly.")
+        }
     }
 
     private func scheduleViewLimitRefresh() {
@@ -380,7 +420,7 @@ final class FeedViewModel: ObservableObject {
         let windowStart = defaults.object(forKey: viewStartKey) as? Date
         let windowExpired = windowStart.map { now.timeIntervalSince($0) >= Self.viewLimitWindowSeconds } ?? true
         let nextCount = windowExpired ? 1 : defaults.integer(forKey: viewCountKey) + 1
-        if windowExpired { defaults.set(now, forKey: viewStartKey) }
+        if windowExpired { defaults.set(now, forKey: viewStartKey); defaults.removeObject(forKey: viewBonusKey) }
         defaults.set(nextCount, forKey: viewCountKey)
         refreshViewLimitState()
     }
@@ -613,6 +653,23 @@ final class FeedViewModel: ObservableObject {
     func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User) async {
         lastUploadWasVideo = true
         let shortId = UUID().uuidString
+        // Werbung mit Prämie vor dem Upload (nicht Plus, nur mit eingetragener Anzeigen-ID). Sie blockiert nie: Lädt keine Anzeige,
+        // geht der Upload ohne Bestätigung weiter – ob eine nötig ist, entscheidet allein der Server (privateConfig/ads).
+        var adRewardNonce: String?
+        if !user.isPlus, AdConfig.uploadAdsEnabled {
+            uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
+            if await AdService.shared.prepare(for: user) {
+                let nonce = UUID().uuidString
+                switch await uploadAd.present(unitID: AdConfig.rewardedUploadID, userID: user.uid, customData: nonce) {
+                case .rewarded: adRewardNonce = nonce
+                case .cancelled:
+                    uploadState = .failure(featureText("Das Video wird erst nach der Werbung hochgeladen. Dein Entwurf bleibt gespeichert.", "The video is uploaded only after the ad. Your draft is saved."))
+                    try? FileManager.default.removeItem(at: fileURL)
+                    return
+                case .unavailable: break
+                }
+            }
+        }
         var draft = ShortVideo(id: shortId, authorUid: user.uid, caption: caption,
             createdAtEpochMillis: .nowMillis, processingStatus: "preparing")
         VideoUploadStatus.shared.update(draft)
@@ -637,6 +694,7 @@ final class FeedViewModel: ObservableObject {
                 fileURL: prepared,
                 durationSeconds: duration,
                 maxDurationSeconds: limit,
+                adRewardNonce: adRewardNonce,
                 progress: { [weak self] progress in
                     self?.uploadState = .working(progress >= 1
                         ? NSLocalizedString("feed_status_video_processing", comment: "Video transcoding")

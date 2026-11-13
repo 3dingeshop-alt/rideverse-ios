@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.9.0"
-    CURRENT_PROJECT_VERSION: "46"
+    CURRENT_PROJECT_VERSION: "47"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -16,6 +16,13 @@ packages:
   GoogleSignInSDK:
     url: https://github.com/google/GoogleSignIn-iOS
     from: 9.0.0
+  # Werbung (nur mit eingetragenen Anzeigen-IDs aktiv, siehe Core/Ads/AdService.swift).
+  GoogleMobileAdsSDK:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    from: 11.0.0
+  UserMessagingPlatformSDK:
+    url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform
+    from: 2.0.0
 targets:
   Ridiverse:
     type: application
@@ -64,6 +71,13 @@ targets:
               - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # AdMob: App-ID (Standard = Googles Test-App-ID) und Anzeigenblöcke werden über Build-Einstellungen gesetzt (unten).
+        # Leere Anzeigenblock-IDs schalten die jeweilige Werbung ab.
+        GADApplicationIdentifier: $(ADMOB_APP_ID)
+        RVAdRewardedUploadID: $(ADMOB_REWARDED_UPLOAD_ID)
+        RVAdRewardedFeedID: $(ADMOB_REWARDED_FEED_ID)
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
@@ -90,6 +104,12 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
+        # AdMob (iOS-App „APP“ in AdMob). Echte Werte hier eintragen; Googles Testwerte zum Ausprobieren:
+        #   App-ID ca-app-pub-3940256099942544~1458002511, Rewarded ca-app-pub-3940256099942544/1712485313,
+        #   Rewarded Interstitial ca-app-pub-3940256099942544/6978759866
+        ADMOB_APP_ID: "ca-app-pub-3940256099942544~1458002511"
+        ADMOB_REWARDED_UPLOAD_ID: ""
+        ADMOB_REWARDED_FEED_ID: ""
     dependencies:
       - package: FirebaseSDK
         product: FirebaseRemoteConfig
@@ -105,3 +125,7 @@ targets:
         product: FirebaseMessaging
       - package: GoogleSignInSDK
         product: GoogleSignIn
+      - package: GoogleMobileAdsSDK
+        product: GoogleMobileAds
+      - package: UserMessagingPlatformSDK
+        product: UserMessagingPlatform

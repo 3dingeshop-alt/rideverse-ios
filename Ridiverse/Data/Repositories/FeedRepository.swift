@@ -217,6 +217,24 @@ final class FeedRepository {
         return post
     }
 
+    /// Reserviert den Upload. Googles Bestätigung der Werbung (SSV) kann einige Sekunden nach dem Schließen der Anzeige eintreffen:
+    /// Meldet der Server „AD_REWARD_PENDING“, wird kurz erneut gefragt (höchstens ca. 15 s). Wie Android.
+    private func reserveShortUpload(shortId: String, adRewardNonce: String?) async throws {
+        var payload: [String: Any] = ["shortId": shortId, "platform": "ios"]
+        if let adRewardNonce { payload["adRewardNonce"] = adRewardNonce }
+        for attempt in 0..<10 {
+            do {
+                _ = try await functions.httpsCallable("reserveShortUpload").call(payload)
+                return
+            } catch {
+                let details = (error as NSError).userInfo[FunctionsErrorDetailsKey] as? [String: Any]
+                let pending = details?["reason"] as? String == "AD_REWARD_PENDING"
+                if !pending || attempt == 9 { throw error }
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+        }
+    }
+
     /// Lädt ein Video hoch. [fileURL] ist die (ggf. bereits komprimierte) lokale Datei.
     func uploadShort(
         shortId: String = UUID().uuidString,
@@ -226,6 +244,7 @@ final class FeedRepository {
         fileURL: URL,
         durationSeconds: Int,
         maxDurationSeconds: Int,
+        adRewardNonce: String? = nil,
         progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> ShortVideo {
         let cleanCaption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -255,7 +274,7 @@ final class FeedRepository {
             createdAtEpochMillis: .nowMillis,
             isPlusOnlyLength: durationSeconds > ShortVideo.freeMaxDurationSeconds
         )
-        _ = try await functions.httpsCallable("reserveShortUpload").call(["shortId": shortId])
+        try await reserveShortUpload(shortId: shortId, adRewardNonce: adRewardNonce)
 
         var reservationFinalized = false
         do {

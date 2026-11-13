@@ -16,6 +16,7 @@ struct RootView: View {
     @Environment(\.openURL) private var openURL
     @StateObject private var updateNotice = UpdateNoticeViewModel()
     @StateObject private var legalConsent = LegalConsentViewModel()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
@@ -44,6 +45,17 @@ struct RootView: View {
             } else {
                 LoginView()
             }
+            // Pflicht-Update (Verteilung per Website): sperrt die App, bis die neue Version installiert ist.
+            // Ein laufender SOS-Countdown wird nie verdeckt.
+            if updateNotice.mustUpdate, auth.currentUser != nil, rideSafety.countdownEndsAt == nil, let required = updateNotice.notice {
+                UpdateRequiredView(notice: required) { Task { await updateNotice.check() } }
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+        .onChange(of: scenePhase) { phase in
+            // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
+            if phase == .active, auth.currentUser != nil { Task { await updateNotice.check() } }
         }
         .rideverseAppearance()
         .sheet(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
