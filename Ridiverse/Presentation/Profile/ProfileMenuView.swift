@@ -75,6 +75,17 @@ struct ProfileMenuView: View {
                         }.buttonStyle(.plain)
                     }
 
+                    RVSectionHeader(title: featureText("KI & Hilfe", "AI & help"))
+                    RVGroup {
+                        NavigationLink { AiChatView() } label: {
+                            RVListRow(icon: "sparkles", title: featureText("KI-Assistent", "AI assistant"), subtitle: featureText("Fragen zu Fahrzeug und Technik, Bilddiagnose mit Plus", "Questions about your vehicle and tech, image diagnosis with Plus"), badge: featureText("Neu", "New"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { HelpView() } label: {
+                            RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
+                        }.buttonStyle(.plain)
+                    }
+
                     if user.canModerateReports {
                         RVSectionHeader(title: featureText("Verwaltung", "Administration"))
                         RVGroup {
