@@ -52,8 +52,9 @@ final class AdService {
         let (underAge, childDirected) = Self.ageFlags(for: user)
         let configuration = GADMobileAds.sharedInstance().requestConfiguration
         configuration.maxAdContentRating = .parentalGuidance
-        configuration.tag(forUnderAgeOfConsent: underAge)
-        configuration.tag(forChildDirectedTreatment: childDirected)
+        // Eigenschaften (Google Mobile Ads 11.x). Zuweisung mit Literalen, damit es für Bool und NSNumber gleich kompiliert.
+        if underAge { configuration.tagForUnderAgeOfConsent = true } else { configuration.tagForUnderAgeOfConsent = false }
+        if childDirected { configuration.tagForChildDirectedTreatment = true } else { configuration.tagForChildDirectedTreatment = false }
         guard !started else { return }
         started = true
         GADMobileAds.sharedInstance().start(completionHandler: nil)
