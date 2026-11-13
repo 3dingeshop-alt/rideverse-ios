@@ -2,6 +2,7 @@ import Foundation
 import FirebaseCore
 import FirebaseRemoteConfig
 import FirebaseFirestore
+import FirebaseFunctions
 import Combine
 
 /// Neue Aktivität auf den eigenen Inhalten seit dem letzten Antippen der Benachrichtigungsleiste.
@@ -81,7 +82,12 @@ final class FeedViewModel: ObservableObject {
     private var freeViewsPer30Minutes = 30
     private var viewLimitTimer: Task<Void, Never>?
     private var processingTasks: [String: Task<Void, Never>] = [:]
-    private var pendingLikes = Set<String>()
+    private var likesInFlight = Set<String>()
+    private let likeOutbox = LikeOutbox()
+    /// Vom Nutzer gewünschter, vom Server noch nicht bestätigter Like-Zustand, damit das Herz sofort umspringt.
+    /// Zähler und `likedUids` kommen weiterhin nur vom Server.
+    @Published private(set) var likeOverlay: [String: Bool] = [:]
+    private static let likeRetryDelays: [UInt64] = [3, 15, 60]
     private var likeObservation: AnyCancellable?
     private var likeListeners: [ListenerRegistration] = []
 
@@ -256,6 +262,7 @@ final class FeedViewModel: ObservableObject {
         currentUserUid = user.uid
         currentUserRole = user.role
         isPlusUser = user.isPlus
+        flushPendingLikes(uid: user.uid)
         // Einwilligung (UMP) früh klären, damit Anzeigen bereitstehen; ohne eingetragene Anzeigen-IDs und für Plus passiert nichts.
         if !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled { Task { _ = await AdService.shared.prepare(for: user) } }
         if isPlusUser {
@@ -488,25 +495,70 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
+    private func likeKey(_ item: FeedItem) -> String { LikeOutbox.key(item.isVideo ? "shorts" : "posts", item.id) }
+
+    /// Anzeige des Herzens: zuerst der noch unbestätigte Wunsch, sonst der Serverstand.
+    func isLiked(_ item: FeedItem, uid: String) -> Bool { likeOverlay[likeKey(item)] ?? item.isLiked(by: uid) }
+
     func toggleLike(_ item: FeedItem, user: User) async {
-        let key = "\(item.isVideo ? "shorts" : "posts")/\(item.id)"
-        guard pendingLikes.insert(key).inserted else { return }
-        defer { pendingLikes.remove(key) }
         guard let current = items.first(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
-        let wasLiked = current.isLiked(by: user.uid)
-        if !wasLiked { recordLikeInterest(current) }
-        do {
-            let confirmed = try await feedRepo.setLike(item: current, userUid: user.uid, liked: !wasLiked)
-            guard currentUserUid == user.uid,
-                  let index = items.firstIndex(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
-            switch items[index] {
-            case .video(var video):
-                video.likedUids = confirmed.uids; video.likeCount = confirmed.count; items[index] = .video(video)
-            case .post(var post):
-                post.likedUids = confirmed.uids; post.likeCount = confirmed.count; items[index] = .post(post)
+        let liked = !isLiked(current, uid: user.uid)
+        if liked { recordLikeInterest(current) }
+        let intent = LikeIntent(collection: current.isVideo ? "shorts" : "posts", contentId: current.id, liked: liked)
+        likeOverlay[intent.key] = liked
+        likeOutbox.put(uid: user.uid, intent)
+        await sendLike(uid: user.uid, first: intent)
+    }
+
+    /// Reicht Likes nach, die beim letzten Mal nicht mehr zum Server kamen (kein Netz, App geschlossen).
+    private func flushPendingLikes(uid: String) {
+        for intent in likeOutbox.pending(uid: uid) {
+            if likeOverlay[intent.key] == nil { likeOverlay[intent.key] = intent.liked }
+            Task { await sendLike(uid: uid, first: intent) }
+        }
+    }
+
+    private func isDefinitiveLikeError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == "FeedLike" { return nsError.code == 401 }
+        guard nsError.domain == FunctionsErrorDomain, let code = FunctionsErrorCode(rawValue: nsError.code) else { return false }
+        return [.permissionDenied, .notFound, .invalidArgument, .unauthenticated, .failedPrecondition].contains(code)
+    }
+
+    /// Sendet den Wunsch an `setFeedLike` (idempotent). Tippt der Nutzer währenddessen erneut, wird danach der neueste
+    /// Wunsch gesendet. Bei fehlendem Netz bleibt der Wunsch gespeichert; lehnt der Server endgültig ab, springt das Herz zurück.
+    /// Verhalten identisch zu Android `FeedViewModel.sendLike`.
+    private func sendLike(uid: String, first: LikeIntent) async {
+        guard likesInFlight.insert(first.key).inserted else { return }
+        defer { likesInFlight.remove(first.key) }
+        var intent = first
+        var attempt = 0
+        while currentUserUid == uid {
+            do {
+                let confirmed = try await feedRepo.setLike(collection: intent.collection, contentId: intent.contentId, userUid: uid, liked: intent.liked)
+                guard currentUserUid == uid else { return }
+                if let index = items.firstIndex(where: { $0.id == intent.contentId && $0.isVideo == (intent.collection == "shorts") }) {
+                    switch items[index] {
+                    case .video(var video):
+                        video.likedUids = confirmed.uids; video.likeCount = confirmed.count; items[index] = .video(video)
+                    case .post(var post):
+                        post.likedUids = confirmed.uids; post.likeCount = confirmed.count; items[index] = .post(post)
+                    }
+                }
+                likeOutbox.remove(uid: uid, intent)
+                guard let wanted = likeOverlay[intent.key], wanted != intent.liked else { likeOverlay[intent.key] = nil; return }
+                intent = LikeIntent(collection: intent.collection, contentId: intent.contentId, liked: wanted); attempt = 0
+            } catch {
+                if isDefinitiveLikeError(error) {
+                    likeOutbox.removeAll(uid: uid, key: intent.key)
+                    likeOverlay[intent.key] = nil
+                    errorToast = featureText("Like konnte nicht gespeichert werden.", "Could not save the like.")
+                    return
+                }
+                guard attempt < Self.likeRetryDelays.count else { return }
+                try? await Task.sleep(nanoseconds: Self.likeRetryDelays[attempt] * 1_000_000_000); attempt += 1
+                if let wanted = likeOverlay[intent.key] { intent = LikeIntent(collection: intent.collection, contentId: intent.contentId, liked: wanted) }
             }
-        } catch {
-            errorToast = featureText("Like konnte nicht gespeichert werden.", "Could not save the like.")
         }
     }
 

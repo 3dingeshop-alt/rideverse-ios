@@ -146,11 +146,16 @@ final class FeedRepository {
 
     /// Likes are written exclusively by the authenticated server function.
     func setLike(item: FeedItem, userUid: String, liked: Bool) async throws -> (uids: [String], count: Int) {
+        try await setLike(collection: collectionName(for: item), contentId: item.id, userUid: userUid, liked: liked)
+    }
+
+    /// Wie oben, aber nur mit Sammlung und ID – für nachgereichte Likes, deren Inhalt gerade nicht geladen ist.
+    func setLike(collection: String, contentId: String, userUid: String, liked: Bool) async throws -> (uids: [String], count: Int) {
         guard Auth.auth().currentUser?.uid == userUid else {
             throw NSError(domain: "FeedLike", code: 401, userInfo: [NSLocalizedDescriptionKey: "Bitte erneut anmelden."])
         }
         let result = try await functions.httpsCallable("setFeedLike").call([
-            "collection": collectionName(for: item), "contentId": item.id, "liked": liked,
+            "collection": collection, "contentId": contentId, "liked": liked,
         ])
         guard let data = result.data as? [String: Any], let count = data["likeCount"] as? NSNumber,
               let uids = data["likedUids"] as? [String] else {

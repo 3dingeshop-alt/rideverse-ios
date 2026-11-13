@@ -58,7 +58,7 @@ private struct PostCard: View {
     let onAuthorTap: (String) -> Void
 
     private var isOwn: Bool { post.authorUid == user.uid }
-    private var liked: Bool { post.likedUids.contains(user.uid) }
+    private var liked: Bool { vm.isLiked(.post(post), uid: user.uid) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
