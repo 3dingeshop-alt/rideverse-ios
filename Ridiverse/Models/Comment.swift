@@ -13,6 +13,9 @@ struct Comment: Identifiable, Equatable {
     var editedAtEpochMillis: Int64? = nil
     var heartedByAuthor: Bool = false
     var isHiddenByModerator: Bool = false
+    /// Antwort: ID des Hauptkommentars (Antworten werden auf eine Ebene zusammengefasst) und Name der angesprochenen Person.
+    var parentCommentId: String? = nil
+    var replyToUsername: String? = nil
 
     init(
         id: String = "",
@@ -46,10 +49,12 @@ struct Comment: Identifiable, Equatable {
         self.editedAtEpochMillis = data.optInt64("editedAtEpochMillis")
         self.heartedByAuthor = data.bool("heartedByAuthor")
         self.isHiddenByModerator = data.bool("isHiddenByModerator")
+        self.parentCommentId = data.str("parentCommentId")
+        self.replyToUsername = data.str("replyToUsername")
     }
 
     var asFirestoreData: [String: Any] {
-        [
+        var data: [String: Any] = [
             "parentId": parentId,
             "authorUid": authorUid,
             "authorUsername": authorUsername,
@@ -59,5 +64,8 @@ struct Comment: Identifiable, Equatable {
             "createdAtEpochMillis": createdAtEpochMillis,
             "heartedByAuthor": false,
         ]
+        if let parentCommentId, !parentCommentId.isEmpty { data["parentCommentId"] = parentCommentId }
+        if let replyToUsername, !replyToUsername.isEmpty { data["replyToUsername"] = replyToUsername }
+        return data
     }
 }

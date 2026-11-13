@@ -335,7 +335,7 @@ final class FeedRepository {
         return docs.filter { $0.data()["isHiddenByModerator"] as? Bool != true }.map { Comment(id: $0.documentID, data: $0.data()) }
     }
 
-    func addComment(item: FeedItem, author: User, text: String) async throws -> Comment {
+    func addComment(item: FeedItem, author: User, text: String, replyTo: Comment? = nil) async throws -> Comment {
         let parent = db.collection(collectionName(for: item)).document(item.id)
         let ref = parent.collection("comments").document()
         var comment = Comment(
@@ -349,6 +349,10 @@ final class FeedRepository {
             createdAtEpochMillis: .nowMillis
         )
         comment.id = ref.documentID
+        if let replyTo {
+            comment.parentCommentId = replyTo.parentCommentId ?? replyTo.id
+            comment.replyToUsername = replyTo.authorUsername
+        }
         try await ref.setData(comment.asFirestoreData)
         try? await parent.updateData(["commentCount": FieldValue.increment(Int64(1))])
         return comment

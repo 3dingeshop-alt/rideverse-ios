@@ -10,9 +10,17 @@ struct CommentsSheet: View {
     /// Kommentar, für den gerade die Melde-Bestätigung offen ist. Ein Tipp auf das Symbol meldet
     /// nicht mehr sofort, sondern fragt erst nach.
     @State private var pendingReport: Comment?
+    /// Kommentar, auf den gerade geantwortet wird.
+    @State private var replyTo: Comment?
 
     private var visibleComments: [Comment] {
-        vm.comments.filter { !vm.blockedUids.contains($0.authorUid) && (!$0.isHiddenByModerator || $0.authorUid == user.uid || user.role == .admin) }
+        let shown = vm.comments.filter { !vm.blockedUids.contains($0.authorUid) && (!$0.isHiddenByModerator || $0.authorUid == user.uid || user.role == .admin) }
+        // Hauptkommentare in Reihenfolge, Antworten direkt darunter; verwaiste Antworten bleiben sichtbar.
+        let ids = Set(shown.map { $0.id })
+        let roots = shown.filter { $0.parentCommentId == nil || !ids.contains($0.parentCommentId ?? "") }
+        return roots.flatMap { root in
+            [root] + shown.filter { $0.parentCommentId == root.id }.sorted { $0.createdAtEpochMillis < $1.createdAtEpochMillis }
+        }
     }
 
     var body: some View {
@@ -34,7 +42,7 @@ struct CommentsSheet: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(visibleComments) { comment in
-                            ReportedContent(key: (item.isVideo ? "shorts/" : "posts/") + item.id + "/comments/" + comment.id) { commentRow(comment) }
+                            ReportedContent(key: (item.isVideo ? "shorts/" : "posts/") + item.id + "/comments/" + comment.id) { commentRow(comment).padding(.leading, comment.parentCommentId == nil ? 0 : 44) }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -42,6 +50,14 @@ struct CommentsSheet: View {
                 }
             }
 
+            if let target = replyTo {
+                HStack {
+                    Text(featureText("Antwort an ", "Replying to ") + target.authorUsername).font(.footnote).foregroundColor(AppColor.textSecondary)
+                    Spacer()
+                    Button { replyTo = nil } label: { Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary) }
+                }
+                .padding(.horizontal, 16)
+            }
             HStack(spacing: 10) {
                 TextField("Kommentar schreiben …", text: $draft)
                     .font(.subheadline)
@@ -52,8 +68,10 @@ struct CommentsSheet: View {
                     .overlay(Capsule().stroke(AppColor.separator, lineWidth: 0.5))
                 Button {
                     let text = draft
+                    let target = replyTo
                     draft = ""
-                    Task { await vm.addComment(text, user: user) }
+                    replyTo = nil
+                    Task { await vm.addComment(text, user: user, replyTo: target) }
                 } label: {
                     Image(systemName: "paperplane.fill")
                         .foregroundColor(AppColor.onBrand)
@@ -101,6 +119,9 @@ struct CommentsSheet: View {
                     .font(.subheadline)
                     .foregroundColor(AppColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                Button { replyTo = comment } label: {
+                    Text(featureText("Antworten", "Reply")).font(.caption).foregroundColor(AppColor.textSecondary)
+                }
             }
             if comment.authorUid != user.uid {
                 Button { pendingReport = comment } label: {

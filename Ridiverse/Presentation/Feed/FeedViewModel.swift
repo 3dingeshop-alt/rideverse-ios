@@ -658,12 +658,12 @@ final class FeedViewModel: ObservableObject {
         comments = []
     }
 
-    func addComment(_ text: String, user: User) async {
+    func addComment(_ text: String, user: User, replyTo: Comment? = nil) async {
         guard let item = commentsItem else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         do {
-            let saved = try await feedRepo.addComment(item: item, author: user, text: trimmed)
+            let saved = try await feedRepo.addComment(item: item, author: user, text: trimmed, replyTo: replyTo)
             comments.append(saved)
             bumpCommentCount(itemId: item.id, delta: 1)
         } catch {
