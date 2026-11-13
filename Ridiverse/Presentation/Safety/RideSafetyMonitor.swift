@@ -59,6 +59,8 @@ import FirebaseFunctions
     private var learnedKey = ""
     private var serverOffset = 0.0
     private var alertEnd = 0.0
+    /// Start des lokalen Countdowns (systemUptime); wird dem Server als bereits abgelaufene Zeit gemeldet.
+    private var alertStarted = 0.0
     private var dispatchAt = 0.0
     private var uploading = false
     private var requesting = false
@@ -175,7 +177,7 @@ import FirebaseFunctions
         let now = ProcessInfo.processInfo.systemUptime
         // Abbruchfrist: 60 s beim SOS-Knopf, 30 s bei erkanntem Sturz. Maßgeblich ist der Server, sobald er antwortet.
         let countdown: TimeInterval = automatic ? 30 : 60
-        dispatchAt = now + countdown; alertEnd = now + 7200
+        alertStarted = now; dispatchAt = now + countdown; alertEnd = now + 7200
         hasAlert = true; countdownIsFall = automatic; countdownEndsAt = Date().addingTimeInterval(countdown); delivery = "PENDING"
         CountdownAudio.shared.start(key:"caller", seconds:countdown)
         AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
@@ -198,7 +200,7 @@ import FirebaseFunctions
         var attempt = 0
         while generation == alertGeneration {
             do {
-                var data: [String: Any] = ["automatic":automatic]; if let coordinate = coordinate() { data["location"] = coordinate }
+                var data: [String: Any] = ["automatic":automatic,"localElapsedMs":max(0,(ProcessInfo.processInfo.systemUptime - alertStarted)*1000)]; if let coordinate = coordinate() { data["location"] = coordinate }
                 let response = try await api.call("triggerSafetyAlert", data)
                 let id = response.featureString("incidentId")
                 if generation != alertGeneration { if !localAlert, !id.isEmpty { _ = await stopRemote(id) }; return }

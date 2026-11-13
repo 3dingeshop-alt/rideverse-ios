@@ -1,0 +1,18 @@
+{
+ "note": "Testvektor fuer das SOS-Weiterleitungspaket. Testschluessel, kein echtes Konto.",
+ "serverSecret": "rideverse-relay-test-vector-secret-0001",
+ "serverPublicKey": "0427950d7ca1dc0baa8df33fd9d274957b9e912f9117fa0334a138b7dab0524f19422b32eb64ff094f0c6b5a55405b00269d40e87995fb081c2661e7c782529780",
+ "serverPrivateScalar": "7b920f97ea2b03c9fa1ce321453291e3b8462e006db880fcab6f25fe29c710e9",
+ "devicePublicKey": "040d40b1d65930dedfe1169d2eb8e8116558eb9b520361124cb7fbc8ba8fcd78df97c4c392e06efb7771f587917c64df2657a0c07420dd0798ff7b6d12b3bc59fa",
+ "devicePrivateScalar": "1d7b78330cc7c82152f233992d22b1281b5c699891ea135e484065876e931784",
+ "keyId": "a1b2c3d4e5f60718",
+ "createdAt": 1800000000000,
+ "automatic": true,
+ "location": {
+  "latitude": 51.33962,
+  "longitude": 12.37129,
+  "accuracy": 12,
+  "capturedAt": 1799999955000
+ },
+ "packet": "0101a1b2c3d4e5f607186b49d2000415e16e6f3e0dedaddcfe611ef2ce034f2f0365acb66760cb7e995131fdb25e89df5f81b834e25e6a21577d6117a6b47ca020e37a17b1e3fc9689147ae8f62d5febf8ed3af515a39470887857a34ceb920ccd83296e6b985c160e49dd66286188795c9e6789609cb4d94b56768a3fd839331beb555e7ba0165077d16504c5954dc02612c0989793adce9a6bd98663defa6dd5bf0a785a2565f58960d3"
+}
