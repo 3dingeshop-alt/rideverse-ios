@@ -49,6 +49,7 @@ final class HazardsModel: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published var message: String?
     @Published var moving = false
     @Published var plusRequired = false
+    @Published var radiusKm = 25
     /// 2 = Server unterstützt Freitext, Bild und optionalen Standort; sonst bisherige Kategorien.
     @Published var schema = 1
     private let functions = Functions.functions(region: "europe-west3")
@@ -115,6 +116,8 @@ final class HazardsModel: NSObject, ObservableObject, CLLocationManagerDelegate 
                              text: row["text"] as? String ?? "")
         }
         plusRequired = false
+        let radius = ((result["radiusMeters"] as? NSNumber)?.intValue ?? 25000) / 1000
+        radiusKm = radius > 0 ? radius : 25
     }
 
     func loadOwn() async {
@@ -183,7 +186,7 @@ struct HazardsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 FeatureCard(title: featureText("Meldungen", "Reports"),beta:true) {
-                    Text(model.schema >= 2 ? featureText("Melde Gefahren und Hindernisse für andere Fahrer – in eigenen Worten. Melden ist kostenlos, die Karte gibt es mit RideVerse Plus. Beides geht nur im Stand.", "Report hazards and obstacles for other riders – in your own words. Reporting is free, the map comes with RideVerse Plus. Both only work while stationary.") : featureText("Melde Unfälle, Kontrollen und Gefahren für andere Fahrer. Melden ist kostenlos, die Karte gibt es mit RideVerse Plus. Beides geht nur im Stand – während der Fahrt ist es gesperrt.", "Report accidents, checks and hazards for other riders. Reporting is free, the map is part of RideVerse Plus. Both only work while stationary – locked while riding."))
+                    Text(model.schema >= 2 ? featureText("Melde Gefahren und Hindernisse für andere Fahrer – in eigenen Worten. Melden ist kostenlos, die Karte zeigt kostenlos 5 km, mit RideVerse Plus 25 km. Beides geht nur im Stand.", "Report hazards and obstacles for other riders – in your own words. Reporting is free, the map shows 5 km for free, 25 km with RideVerse Plus. Both only work while stationary.") : featureText("Melde Unfälle, Kontrollen und Gefahren für andere Fahrer. Melden ist kostenlos, die Karte zeigt kostenlos 5 km, mit RideVerse Plus 25 km. Beides geht nur im Stand – während der Fahrt ist es gesperrt.", "Report accidents, checks and hazards for other riders. Reporting is free, the map shows 5 km for free, 25 km with RideVerse Plus. Both only work while stationary – locked while riding."))
                         .font(.subheadline).foregroundColor(AppColor.textSecondary)
                     if model.moving {
                         Text(featureText("Während der Fahrt gesperrt. Bitte zuerst sicher anhalten.", "Locked while riding. Please stop safely first."))
@@ -232,7 +235,7 @@ struct HazardsView: View {
                         }
                         .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         if model.reports.isEmpty {
-                            Text(featureText("Keine aktuellen Meldungen im Umkreis von 25 km.", "No current reports within 25 km.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                            Text(model.radiusKm >= 25 ? featureText("Keine aktuellen Meldungen im Umkreis von 25 km.", "No current reports within 25 km.") : featureText("Keine aktuellen Meldungen im Umkreis von \(model.radiusKm) km. Mit Plus siehst du Meldungen bis 25 km.", "No current reports within \(model.radiusKm) km. With Plus you see reports up to 25 km.")).font(.footnote).foregroundColor(AppColor.textSecondary)
                         }
                         ForEach(model.reports.prefix(30)) { pin in
                             HStack(spacing: 10) {
