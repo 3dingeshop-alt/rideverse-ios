@@ -8,6 +8,8 @@ struct RidiverseApp: App {
     @StateObject private var authViewModel = AuthViewModel()
 
     init() {
+        // Größerer Bild-Cache für Profilbilder, Garage und Vorschaubilder (Standard: 512 KB / 10 MB).
+        URLCache.shared = URLCache(memoryCapacity: 64 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
         // Ohne GoogleService-Info.plist würde FirebaseApp.configure() die App sofort abstürzen
         // lassen – stattdessen zeigt die App einen erklärenden Hinweis (siehe ConfigMissingView).
         if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
