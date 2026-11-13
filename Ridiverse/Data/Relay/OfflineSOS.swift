@@ -20,6 +20,7 @@ import UIKit
     @Published private(set) var bluetoothReady = false
     @Published private(set) var broadcasting = false
     @Published private(set) var busy = false
+    @Published private(set) var cachedEligible = false
     private let defaults = UserDefaults.standard
     private let functions = Functions.functions(region: "europe-west3")
     private var uid: String?
@@ -44,6 +45,16 @@ import UIKit
     private let packetsID = CBUUID(string: RelayTransport.characteristic)
     private func key(_ suffix: String, owner: String? = nil) -> String { "sos-relay.\(owner ?? uid ?? "signed-out").\(suffix)" }
     var testMode: Bool { !RemoteConfig.remoteConfig()["sos_relay_enabled"].boolValue }
+    var canStartOffline: Bool {
+        enabled && sendEnabled && cachedEligible && uid == Auth.auth().currentUser?.uid && uid != nil &&
+        defaults.data(forKey: key("keyID")) != nil && defaults.data(forKey: key("serverKey")) != nil && defaults.double(forKey: key("cancel")) == 0
+    }
+    /// Only cache eligibility returned by the server; never copy names or contact addresses.
+    func rememberEligibility(_ state: [String: Any]) {
+        guard uid != nil, uid == Auth.auth().currentUser?.uid else { return }
+        cachedEligible = state.featureBool("enabled") && state.featureBool("profileReady") && state.featureBool("consentAccepted") && state.featureRows("contacts").contains { $0.featureString("status") == "CONFIRMED" }
+        defaults.set(cachedEligible, forKey: key("eligible"))
+    }
     private func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         try await functions.httpsCallable(name).call(data).data as? [String: Any] ?? [:]
     }
@@ -52,17 +63,22 @@ import UIKit
         let current = Auth.auth().currentUser?.uid
         if current != uid {
             stopBluetooth(); own = nil; ownStarted = nil; usedForAlert = false; rideActive = false
-            queue = RelayTransport.Queue(); visited = [:]; enabled = false; uid = current
+            queue = RelayTransport.Queue(); visited = [:]; enabled = false; cachedEligible = false; uid = current
             if let data = defaults.data(forKey: key("queue")), let saved = try? JSONDecoder().decode(RelayTransport.Queue.self, from: data) { queue = saved }
         }
         guard let owner = uid else { sendEnabled = false; receiveEnabled = false; return }
         sendEnabled = defaults.bool(forKey: key("send")); receiveEnabled = defaults.bool(forKey: key("receive"))
+        cachedEligible = defaults.bool(forKey: key("eligible"))
+        // Keep the last fetched feature flag usable offline; refresh it below when possible.
+        enabled = RemoteConfig.remoteConfig()["sos_relay_enabled"].boolValue || defaults.bool(forKey: key("adminTester"))
+        sync()
         let config = RemoteConfig.remoteConfig()
         config.setDefaults(["sos_relay_enabled": false as NSNumber])
         _ = try? await config.fetchAndActivate()
-        var admin = false
+        var admin = defaults.bool(forKey: key("adminTester"))
         if let document = try? await Firestore.firestore().collection("users").document(owner).getDocument() { admin = document.data()?["role"] as? String == "ADMIN" }
         guard Auth.auth().currentUser?.uid == owner, uid == owner else { return }
+        defaults.set(admin, forKey: key("adminTester"))
         enabled = config["sos_relay_enabled"].boolValue || admin
         sync()
         await maintain()

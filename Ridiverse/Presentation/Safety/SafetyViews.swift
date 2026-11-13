@@ -39,7 +39,7 @@ extension Dictionary where Key == String, Value == Any {
         do { try await action() } catch { message = featureText(error.localizedDescription, "This action could not be completed. Please check the setup and try again.") }
     }
     func refresh() async { await perform { try await refreshNow() } }
-    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn")) }
+    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; OfflineSOS.shared.rememberEligibility(safety); RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn")) }
     func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow(); message = featureText("Dein kostenloser Brief ist angefragt.", "Your free letter has been requested.") } }
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
@@ -150,10 +150,11 @@ struct SafetyView: View {
 private struct SafetySOSCard:View {
     @ObservedObject var vm:SafetyViewModel
     @ObservedObject private var ride = RideSafetyMonitor.shared
+    @ObservedObject private var relay = OfflineSOS.shared
     @State private var confirmConsent=false
     /// Antippen statt Halten: SOS erst nach ausdrücklicher Bestätigung.
     @State private var confirmSos=false
-    private func startSos() { if vm.safety.featureBool("consentAccepted") {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} }
+    private func startSos() { if vm.safety.featureBool("consentAccepted") || relay.canStartOffline {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} }
     private func cancelSos() { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
     var body:some View {
 VStack(spacing:14) {
@@ -175,7 +176,7 @@ VStack(spacing:14) {
                 Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
             } message: {Text(featureText("Ich willige ausdrücklich ein, dass RideVerse meine Sicherheitsmeldung, mögliche Sturzhinweise, meinen Namen und die letzte Position für bis zu 120 Minuten an meine bestätigten Kontakte weitergibt. Ich kann die Freigabe beenden.","I explicitly consent to RideVerse sharing my safety alert, possible fall indication, name and latest location with my confirmed contacts for up to 120 minutes. I can stop sharing."))}
     }
-    private var canStart:Bool { vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" } }
+    private var canStart:Bool { relay.canStartOffline || (vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" }) }
     private var setupHint:String {
         if !vm.safety.featureBool("enabled") { return featureText("SOS wird gerade eingerichtet. Deinen Notfallpass findest du in der Übersicht.","SOS is being set up. Find your safety pass in the overview.") }
         if !vm.safety.featureBool("profileReady") { return featureText("Vervollständige zuerst deinen Notfallpass.","First complete your safety pass.") }
