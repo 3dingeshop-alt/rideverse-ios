@@ -156,15 +156,14 @@ private struct SafetySOSCard:View {
     private func startSos() { if vm.safety.featureBool("consentAccepted") {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} }
     private func cancelSos() { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
     var body:some View {
-FeatureCard(title:"SOS",beta:true) {
-                    Text(featureText("Ein SOS startet einen Countdown von 60 Sekunden. Danach erhalten deine bestätigten Kontakte eine E-Mail, auf Wunsch eine WhatsApp und, falls sie RideVerse nutzen, einen App-Alarm. Sie können mit „Ich kümmere mich“ antworten.","SOS starts a 60-second countdown. Your confirmed contacts then receive an email, a WhatsApp message if they opted in and, if they use RideVerse, an in-app alarm. They can respond with “I'm on it”.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
+VStack(spacing:14) {
                     if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
                         SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
                         CaretakerStatusView(incident:vm.safety.featureRecord("incident"))
                         Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { cancelSos() }.buttonStyle(SafetyPrimaryStyle())
                     } else {
                         SosHoldButton(enabled:canStart, onTrigger:{ startSos() }, onTapToConfirm:{ confirmSos=true })
-                        if !canStart { Text(setupHint).font(.caption).foregroundColor(AppColor.textSecondary) }
+                        if !canStart { Text(setupHint).font(.caption).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center) }
                     }
                 }
             .confirmationDialog(featureText("SOS jetzt auslösen?","Trigger SOS now?"),isPresented:$confirmSos,titleVisibility:.visible) {
@@ -218,6 +217,7 @@ private struct SafetyPassView:View {
                 Text(featureText("Nur wenn du als bestätigter Notfallkontakt hinterlegt bist. iPhone-Pushs benötigen eine von Apple unterstützte Push-Signierung. Eine E-Mail allein kann dein Handy nicht klingeln lassen.","Only for people who added you as a confirmed emergency contact. iPhone pushes require Apple-supported push signing. Email alone cannot make your phone ring.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 PushReadinessView()
             }
+            OfflineSOSCard()
             legalLinks(vm.postal)
         }.onAppear {first=vm.safety.featureString("firstName");last=vm.safety.featureString("lastName")}.padding(20) }.background(AppColor.background).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
     }

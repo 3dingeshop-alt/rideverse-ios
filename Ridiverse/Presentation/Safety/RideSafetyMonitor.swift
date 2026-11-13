@@ -35,7 +35,7 @@ import FirebaseFunctions
     private var previous: CLLocation?
     private var movingSeconds = 0.0
     private var distance = 0.0
-    private var rideId: String? { didSet { rideActive = rideId != nil; if rideId == nil { rideCheck = nil } } }
+    private var rideId: String? { didSet { rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false
@@ -205,6 +205,7 @@ import FirebaseFunctions
                 let id = response.featureString("incidentId")
                 if generation != alertGeneration { if !localAlert, !id.isEmpty { _ = await stopRemote(id) }; return }
                 incidentId = id; delivery = "CONFIRMED"
+                OfflineSOS.shared.clearOwnAlert()
                 let now = ProcessInfo.processInfo.systemUptime
                 let serverNow = response.featureNumber("serverNow") > 0 ? response.featureNumber("serverNow") : (Date().timeIntervalSince1970 + serverOffset) * 1000
                 dispatchAt = now + max(0,(response.featureNumber("dispatchAt") - serverNow)/1000)
@@ -256,6 +257,7 @@ import FirebaseFunctions
     private func tick() async {
         guard signedIn else { stopLocal(); return }
         let now = ProcessInfo.processInfo.systemUptime
+        updateOfflineRelay()
         if localAlert {
             if now >= alertEnd {
                 await cancelAlert()
@@ -266,7 +268,7 @@ import FirebaseFunctions
             let confirmed = delivery == "CONFIRMED"
             if remaining > 0 { status = "SOS: \(remaining) s · " + (confirmed ? "" : featureText("noch nicht beim Server · ", "not on server yet · ")) + featureText("Mir geht’s gut zum Abbrechen", "Tap I am safe to cancel") }
             else {
-                status = confirmed ? featureText("Standortfreigabe aktiv – Versandstatus in der App prüfen.", "Location sharing active – check email submission status in the app.") : featureText("SOS NICHT übermittelt – Verbindung prüfen, Wiederholung läuft. Bei Gefahr 112 rufen.", "SOS NOT submitted – check connection, retrying. Call emergency services if in danger.")
+                status = confirmed ? featureText("Standortfreigabe aktiv – Versandstatus in der App prüfen.", "Location sharing active – check email submission status in the app.") : OfflineSOS.shared.broadcasting ? featureText("Kein Netz – verschlüsseltes SOS wird per Bluetooth weitergegeben. Noch keine Serverbestätigung. Bei Gefahr 112 rufen.", "No signal – encrypted SOS is being relayed by Bluetooth. No server confirmation yet. Call emergency services if in danger.") : featureText("SOS NICHT übermittelt – Verbindung prüfen, Wiederholung läuft. Bei Gefahr 112 rufen.", "SOS NOT submitted – check connection, retrying. Call emergency services if in danger.")
                 CountdownAudio.shared.stop(key:"caller"); countdownEndsAt = nil
             }
             if remaining > 0 && remaining % 10 == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate) }
@@ -279,6 +281,17 @@ import FirebaseFunctions
             await finish()
         } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
         publishRideCheck(now: now)
+    }
+
+    private func updateOfflineRelay() {
+        let fix = latest.flatMap { value -> RelayPacket.Location? in
+            guard value.horizontalAccuracy >= 0, value.horizontalAccuracy <= 200,
+                  Date().timeIntervalSince(value.timestamp) >= 0, Date().timeIntervalSince(value.timestamp) <= RelayPacket.ttl else { return nil }
+            return RelayPacket.Location(latitude: value.coordinate.latitude, longitude: value.coordinate.longitude,
+                                        accuracyMeters: value.horizontalAccuracy, capturedAt: value.timestamp)
+        }
+        OfflineSOS.shared.updateAlert(due: localAlert && ProcessInfo.processInfo.systemUptime >= dispatchAt && delivery != "CONFIRMED",
+                                      automatic: countdownIsFall, location: fix, riding: rideId != nil)
     }
 
     private func publishRideCheck(now: TimeInterval) {
@@ -297,6 +310,7 @@ import FirebaseFunctions
     func cancelAlert() async {
         let id = incidentId, had = localAlert
         localAlert = false; alertGeneration += 1; incidentId = nil
+        OfflineSOS.shared.cancelOwnAlert()
         hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller")
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
         guard had || id != nil else { return }
@@ -316,6 +330,7 @@ import FirebaseFunctions
         timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
         recognition = RideRecognition()
         latest = nil; previous = nil; running = false; rideId = nil; incidentId = nil; localAlert = false; alertGeneration += 1; delivery = ""; rideAutomatic = false; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller"); watching = false; pendingMode = nil
+        updateOfflineRelay()
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
     }
 }

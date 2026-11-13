@@ -55,7 +55,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
-            if phase == .active, auth.currentUser != nil { Task { await updateNotice.check() } }
+            if phase == .active, auth.currentUser != nil { Task { await updateNotice.check(); await OfflineSOS.shared.refresh() } }
         }
         .rideverseAppearance()
         .sheet(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
@@ -70,6 +70,7 @@ struct RootView: View {
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
         .task(id: auth.currentUser?.uid) {
+            await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
             if auth.currentUser != nil { await updateNotice.check() }
         }

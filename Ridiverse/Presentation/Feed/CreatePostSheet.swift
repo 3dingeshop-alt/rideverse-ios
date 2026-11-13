@@ -84,6 +84,8 @@ struct CreatePostSheet: View {
         }.rideverseAppearance()
         // Durchscheinendes Glas-Sheet wie die Suche (Android: `rvSheetGlass`).
         .rvGlassSheet()
+        .presentationDetents([.fraction(0.88), .large])
+        .presentationDragIndicator(.visible)
         .task {await loadDraftAndAllowance()}
         .onChange(of:caption){value in if let uid=auth.currentUser?.uid {ComposerDraft.saveCaption(value,uid)}}
     }

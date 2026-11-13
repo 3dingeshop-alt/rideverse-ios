@@ -38,6 +38,8 @@ jobs:
           "$RUNNER_TEMP/ride-recognition-checks" Tests/RideDetectionScenarios.json
           swiftc Ridiverse/Data/Relay/RelayPacket.swift Tests/RelayPacketChecks.swift -o "$RUNNER_TEMP/relay-packet-checks"
           "$RUNNER_TEMP/relay-packet-checks" Tests/RelayPacketVector.json
+          swiftc Ridiverse/Data/Relay/RelayPacket.swift Ridiverse/Data/Relay/RelayTransport.swift Tests/RelayTransportChecks.swift -o "$RUNNER_TEMP/relay-transport-checks"
+          "$RUNNER_TEMP/relay-transport-checks" Tests/RelayPacketVector.json
 
       - name: App bauen (unsigniert, für ein echtes iPhone)
         run: |
