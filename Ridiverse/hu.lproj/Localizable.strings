@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Ma már nem tölthetsz fel több videót.";
 "upload_quota_one_today" = "Ma még egy videót feltölthetsz.";
 "upload_quota_remaining_today" = "Ma még %d videót feltölthetsz.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Opcionális aktív út közben: egy szokatlan ütés, majd megállás és mozdulatlanság 30 másodperces SOS-visszaszámlálást indíthat. A „Jól vagyok” gombbal megszakíthatod. Egyetlen rándulás nem elég.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Lehetséges vészhelyzet: 30 másodperced van a megszakításra. Nyisd meg a RideVerse-t és koppints a „Jól vagyok” gombra.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Minden rendben – az út felügyelet alatt áll.";
+"Möglicher Sturz wird geprüft …" = "Lehetséges esés ellenőrzése …";

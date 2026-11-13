@@ -25,12 +25,20 @@ struct RideCheckPanel: View {
             } else {
                 let d = check.diagnostics
                 Text(featureText("Sturzerkennung aktiv – Live-Prüfung", "Fall detection active – live check")).font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                line(featureText("Fahrt erkannt (GPS ", "Ride detected (GPS ") + gpsText + ")", check.travelReady || d.impactDetected)
-                line(featureText("Aufprall", "Impact") + (d.impactDetected ? String(format: " · %.1f g", d.impactPeakG) : " · " + featureText("Spitze bisher ", "peak so far ") + String(format: "%.1f g", d.sessionPeakG)), d.impactDetected)
-                line(featureText("Stillstand nach dem Aufprall", "Stop after impact"), d.stoppedAfterImpact)
-                line(featureText("Ruhe ", "Stillness ") + String(format: "%.0f / %d s", min(d.stillSeconds, RideRecognition.stillSeconds), Int(RideRecognition.stillSeconds)), d.stillSeconds >= RideRecognition.stillSeconds)
-                line(featureText("Lage ≥ 30° oder Aufprall ≥ 6 g", "Orientation ≥ 30° or impact ≥ 6 g") + (d.orientationChangeDegrees.map { String(format: " · %.0f°", $0) } ?? ""),
-                     (d.orientationChangeDegrees ?? 0) >= 30 || d.impactPeakG >= 6)
+                // Verdacht = Aufprall während der Fahrt, der gerade geprüft wird. Ohne Verdacht erscheinen keine Merkmale,
+                // damit eine normale Fahrt nicht wie ein halber Alarm aussieht. Identisch zu Android `RideCheckPanel`.
+                let candidate = d.impactDetected && !d.alreadyReported
+                line(featureText("Fahrt erkannt (GPS ", "Ride detected (GPS ") + gpsText + ")", check.travelReady || candidate)
+                if !candidate {
+                    Text(featureText("Alles unauffällig – die Fahrt wird überwacht.", "All clear – the ride is being monitored.") + " " + featureText("Spitze bisher ", "peak so far ") + String(format: "%.1f g", d.sessionPeakG)).font(.caption).foregroundColor(AppColor.textSecondary)
+                } else {
+                    Text(featureText("Möglicher Sturz wird geprüft …", "Checking a possible fall …")).font(.caption.weight(.semibold)).foregroundColor(AppColor.warning)
+                    line(featureText("Aufprall", "Impact") + String(format: " · %.1f g", d.impactPeakG), true)
+                    line(featureText("Stillstand nach dem Aufprall", "Stop after impact"), d.stoppedAfterImpact)
+                    line(featureText("Ruhe ", "Stillness ") + String(format: "%.0f / %d s", min(d.stillSeconds, RideRecognition.stillSeconds), Int(RideRecognition.stillSeconds)), d.stillSeconds >= RideRecognition.stillSeconds)
+                    line(featureText("Lage ≥ 30° oder Aufprall ≥ 6 g", "Orientation ≥ 30° or impact ≥ 6 g") + (d.orientationChangeDegrees.map { String(format: " · %.0f°", $0) } ?? ""),
+                         (d.orientationChangeDegrees ?? 0) >= RideRecognition.orientationChangeDegrees || d.impactPeakG >= RideRecognition.hardImpactG)
+                }
                 if d.alreadyReported { Text(featureText("Letzter Sturz wurde erkannt und gemeldet.", "Last fall was detected and reported.")).font(.caption).foregroundColor(AppColor.accent) }
             }
         }

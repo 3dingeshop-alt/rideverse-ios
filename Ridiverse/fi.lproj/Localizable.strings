@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Tälle päivälle ei ole enää videolatauksia jäljellä.";
 "upload_quota_one_today" = "Voit ladata vielä yhden videon tänään.";
 "upload_quota_remaining_today" = "Voit ladata tänään vielä %d videota.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Valinnainen aktiivisen ajon aikana: poikkeuksellinen isku, jota seuraa pysähtyminen ja liikkumattomuus, voi käynnistää 30 sekunnin SOS-lähtölaskennan. Voit perua sen valinnalla ”Olen kunnossa”. Yksittäinen nytkähdys ei riitä.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Mahdollinen hätätilanne: sinulla on 30 sekuntia aikaa perua. Avaa RideVerse ja napauta ”Olen kunnossa”.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Kaikki kunnossa – ajoa valvotaan.";
+"Möglicher Sturz wird geprüft …" = "Mahdollista kaatumista tarkistetaan …";

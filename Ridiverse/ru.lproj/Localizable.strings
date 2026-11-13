@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "На сегодня больше нет доступных загрузок видео.";
 "upload_quota_one_today" = "Сегодня можно загрузить ещё одно видео.";
 "upload_quota_remaining_today" = "Ещё можно загрузить видео сегодня: %d.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Необязательно во время активной поездки: необычный удар с последующей остановкой и неподвижностью может запустить 30-секундный отсчёт SOS. Вы можете отменить его кнопкой «Я в порядке». Одного толчка недостаточно.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Возможная авария: у вас 30 секунд на отмену. Откройте RideVerse и нажмите «Я в порядке».";
+"Alles unauffällig – die Fahrt wird überwacht." = "Всё в порядке – поездка отслеживается.";
+"Möglicher Sturz wird geprüft …" = "Проверяется возможное падение …";

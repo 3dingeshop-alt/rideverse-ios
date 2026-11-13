@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Aucun envoi de vidéo disponible pour aujourd’hui.";
 "upload_quota_one_today" = "Tu peux encore publier une vidéo aujourd’hui.";
 "upload_quota_remaining_today" = "Tu peux encore publier %d vidéos aujourd’hui.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Optionnel pendant un trajet actif : un choc inhabituel suivi d’un arrêt et d’une immobilité peut lancer un compte à rebours SOS de 30 secondes. Tu peux l’annuler avec « Tout va bien ». Une simple secousse ne suffit pas.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Urgence possible : tu as 30 secondes pour annuler. Ouvre RideVerse et touche « Tout va bien ».";
+"Alles unauffällig – die Fahrt wird überwacht." = "Rien à signaler – le trajet est surveillé.";
+"Möglicher Sturz wird geprüft …" = "Vérification d’une chute possible …";

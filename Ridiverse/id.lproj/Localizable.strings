@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Tidak ada lagi unggahan video untuk hari ini.";
 "upload_quota_one_today" = "Kamu masih bisa mengunggah satu video hari ini.";
 "upload_quota_remaining_today" = "Kamu masih bisa mengunggah %d video hari ini.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Opsional selama perjalanan aktif: benturan tidak biasa yang diikuti berhenti dan diam dapat memulai hitung mundur SOS 30 detik. Kamu dapat membatalkannya dengan “Saya baik-baik saja”. Satu guncangan saja tidak cukup.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Kemungkinan darurat: kamu punya 30 detik untuk membatalkan. Buka RideVerse dan ketuk “Saya baik-baik saja”.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Semua normal – perjalanan sedang dipantau.";
+"Möglicher Sturz wird geprüft …" = "Memeriksa kemungkinan jatuh …";

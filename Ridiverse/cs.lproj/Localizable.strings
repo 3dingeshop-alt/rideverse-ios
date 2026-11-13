@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Dnes už nejsou k dispozici žádná nahrání videí.";
 "upload_quota_one_today" = "Dnes můžeš nahrát ještě jedno video.";
 "upload_quota_remaining_today" = "Počet dalších videí, která dnes můžeš nahrát: %d.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Volitelně během aktivní jízdy: neobvyklý náraz následovaný zastavením a klidem může spustit 30sekundový odpočet SOS. Zrušíš ho tlačítkem „Jsem v pořádku“. Jediný otřes nestačí.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Možná nehoda: máš 30 sekund na zrušení. Otevři RideVerse a klepni na „Jsem v pořádku“.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Vše v pořádku – jízda je sledována.";
+"Möglicher Sturz wird geprüft …" = "Prověřuje se možný pád …";

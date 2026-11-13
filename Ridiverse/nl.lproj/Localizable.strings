@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Vandaag zijn er geen video-uploads meer beschikbaar.";
 "upload_quota_one_today" = "Je kunt vandaag nog één video uploaden.";
 "upload_quota_remaining_today" = "Je kunt vandaag nog %d video’s uploaden.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Optioneel tijdens een actieve rit: een opvallende klap gevolgd door stilstand en rust kan een SOS-aftelling van 30 seconden starten. Je kunt die met ‘Het gaat goed’ annuleren. Eén schok is niet genoeg.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Mogelijke noodsituatie: je hebt 30 seconden om te annuleren. Open RideVerse en tik op ‘Het gaat goed’.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Alles normaal – de rit wordt bewaakt.";
+"Möglicher Sturz wird geprüft …" = "Mogelijke val wordt gecontroleerd …";

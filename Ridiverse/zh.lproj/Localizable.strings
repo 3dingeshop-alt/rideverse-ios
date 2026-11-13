@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "今天没有剩余的视频上传次数。";
 "upload_quota_one_today" = "今天还可以上传 1 个视频。";
 "upload_quota_remaining_today" = "今天还可以上传 %d 个视频。";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "骑行中可选：异常撞击后若停止且静止不动，可能启动 30 秒 SOS 倒计时。你可以点“我没事”取消。单次颠簸不会触发。";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "可能发生紧急情况：你有 30 秒可以取消。打开 RideVerse 并点按“我没事”。";
+"Alles unauffällig – die Fahrt wird überwacht." = "一切正常 – 正在监测本次骑行。";
+"Möglicher Sturz wird geprüft …" = "正在检查可能的摔倒 …";

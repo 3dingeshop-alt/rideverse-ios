@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "今日アップロードできる動画は残っていません。";
 "upload_quota_one_today" = "今日はあと1本の動画をアップロードできます。";
 "upload_quota_remaining_today" = "今日はあと%d本の動画をアップロードできます。";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "走行中のオプション: 異常な衝撃の後に停止と静止が続くと、30秒のSOSカウントダウンが始まることがあります。「大丈夫」でキャンセルできます。一度の揺れだけでは作動しません。";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "緊急の可能性: キャンセルまで30秒あります。RideVerseを開いて「大丈夫」をタップしてください。";
+"Alles unauffällig – die Fahrt wird überwacht." = "異常なし – 走行を見守っています。";
+"Möglicher Sturz wird geprüft …" = "転倒の可能性を確認中 …";

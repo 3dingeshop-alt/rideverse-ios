@@ -173,12 +173,16 @@ import FirebaseFunctions
         localAlert = true; alertGeneration += 1
         let generation = alertGeneration
         let now = ProcessInfo.processInfo.systemUptime
-        dispatchAt = now + 60; alertEnd = now + 7200
-        hasAlert = true; countdownIsFall = automatic; countdownEndsAt = Date().addingTimeInterval(60); delivery = "PENDING"
-        CountdownAudio.shared.start(key:"caller", seconds:60)
+        // Abbruchfrist: 60 s beim SOS-Knopf, 30 s bei erkanntem Sturz. Maßgeblich ist der Server, sobald er antwortet.
+        let countdown: TimeInterval = automatic ? 30 : 60
+        dispatchAt = now + countdown; alertEnd = now + 7200
+        hasAlert = true; countdownIsFall = automatic; countdownEndsAt = Date().addingTimeInterval(countdown); delivery = "PENDING"
+        CountdownAudio.shared.start(key:"caller", seconds:countdown)
         AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
         status = featureText("SOS läuft – Übermittlung wird gestartet. Jetzt abbrechen, wenn es dir gut geht.", "SOS running – submitting now. Cancel if you are safe.")
-        let content = UNMutableNotificationContent(); content.title = "RideVerse SOS"; content.body = featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default
+        let content = UNMutableNotificationContent(); content.title = "RideVerse SOS"; content.body = automatic
+            ? featureText("Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 30 seconds to cancel. Open RideVerse and tap I am safe.")
+            : featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil))
         startTimer()
         Task { await submitAlert(generation: generation, automatic: automatic) }

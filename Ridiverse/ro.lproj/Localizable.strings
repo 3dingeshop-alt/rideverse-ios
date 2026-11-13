@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Nu mai sunt încărcări video disponibile astăzi.";
 "upload_quota_one_today" = "Astăzi mai poți încărca un videoclip.";
 "upload_quota_remaining_today" = "Astăzi mai poți încărca %d videoclipuri.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Opțional în timpul unei curse active: un impact neobișnuit urmat de oprire și nemișcare poate porni o numărătoare inversă SOS de 30 de secunde. O poți anula cu „Sunt bine”. O singură zdruncinătură nu este suficientă.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Posibilă urgență: ai 30 de secunde să anulezi. Deschide RideVerse și atinge „Sunt bine”.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Totul este în regulă – cursa este monitorizată.";
+"Möglicher Sturz wird geprüft …" = "Se verifică o posibilă căzătură …";

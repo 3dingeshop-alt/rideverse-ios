@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Bugün başka video yükleme hakkın kalmadı.";
 "upload_quota_one_today" = "Bugün bir video daha yükleyebilirsin.";
 "upload_quota_remaining_today" = "Bugün %d video daha yükleyebilirsin.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Etkin bir sürüş sırasında isteğe bağlı: alışılmadık bir darbe ve ardından duruş ve hareketsizlik 30 saniyelik bir SOS geri sayımı başlatabilir. “İyiyim” ile iptal edebilirsin. Tek bir sarsıntı yetmez.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Olası acil durum: İptal etmek için 30 saniyen var. RideVerse’ü aç ve “İyiyim”e dokun.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Her şey normal – sürüş izleniyor.";
+"Möglicher Sturz wird geprüft …" = "Olası düşme kontrol ediliyor …";

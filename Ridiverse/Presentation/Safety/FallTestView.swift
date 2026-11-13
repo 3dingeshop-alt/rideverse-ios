@@ -15,7 +15,8 @@ struct FallTestSession {
     init(startedAt: TimeInterval) {
         self.startedAt = startedAt
         self.lastFixAt = startedAt
-        for secondsBefore in [6.0, 4, 2, 0] {
+        // Simulierte Fahrt: 6 m/s über 24 Sekunden vor Testbeginn (die Erkennung verlangt ≥ 20 s Fahrt vor einem Aufprall).
+        for secondsBefore in stride(from: 24.0, through: 0, by: -2) {
             _ = detector.fix(at: startedAt - secondsBefore, speed: Self.simulatedSpeed, accuracy: 5, learnedAverage: Self.simulatedSpeed)
         }
     }
@@ -70,7 +71,7 @@ struct FallTestCard: View {
                           (d.orientationChangeDegrees ?? 0) >= RideRecognition.orientationChangeDegrees || d.impactPeakG >= RideRecognition.hardImpactG)
                 let finished = current.finishedAt != nil
                 Text(current.alarmWouldTrigger
-                     ? featureText("Ergebnis: Ein Sturzalarm wäre ausgelöst worden (60-Sekunden-Countdown). Im Test wurde nichts gesendet.", "Result: a fall alert would have been triggered (60-second countdown). Nothing was sent in the test.")
+                     ? featureText("Ergebnis: Ein Sturzalarm wäre ausgelöst worden (30-Sekunden-Countdown). Im Test wurde nichts gesendet.", "Result: a fall alert would have been triggered (30-second countdown). Nothing was sent in the test.")
                      : (finished ? featureText("Ergebnis: Kein Sturzalarm.", "Result: no fall alert.") : featureText("Messung läuft …", "Measuring …")))
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(current.alarmWouldTrigger ? AppColor.error : AppColor.textPrimary)

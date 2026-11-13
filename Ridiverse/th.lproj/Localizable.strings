@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "วันนี้ไม่มีสิทธิ์อัปโหลดวิดีโอเหลือแล้ว";
 "upload_quota_one_today" = "วันนี้คุณยังอัปโหลดวิดีโอได้อีก 1 รายการ";
 "upload_quota_remaining_today" = "วันนี้คุณยังอัปโหลดวิดีโอได้อีก %d รายการ";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "ตัวเลือกระหว่างการเดินทาง: แรงกระแทกผิดปกติตามด้วยการหยุดนิ่งอาจเริ่มนับถอยหลัง SOS 30 วินาที คุณยกเลิกได้ด้วย “ฉันปลอดภัย” การกระตุกครั้งเดียวไม่เพียงพอ";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "อาจเป็นเหตุฉุกเฉิน: คุณมีเวลา 30 วินาทีในการยกเลิก เปิด RideVerse แล้วแตะ “ฉันปลอดภัย”";
+"Alles unauffällig – die Fahrt wird überwacht." = "ทุกอย่างปกติ – กำลังเฝ้าดูการขับขี่";
+"Möglicher Sturz wird geprüft …" = "กำลังตรวจสอบการล้มที่อาจเกิดขึ้น …";

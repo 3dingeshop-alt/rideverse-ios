@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Δεν απομένουν μεταφορτώσεις βίντεο για σήμερα.";
 "upload_quota_one_today" = "Μπορείς να ανεβάσεις ένα ακόμη βίντεο σήμερα.";
 "upload_quota_remaining_today" = "Μπορείς να ανεβάσεις ακόμη %d βίντεο σήμερα.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Προαιρετικά κατά τη διάρκεια ενεργής διαδρομής: ένα ασυνήθιστο χτύπημα ακολουθούμενο από ακινησία μπορεί να ξεκινήσει αντίστροφη μέτρηση SOS 30 δευτερολέπτων. Μπορείς να την ακυρώσεις με «Είμαι καλά». Ένα μεμονωμένο τράνταγμα δεν αρκεί.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Πιθανό περιστατικό: έχεις 30 δευτερόλεπτα για ακύρωση. Άνοιξε το RideVerse και πάτα «Είμαι καλά».";
+"Alles unauffällig – die Fahrt wird überwacht." = "Όλα φυσιολογικά – η διαδρομή παρακολουθείται.";
+"Möglicher Sturz wird geprüft …" = "Ελέγχεται πιθανή πτώση …";

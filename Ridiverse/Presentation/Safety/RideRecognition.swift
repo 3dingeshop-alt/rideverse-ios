@@ -1,8 +1,9 @@
 import Foundation
 
-/// Heuristics, not a guaranteed crash detector. Kept behaviorally aligned with Android.
-/// A jolt alone never triggers: recent travel, an impact, a timely stop and fresh
-/// continuous stillness samples must agree during a consciously enabled session.
+/// Heuristics, not a guaranteed crash detector. Kept behaviorally identical to Android `RideDetection`.
+/// A jolt alone never triggers. Within one rolling window (`window`) all of these must agree:
+/// sustained travel before (`travelSeconds`), an impact, an abrupt stop right after it (`stopWindow`),
+/// no further travel, and `stillSeconds` of continuous fresh stillness samples.
 struct RideRecognition {
     private var movementSince: TimeInterval?
     private var travelSince: TimeInterval?
@@ -34,8 +35,16 @@ struct RideRecognition {
     static let impactG = 3.5
     static let impactAfterFreeFallG = 3.0
     static let hardImpactG = 6.0
-    static let stillSeconds = 15.0
+    static let stillSeconds = 30.0
     static let orientationChangeDegrees = 30.0
+    static let travelSpeed = 3.0
+    static let stopSpeed = 2.0
+    /// So lange muss vor dem Aufprall durchgehend gefahren worden sein (über `travelSpeed`).
+    static let travelSeconds = 20.0
+    /// Abrupter Stopp: spätestens so lange nach dem Aufprall muss die Geschwindigkeit unter `stopSpeed` liegen.
+    static let stopWindow = 6.0
+    /// Gleitendes Fenster: Aufprall, Stopp und Ruhe müssen innerhalb dieser Zeit zusammenkommen.
+    static let window = 60.0
 
     /// Lesende Momentaufnahme für den Sturztest – identisch zu Android `RideDetection.Diagnostics`.
     struct Diagnostics {
@@ -64,8 +73,11 @@ struct RideRecognition {
 
     /// Lesend: Wäre ein Aufprall jetzt als „während der Fahrt“ gewertet? Wie Android `travelReady`.
     func travelReady(at: TimeInterval) -> Bool {
-        travelSince.map { at - $0 >= 5 } == true && at - lastSpeedAt >= 0 && at - lastSpeedAt <= 10 && lastSpeed > 3
+        travelSince.map { at - $0 >= Self.travelSeconds } == true && at - lastSpeedAt >= 0 && at - lastSpeedAt <= 10 && lastSpeed > Self.travelSpeed
     }
+
+    /// Verwirft den laufenden Verdacht (Fahrt ging weiter, kein abrupter Stopp oder Fenster abgelaufen).
+    private mutating func clearCandidate() { impact = nil; stillSince = nil; stoppedAfterImpact = false }
 
     private func orientationDegrees() -> Double? {
         before == nil ? nil : maxOrientation
@@ -82,7 +94,7 @@ struct RideRecognition {
         if abs(g - previousG) > 0.12 { recentMotion = at }
         previousG = g
         if g < 0.4 { freeFall = at }
-        let freshTravel = travelSince.map { at - $0 >= 5 } == true && at - lastSpeedAt >= 0 && at - lastSpeedAt <= 10 && lastSpeed > 3
+        let freshTravel = travelReady(at: at)
         let airborne = freeFall.map { at - $0 >= 0 && at - $0 <= 3 } == true
         let cooldownEnded = reportedAt.map { at - $0 >= 120 } ?? true
         if impact == nil, freshTravel, (g >= 3.5 || (g >= 3 && airborne)), cooldownEnded {
@@ -91,7 +103,7 @@ struct RideRecognition {
         }
         if let impact {
             if g > impactPeak { impactPeak = g }
-            if at - impact > 45 { self.impact = nil; stillSince = nil; stoppedAfterImpact = false }
+            if at - impact > Self.window { clearCandidate() }
             else if abs(g - 1) < 0.12 {
                 if stillSince == nil { stillSince = at }
                 if vectorKnown, let b = before {
@@ -116,7 +128,16 @@ struct RideRecognition {
         if speed > 3 { if travelSince == nil || lastSpeed <= 3 || at - lastSpeedAt > 10 { travelSince = at } }
         else { travelSince = nil }
         lastSpeed = speed; lastSpeedAt = at
-        if let impact, at - impact >= 0, at - impact <= 20, speed < 2 { stoppedAfterImpact = true }
+        if let impact, at >= impact {
+            let sinceImpact = at - impact
+            if sinceImpact <= Self.stopWindow, speed < Self.stopSpeed {
+                // Abrupter Stopp: kurz nach dem Aufprall steht das Fahrzeug.
+                stoppedAfterImpact = true
+            } else if sinceImpact > Self.stopWindow, !stoppedAfterImpact || speed > Self.travelSpeed {
+                // Kein Stopp im Zeitfenster (Schlagloch, normales Ausrollen) oder danach wieder Fahrt: kein Sturz.
+                clearCandidate()
+            }
+        }
         guard learnedAverage.isFinite, learnedAverage >= 1, speed >= max(2, learnedAverage * 0.6), speed <= min(55, learnedAverage * 1.4), at - recentMotion >= 0, at - recentMotion <= 30, at - lastMotion >= 0, at - lastMotion <= 2, latestG >= 0.5, latestG <= 2 else {
             // Kurze Unterbrechung (Ampel, Kreuzung) bis 20 s setzt die Erkennung nicht zurück, zählt aber nicht mit.
             if movementSince != nil, at - lastMatch <= 20 { return false }
@@ -127,9 +148,9 @@ struct RideRecognition {
         return at - (movementSince ?? at) >= 180
     }
     mutating func possibleFall(at: TimeInterval) -> Bool {
-        guard at.isFinite, !reported, let impact, stoppedAfterImpact, at - impact >= 0, at - impact <= 45,
-              let stillSince, at - stillSince >= 15, at - lastMotion >= 0, at - lastMotion <= 2,
-              at - lastSpeedAt >= 0, at - lastSpeedAt <= 10, lastSpeed < 2, orientationPlausible() else { return false }
+        guard at.isFinite, !reported, let impact, stoppedAfterImpact, at - impact >= 0, at - impact <= Self.window,
+              let stillSince, at - stillSince >= Self.stillSeconds, at - lastMotion >= 0, at - lastMotion <= 2,
+              at - lastSpeedAt >= 0, at - lastSpeedAt <= 10, lastSpeed < Self.stopSpeed, orientationPlausible() else { return false }
         reportedImpactPeak = impactPeak; reportedOrientation = orientationDegrees()
         reported = true; reportedAt = at; self.impact = nil; self.stillSince = nil
         return true

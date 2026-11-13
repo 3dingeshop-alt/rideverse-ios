@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Hôm nay không còn lượt tải video lên.";
 "upload_quota_one_today" = "Hôm nay bạn có thể tải lên thêm một video.";
 "upload_quota_remaining_today" = "Hôm nay bạn có thể tải lên thêm %d video.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Tùy chọn trong chuyến đi: một va chạm bất thường, sau đó dừng lại và bất động, có thể bắt đầu đếm ngược SOS 30 giây. Bạn có thể hủy bằng “Tôi ổn”. Một cú xóc đơn lẻ là không đủ.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Có thể khẩn cấp: bạn có 30 giây để hủy. Mở RideVerse và chạm “Tôi ổn”.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Mọi thứ bình thường – chuyến đi đang được theo dõi.";
+"Möglicher Sturz wird geprüft …" = "Đang kiểm tra khả năng bị ngã …";

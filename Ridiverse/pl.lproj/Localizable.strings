@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "Na dziś nie zostały już żadne przesłania filmów.";
 "upload_quota_one_today" = "Dzisiaj możesz przesłać jeszcze jeden film.";
 "upload_quota_remaining_today" = "Liczba dodatkowych filmów, które możesz dziś przesłać: %d.";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "Opcjonalnie podczas aktywnego przejazdu: nietypowe uderzenie, po którym następuje zatrzymanie i bezruch, może uruchomić 30-sekundowe odliczanie SOS. Możesz je anulować przyciskiem „Wszystko OK”. Pojedyncze szarpnięcie nie wystarczy.";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Możliwy wypadek: masz 30 sekund na anulowanie. Otwórz RideVerse i dotknij „Wszystko OK”.";
+"Alles unauffällig – die Fahrt wird überwacht." = "Wszystko w porządku – jazda jest monitorowana.";
+"Möglicher Sturz wird geprüft …" = "Sprawdzanie możliwego upadku …";

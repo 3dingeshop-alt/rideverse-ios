@@ -1060,3 +1060,7 @@
 "upload_quota_none_today" = "आज वीडियो अपलोड करने की सीमा पूरी हो गई है।";
 "upload_quota_one_today" = "आज आप एक और वीडियो अपलोड कर सकते हैं।";
 "upload_quota_remaining_today" = "आज आप %d और वीडियो अपलोड कर सकते हैं।";
+"Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus." = "सक्रिय राइड के दौरान वैकल्पिक: असामान्य झटके के बाद रुकना और स्थिर रहना 30 सेकंड की SOS उलटी गिनती शुरू कर सकता है। आप इसे “मैं ठीक हूँ” से रद्द कर सकते हैं। एक झटका काफ़ी नहीं है।";
+"Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "संभावित आपात स्थिति: रद्द करने के लिए आपके पास 30 सेकंड हैं। RideVerse खोलें और “मैं ठीक हूँ” पर टैप करें।";
+"Alles unauffällig – die Fahrt wird überwacht." = "सब सामान्य है – राइड पर नज़र रखी जा रही है।";
+"Möglicher Sturz wird geprüft …" = "संभावित गिरावट की जाँच हो रही है …";
