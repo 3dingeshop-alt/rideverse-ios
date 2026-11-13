@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Posibilă urgență: ai 30 de secunde să anulezi. Deschide RideVerse și atinge „Sunt bine”.";
 "Alles unauffällig – die Fahrt wird überwacht." = "Totul este în regulă – cursa este monitorizată.";
 "Möglicher Sturz wird geprüft …" = "Se verifică o posibilă căzătură …";
+"SOS ohne Empfang" = "SOS fără semnal";
+"Offline-SOS nutzen" = "Folosește SOS offline";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Dacă nu ai rețea, după numărătoarea inversă telefonul trimite un SOS criptat prin Bluetooth. Alți utilizatori RideVerse din apropiere îl transmit mai departe până când cineva are semnal. Doar RideVerse îl poate citi.";
+"SOS anderer weiterleiten" = "Transmite SOS-ul altora";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "Telefonul tău primește SOS-uri criptate de la alți utilizatori din apropiere și le transmite imediat ce ai semnal. Nu vezi de la cine sunt.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Poți schimba asta oricând în secțiunea SOS, la Permisul de urgență.";
+"Nicht jetzt" = "Nu acum";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Lipsește permisiunea Bluetooth. Fără ea, transmiterea nu funcționează.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "SOS-ul offline nu a putut fi configurat. Încearcă din nou cu conexiune la internet.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Rază de aproximativ 30–100 de metri. Ajută doar dacă cineva cu RideVerse este în apropiere. Transmiterea are loc în fundal și în timpul unei curse. În pericol, sună întotdeauna mai întâi la 112.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Mod de test – încă neactivat pentru toți utilizatorii.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Fără rețea – un SOS criptat este transmis prin Bluetooth utilizatorilor RideVerse din apropiere. În pericol, sună la 112.";

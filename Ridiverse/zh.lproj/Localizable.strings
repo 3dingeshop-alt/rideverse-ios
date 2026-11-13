@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "可能发生紧急情况：你有 30 秒可以取消。打开 RideVerse 并点按“我没事”。";
 "Alles unauffällig – die Fahrt wird überwacht." = "一切正常 – 正在监测本次骑行。";
 "Möglicher Sturz wird geprüft …" = "正在检查可能的摔倒 …";
+"SOS ohne Empfang" = "无信号时的 SOS";
+"Offline-SOS nutzen" = "使用离线 SOS";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "没有网络时，倒计时结束后你的手机会通过蓝牙发送加密的 SOS。附近的其他 RideVerse 用户会接力转发，直到有人有信号。只有 RideVerse 能读取其内容。";
+"SOS anderer weiterleiten" = "转发他人的 SOS";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "你的手机会接收附近其他用户的加密 SOS，并在你有信号时立即转发。你看不到它们来自谁。";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "你可以随时在 SOS 区域的“紧急卡”中更改此设置。";
+"Nicht jetzt" = "暂不";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "缺少蓝牙权限。没有该权限，转发将无法工作。";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "无法设置离线 SOS。请在联网后重试。";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "范围约 30 至 100 米。只有附近有人使用 RideVerse 时才有用。转发在后台和骑行期间进行。遇到危险时，务必先拨打急救电话。";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "测试模式 – 尚未向所有用户开放。";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "无网络 – 正通过蓝牙将加密 SOS 传给附近的 RideVerse 用户。遇到危险请拨打急救电话。";

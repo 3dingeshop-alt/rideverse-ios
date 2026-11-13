@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "طارئ محتمل: لديك 30 ثانية للإلغاء. افتح RideVerse واضغط «أنا بخير».";
 "Alles unauffällig – die Fahrt wird überwacht." = "كل شيء طبيعي – الرحلة تحت المراقبة.";
 "Möglicher Sturz wird geprüft …" = "جارٍ التحقق من سقوط محتمل …";
+"SOS ohne Empfang" = "SOS بدون إشارة";
+"Offline-SOS nutzen" = "استخدام SOS دون اتصال";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "إذا لم تكن لديك شبكة، يرسل هاتفك بعد العد التنازلي نداء استغاثة مشفّرًا عبر البلوتوث. ينقله مستخدمو RideVerse القريبون حتى يصل إلى شخص لديه إشارة. لا يستطيع قراءته إلا RideVerse.";
+"SOS anderer weiterleiten" = "تمرير نداءات SOS للآخرين";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "يستقبل هاتفك نداءات الاستغاثة المشفّرة من المستخدمين القريبين ويمررها بمجرد أن تكون لديك إشارة. لا ترى من أرسلها.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "يمكنك تغيير ذلك في أي وقت من قسم SOS ضمن بطاقة الطوارئ.";
+"Nicht jetzt" = "ليس الآن";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "إذن البلوتوث مفقود. بدونه لا يعمل التمرير.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "تعذّر إعداد SOS دون اتصال. يرجى المحاولة مجددًا مع اتصال بالإنترنت.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "المدى نحو 30 إلى 100 متر. لا يفيد إلا إذا كان أحد يستخدم RideVerse بالقرب منك. يتم التمرير في الخلفية وأثناء الرحلة. عند الخطر اتصل دائمًا بالطوارئ أولًا.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "وضع الاختبار – غير مفعّل لجميع المستخدمين بعد.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "لا توجد شبكة – يتم تمرير نداء استغاثة مشفّر عبر البلوتوث إلى مستخدمي RideVerse القريبين. عند الخطر اتصل بالطوارئ.";

@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "อาจเป็นเหตุฉุกเฉิน: คุณมีเวลา 30 วินาทีในการยกเลิก เปิด RideVerse แล้วแตะ “ฉันปลอดภัย”";
 "Alles unauffällig – die Fahrt wird überwacht." = "ทุกอย่างปกติ – กำลังเฝ้าดูการขับขี่";
 "Möglicher Sturz wird geprüft …" = "กำลังตรวจสอบการล้มที่อาจเกิดขึ้น …";
+"SOS ohne Empfang" = "SOS เมื่อไม่มีสัญญาณ";
+"Offline-SOS nutzen" = "ใช้ SOS แบบออฟไลน์";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "หากไม่มีสัญญาณ หลังนับถอยหลังโทรศัพท์จะส่ง SOS ที่เข้ารหัสผ่านบลูทูธ ผู้ใช้ RideVerse คนอื่นที่อยู่ใกล้จะส่งต่อจนกว่าจะถึงคนที่มีสัญญาณ มีเพียง RideVerse เท่านั้นที่อ่านได้";
+"SOS anderer weiterleiten" = "ส่งต่อ SOS ของผู้อื่น";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "โทรศัพท์ของคุณรับ SOS ที่เข้ารหัสจากผู้ใช้คนอื่นที่อยู่ใกล้ และส่งต่อทันทีที่คุณมีสัญญาณ คุณจะไม่เห็นว่ามาจากใคร";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "คุณเปลี่ยนได้ทุกเมื่อในส่วน SOS ใต้บัตรฉุกเฉิน";
+"Nicht jetzt" = "ไม่ใช่ตอนนี้";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "ยังไม่ได้รับสิทธิ์บลูทูธ หากไม่มีสิทธิ์นี้ การส่งต่อจะไม่ทำงาน";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "ตั้งค่า SOS แบบออฟไลน์ไม่สำเร็จ โปรดลองอีกครั้งเมื่อมีอินเทอร์เน็ต";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "ระยะประมาณ 30 ถึง 100 เมตร จะช่วยได้เฉพาะเมื่อมีผู้ใช้ RideVerse อยู่ใกล้ การส่งต่อทำงานเบื้องหลังและระหว่างการขับขี่ เมื่อมีอันตรายให้โทรหาหมายเลขฉุกเฉินก่อนเสมอ";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "โหมดทดสอบ – ยังไม่เปิดให้ผู้ใช้ทุกคน";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "ไม่มีสัญญาณ – กำลังส่ง SOS ที่เข้ารหัสผ่านบลูทูธไปยังผู้ใช้ RideVerse ที่อยู่ใกล้ เมื่อมีอันตรายให้โทรหาหมายเลขฉุกเฉิน";

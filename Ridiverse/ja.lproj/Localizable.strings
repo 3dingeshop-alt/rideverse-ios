@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "緊急の可能性: キャンセルまで30秒あります。RideVerseを開いて「大丈夫」をタップしてください。";
 "Alles unauffällig – die Fahrt wird überwacht." = "異常なし – 走行を見守っています。";
 "Möglicher Sturz wird geprüft …" = "転倒の可能性を確認中 …";
+"SOS ohne Empfang" = "圏外でのSOS";
+"Offline-SOS nutzen" = "オフラインSOSを使う";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "圏外の場合、カウントダウン後にスマホが暗号化されたSOSをBluetoothで送信します。近くの他のRideVerseユーザーが、電波のある人に届くまで中継します。内容を読めるのはRideVerseだけです。";
+"SOS anderer weiterleiten" = "他の人のSOSを中継する";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "近くの他のユーザーからの暗号化されたSOSを受け取り、電波が入りしだい中継します。誰からのものかは分かりません。";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "SOSエリアの「緊急パス」でいつでも変更できます。";
+"Nicht jetzt" = "今はしない";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Bluetoothの権限がありません。権限がないと中継できません。";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "オフラインSOSを設定できませんでした。インターネットに接続してもう一度お試しください。";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "範囲は約30〜100メートルです。近くにRideVerseユーザーがいる場合にのみ役立ちます。中継はバックグラウンドと走行中に行われます。危険なときは必ず先に緊急通報してください。";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "テスト運用中 – まだ全ユーザーには公開されていません。";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "圏外 – 暗号化されたSOSをBluetoothで近くのRideVerseユーザーに渡しています。危険なときは緊急通報してください。";

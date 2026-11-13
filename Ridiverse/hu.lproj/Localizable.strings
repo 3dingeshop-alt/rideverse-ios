@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Lehetséges vészhelyzet: 30 másodperced van a megszakításra. Nyisd meg a RideVerse-t és koppints a „Jól vagyok” gombra.";
 "Alles unauffällig – die Fahrt wird überwacht." = "Minden rendben – az út felügyelet alatt áll.";
 "Möglicher Sturz wird geprüft …" = "Lehetséges esés ellenőrzése …";
+"SOS ohne Empfang" = "SOS térerő nélkül";
+"Offline-SOS nutzen" = "Offline SOS használata";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Ha nincs térerőd, a visszaszámlálás után a telefonod titkosított segélyhívást küld Bluetooth-on. A közelben lévő RideVerse-felhasználók továbbadják, amíg valakinek lesz térereje. Csak a RideVerse tudja elolvasni.";
+"SOS anderer weiterleiten" = "Mások SOS-ának továbbítása";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "A telefonod fogadja a közeli felhasználók titkosított segélyhívásait, és továbbítja őket, amint van térerőd. Nem látod, kitől származnak.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Ezt bármikor módosíthatod az SOS részben, a Vészhelyzeti igazolvány alatt.";
+"Nicht jetzt" = "Most nem";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Hiányzik a Bluetooth-engedély. Nélküle a továbbítás nem működik.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "Az offline SOS-t nem sikerült beállítani. Próbáld újra internetkapcsolattal.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Hatótáv kb. 30–100 méter. Csak akkor segít, ha a közelben van valaki RideVerse-szel. A továbbítás a háttérben és út közben történik. Veszély esetén mindig először hívd a 112-t.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Tesztüzem – még nem érhető el minden felhasználónak.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Nincs térerő – titkosított segélyhívás megy Bluetooth-on a közeli RideVerse-felhasználókhoz. Veszély esetén hívd a 112-t.";

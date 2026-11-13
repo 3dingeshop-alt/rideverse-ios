@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Olası acil durum: İptal etmek için 30 saniyen var. RideVerse’ü aç ve “İyiyim”e dokun.";
 "Alles unauffällig – die Fahrt wird überwacht." = "Her şey normal – sürüş izleniyor.";
 "Möglicher Sturz wird geprüft …" = "Olası düşme kontrol ediliyor …";
+"SOS ohne Empfang" = "Sinyal olmadan SOS";
+"Offline-SOS nutzen" = "Çevrimdışı SOS kullan";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Şebeken yoksa, geri sayımdan sonra telefonun Bluetooth ile şifreli bir SOS gönderir. Yakındaki diğer RideVerse kullanıcıları, sinyali olan birine ulaşana kadar iletir. Yalnızca RideVerse okuyabilir.";
+"SOS anderer weiterleiten" = "Başkalarının SOS’unu ilet";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "Telefonun yakındaki diğer kullanıcıların şifreli SOS’larını alır ve sinyalin olur olmaz iletir. Kimden geldiklerini göremezsin.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Bunu istediğin zaman SOS bölümünde Acil durum kartı altında değiştirebilirsin.";
+"Nicht jetzt" = "Şimdi değil";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Bluetooth izni eksik. İzin olmadan iletme çalışmaz.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "Çevrimdışı SOS kurulamadı. Lütfen internet bağlantısıyla tekrar dene.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Menzil yaklaşık 30 ila 100 metre. Yalnızca yakında RideVerse kullanan biri varsa işe yarar. İletme arka planda ve sürüş sırasında yapılır. Tehlikede her zaman önce 112’yi ara.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Test modu – henüz tüm kullanıcılar için açık değil.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Şebeke yok – şifreli SOS, Bluetooth ile yakındaki RideVerse kullanıcılarına iletiliyor. Tehlikede 112’yi ara.";

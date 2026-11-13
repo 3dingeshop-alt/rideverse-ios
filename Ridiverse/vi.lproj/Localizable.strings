@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Có thể khẩn cấp: bạn có 30 giây để hủy. Mở RideVerse và chạm “Tôi ổn”.";
 "Alles unauffällig – die Fahrt wird überwacht." = "Mọi thứ bình thường – chuyến đi đang được theo dõi.";
 "Möglicher Sturz wird geprüft …" = "Đang kiểm tra khả năng bị ngã …";
+"SOS ohne Empfang" = "SOS khi không có sóng";
+"Offline-SOS nutzen" = "Dùng SOS ngoại tuyến";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Khi không có sóng, sau khi đếm ngược điện thoại sẽ gửi SOS đã mã hóa qua Bluetooth. Người dùng RideVerse khác ở gần sẽ chuyển tiếp cho đến khi có người có sóng. Chỉ RideVerse mới đọc được.";
+"SOS anderer weiterleiten" = "Chuyển tiếp SOS của người khác";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "Điện thoại của bạn nhận SOS đã mã hóa từ người dùng khác ở gần và chuyển tiếp ngay khi có sóng. Bạn không thấy chúng đến từ ai.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Bạn có thể thay đổi bất cứ lúc nào trong mục SOS, phần Thẻ khẩn cấp.";
+"Nicht jetzt" = "Để sau";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Thiếu quyền Bluetooth. Không có quyền này, việc chuyển tiếp sẽ không hoạt động.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "Không thể thiết lập SOS ngoại tuyến. Vui lòng thử lại khi có internet.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Phạm vi khoảng 30 đến 100 mét. Chỉ hữu ích khi có người dùng RideVerse ở gần. Việc chuyển tiếp chạy nền và trong khi đi xe. Khi gặp nguy hiểm, luôn gọi số khẩn cấp trước.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Chế độ thử nghiệm – chưa bật cho tất cả người dùng.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Không có sóng – SOS đã mã hóa đang được chuyển qua Bluetooth cho người dùng RideVerse ở gần. Khi nguy hiểm, hãy gọi số khẩn cấp.";

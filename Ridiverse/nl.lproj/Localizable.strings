@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Mogelijke noodsituatie: je hebt 30 seconden om te annuleren. Open RideVerse en tik op ‘Het gaat goed’.";
 "Alles unauffällig – die Fahrt wird überwacht." = "Alles normaal – de rit wordt bewaakt.";
 "Möglicher Sturz wird geprüft …" = "Mogelijke val wordt gecontroleerd …";
+"SOS ohne Empfang" = "SOS zonder bereik";
+"Offline-SOS nutzen" = "Offline-SOS gebruiken";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Heb je geen bereik, dan stuurt je telefoon na het aftellen een versleutelde noodoproep via Bluetooth. Andere RideVerse-gebruikers in de buurt geven hem door tot iemand bereik heeft. Alleen RideVerse kan hem lezen.";
+"SOS anderer weiterleiten" = "SOS van anderen doorgeven";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "Je telefoon ontvangt versleutelde noodoproepen van andere gebruikers in de buurt en geeft ze door zodra je bereik hebt. Je ziet niet van wie ze komen.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Je kunt dit altijd wijzigen in het SOS-gedeelte onder Noodpas.";
+"Nicht jetzt" = "Niet nu";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Bluetooth-toestemming ontbreekt. Zonder toestemming werkt doorgeven niet.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "Offline-SOS kon niet worden ingesteld. Probeer het opnieuw met internet.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Bereik ongeveer 30 tot 100 meter. Het helpt alleen als er iemand met RideVerse in de buurt is. Doorgeven gebeurt op de achtergrond en tijdens een rit. Bel bij gevaar altijd eerst 112.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Testfase – nog niet voor alle gebruikers ingeschakeld.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Geen bereik – een versleutelde noodoproep wordt via Bluetooth aan RideVerse-gebruikers in de buurt gegeven. Bel bij gevaar 112.";

@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "संभावित आपात स्थिति: रद्द करने के लिए आपके पास 30 सेकंड हैं। RideVerse खोलें और “मैं ठीक हूँ” पर टैप करें।";
 "Alles unauffällig – die Fahrt wird überwacht." = "सब सामान्य है – राइड पर नज़र रखी जा रही है।";
 "Möglicher Sturz wird geprüft …" = "संभावित गिरावट की जाँच हो रही है …";
+"SOS ohne Empfang" = "बिना सिग्नल के SOS";
+"Offline-SOS nutzen" = "ऑफ़लाइन SOS इस्तेमाल करें";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "नेटवर्क न होने पर काउंटडाउन के बाद तुम्हारा फ़ोन ब्लूटूथ से एन्क्रिप्टेड SOS भेजता है। आसपास के दूसरे RideVerse उपयोगकर्ता उसे आगे बढ़ाते हैं, जब तक किसी के पास सिग्नल न हो। उसे सिर्फ़ RideVerse पढ़ सकता है।";
+"SOS anderer weiterleiten" = "दूसरों के SOS आगे भेजें";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "तुम्हारा फ़ोन आसपास के दूसरे उपयोगकर्ताओं के एन्क्रिप्टेड SOS लेता है और सिग्नल मिलते ही उन्हें आगे भेज देता है। तुम नहीं देख सकते कि वे किसके हैं।";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "तुम इसे कभी भी SOS सेक्शन में इमरजेंसी पास के अंदर बदल सकते हो।";
+"Nicht jetzt" = "अभी नहीं";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "ब्लूटूथ अनुमति नहीं है। इसके बिना आगे भेजना काम नहीं करता।";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "ऑफ़लाइन SOS सेट नहीं हो सका। कृपया इंटरनेट के साथ फिर से कोशिश करो।";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "रेंज लगभग 30 से 100 मीटर। यह तभी मदद करता है जब आसपास कोई RideVerse वाला हो। आगे भेजना बैकग्राउंड में और राइड के दौरान होता है। खतरे में हमेशा पहले आपातकालीन नंबर पर कॉल करो।";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "परीक्षण मोड – अभी सभी उपयोगकर्ताओं के लिए चालू नहीं है।";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "नेटवर्क नहीं – एन्क्रिप्टेड SOS ब्लूटूथ से आसपास के RideVerse उपयोगकर्ताओं को दिया जा रहा है। खतरे में आपातकालीन नंबर पर कॉल करो।";

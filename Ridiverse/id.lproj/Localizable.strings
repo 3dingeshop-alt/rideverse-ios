@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Kemungkinan darurat: kamu punya 30 detik untuk membatalkan. Buka RideVerse dan ketuk “Saya baik-baik saja”.";
 "Alles unauffällig – die Fahrt wird überwacht." = "Semua normal – perjalanan sedang dipantau.";
 "Möglicher Sturz wird geprüft …" = "Memeriksa kemungkinan jatuh …";
+"SOS ohne Empfang" = "SOS tanpa sinyal";
+"Offline-SOS nutzen" = "Gunakan SOS offline";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Jika tidak ada sinyal, setelah hitung mundur ponselmu mengirim SOS terenkripsi lewat Bluetooth. Pengguna RideVerse lain di dekatmu meneruskannya sampai ada yang mendapat sinyal. Hanya RideVerse yang bisa membacanya.";
+"SOS anderer weiterleiten" = "Teruskan SOS orang lain";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "Ponselmu menerima SOS terenkripsi dari pengguna lain di dekatmu dan meneruskannya begitu kamu mendapat sinyal. Kamu tidak bisa melihat pengirimnya.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Kamu bisa mengubahnya kapan saja di area SOS pada Kartu darurat.";
+"Nicht jetzt" = "Nanti saja";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Izin Bluetooth belum ada. Tanpa izin itu, penerusan tidak berfungsi.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "SOS offline tidak dapat disiapkan. Coba lagi dengan koneksi internet.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Jangkauan sekitar 30 sampai 100 meter. Ini hanya membantu jika ada pengguna RideVerse di dekatmu. Penerusan berjalan di latar belakang dan selama perjalanan. Dalam bahaya, selalu hubungi nomor darurat terlebih dahulu.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Mode uji – belum diaktifkan untuk semua pengguna.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Tidak ada sinyal – SOS terenkripsi diteruskan lewat Bluetooth ke pengguna RideVerse terdekat. Dalam bahaya, hubungi nomor darurat.";

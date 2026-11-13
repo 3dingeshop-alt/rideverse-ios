@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Можлива аварія: у вас 30 секунд, щоб скасувати. Відкрийте RideVerse і натисніть «Я в порядку».";
 "Alles unauffällig – die Fahrt wird überwacht." = "Усе гаразд – поїздка відстежується.";
 "Möglicher Sturz wird geprüft …" = "Перевіряється можливе падіння …";
+"SOS ohne Empfang" = "SOS без зв’язку";
+"Offline-SOS nutzen" = "Використовувати офлайн-SOS";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Якщо немає мережі, після зворотного відліку телефон надішле зашифрований SOS через Bluetooth. Інші користувачі RideVerse поруч передають його далі, доки хтось не матиме зв’язку. Прочитати його може лише RideVerse.";
+"SOS anderer weiterleiten" = "Передавати SOS інших";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "Твій телефон приймає зашифровані SOS інших користувачів поруч і передає їх, щойно з’явиться зв’язок. Ти не бачиш, від кого вони.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Це можна змінити будь-коли в розділі SOS у Екстреному паспорті.";
+"Nicht jetzt" = "Не зараз";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Немає дозволу Bluetooth. Без нього передавання не працює.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "Не вдалося налаштувати офлайн-SOS. Спробуй ще раз з підключенням до інтернету.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Дальність близько 30–100 метрів. Допомагає лише тоді, коли поруч є хтось із RideVerse. Передавання відбувається у фоні та під час поїздки. У небезпеці завжди спочатку телефонуй 112.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Тестовий режим – ще не ввімкнено для всіх користувачів.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Немає мережі – зашифрований SOS передається через Bluetooth користувачам RideVerse поруч. У небезпеці телефонуй 112.";

@@ -1064,3 +1064,15 @@
 "Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“." = "Mahdollinen hätätilanne: sinulla on 30 sekuntia aikaa perua. Avaa RideVerse ja napauta ”Olen kunnossa”.";
 "Alles unauffällig – die Fahrt wird überwacht." = "Kaikki kunnossa – ajoa valvotaan.";
 "Möglicher Sturz wird geprüft …" = "Mahdollista kaatumista tarkistetaan …";
+"SOS ohne Empfang" = "SOS ilman verkkoa";
+"Offline-SOS nutzen" = "Käytä offline-SOS:ia";
+"Hast du kein Netz, sendet dein Handy nach dem Countdown einen verschlüsselten Notruf per Bluetooth. Andere RideVerse-Nutzer in der Nähe geben ihn weiter, bis jemand Empfang hat. Lesen kann ihn nur RideVerse." = "Jos sinulla ei ole verkkoa, puhelimesi lähettää laskennan jälkeen salatun hätäviestin Bluetoothilla. Lähellä olevat RideVerse-käyttäjät välittävät sen eteenpäin, kunnes jollakulla on kenttää. Vain RideVerse voi lukea sen.";
+"SOS anderer weiterleiten" = "Välitä muiden SOS-viestit";
+"Dein Handy nimmt verschlüsselte Notrufe anderer Nutzer in der Nähe an und gibt sie weiter, sobald du Empfang hast. Du siehst nicht, von wem sie stammen." = "Puhelimesi vastaanottaa lähellä olevien käyttäjien salattuja hätäviestejä ja välittää ne, kun sinulla on kenttää. Et näe, keneltä ne ovat.";
+"Du kannst das jederzeit im SOS-Bereich unter Notfallpass ändern." = "Voit muuttaa tätä milloin tahansa SOS-osiossa kohdassa Hätäpassi.";
+"Nicht jetzt" = "Ei nyt";
+"Bluetooth-Berechtigung fehlt. Ohne sie funktioniert die Weiterleitung nicht." = "Bluetooth-lupa puuttuu. Ilman sitä välitys ei toimi.";
+"Offline-SOS konnte nicht eingerichtet werden. Bitte mit Internet erneut versuchen." = "Offline-SOS:n käyttöönotto epäonnistui. Yritä uudelleen, kun sinulla on internetyhteys.";
+"Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "Kantama noin 30–100 metriä. Siitä on apua vain, jos lähellä on joku RideVerse-käyttäjä. Välitys tapahtuu taustalla ja ajon aikana. Vaaratilanteessa soita aina ensin 112.";
+"Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "Testikäyttö – ei vielä käytössä kaikille käyttäjille.";
+"Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "Ei verkkoa – salattu hätäviesti annetaan Bluetoothilla lähellä oleville RideVerse-käyttäjille. Soita vaarassa 112.";
