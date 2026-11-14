@@ -54,7 +54,9 @@ struct AiMessage: Identifiable, Equatable {
 struct AiChatSummary: Identifiable { let id: String; let title: String; let closed: Bool }
 struct AiChatDetail { let id: String; let closed: Bool; let tokens: Int; let tokenLimit: Int; let messages: [AiMessage] }
 struct AiReply { let chatId: String; let reply: String; let tokens: Int; let tokenLimit: Int; let closed: Bool }
-struct AiWishResult { let reply: String; let rewarded: Bool; let rewardHours: Int; let nextAt: Double }
+struct AiWishResult { let reply: String; let rewarded: Bool; let rewardHours: Int; let nextAt: Double; var pending = false }
+/// Offener Vorschlag zur Prüfung durch den Inhaber (nur Admin). `recommendedHours` ist die Empfehlung der KI.
+struct AiWishItem: Identifiable { let id: String; let category: String; let score: Int; let summary: String; let text: String; let imageCount: Int; let recommendedHours: Int; let user: String; let alreadyPlus: Bool }
 
 /// Zugriff auf die KI-Cloud-Functions (Claude Haiku, nur serverseitig). Kontingente und Plus-Rechte entscheidet der Server.
 final class AiRepository {
@@ -117,8 +119,16 @@ final class AiRepository {
 
     func submitWish(text: String, images: [String]) async throws -> AiWishResult {
         let d = try await call("aiWishSubmit", ["text": text, "images": images])
-        return AiWishResult(reply: d["reply"] as? String ?? "", rewarded: d["rewarded"] as? Bool ?? false, rewardHours: int(d, "rewardHours"), nextAt: double(d, "nextAt") ?? 0)
+        return AiWishResult(reply: d["reply"] as? String ?? "", rewarded: d["rewarded"] as? Bool ?? false, rewardHours: int(d, "rewardHours"), nextAt: double(d, "nextAt") ?? 0, pending: d["pending"] as? Bool ?? false)
     }
+
+    func reviewList() async throws -> [AiWishItem] {
+        rows(try await call("aiWishReviewList"), "items").map {
+            AiWishItem(id: $0["id"] as? String ?? "", category: $0["category"] as? String ?? "", score: int($0, "score"), summary: $0["summary"] as? String ?? "", text: $0["text"] as? String ?? "", imageCount: int($0, "imageCount"), recommendedHours: int($0, "recommendedHours"), user: $0["user"] as? String ?? "", alreadyPlus: $0["alreadyPlus"] as? Bool ?? false)
+        }
+    }
+
+    func reviewDecide(id: String, approve: Bool, hours: Int) async throws { _ = try await call("aiWishReviewDecide", ["id": id, "approve": approve, "hours": hours]) }
 }
 
 /// Bereitet ein Foto für die KI vor: längste Kante höchstens 1280 px, JPEG unter 1,4 MB (Server erlaubt 1,5 MB). Nichts wird gespeichert.

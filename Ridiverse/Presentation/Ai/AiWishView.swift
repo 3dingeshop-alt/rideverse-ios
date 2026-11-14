@@ -63,11 +63,11 @@ struct AiWishView: View {
                 if vm.sending || vm.loading { ProgressView().progressViewStyle(.linear).tint(AppColor.accent) }
                 if let result = vm.result {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(result.rewarded ? featureText("Danke – das war richtig hilfreich!", "Thanks – that was really helpful!") : featureText("Danke für deine Nachricht!", "Thanks for your message!"))
+                        Text(result.pending ? featureText("Danke – das klingt hilfreich!", "Thanks – that sounds helpful!") : featureText("Danke für deine Nachricht!", "Thanks for your message!"))
                             .font(.headline).foregroundColor(AppColor.textPrimary)
                         if !result.reply.isEmpty { Text(result.reply).foregroundColor(AppColor.textPrimary) }
-                        if result.rewarded {
-                            Text(featureText("Als Dankeschön hast du Plus für \(result.rewardHours) Stunden. Es endet automatisch, ohne Kosten und ohne Abo.", "As a thank-you you have Plus for \(result.rewardHours) hours. It ends automatically, no cost and no subscription."))
+                        if result.pending {
+                            Text(featureText("Wir prüfen deinen Vorschlag persönlich. Wenn er uns hilft, bekommst du als Dankeschön Plus auf Zeit (ohne Kosten und ohne Abo) und eine Nachricht.", "We review your suggestion personally. If it helps us, you get time-limited Plus as a thank-you (no cost, no subscription) and a notification."))
                                 .font(.callout).foregroundColor(AppColor.accent)
                         }
                         Text(featureText("Nächster Versuch: ab \(day(result.nextAt))", "Next attempt: from \(day(result.nextAt))")).font(.footnote).foregroundColor(AppColor.textSecondary)
