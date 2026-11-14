@@ -6,6 +6,8 @@ struct ProfileView: View {
     @EnvironmentObject var auth: AuthViewModel
 
     @State private var avatarItem: PhotosPickerItem?
+    @State private var bannerItem: PhotosPickerItem?
+    @State private var showBannerActions = false
     @State private var myPosts:[Post]=[]
     @State private var myVideos: [ShortVideo] = []
     @ObservedObject private var uploads = VideoUploadStatus.shared
@@ -21,9 +23,10 @@ struct ProfileView: View {
                 if let user = auth.currentUser {
                     ScrollView {
                         VStack(spacing: 0) {
+                            banner(user)
                             topBar(user)
                             header(user)
-                            ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true)
+                            ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
                         }
                     }
                     .task(id: user.uid) {
@@ -43,6 +46,14 @@ struct ProfileView: View {
         .onChange(of: avatarItem) { item in
             Task { await uploadAvatar(item) }
         }
+        .onChange(of: bannerItem) { item in
+            Task { await uploadBanner(item) }
+        }
+        .confirmationDialog(featureText("Profilbanner", "Profile banner"), isPresented: $showBannerActions, titleVisibility: .visible) {
+            if auth.currentUser?.bannerUrl != nil {
+                Button(featureText("Banner entfernen", "Remove banner"), role: .destructive) { Task { await auth.removeBanner() } }
+            }
+        }
         .alert(featureText("Atlas-ID ändern", "Change Atlas ID"), isPresented: $showUsernameEditor) {
             TextField("Atlas ID", text: $usernameDraft)
                 .textInputAutocapitalization(.never)
@@ -54,6 +65,35 @@ struct ProfileView: View {
             .disabled(usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 || usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count > 24)
         } message: {
             Text("3–24 Zeichen: Buchstaben, Zahlen, Punkt oder Unterstrich. Eine Änderung ist alle 14 Tage möglich.")
+        }
+    }
+
+    /// Profilbanner (wie TikTok/Instagram) – optional, tippen lädt ein neues Bild hoch. Der
+    /// "..."-Knopf liegt als eigenständiges Geschwister-Element über dem Bild, NICHT verschachtelt
+    /// im PhotosPicker-Button (zwei ineinander verschachtelte Tipp-Ziele wären nicht zuverlässig).
+    private func banner(_ user: User) -> some View {
+        ZStack(alignment: .topTrailing) {
+            PhotosPicker(selection: $bannerItem, matching: .images) {
+                Group {
+                    if let url = user.bannerUrl, let imageUrl = URL(string: url) {
+                        AsyncImage(url: imageUrl) { image in image.resizable().aspectRatio(contentMode: .fill) } placeholder: { AppColor.surface }
+                    } else {
+                        AppColor.surface
+                    }
+                }
+                .frame(height: 120)
+                .frame(maxWidth: .infinity)
+                .clipped()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(featureText("Profilbanner ändern", "Change profile banner"))
+            if user.bannerUrl != nil {
+                Button { showBannerActions = true } label: {
+                    Image(systemName: "ellipsis").font(.caption.weight(.bold)).foregroundColor(.white)
+                        .frame(width: 28, height: 28).background(Color.black.opacity(0.4), in: Circle())
+                }
+                .padding(8)
+            }
         }
     }
 
@@ -150,7 +190,46 @@ struct ProfileView: View {
         }
         await auth.updateAvatar(jpegData: jpeg)
     }
+
+    private func uploadBanner(_ item: PhotosPickerItem?) async {
+        guard let item else { return }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let image = UIImage(data: data),
+              let jpeg = CreatePostSheet.downscaledJPEG(image, maxDimension: 1600) else {
+            auth.toastMessage = NSLocalizedString("Das Bild konnte nicht geladen werden.", comment: "")
+            return
+        }
+        await auth.updateBanner(jpegData: jpeg)
+    }
+
+    /// Video oder Beitrag als "Spotlight" anheften/lösen (siehe ProfileViewModel.toggleSpotlight, Android).
+    private func toggleSpotlight(_ kind: String, _ id: String) {
+        let currentlySpotlighted = myVideos.filter { $0.isSpotlight }.count + myPosts.filter { $0.isSpotlight }.count
+        let isVideo = kind == "video"
+        let alreadyOn = isVideo ? myVideos.first(where: { $0.id == id })?.isSpotlight == true : myPosts.first(where: { $0.id == id })?.isSpotlight == true
+        let turningOn = !alreadyOn
+        if turningOn && currentlySpotlighted >= spotlightLimit {
+            auth.toastMessage = String(format: NSLocalizedString("profile_spotlight_limit_reached", comment: "Spotlight limit"), spotlightLimit)
+            return
+        }
+        Task {
+            do {
+                if isVideo {
+                    try await feedRepo.setShortSpotlight(shortId: id, spotlight: turningOn)
+                    if let index = myVideos.firstIndex(where: { $0.id == id }) { myVideos[index].isSpotlight = turningOn }
+                } else {
+                    try await feedRepo.setPostSpotlight(postId: id, spotlight: turningOn)
+                    if let index = myPosts.firstIndex(where: { $0.id == id }) { myPosts[index].isSpotlight = turningOn }
+                }
+            } catch {
+                auth.toastMessage = error.localizedDescription
+            }
+        }
+    }
 }
+
+/// Höchstens so viele eigene Inhalte können gleichzeitig als "Spotlight" angeheftet sein (Android: SPOTLIGHT_LIMIT).
+let spotlightLimit = 3
 
 private let usernameChangeCooldownMillis: Int64 = 14 * 24 * 60 * 60 * 1000
 

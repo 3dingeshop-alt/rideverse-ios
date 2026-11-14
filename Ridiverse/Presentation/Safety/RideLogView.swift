@@ -10,6 +10,9 @@ struct RideLogView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
+                RVSectionHeader(title: featureText("Geschwindigkeit", "Speed"))
+                SpeedometerView()
+                Spacer().frame(height: RVSpacing.m)
                 if rides.isEmpty {
                     Text(featureText("Noch keine Fahrt aufgezeichnet. Starte eine Fahrt unter „Fahrt & Sturzerkennung“. Strecke und Geschwindigkeit werden nur auf deinem Gerät gespeichert.", "No ride recorded yet. Start a ride under “Ride & fall detection”. Distance and speed are stored on your device only."))
                         .font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.l)

@@ -25,18 +25,22 @@ final class ChatBadgeViewModel: ObservableObject {
     }
 }
 
-/// Übersicht: angenommene Chats, eingehende und gesendete Anfragen.
+/// Übersicht: angenommene Chats, eingehende und gesendete Anfragen, plus Gruppen.
 @MainActor
 final class ChatListViewModel: ObservableObject {
     @Published var chats: [Conversation] = []
     @Published var incoming: [Conversation] = []
     @Published var outgoing: [Conversation] = []
+    @Published var groups: [ChatGroup] = []
+    @Published var groupInvites: [ChatGroup] = []
     @Published var isLoading = true
     @Published var loadError: String?
     @Published var toast: String?
 
     private let repo = ChatRepository()
+    private let groupRepo = ChatGroupRepository()
     private var listener: ListenerRegistration?
+    private var groupListeners: [ListenerRegistration] = []
     var myUid: String { repo.myUid ?? "" }
 
     func start() {
@@ -58,11 +62,22 @@ final class ChatListViewModel: ObservableObject {
             }
         })
         if listener == nil { isLoading = false }
+        if groupListeners.isEmpty {
+            groupListeners = groupRepo.observeGroups(onChange: { [weak self] list in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.groups = list.filter { $0.isMember(me) }
+                    self.groupInvites = list.filter { $0.isInvited(me) }
+                }
+            })
+        }
     }
 
     func stop() {
         listener?.remove()
         listener = nil
+        groupListeners.forEach { $0.remove() }
+        groupListeners = []
     }
 
     func accept(_ conversation: Conversation) async {
@@ -71,6 +86,133 @@ final class ChatListViewModel: ObservableObject {
 
     func decline(_ conversation: Conversation) async {
         do { try await repo.decline(id: conversation.id) } catch { toast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+    }
+
+    func acceptGroup(_ group: ChatGroup) async {
+        do { try await groupRepo.accept(id: group.id) } catch { toast = "Annehmen fehlgeschlagen: \(error.localizedDescription)" }
+    }
+
+    func declineGroup(_ group: ChatGroup) async {
+        do { try await groupRepo.decline(id: group.id) } catch { toast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+    }
+}
+
+/// Kontakte, aus denen eine neue Gruppe gebildet werden kann: alle bereits angenommenen 1:1-Chats.
+@MainActor
+final class GroupCreateViewModel: ObservableObject {
+    @Published var contacts: [ChatParticipant] = []
+    @Published var selected: Set<String> = []
+    @Published var busy = false
+    @Published var error: String?
+    @Published var createdGroupId: String?
+
+    private let repo = ChatRepository()
+    private let groupRepo = ChatGroupRepository()
+    private var listener: ListenerRegistration?
+    private var myUid: String { repo.myUid ?? "" }
+
+    func start() {
+        guard listener == nil else { return }
+        let me = myUid
+        listener = repo.observeConversations(onChange: { [weak self] list in
+            Task { @MainActor in self?.contacts = list.filter { $0.isAccepted }.map { $0.other(me) } }
+        }, onError: { _ in })
+    }
+
+    func stop() { listener?.remove(); listener = nil }
+
+    func toggle(_ uid: String) {
+        if selected.contains(uid) { selected.remove(uid) } else { selected.insert(uid) }
+    }
+
+    func create(name: String) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do { createdGroupId = try await groupRepo.createGroup(name: name, memberUids: Array(selected)) }
+        catch { self.error = error.localizedDescription }
+    }
+}
+
+/// Ein einzelner Gruppenchat, live aktualisiert. Gleiche Grundlogik wie ChatThreadViewModel.
+@MainActor
+final class GroupChatViewModel: ObservableObject {
+    let groupId: String
+
+    @Published var group: ChatGroup?
+    @Published var messages: [ChatMessage]?
+    @Published var isSending = false
+    @Published var errorToast: String?
+    @Published var reportToast: String?
+    @Published var left = false
+
+    private let repo = ChatGroupRepository()
+    private var groupListener: ListenerRegistration?
+    private var messagesListener: ListenerRegistration?
+
+    var myUid: String { repo.myUid ?? "" }
+
+    init(groupId: String) { self.groupId = groupId }
+
+    func start() async {
+        await ReportVisibility.shared.refresh()
+        guard groupListener == nil else { return }
+        let id = groupId
+        groupListener = repo.observeGroup(id: id, onChange: { [weak self] group in
+            Task { @MainActor in
+                guard let self else { return }
+                self.group = group
+                if let group, group.isMember(self.myUid), group.isUnread(for: self.myUid) { await self.repo.markRead(id: id) }
+            }
+        }, onError: { [weak self] error in Task { @MainActor in self?.errorToast = error.localizedDescription } })
+        messagesListener = repo.observeMessages(id: id, onChange: { [weak self] list in
+            Task { @MainActor in self?.messages = list }
+        }, onError: { [weak self] error in
+            Task { @MainActor in self?.messages = []; self?.errorToast = error.localizedDescription }
+        })
+    }
+
+    func stop() {
+        groupListener?.remove(); messagesListener?.remove()
+        groupListener = nil; messagesListener = nil
+    }
+
+    func send(_ text: String) async -> Bool {
+        guard !isSending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        isSending = true
+        defer { isSending = false }
+        do { try await repo.sendMessage(groupId: groupId, text: text); return true }
+        catch { errorToast = error.localizedDescription; return false }
+    }
+
+    func sendLocation(lat: Double, lng: Double) async {
+        do { try await repo.shareLocation(groupId: groupId, lat: lat, lng: lng) } catch { errorToast = error.localizedDescription }
+    }
+
+    func accept() async {
+        do { try await repo.accept(id: groupId) } catch { errorToast = "Annehmen fehlgeschlagen: \(error.localizedDescription)" }
+    }
+
+    func decline() async {
+        do { try await repo.decline(id: groupId); left = true } catch { errorToast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+    }
+
+    func leaveGroup() async {
+        do { try await repo.leave(id: groupId); left = true } catch { errorToast = error.localizedDescription }
+    }
+
+    func deleteMessage(_ message: ChatMessage) async {
+        guard message.senderUid == myUid else { return }
+        do { _ = try await Functions.functions(region: "europe-west3").httpsCallable("deleteOwnMessage").call(["groupId": groupId, "messageId": message.id]) }
+        catch { errorToast = error.localizedDescription }
+    }
+
+    func reportMessage(_ message: ChatMessage) async {
+        do {
+            try await FeedRepository().reportMessage(id: message.id, conversationId: groupId, isGroup: true)
+            ReportVisibility.shared.mark("groups/\(groupId)/messages/\(message.id)")
+            reportToast = NSLocalizedString("reported_sent", comment: "Report submitted")
+        } catch { errorToast = error.localizedDescription }
     }
 }
 
@@ -176,5 +318,10 @@ final class ChatThreadViewModel: ObservableObject {
 
     func decline() async {
         do { try await repo.decline(id: conversationId) } catch { errorToast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+    }
+
+    /// Einmaliges Standort-Teilen (siehe ChatRepository.shareLocation).
+    func sendLocation(lat: Double, lng: Double) async {
+        do { try await repo.shareLocation(to: otherUid, lat: lat, lng: lng) } catch { errorToast = error.localizedDescription }
     }
 }

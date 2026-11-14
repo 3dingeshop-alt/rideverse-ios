@@ -301,6 +301,20 @@ final class AuthRepository {
         return url
     }
 
+    func updateBanner(uid: String, jpegData: Data) async throws -> String {
+        let ref = storage.reference().child("users/\(uid)/banner.jpg")
+        let metadata = StorageMetadata()
+        metadata.contentType = "image/jpeg"
+        _ = try await ref.putDataAsync(jpegData, metadata: metadata)
+        let url = try await ref.downloadURL().absoluteString
+        try await db.collection("users").document(uid).updateData(["bannerUrl": url])
+        return url
+    }
+
+    func removeBanner(uid: String) async throws {
+        try await db.collection("users").document(uid).updateData(["bannerUrl": NSNull()])
+    }
+
     private func fanOut(uid: String, collection: String, field: String, value: Any) async {
         guard let docs = try? await db.collection(collection).whereField("authorUid", isEqualTo: uid).getDocuments().documents else { return }
         var index = 0

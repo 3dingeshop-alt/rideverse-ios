@@ -1,0 +1,30 @@
+import Foundation
+import FirebaseFunctions
+
+struct RideStory: Identifiable {
+    let id: String
+    let uid: String
+    let name: String
+    let image: String
+    let avatar: String?
+    let reported: Bool
+    let expires: Double
+    init?(_ row: [String: Any]) {
+        guard let id = row["id"] as? String, let uid = row["authorUid"] as? String,
+              let image = row["imageUrl"] as? String, let expires = row["expiresAtEpochMillis"] as? NSNumber else { return nil }
+        self.id = id; self.uid = uid; self.image = image; self.expires = expires.doubleValue
+        reported = row["isReported"] as? Bool ?? false
+        name = row["authorUsername"] as? String ?? "RideVerse"; avatar = row["authorAvatarUrl"] as? String
+    }
+}
+
+final class StoryRepository {
+    private var functions: Functions { Functions.functions(region: "europe-west3") }
+    func list() async throws -> [RideStory] {
+        let result = try await functions.httpsCallable("listStories").call()
+        return ((result.data as? [String: Any])?["stories"] as? [[String: Any]] ?? []).compactMap(RideStory.init)
+    }
+    func publish(_ image: Data) async throws { _ = try await functions.httpsCallable("publishStory").call(["imageBase64": image.base64EncodedString()]) }
+    func delete(_ id: String) async throws { _ = try await functions.httpsCallable("deleteStory").call(["id": id]) }
+    func report(_ id: String, reason: String) async throws { _ = try await functions.httpsCallable("submitContentReport").call(["targetType": "story", "targetId": id, "reason": reason]) }
+}

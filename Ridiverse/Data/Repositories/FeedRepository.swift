@@ -62,9 +62,11 @@ final class FeedRepository {
         ])
     }
 
-    func reportMessage(id: String, conversationId: String) async throws {
+    /// [isGroup]: Gruppen-Nachrichten liegen unter groups/, 1:1-Nachrichten unter conversations/.
+    func reportMessage(id: String, conversationId: String, isGroup: Bool = false) async throws {
         _ = try await functions.httpsCallable("submitContentReport").call([
             "targetType": "message", "targetId": id, "parentId": conversationId,
+            "parentCollection": isGroup ? "groups" : "conversations",
             "reason": "Unangemessene Nachricht",
         ])
     }
@@ -138,6 +140,16 @@ final class FeedRepository {
         return docs
             .map { Post(id: $0.documentID, data: $0.data()) }
             .sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
+    }
+
+    /// Autor heftet/löst sein eigenes Video als "Spotlight" an (max. spotlightLimit, nur Anzeige –
+    /// kein Sicherheits-Invariant, die Obergrenze prüft der Aufrufer, der beide Listen kennt).
+    func setShortSpotlight(shortId: String, spotlight: Bool) async throws {
+        _ = try await functions.httpsCallable("setProfileSpotlight").call(["collection": "shorts", "id": shortId, "spotlight": spotlight])
+    }
+
+    func setPostSpotlight(postId: String, spotlight: Bool) async throws {
+        _ = try await functions.httpsCallable("setProfileSpotlight").call(["collection": "posts", "id": postId, "spotlight": spotlight])
     }
 
     // MARK: - Liken / Aufrufe

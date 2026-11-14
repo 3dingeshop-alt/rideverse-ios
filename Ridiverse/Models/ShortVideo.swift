@@ -38,6 +38,8 @@ struct ShortVideo: Identifiable, Equatable {
     var createdAtEpochMillis: Int64
     var isPlusOnlyLength: Bool
     var isHiddenByModerator: Bool
+    /// Vom Autor selbst angeheftet (wie TikTok/Instagram "Spotlight") – erscheint oben im eigenen Profil.
+    var isSpotlight: Bool
     var processingStatus: String
 
     init(
@@ -62,6 +64,7 @@ struct ShortVideo: Identifiable, Equatable {
         createdAtEpochMillis: Int64 = 0,
         isPlusOnlyLength: Bool = false,
         isHiddenByModerator: Bool = false,
+        isSpotlight: Bool = false,
         processingStatus: String = "ready"
     ) {
         self.id = id
@@ -85,6 +88,7 @@ struct ShortVideo: Identifiable, Equatable {
         self.createdAtEpochMillis = createdAtEpochMillis
         self.isPlusOnlyLength = isPlusOnlyLength
         self.isHiddenByModerator = isHiddenByModerator
+        self.isSpotlight = isSpotlight
         self.processingStatus = processingStatus
     }
 
@@ -110,6 +114,7 @@ struct ShortVideo: Identifiable, Equatable {
         self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
         self.isPlusOnlyLength = data["isPlusOnlyLength"] as? Bool ?? false
         self.isHiddenByModerator = data["isHiddenByModerator"] as? Bool ?? false
+        self.isSpotlight = data["isSpotlight"] as? Bool ?? false
         self.processingStatus = data["processingStatus"] as? String ?? "ready"
     }
 
@@ -136,6 +141,7 @@ struct ShortVideo: Identifiable, Equatable {
             "createdAtEpochMillis": createdAtEpochMillis,
             "isPlusOnlyLength": isPlusOnlyLength,
             "isHiddenByModerator": isHiddenByModerator,
+            "isSpotlight": isSpotlight,
             "processingStatus": processingStatus,
         ]
     }

@@ -4,6 +4,7 @@ struct ProfileMediaGrid:View {
     let videos:[ShortVideo]
     let posts:[Post]
     var own=false
+    var onToggleSpotlight:((String,String)->Void)?=nil
     @State private var visible=30
     private let columns=[GridItem(.flexible(),spacing:3),GridItem(.flexible(),spacing:3),GridItem(.flexible(),spacing:3)]
     var body:some View {
@@ -26,16 +27,49 @@ struct ProfileMediaGrid:View {
     }
     private var contents:[FeedItem] {
         let combined = videos.map {FeedItem.video($0)} + posts.map {FeedItem.post($0)}
-        return combined.sorted {a,b in a.createdAtEpochMillis == b.createdAtEpochMillis ? a.stableMediaID < b.stableMediaID : a.createdAtEpochMillis > b.createdAtEpochMillis}
+        // Angeheftete Inhalte zuerst (wie TikTok/Instagram "Spotlight"), sonst neueste zuerst.
+        return combined.sorted {a,b in
+            if isSpotlight(a) != isSpotlight(b) { return isSpotlight(a) && !isSpotlight(b) }
+            return a.createdAtEpochMillis == b.createdAtEpochMillis ? a.stableMediaID < b.stableMediaID : a.createdAtEpochMillis > b.createdAtEpochMillis
+        }
     }
+    private func isSpotlight(_ item:FeedItem)->Bool {
+        switch item { case .video(let v): return v.isSpotlight; case .post(let p): return p.isSpotlight }
+    }
+    private var spotlightCount:Int { contents.filter { isSpotlight($0) }.count }
     @ViewBuilder private func mediaLink(_ item:FeedItem)->some View {
         switch item {
         case .video(let video):
-            NavigationLink {
-                if own && video.processingStatus != "ready" {OwnVideoDetailView(video:video)} else {ContentDestinationView(item:item)}
-            } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)")}.buttonStyle(.plain)
+            spotlightOverlay(kind:"video",id:video.id,isSpotlight:video.isSpotlight) {
+                NavigationLink {
+                    if own && video.processingStatus != "ready" {OwnVideoDetailView(video:video)} else {ContentDestinationView(item:item)}
+                } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)")}.buttonStyle(.plain)
+            }
         case .post(let post):
-            NavigationLink {ContentDestinationView(item:item)} label:{tile(image:post.imageUrl,title:post.text,symbol:"photo.on.rectangle",detail:"\(post.likeCount) ♥")}.buttonStyle(.plain)
+            spotlightOverlay(kind:"post",id:post.id,isSpotlight:post.isSpotlight) {
+                NavigationLink {ContentDestinationView(item:item)} label:{tile(image:post.imageUrl,title:post.text,symbol:"photo.on.rectangle",detail:"\(post.likeCount) ♥")}.buttonStyle(.plain)
+            }
+        }
+    }
+    /// Der Spotlight-Stern liegt als eigenständiges Geschwister-Element ÜBER der Kachel, NICHT
+    /// verschachtelt im NavigationLink-Button (zwei ineinander verschachtelte Tipp-Ziele wären
+    /// in SwiftUI nicht zuverlässig bedienbar).
+    @ViewBuilder private func spotlightOverlay<Content:View>(kind:String,id:String,isSpotlight:Bool,@ViewBuilder content:()->Content)->some View {
+        ZStack(alignment:.topTrailing) {
+            content()
+            if let onToggleSpotlight {
+                let disabled = !isSpotlight && spotlightCount >= spotlightLimit
+                Button {
+                    if !disabled { onToggleSpotlight(kind,id) }
+                } label: {
+                    Image(systemName: isSpotlight ? "star.fill" : "star")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(isSpotlight ? AppColor.accent : .white.opacity(disabled ? 0.35 : 0.85))
+                        .frame(width: 26, height: 26)
+                        .background(Color.black.opacity(0.35), in: Circle())
+                }
+                .padding(6)
+            }
         }
     }
     private var empty:some View {Text(featureText("Hier erscheinen deine Inhalte.","Content appears here.")).font(.subheadline).foregroundColor(AppColor.textSecondary).frame(maxWidth:.infinity,minHeight:130)}

@@ -90,6 +90,7 @@ private func iconName(for category: VehicleCategory) -> String {
     case .eBike: return "bolt.fill"
     case .eMotorcycle: return "bolt.fill"
     case .simson: return "gearshape.fill"
+    case .other: return "ellipsis.circle.fill"
     }
 }
 
@@ -275,7 +276,19 @@ struct GarageView: View {
                 .font(.caption2).foregroundColor(AppColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                .padding(.bottom, 90)
+            NavigationLink { ScooterConnectView() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "dot.radiowaves.left.and.right").foregroundColor(AppColor.textPrimary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(featureText("Roller verbinden", "Connect scooter")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        Text(featureText("Beta · Xiaomi/Ninebot", "Beta · Xiaomi/Ninebot")).font(.caption).foregroundColor(AppColor.textSecondary)
+                    }
+                    Spacer()
+                }
+            }
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
+            .padding(.bottom, 90)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

@@ -50,7 +50,7 @@ struct ChatListView: View {
             VStack(spacing: 8) {
                 Picker("Bereich", selection: $tab) {
                     Text("Chats").tag(Tab.chats)
-                    Text(vm.incoming.isEmpty ? "Anfragen" : "Anfragen (\(vm.incoming.count))").tag(Tab.requests)
+                    Text({ let n = vm.incoming.count + vm.groupInvites.count; return n == 0 ? "Anfragen" : "Anfragen (\(n))" }()).tag(Tab.requests)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
@@ -69,6 +69,14 @@ struct ChatListView: View {
         }
         .navigationTitle("Nachrichten")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                NavigationLink { NewGroupView() } label: {
+                    Image(systemName: "plus").foregroundColor(AppColor.accent)
+                }
+                .accessibilityLabel(featureText("Gruppe erstellen", "Create group"))
+            }
+        }
         .toast($vm.toast, isError: true)
         .onAppear { vm.start() }
         .onDisappear { vm.stop() }
@@ -76,7 +84,7 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var chatsList: some View {
-        if vm.chats.isEmpty {
+        if vm.chats.isEmpty && vm.groups.isEmpty {
             EmptyStateView(
                 message: "Noch keine Chats. Öffne ein Profil und tippe auf „Nachricht“, um jemandem zu schreiben.",
                 systemImage: "bubble.left.and.bubble.right"
@@ -84,6 +92,12 @@ struct ChatListView: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    ForEach(vm.groups) { group in
+                        NavigationLink { GroupChatView(groupId: group.id) } label: {
+                            GroupRow(group: group, myUid: vm.myUid)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     ForEach(vm.chats) { conversation in
                         NavigationLink {
                             ChatView(otherUid: conversation.otherUid(vm.myUid))
@@ -99,11 +113,14 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var requestsList: some View {
-        if vm.incoming.isEmpty && vm.outgoing.isEmpty {
+        if vm.incoming.isEmpty && vm.outgoing.isEmpty && vm.groupInvites.isEmpty {
             EmptyStateView(message: "Keine Chat-Anfragen.", systemImage: "envelope.badge")
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    ForEach(vm.groupInvites) { group in
+                        GroupInviteCard(group: group, vm: vm)
+                    }
                     ForEach(vm.incoming) { conversation in
                         RequestCard(conversation: conversation, myUid: vm.myUid, vm: vm)
                     }
@@ -334,6 +351,7 @@ struct ChatView: View {
             infoBar("@\(vm.other.username) hat deine Chat-Anfrage abgelehnt.")
         } else {
             HStack(spacing: 10) {
+                LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 })
                 TextField(vm.conversation == nil ? "Chat-Anfrage schreiben …" : "Nachricht", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.subheadline)
@@ -378,7 +396,8 @@ struct ChatView: View {
     }
 }
 
-private struct MessageBubble: View {
+/// Gemeinsame Nachrichten-Blase für 1:1-Chats und Gruppen (Pendant zu MessageBubble in ChatScreens.kt).
+struct MessageBubble: View {
     let message: ChatMessage
     let isMine: Bool
 
@@ -386,13 +405,17 @@ private struct MessageBubble: View {
         HStack {
             if isMine { Spacer(minLength: 60) }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
-                Text(message.text)
-                    .font(.body)
-                    .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
-                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                if let location = message.location {
+                    LocationShareBubble(lat: location.lat, lng: location.lng, label: featureText("In Karten öffnen", "Open in Maps"))
+                } else {
+                    Text(message.text)
+                        .font(.body)
+                        .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
+                        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                }
                 Text(chatTimeLabel(message.createdAtEpochMillis))
                     .font(.caption2)
                     .foregroundColor(AppColor.textSecondary)

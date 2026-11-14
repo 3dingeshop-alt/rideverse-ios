@@ -102,16 +102,28 @@ final class ChatRepository {
     /// Schreibt [otherUid] an. Ohne bestehende Konversation entsteht eine Chat-Anfrage mit dieser
     /// ersten Nachricht; eine Anfrage an mich wird durch das Antworten angenommen.
     func send(to otherUid: String, text raw: String) async throws {
-        guard let me = myUid else { throw ChatError.notSignedIn }
-        guard !otherUid.isEmpty, otherUid != me else { throw ChatError.selfChat }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw ChatError.empty }
         guard text.count <= ChatMessage.maxLength else { throw ChatError.tooLong }
+        try await writeMessage(to: otherUid, fields: ["text": text], preview: String(text.prefix(200)))
+    }
+
+    /// Einmaliges Standort-Teilen (kein laufendes Tracking – dafür die bestehende „Freunde-Karte“).
+    func shareLocation(to otherUid: String, lat: Double, lng: Double) async throws {
+        try await writeMessage(to: otherUid, fields: ["text": "", "location": ["lat": lat, "lng": lng]], preview: featureText("📍 Standort geteilt", "📍 Location shared"))
+    }
+
+    /// Gemeinsamer Ablauf für Text- und Standort-Nachrichten (Pendant zu writeMessage in ChatRepositoryImpl.kt).
+    private func writeMessage(to otherUid: String, fields: [String: Any], preview: String) async throws {
+        guard let me = myUid else { throw ChatError.notSignedIn }
+        guard !otherUid.isEmpty, otherUid != me else { throw ChatError.selfChat }
 
         let id = Conversation.id(me, otherUid)
         let ref = conversationRef(id)
         let now = Int64.nowMillis
-        let preview = String(text.prefix(200))
+        var messageData = fields
+        messageData["senderUid"] = me
+        messageData["createdAtEpochMillis"] = now
 
         do {
             let snapshot = try await ref.getDocument()
@@ -133,10 +145,7 @@ final class ChatRepository {
                     "updatedAtEpochMillis": now,
                     "readAt": [me: now, otherUid: Int64(0)],
                 ], forDocument: ref)
-                batch.setData(
-                    ["senderUid": me, "text": text, "createdAtEpochMillis": now],
-                    forDocument: ref.collection("messages").document(ChatMessage.requestMessageId)
-                )
+                batch.setData(messageData, forDocument: ref.collection("messages").document(ChatMessage.requestMessageId))
                 try await batch.commit()
                 return
             }
@@ -147,10 +156,7 @@ final class ChatRepository {
             if !conversation.isAccepted { try await accept(id: id) }
 
             let batch = db.batch()
-            batch.setData(
-                ["senderUid": me, "text": text, "createdAtEpochMillis": now],
-                forDocument: ref.collection("messages").document()
-            )
+            batch.setData(messageData, forDocument: ref.collection("messages").document())
             batch.updateData([
                 "lastMessageText": preview,
                 "lastMessageSenderUid": me,

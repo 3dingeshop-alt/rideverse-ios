@@ -24,6 +24,8 @@ struct User: Identifiable, Equatable {
     var role: UserRole
     var isVerified: Bool
     var avatarUrl: String?
+    /// Profilbanner (wie bei TikTok/Instagram) – oben auf dem eigenen Profil, optional.
+    var bannerUrl: String?
     var isBanned: Bool
     var fcmToken: String?
     var followerCount: Int64
@@ -56,6 +58,7 @@ struct User: Identifiable, Equatable {
         role: UserRole = .member,
         isVerified: Bool = false,
         avatarUrl: String? = nil,
+        bannerUrl: String? = nil,
         isBanned: Bool = false,
         fcmToken: String? = nil,
         followerCount: Int64 = 0,
@@ -74,6 +77,7 @@ struct User: Identifiable, Equatable {
         self.role = role
         self.isVerified = isVerified
         self.avatarUrl = avatarUrl
+        self.bannerUrl = bannerUrl
         self.isBanned = isBanned
         self.fcmToken = fcmToken
         self.followerCount = followerCount
@@ -101,6 +105,7 @@ struct User: Identifiable, Equatable {
         self.role = UserRole(rawValue: data["role"] as? String ?? "") ?? .member
         self.isVerified = data["isVerified"] as? Bool ?? false
         self.avatarUrl = data["avatarUrl"] as? String
+        self.bannerUrl = data["bannerUrl"] as? String
         self.isBanned = data["isBanned"] as? Bool ?? false
         self.isModerator = data["isModerator"] as? Bool ?? false
         self.fcmToken = data["fcmToken"] as? String
@@ -123,6 +128,7 @@ struct User: Identifiable, Equatable {
             "role": role.rawValue,
             "isVerified": isVerified,
             "avatarUrl": avatarUrl ?? NSNull(),
+            "bannerUrl": bannerUrl ?? NSNull(),
             "isBanned": isBanned,
             "fcmToken": fcmToken ?? NSNull(),
             "followerCount": followerCount,

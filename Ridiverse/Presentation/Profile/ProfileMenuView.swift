@@ -166,7 +166,7 @@ struct PlusStatusView: View {
                         Text(statusLine).font(.footnote).foregroundColor(AppColor.textSecondary)
                     }
                 }
-                Text(featureText("Mit Plus: höhere Upload-Qualität · Videos bis 120 statt 30 Sekunden · unbegrenzt Videos schauen (kostenlos: 30 Videos in 30 Minuten) · Meldungen-Karte · früher Zugang zum kommenden KI-Feature", "With Plus: higher upload quality · videos up to 120 instead of 30 seconds · unlimited watching (free: 30 videos per 30 minutes) · reports map · early access to the upcoming AI feature"))
+                Text(featureText("Mit Plus: längere Videos, unbegrenzt schauen, bessere Qualität, Meldungen-Karte und KI-Assistent.", "With Plus: longer videos, unlimited watching, higher quality, reports map and AI assistant."))
                     .font(.subheadline).foregroundColor(AppColor.textSecondary)
                 if user.isPlus {
                     // Das Abo wird über Google Play abgerechnet (auf iOS gibt es keinen Kauf).

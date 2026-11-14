@@ -184,6 +184,7 @@
 "vehicle_category_e_bike" = "Mountain Bike";
 "vehicle_category_e_motorcycle" = "Motorbike";
 "vehicle_category_simson" = "Simson";
+"vehicle_category_other" = "Other";
 "common_all" = "All";
 "vehicle_categories_tagline" = "Moped · Simson · Motorbike · E-Scooter · Mountain Bike";
 "app_name" = "Rideverse";

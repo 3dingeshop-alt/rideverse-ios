@@ -17,6 +17,8 @@ struct Post: Identifiable, Equatable {
     var likedUids: [String]
     var createdAtEpochMillis: Int64
     var isHiddenByModerator: Bool
+    /// Vom Autor selbst angeheftet (wie TikTok/Instagram "Spotlight") – erscheint oben im eigenen Profil.
+    var isSpotlight: Bool = false
 
     init(
         id: String = "",
@@ -33,7 +35,8 @@ struct Post: Identifiable, Equatable {
         openReportCount: Int = 0,
         likedUids: [String] = [],
         createdAtEpochMillis: Int64 = 0,
-        isHiddenByModerator: Bool = false
+        isHiddenByModerator: Bool = false,
+        isSpotlight: Bool = false
     ) {
         self.id = id
         self.authorUid = authorUid
@@ -50,6 +53,7 @@ struct Post: Identifiable, Equatable {
         self.likedUids = likedUids
         self.createdAtEpochMillis = createdAtEpochMillis
         self.isHiddenByModerator = isHiddenByModerator
+        self.isSpotlight = isSpotlight
     }
 
     init(id: String, data: [String: Any]) {
@@ -68,6 +72,7 @@ struct Post: Identifiable, Equatable {
         self.likedUids = data["likedUids"] as? [String] ?? []
         self.createdAtEpochMillis = (data["createdAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
         self.isHiddenByModerator = data["isHiddenByModerator"] as? Bool ?? false
+        self.isSpotlight = data["isSpotlight"] as? Bool ?? false
     }
 
     var asFirestoreData: [String: Any] {
@@ -85,6 +90,7 @@ struct Post: Identifiable, Equatable {
             "likedUids": likedUids,
             "createdAtEpochMillis": createdAtEpochMillis,
             "isHiddenByModerator": isHiddenByModerator,
+            "isSpotlight": isSpotlight,
         ]
     }
 }

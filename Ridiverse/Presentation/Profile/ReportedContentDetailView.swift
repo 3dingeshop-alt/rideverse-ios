@@ -23,7 +23,7 @@ struct ReportedContentDetailView:View {
     private var target:[String:Any] {vm.data?["target"] as? [String:Any] ?? [:]}
     private var parent:[String:Any]? {vm.data?["parent"] as? [String:Any]}
     private var type:String {vm.data?["type"] as? String ?? report.type}
-    private var media:[String:Any]? {type == "short" || type == "post" ? target : parent}
+    private var media:[String:Any]? {type == "short" || type == "post" || type == "story" ? target : parent}
     var body:some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16){

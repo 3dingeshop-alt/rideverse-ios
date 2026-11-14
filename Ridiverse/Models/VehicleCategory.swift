@@ -12,6 +12,11 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     /// Anzeige: "Mountainbike" (ersetzt "E-Fahrrad"). Schlüssel bleibt `E_BIKE`, damit ältere
     /// App-Versionen neue Beiträge weiter lesen können und bestehende Daten mitwandern.
     case eBike = "E_BIKE"
+    /// Anzeige: "Sonstiges" – z. B. Stuntscooter oder ein nicht-elektrisches Mountainbike (ein
+    /// elektrisches gehört zu `eBike`, das schon "Mountainbike" heißt). Neu ab Version 0.11.0:
+    /// Fahrzeuge/Beiträge mit dieser Kategorie können ältere App-Versionen nicht laden – siehe
+    /// VehicleCategory.kt (Android) für die gleiche, bewusste Einschränkung.
+    case other = "OTHER"
 
     var id: String { rawValue }
 
@@ -22,6 +27,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
         case .eBike: return String(localized: "vehicle_category_e_bike")
         case .eMotorcycle: return String(localized: "vehicle_category_e_motorcycle")
         case .simson: return String(localized: "vehicle_category_simson")
+        case .other: return String(localized: "vehicle_category_other")
         }
     }
 

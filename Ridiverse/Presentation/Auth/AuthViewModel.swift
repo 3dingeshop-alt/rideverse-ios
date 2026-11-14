@@ -316,6 +316,26 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
+    func updateBanner(jpegData: Data) async {
+        guard let uid = currentUser?.uid else { return }
+        do {
+            let url = try await repository.updateBanner(uid: uid, jpegData: jpegData)
+            currentUser?.bannerUrl = url
+        } catch {
+            toastMessage = featureText("Banner konnte nicht hochgeladen werden: ", "Could not upload banner: ") + error.localizedDescription
+        }
+    }
+
+    func removeBanner() async {
+        guard let uid = currentUser?.uid else { return }
+        do {
+            try await repository.removeBanner(uid: uid)
+            currentUser?.bannerUrl = nil
+        } catch {
+            toastMessage = error.localizedDescription
+        }
+    }
+
     /// Löscht das Konto. Bei nötiger frischer Anmeldung erscheint eine verständliche Meldung.
     func deleteAccount() async {
         guard let uid = currentUser?.uid, !isDeletingAccount else { return }

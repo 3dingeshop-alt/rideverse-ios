@@ -27,6 +27,7 @@ struct FeedView: View {
     @State private var headerHeight: CGFloat = 0
     @State private var chatUid:String?
     @State private var openUid: String?
+    @State private var showStory = false
     @State private var showSearch = false
     @State private var showCreate = false
     @State private var uploadBanner: String?
@@ -126,6 +127,18 @@ struct FeedView: View {
 
     @ViewBuilder
     private var content: some View {
+        contentBody
+            // Freiwilliges Belohnungs-Angebot alle 10 Videos: gegen eine kurze Werbung 5 weitere Videos.
+            .alert(featureText("5 weitere Videos?", "5 more videos?"), isPresented: $vm.rewardNudgeDue) {
+                Button(featureText("Ja, ansehen", "Yes, watch")) { if let user { Task { await vm.watchAdForMoreViews(user: user) } } }
+                Button(featureText("Später", "Later"), role: .cancel) { }
+            } message: {
+                Text(featureText("Sieh dir eine kurze Werbung an und schau 5 weitere Videos. Freiwillig.", "Watch a short ad and get 5 more videos. Optional."))
+            }
+    }
+
+    @ViewBuilder
+    private var contentBody: some View {
         if let user {
             if vm.isLoading && vm.items.isEmpty {
                 ContentLoadingView()
@@ -143,7 +156,7 @@ struct FeedView: View {
                 } else if vm.videos.isEmpty {
                     EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch keine passenden Videos.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have no matching videos here yet."):featureText("Noch keine Videos in dieser Kategorie.","No videos in this category yet."),systemImage:"video")
                 } else {
-                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch, onAuthorTap: openAuthor)
+                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showStory, onAuthorTap: openAuthor)
                 }
             } else {
                 if let error=vm.postsLoadError,vm.posts.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
@@ -163,6 +176,7 @@ struct FeedView: View {
 
     private var header: some View {
         VStack(spacing:10) {
+            if let user { StoryRail(uid: user.uid, isShowing: $showStory) }
             HStack(spacing:10) {
                 Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
                 Button {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? headerInk:headerInk.opacity(0.55))}.buttonStyle(.plain)

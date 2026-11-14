@@ -112,9 +112,9 @@ struct RootView: View {
                 .tag(AppTab.repair)
             SafetyView()
                 .id(safetyNotifications.request)
-                .tabItem { Label("SOS", systemImage: "cross.case") }
+                .tabItem { Label(featureText("Fahrt", "Ride"), systemImage: "cross.case") }
                 // Sichtbarer Fahrtstatus: Kennzeichnung am SOS-Tab, solange eine Fahrt läuft.
-                .badge(rideMonitor.rideActive ? Text(featureText("Fahrt", "Ride")) : nil)
+                .badge(rideMonitor.rideActive ? Text("•") : nil)
                 .tag(AppTab.safety)
             ProfileView()
                 .tabItem { Label("Profil", systemImage: "person.circle") }

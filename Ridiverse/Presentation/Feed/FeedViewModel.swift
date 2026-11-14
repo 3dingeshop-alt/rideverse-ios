@@ -61,6 +61,8 @@ final class FeedViewModel: ObservableObject {
     @Published var lastUploadWasVideo = false
     @Published private(set) var viewLimitReached = false
     @Published private(set) var viewLimitSecondsRemaining = 0
+    /// Nach je 10 Videos: freiwilliges Angebot, gegen eine kurze Werbung 5 weitere Videos freizuschalten (nur Free-Nutzer).
+    @Published var rewardNudgeDue = false
 
     @Published var commentsItem: FeedItem?
     @Published var comments: [Comment] = []
@@ -504,6 +506,8 @@ final class FeedViewModel: ObservableObject {
         let nextCount = windowExpired ? 1 : defaults.integer(forKey: viewCountKey) + 1
         if windowExpired { defaults.set(now, forKey: viewStartKey); defaults.removeObject(forKey: viewBonusKey) }
         defaults.set(nextCount, forKey: viewCountKey)
+        // Alle 10 Videos ein freiwilliges Belohnungs-Angebot. Ob gerade eine Werbung bereitsteht, prüft watchAdForMoreViews.
+        if nextCount > 0, nextCount % 10 == 0, AdConfig.feedAdsEnabled { rewardNudgeDue = true }
         refreshViewLimitState()
     }
 
