@@ -20,6 +20,10 @@ struct ProfileMenuView: View {
                             RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Fahrt starten, Sturzerkennung, Sturztest", "Start a ride, fall detection, fall test"), badge: "Beta")
                         }.buttonStyle(.plain)
                         RVDivider()
+                        NavigationLink { RideLogView() } label: {
+                            RVListRow(icon: "chart.xyaxis.line", title: featureText("Meine Fahrten", "My rides"), subtitle: featureText("Strecke, Dauer und Geschwindigkeit", "Distance, duration and speed"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { FriendsMapView() } label: {
                             RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"), badge: "Beta")
                         }.buttonStyle(.plain)

@@ -35,7 +35,9 @@ import FirebaseFunctions
     private var previous: CLLocation?
     private var movingSeconds = 0.0
     private var distance = 0.0
-    private var rideId: String? { didSet { rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
+    private var rideStartedAt = Date()
+    private var maxSpeed = 0.0
+    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0 }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false
@@ -152,6 +154,8 @@ import FirebaseFunctions
         latest = value
         if rideId != nil, value.speed > 1.5 { lastMoving = ProcessInfo.processInfo.systemUptime }
         if rideId != nil {
+            // Höchstgeschwindigkeit nur aus genauen GPS-Fixes mit plausibler Geschwindigkeit (≤ 55 m/s), damit Ausreißer sie nicht verfälschen.
+            if value.speed >= 0, value.speed <= 55, value.horizontalAccuracy <= 30 { maxSpeed = max(maxSpeed, value.speed) }
             if let previous { let seconds = value.timestamp.timeIntervalSince(previous.timestamp), meters = value.distance(from: previous)
                 if seconds >= 1, seconds <= 30, meters / seconds >= 1, meters / seconds <= 55, value.horizontalAccuracy <= 30, previous.horizontalAccuracy <= 30 { distance += meters; movingSeconds += seconds }
             }
@@ -321,6 +325,7 @@ import FirebaseFunctions
     }
     func finish() async {
         if localAlert { await cancelAlert() }
+        if rideId != nil { RideLog.add(RideRecord(startedAt: rideStartedAt, durationSeconds: movingSeconds, distanceMeters: distance, maxSpeedMps: maxSpeed)) }
         if rideId != nil { _ = try? await api.call("finishSafetyRide", ["summary":["movingSeconds":movingSeconds,"distanceMeters":distance,"averageSpeedMps":movingSeconds > 0 ? distance/movingSeconds : 0]]) }
         stopLocal()
     }
