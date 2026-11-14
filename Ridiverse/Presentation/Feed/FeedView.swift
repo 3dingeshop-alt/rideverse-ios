@@ -176,7 +176,7 @@ struct FeedView: View {
 
     private var header: some View {
         VStack(spacing:10) {
-            if let user { StoryRail(uid: user.uid, isShowing: $showStory) }
+            if let user { StoryRail(uid: user.uid, isShowing: $showStory).id(user.uid) }
             HStack(spacing:10) {
                 Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
                 Button {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? headerInk:headerInk.opacity(0.55))}.buttonStyle(.plain)

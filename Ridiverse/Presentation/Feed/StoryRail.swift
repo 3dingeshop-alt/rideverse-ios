@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import FirebaseAuth
 
 @MainActor final class StoryStore: ObservableObject {
     @Published var stories: [RideStory] = []
@@ -15,7 +16,7 @@ import PhotosUI
         } catch { /* A temporary Story failure must not block the community feed. */ }
     }
     func publish(_ item: PhotosPickerItem) async {
-        guard !busy else { return }; busy = true; defer { busy = false }
+        guard !busy, let expectedUid = Auth.auth().currentUser?.uid else { return }; busy = true; defer { busy = false }
         do {
             guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { throw StoryError.invalidImage }
             let scale = min(1, 1600 / max(image.size.width, image.size.height))
@@ -23,7 +24,7 @@ import PhotosUI
             let format = UIGraphicsImageRendererFormat(); format.scale = 1
             let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
             guard let jpeg = resized.jpegData(compressionQuality: 0.8), jpeg.count <= 4 * 1024 * 1024 else { throw StoryError.invalidImage }
-            try await repository.publish(jpeg)
+            try await repository.publish(jpeg, expectedUid: expectedUid)
             await refresh()
         } catch { self.error = featureText("Story konnte nicht veröffentlicht werden. Prüfe die Verbindung und dein Tageslimit (10).", "Could not publish story. Check your connection and daily limit (10).") }
     }

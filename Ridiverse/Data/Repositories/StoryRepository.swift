@@ -24,7 +24,7 @@ final class StoryRepository {
         let result = try await functions.httpsCallable("listStories").call()
         return ((result.data as? [String: Any])?["stories"] as? [[String: Any]] ?? []).compactMap(RideStory.init)
     }
-    func publish(_ image: Data) async throws { _ = try await functions.httpsCallable("publishStory").call(["imageBase64": image.base64EncodedString()]) }
+    func publish(_ image: Data, expectedUid: String) async throws { _ = try await functions.httpsCallable("publishStory").call(["imageBase64": image.base64EncodedString(), "expectedUid": expectedUid]) }
     func delete(_ id: String) async throws { _ = try await functions.httpsCallable("deleteStory").call(["id": id]) }
     func report(_ id: String, reason: String) async throws { _ = try await functions.httpsCallable("submitContentReport").call(["targetType": "story", "targetId": id, "reason": reason]) }
 }

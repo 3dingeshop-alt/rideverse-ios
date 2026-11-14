@@ -110,7 +110,8 @@ enum ScooterConnectStage { case idle, scanning, connecting, connected, error }
             self.characteristics.append(contentsOf: info)
             self.stage = .connected
         }
-        // Alles abonnieren, was Benachrichtigungen kann – rein beobachtend, nichts wird geschrieben.
+        // Read values and configure notifications; never send vehicle control commands.
+        chars.filter { $0.properties.contains(.read) }.forEach { peripheral.readValue(for: $0) }
         chars.filter { $0.properties.contains(.notify) || $0.properties.contains(.indicate) }
             .forEach { peripheral.setNotifyValue(true, for: $0) }
     }
