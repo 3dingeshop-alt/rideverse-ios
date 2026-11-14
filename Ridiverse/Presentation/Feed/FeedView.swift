@@ -176,7 +176,6 @@ struct FeedView: View {
 
     private var header: some View {
         VStack(spacing:10) {
-            if let user { StoryRail(uid: user.uid, isShowing: $showStory).id(user.uid) }
             HStack(spacing:10) {
                 Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
                 Button {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? headerInk:headerInk.opacity(0.55))}.buttonStyle(.plain)
@@ -202,6 +201,7 @@ struct FeedView: View {
             }.foregroundColor(headerInk)
                 .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
+            if let user { StoryRail(uid: user.uid, isShowing: $showStory).id(user.uid) }
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
         .background(tab == .feed ? AppColor.background : Color.clear)

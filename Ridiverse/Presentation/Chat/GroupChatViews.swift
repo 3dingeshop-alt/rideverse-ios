@@ -8,7 +8,7 @@ struct GroupRow: View {
     private var unread: Bool { group.isUnread(for: myUid) }
     private var preview: String {
         if group.lastMessageSenderUid.isEmpty { return featureText("\(group.members.count) Mitglieder", "\(group.members.count) members") }
-        if group.lastMessageSenderUid == myUid { return "Du: \(group.lastMessageText)" }
+        if group.lastMessageSenderUid == myUid { return featureText("Du: \(group.lastMessageText)", "You: \(group.lastMessageText)") }
         return group.lastMessageText
     }
 
@@ -199,6 +199,11 @@ struct GroupChatView: View {
                         LazyVStack(spacing: 6) {
                             ForEach(messages) { message in
                                 ReportedContent(key: "groups/\(vm.groupId)/messages/\(message.id)") {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                    if message.senderUid != vm.myUid {
+                                        UsernameLabel(username: vm.group?.memberInfo[message.senderUid]?.username ?? featureText("Nutzer", "User"), isVerified: false, font: .caption2.weight(.semibold), prefix: "", uid: message.senderUid)
+                                            .padding(.horizontal, 6)
+                                    }
                                     MessageBubble(message: message, isMine: message.senderUid == vm.myUid)
                                         .confirmationDialog(featureText("Nachricht für beide löschen?", "Delete message for both?"), isPresented: Binding(get: { deletingMessage?.id == message.id }, set: { if !$0 { deletingMessage = nil } }), titleVisibility: .visible) {
                                             Button(featureText("Löschen", "Delete"), role: .destructive) { deletingMessage = nil; Task { await vm.deleteMessage(message) } }
@@ -211,6 +216,7 @@ struct GroupChatView: View {
                                                 Button { Task { await vm.reportMessage(message) } } label: { Label(featureText("Nachricht melden", "Report message"), systemImage: "flag") }
                                             }
                                         }
+                                    }
                                 }
                                 .id(message.id)
                             }
