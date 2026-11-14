@@ -77,6 +77,7 @@ final class FeedViewModel: ObservableObject {
     /// Stabilisiert die Empfehlungsreihenfolge während einer Feed-Sitzung, damit
     /// aktualisierte Aufrufzahlen das gerade laufende Video nicht verschieben.
     private var rankedVideoIds: [String] = []
+    private var rankedPostIds: [String] = []
     private var lastTotals: (likes: Int, comments: Int, followers: Int) = (0, 0, 0)
     private var isPlusUser = false
     private var freeViewsPer30Minutes = 30
@@ -197,11 +198,55 @@ final class FeedViewModel: ObservableObject {
         return result
     }
 
+    /// Beiträge nutzen dieselben Signale wie Videos (Aktualität, Interaktion, Kategorie, Autor, Folgen) – ohne „gesehen“, weil es
+    /// dafür keine Messung gibt. Die Reihenfolge bleibt innerhalb einer Sitzung stabil (neue Einträge hängen hinten an), eigene
+    /// frische Beiträge stehen immer oben, damit „Neuer Beitrag“ sichtbar bleibt.
     var posts: [FeedItem] {
-        items.filter { item in
+        let candidates = items.filter { item in
             if case .post = item { return isVisible(item) }
             return false
         }
+        let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
+        let known = Set(rankedPostIds)
+        let fresh = candidates.filter { !known.contains($0.id) }
+        if !fresh.isEmpty { rankedPostIds.append(contentsOf: postOrder(fresh).map(\.id)) }
+        let ordered = rankedPostIds.compactMap { byId[$0] }
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        let isMine: (FeedItem) -> Bool = { $0.authorUid == self.currentUserUid && now - $0.createdAtEpochMillis < 10 * 60_000 }
+        return ordered.filter(isMine).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis } + ordered.filter { !isMine($0) }
+    }
+
+    private func postOrder(_ candidates: [FeedItem]) -> [FeedItem] {
+        guard candidates.count > 1 else { return candidates }
+        let uid = currentUserUid
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        var remaining = candidates.map { item -> (FeedItem, Double) in
+            let ageHours = Double(max(0, now - item.createdAtEpochMillis)) / 3_600_000
+            let freshness = exp(-log(2.0) * ageHours / 72.0)
+            let interactions = Double(item.likeCount) + Double(item.commentCount) * 2.0
+            let engagement = min(1.0, max(0.0, (interactions + 1.0) / (interactions + 12.0)))
+            let affinity = max(-1.0, min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0))
+            let authorAffinity = max(-1.0, min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_author_\(item.authorUid)") / 20.0))
+            var score: Double = freshness * 0.38
+            score += engagement * 0.22
+            score += affinity * 0.12
+            score += authorAffinity * 0.12
+            if followingUids.contains(item.authorUid) { score += 0.14 }
+            score += Double.random(in: 0..<0.04)
+            return (item, score)
+        }
+        var result: [FeedItem] = []
+        var previousAuthor: String?
+        while !remaining.isEmpty {
+            let bestIndex = remaining.indices.max { lhs, rhs in
+                func adjusted(_ index: Int) -> Double { remaining[index].1 - (remaining[index].0.authorUid == previousAuthor ? 0.18 : 0) }
+                return adjusted(lhs) < adjusted(rhs)
+            }!
+            let (item, _) = remaining.remove(at: bestIndex)
+            result.append(item)
+            previousAuthor = item.authorUid
+        }
+        return result
     }
 
     @Published var searchFocusId: String?
@@ -288,7 +333,7 @@ final class FeedViewModel: ObservableObject {
         do {let page=try await feedRepo.getVideos();loaded += page;videoCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{videosEnded=true}}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
         do {let page=try await feedRepo.getPosts();loaded += page;postCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{postsEnded=true}}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
         items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
-        rankedVideoIds.removeAll();_ = videos
+        rankedVideoIds.removeAll();rankedPostIds.removeAll();_ = videos
         if let ownVideos=try? await feedRepo.getShortsByAuthor(uid:user.uid){ownVideos.filter{$0.processingStatus=="processing"}.forEach{monitorProcessing(shortId:$0.id)}}
         if videosLoadError != nil && postsLoadError != nil {loadError=videosLoadError}
         refreshActivity(user: user)
