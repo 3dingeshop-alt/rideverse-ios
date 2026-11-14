@@ -126,6 +126,7 @@ private struct SafetyMenuRow: View {
 }
 struct SafetyView: View {
     @StateObject private var vm = SafetyViewModel()
+    @ObservedObject private var ride = RideSafetyMonitor.shared
     var body:some View {
         NavigationStack {
             ScrollView { VStack(alignment:.leading,spacing:22) {
@@ -135,6 +136,10 @@ struct SafetyView: View {
                 // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Fahrt, Freunde-Karte, Meldungen und Karte liegen im ☰-Menü des Profils.
                 RideStatusCard()
                 SafetySOSCard(vm:vm)
+                // Direkter Fahrtstart ohne Umweg über das Menü; nur wenn die Einwilligung schon gespeichert ist, sonst über „Fahrt & Sicherheit“.
+                if vm.safety.featureBool("consentAccepted") && vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains(where:{$0.featureString("status")=="CONFIRMED"}) && vm.safety.featureRecord("incident").isEmpty && !ride.rideActive {
+                    Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
+                }
                 NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.volt,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 legalLinks(vm.postal)
@@ -226,13 +231,15 @@ private struct SafetyPassView:View {
 struct SafetyRideView:View {
     @ObservedObject var vm:SafetyViewModel
     @ObservedObject private var ride=RideSafetyMonitor.shared
-    @State private var consent=false
+    @State private var consentLocal=false
+    /// Die Zustimmung wird einmal beim Server gespeichert (consentAccepted); der Schalter gilt nur, bis sie vorliegt.
+    private var consent:Bool { consentLocal || vm.safety.featureBool("consentAccepted") }
     var body:some View {
         ScrollView { VStack(alignment:.leading,spacing:20) {
             RideStatusCard()
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
-                Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consent).tint(AppColor.accent)
+                if !vm.safety.featureBool("consentAccepted") { Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consentLocal).tint(AppColor.accent) }
                 Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !consent || !vm.safety.featureBool("enabled") || !vm.safety.featureBool("profileReady") || !vm.safety.featureRows("contacts").contains {$0.featureString("status")=="CONFIRMED"})
                 Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish();await vm.refresh()}}.frame(maxWidth:.infinity,minHeight:44)
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
