@@ -86,7 +86,9 @@ struct CommunityToolsView:View {
             guard let newItem else{return}
             vm.run {
                 guard let data=try await newItem.loadTransferable(type:Data.self),let image=UIImage(data:data) else {throw NSError(domain:"RideVerse",code:1,userInfo:[NSLocalizedDescriptionKey:featureText("Bild konnte nicht geladen werden.","Could not load image.")])}
-                let renderer=UIGraphicsImageRenderer(size:CGSize(width:192,height:192))
+                // scale = 1: sonst rendert iOS mit Bildschirmfaktor (3x = 576 px) und das PNG überschreitet die 500-KB-Grenze des Servers.
+                let format=UIGraphicsImageRendererFormat.default();format.scale=1
+                let renderer=UIGraphicsImageRenderer(size:CGSize(width:192,height:192),format:format)
                 let small=renderer.image{_ in image.draw(in:CGRect(x:0,y:0,width:192,height:192))}
                 imageBase64=small.pngData()?.base64EncodedString()
             }
