@@ -1,5 +1,6 @@
 import Foundation
 import FirebaseAuth
+import FirebaseFunctions
 import FirebaseFirestore
 
 enum ChatGroupError: LocalizedError {
@@ -77,23 +78,9 @@ final class ChatGroupRepository {
         guard !invited.isEmpty else { throw ChatGroupError.noMembers }
         guard invited.count <= ChatGroup.maxInvites else { throw ChatGroupError.tooManyMembers }
 
-        let now = Int64.nowMillis
-        let mine = try await participant(me)
-        let ref = db.collection("groups").document()
-        try await ref.setData([
-            "name": name,
-            "createdBy": me,
-            "members": [me],
-            "invited": invited,
-            "memberInfo": [me: mine.asFirestoreData],
-            "lastMessageText": "",
-            "lastMessageSenderUid": "",
-            "lastMessageAtEpochMillis": Int64(0),
-            "createdAtEpochMillis": now,
-            "updatedAtEpochMillis": now,
-            "readAt": [me: now],
-        ])
-        return ref.documentID
+        let result = try await Functions.functions(region: "europe-west3").httpsCallable("createChatGroup").call(["name": name, "invited": invited])
+        guard let id = (result.data as? [String: Any])?["id"] as? String else { throw ChatGroupError.profileMissing }
+        return id
     }
 
     func accept(id: String) async throws {
@@ -104,8 +91,8 @@ final class ChatGroupRepository {
         guard group.isInvited(me) else { throw ChatGroupError.notInvited }
         let now = Int64.nowMillis
         try await groupRef(id).updateData([
-            "invited": group.invited.filter { $0 != me },
-            "members": group.members + [me],
+            "invited": FieldValue.arrayRemove([me]),
+            "members": FieldValue.arrayUnion([me]),
             "updatedAtEpochMillis": now,
             "readAt.\(me)": now,
         ])
@@ -116,7 +103,7 @@ final class ChatGroupRepository {
         let snapshot = try await groupRef(id).getDocument()
         guard let data = snapshot.data() else { return }
         let group = ChatGroup(id: id, data: data)
-        try await groupRef(id).updateData(["invited": group.invited.filter { $0 != me }, "updatedAtEpochMillis": Int64.nowMillis])
+        try await groupRef(id).updateData(["invited": FieldValue.arrayRemove([me]), "updatedAtEpochMillis": Int64.nowMillis])
     }
 
     func leave(id: String) async throws {
@@ -124,7 +111,7 @@ final class ChatGroupRepository {
         let snapshot = try await groupRef(id).getDocument()
         guard let data = snapshot.data() else { return }
         let group = ChatGroup(id: id, data: data)
-        try await groupRef(id).updateData(["members": group.members.filter { $0 != me }, "updatedAtEpochMillis": Int64.nowMillis])
+        try await groupRef(id).updateData(["members": FieldValue.arrayRemove([me]), "updatedAtEpochMillis": Int64.nowMillis])
     }
 
     func markRead(id: String) async {

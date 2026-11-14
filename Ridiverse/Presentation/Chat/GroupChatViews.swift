@@ -132,7 +132,7 @@ struct NewGroupView: View {
                         }
                     }
                 }
-                RidiversePrimaryButton(title: featureText("Gruppe erstellen", "Create group"), isLoading: vm.busy, isEnabled: !vm.contacts.isEmpty) {
+                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Gruppe erstellen", "Create group")), isLoading: vm.busy, isEnabled: !vm.contacts.isEmpty) {
                     Task { await vm.create(name: name) }
                 }
                 .padding(16)

@@ -20,7 +20,7 @@ struct ScooterConnectView: View {
 
                 switch model.stage {
                 case .idle:
-                    RidiversePrimaryButton(title: featureText("Suche starten", "Start search")) { model.startScan() }
+                    RidiversePrimaryButton(title: LocalizedStringKey(featureText("Suche starten", "Start search"))) { model.startScan() }
                 case .scanning:
                     RVSectionHeader(title: featureText("Gefundene Geräte", "Devices found"))
                     if model.devices.isEmpty {
@@ -68,7 +68,7 @@ struct ScooterConnectView: View {
                     Button(featureText("Trennen", "Disconnect")) { model.disconnect() }.foregroundColor(AppColor.textSecondary)
                 case .error:
                     Text(model.errorMessage ?? featureText("Unbekannter Fehler.", "Unknown error.")).foregroundColor(.red).padding(RVSpacing.m)
-                    RidiversePrimaryButton(title: featureText("Erneut versuchen", "Try again")) { model.startScan() }
+                    RidiversePrimaryButton(title: LocalizedStringKey(featureText("Erneut versuchen", "Try again"))) { model.startScan() }
                 }
             }
             .padding(.vertical, RVSpacing.m)
