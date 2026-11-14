@@ -267,7 +267,7 @@ struct RepairView: View {
     /// „Problem beschreiben“: kurze Grundantwort der KI für alle; ausführlicher Chat und Bilddiagnose gibt es mit Plus.
     private var problemHintCard: some View {
         FeatureCard(title: featureText("Kein Fehlercode? Problem beschreiben", "No error code? Describe the problem")) {
-            RidiverseTextField(label: featureText("Was passiert?", "What is happening?"), text: $vm.problemText)
+            RidiverseTextField(label: LocalizedStringKey(featureText("Was passiert?", "What is happening?")), text: $vm.problemText)
                 .onChange(of: vm.problemText) { value in if value.count > 500 { vm.problemText = String(value.prefix(500)) } }
             Button(featureText("Hinweis anzeigen", "Show hint")) { Task { await vm.askProblemHint() } }
                 .buttonStyle(SafetyPrimaryStyle())
