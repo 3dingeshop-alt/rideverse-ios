@@ -141,6 +141,31 @@ struct SafetyView: View {
                     Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
                 }
                 NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.volt,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
+                // Unterwegs-Bereiche liegen hier beim SOS (nicht mehr im Profilmenü).
+                VStack(spacing: 0) {
+                    RVSectionHeader(title: featureText("Unterwegs", "On the road"))
+                    RVGroup {
+                        NavigationLink { SafetyRideView(vm: vm) } label: {
+                            RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Fahrt starten, Sturzerkennung, Sturztest", "Start a ride, fall detection, fall test"), badge: "Beta")
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { RideLogView() } label: {
+                            RVListRow(icon: "chart.xyaxis.line", title: featureText("Meine Fahrten", "My rides"), subtitle: featureText("Strecke, Dauer und Geschwindigkeit", "Distance, duration and speed"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { FriendsMapView() } label: {
+                            RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"), badge: "Beta")
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { HazardsView() } label: {
+                            RVListRow(icon: "exclamationmark.triangle", title: featureText("Meldungen", "Reports"), subtitle: featureText("Gefahren und Hindernisse – nur im Stand", "Hazards and obstacles – only while stationary"), badge: "Beta")
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { MobilityMapView() } label: {
+                            RVListRow(icon: "fuelpump", title: featureText("In deiner Nähe", "Nearby"), subtitle: featureText("Tankstellen und Ladestationen", "Fuel and charging stations"))
+                        }.buttonStyle(.plain)
+                    }
+                }
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 legalLinks(vm.postal)
             }.padding(20) }.background(AppColor.background).foregroundColor(AppColor.textPrimary)

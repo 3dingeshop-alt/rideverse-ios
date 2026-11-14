@@ -146,12 +146,16 @@ struct RepairView: View {
     @EnvironmentObject var auth: AuthViewModel
     @StateObject private var vm = RepairViewModel()
     @State private var mode: Mode = .lookup
+    @State private var showAssistant = false
 
     enum Mode: String, CaseIterable, Identifiable {
         case lookup = "Fehlercode"
         case database = "Datenbank"
         case image = "Bilddiagnose"
+        case assistant = "KI-Chat"
         var id: String { rawValue }
+        var symbol: String { switch self { case .lookup: return "number.square"; case .database: return "books.vertical"; case .image: return "camera.viewfinder"; case .assistant: return "sparkles" } }
+        var english: String { switch self { case .lookup: return "Error code"; case .database: return "Database"; case .image: return "Image diagnosis"; case .assistant: return "AI chat" } }
     }
 
     var body: some View {
@@ -168,10 +172,10 @@ struct RepairView: View {
                     // Kompakte Auswahl statt großer Kacheln: Symbol und Beschriftung nebeneinander, 40 pt hoch.
                     HStack(spacing:RVSpacing.s) {
                         ForEach(Mode.allCases) { option in
-                            Button { mode=option } label: {
+                            Button { if option == .assistant { showAssistant = true } else { mode = option } } label: {
                                 HStack(spacing:6) {
-                                    Image(systemName:option == .lookup ? "number.square" : option == .database ? "books.vertical" : "camera.viewfinder").font(.subheadline)
-                                    Text(featureText(option.rawValue,option == .lookup ? "Error code" : option == .database ? "Database" : "Image diagnosis")).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                    Image(systemName:option.symbol).font(.subheadline)
+                                    Text(featureText(option.rawValue,option.english)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                                 }.frame(maxWidth:.infinity,minHeight:40)
                                 .foregroundColor(mode == option ? AppColor.onBrand : AppColor.textPrimary)
                                 .background(mode == option ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated),in:Capsule())
@@ -185,10 +189,12 @@ struct RepairView: View {
                     case .lookup: lookupSection
                     case .database: databaseSection
                     case .image: imageSection
+                    case .assistant: EmptyView() // öffnet den KI-Chat als eigene Seite
                     }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showAssistant) { AiChatView() }
         }
         .task {
             if let user = auth.currentUser { await vm.prefill(user: user) }

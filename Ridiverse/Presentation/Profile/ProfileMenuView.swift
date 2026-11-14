@@ -14,44 +14,10 @@ struct ProfileMenuView: View {
         ScrollView {
             if let user = auth.currentUser {
                 VStack(spacing: 0) {
-                    RVSectionHeader(title: featureText("Unterwegs", "On the road"))
-                    RVGroup {
-                        NavigationLink { SafetyRideView(vm: safety).task { await safety.refresh() } } label: {
-                            RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Fahrt starten, Sturzerkennung, Sturztest", "Start a ride, fall detection, fall test"), badge: "Beta")
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { RideLogView() } label: {
-                            RVListRow(icon: "chart.xyaxis.line", title: featureText("Meine Fahrten", "My rides"), subtitle: featureText("Strecke, Dauer und Geschwindigkeit", "Distance, duration and speed"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { FriendsMapView() } label: {
-                            RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"), badge: "Beta")
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { HazardsView() } label: {
-                            RVListRow(icon: "exclamationmark.triangle", title: featureText("Meldungen", "Reports"), subtitle: featureText("Gefahren und Hindernisse – nur im Stand", "Hazards and obstacles – only while stationary"), badge: "Beta")
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { MobilityMapView() } label: {
-                            RVListRow(icon: "fuelpump", title: featureText("In deiner Nähe", "Nearby"), subtitle: featureText("Tankstellen und Ladestationen", "Fuel and charging stations"))
-                        }.buttonStyle(.plain)
-                    }
-
                     RVSectionHeader(title: featureText("Nachrichten", "Messages"))
                     RVGroup {
                         NavigationLink { ChatListView() } label: {
                             RVListRow(icon: "paperplane", title: featureText("Nachrichten", "Messages"), subtitle: featureText("Deine Chats und Chat-Anfragen", "Your chats and chat requests"))
-                        }.buttonStyle(.plain)
-                    }
-
-                    RVSectionHeader(title: featureText("KI & Hilfe", "AI & help"))
-                    RVGroup {
-                        NavigationLink { AiChatView() } label: {
-                            RVListRow(icon: "sparkles", title: featureText("KI-Assistent", "AI assistant"), subtitle: featureText("Fragen zu Fahrzeug und Technik, Bilddiagnose mit Plus", "Questions about your vehicle and tech, image diagnosis with Plus"), badge: featureText("Neu", "New"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { HelpView() } label: {
-                            RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
                         }.buttonStyle(.plain)
                     }
 
@@ -88,6 +54,13 @@ struct ProfileMenuView: View {
                         }
                         .pickerStyle(.segmented)
                         .padding(RVSpacing.m)
+                    }
+
+                    RVSectionHeader(title: featureText("Hilfe", "Help"))
+                    RVGroup {
+                        NavigationLink { HelpView() } label: {
+                            RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
+                        }.buttonStyle(.plain)
                     }
 
                     if user.canModerateReports {
