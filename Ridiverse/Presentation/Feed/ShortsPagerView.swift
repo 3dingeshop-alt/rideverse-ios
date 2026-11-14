@@ -92,6 +92,10 @@ struct ShortsPagerView: View {
         .onChange(of: items.count) { _ in
             if activeId == nil { activeId = items.first?.id }
         }
+        // Nachladen, sobald die letzten Seiten erreicht sind (sonst endet der Feed nach der ersten Ladung).
+        .onChange(of: activeId) { id in
+            if let id, let index = items.firstIndex(where: { $0.id == id }), index >= items.count - 5 { vm.loadMore() }
+        }
         .onChange(of: isFeedActive) { active in
             if !active { pauseAllPlayers() }
         }

@@ -25,6 +25,7 @@ struct PostListView: View {
                             ReportedContent(key: "posts/\(post.id)") {
                                 PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
                             }
+                            .onAppear { if items.suffix(5).contains(where: { $0.id == item.id }) { vm.loadMore() } }
                         }
                     }
                 }

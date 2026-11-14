@@ -284,13 +284,43 @@ final class FeedViewModel: ObservableObject {
         await ReportVisibility.shared.refresh()
         var loaded:[FeedItem]=[]
         videosLoadError=nil;postsLoadError=nil
-        do {loaded += try await feedRepo.getVideos()}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
-        do {loaded += try await feedRepo.getPosts()}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
+        videosEnded=false;postsEnded=false
+        do {let page=try await feedRepo.getVideos();loaded += page;videoCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{videosEnded=true}}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
+        do {let page=try await feedRepo.getPosts();loaded += page;postCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{postsEnded=true}}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
         items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
         rankedVideoIds.removeAll();_ = videos
         if let ownVideos=try? await feedRepo.getShortsByAuthor(uid:user.uid){ownVideos.filter{$0.processingStatus=="processing"}.forEach{monitorProcessing(shortId:$0.id)}}
         if videosLoadError != nil && postsLoadError != nil {loadError=videosLoadError}
         refreshActivity(user: user)
+    }
+
+    // Nachladen: je Inhaltstyp ein eigener Zeitstempel-Cursor (ältester geladener Eintrag des Hauptfeeds), damit nichts übersprungen wird.
+    private static let pageSize = 30
+    private var videoCursor: Int64?
+    private var postCursor: Int64?
+    private var videosEnded = false
+    private var postsEnded = false
+    private var loadingMore = false
+    func loadMore() {
+        guard !loadingMore, !isLoading, !items.isEmpty, (!videosEnded && videoCursor != nil) || (!postsEnded && postCursor != nil) else { return }
+        loadingMore = true
+        Task {
+            defer { loadingMore = false }
+            var fresh: [FeedItem] = []
+            if !videosEnded, let cursor = videoCursor, let page = try? await feedRepo.getVideos(before: cursor) {
+                if page.count < Self.pageSize { videosEnded = true }
+                if let oldest = page.map({ $0.createdAtEpochMillis }).min() { videoCursor = oldest }
+                fresh += page
+            }
+            if !postsEnded, let cursor = postCursor, let page = try? await feedRepo.getPosts(before: cursor) {
+                if page.count < Self.pageSize { postsEnded = true }
+                if let oldest = page.map({ $0.createdAtEpochMillis }).min() { postCursor = oldest }
+                fresh += page
+            }
+            let known = Set(items.map { $0.id })
+            let additions = fresh.filter { !known.contains($0.id) }
+            if !additions.isEmpty { items = (items + additions).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis } }
+        }
     }
 
     func refreshSocial() async {

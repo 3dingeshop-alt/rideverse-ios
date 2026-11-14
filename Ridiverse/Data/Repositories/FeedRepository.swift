@@ -76,12 +76,17 @@ final class FeedRepository {
             .compactMap { $0.data()["targetId"] as? String })
     }
 
-    func getVideos(limit:Int=30) async throws -> [FeedItem] {
-        let docs=try await db.collection("shorts").order(by:"createdAtEpochMillis",descending:true).limit(to:limit).getDocuments().documents
+    /// `before`: nur Videos, die älter sind (Nachladen beim Weiterwischen).
+    func getVideos(limit:Int=30,before:Int64?=nil) async throws -> [FeedItem] {
+        var query=db.collection("shorts").order(by:"createdAtEpochMillis",descending:true)
+        if let before {query=query.whereField("createdAtEpochMillis",isLessThan:before)}
+        let docs=try await query.limit(to:limit).getDocuments().documents
         return docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
     }
-    func getPosts(limit:Int=30) async throws -> [FeedItem] {
-        let docs=try await db.collection("posts").order(by:"createdAtEpochMillis",descending:true).limit(to:limit).getDocuments().documents
+    func getPosts(limit:Int=30,before:Int64?=nil) async throws -> [FeedItem] {
+        var query=db.collection("posts").order(by:"createdAtEpochMillis",descending:true)
+        if let before {query=query.whereField("createdAtEpochMillis",isLessThan:before)}
+        let docs=try await query.limit(to:limit).getDocuments().documents
         return docs.map{.post(Post(id:$0.documentID,data:$0.data()))}
     }
     func getFeed(limit:Int=30) async throws -> [FeedItem] {
