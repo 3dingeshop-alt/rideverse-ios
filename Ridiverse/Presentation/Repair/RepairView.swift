@@ -15,6 +15,21 @@ final class RepairViewModel: ObservableObject {
     @Published var lookupBrand = ""
     @Published var lookupModel = ""
     @Published var lookupCode = ""
+    // Problem beschreiben: kurze Grundantwort der KI, auch kostenlos (Tageslimit und Zwischenspeicher liegen auf dem Server).
+    @Published var problemText = ""
+    @Published var hintText: String?
+    @Published var hintError: String?
+    @Published var hintLoading = false
+    func askProblemHint() async {
+        let text = problemText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 8, !hintLoading else { return }
+        hintLoading = true; hintError = nil; hintText = nil
+        defer { hintLoading = false }
+        do {
+            let lang = Locale.current.language.languageCode?.identifier == "de" ? "de" : "en"
+            hintText = try await AiRepository.shared.problemHint(category: lookupCategory.rawValue, brand: lookupBrand.trimmingCharacters(in: .whitespacesAndNewlines), model: lookupModel.trimmingCharacters(in: .whitespacesAndNewlines), text: text, lang: lang)
+        } catch { hintError = error.aiMessage }
+    }
     @Published var isLookingUp = false
     @Published var lookupResult: RepairEntry?
     @Published var lookupError: String?
@@ -151,11 +166,10 @@ struct RepairView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case lookup = "Fehlercode"
         case database = "Datenbank"
-        case image = "Bilddiagnose"
         case assistant = "KI-Chat"
         var id: String { rawValue }
-        var symbol: String { switch self { case .lookup: return "number.square"; case .database: return "books.vertical"; case .image: return "camera.viewfinder"; case .assistant: return "sparkles" } }
-        var english: String { switch self { case .lookup: return "Error code"; case .database: return "Database"; case .image: return "Image diagnosis"; case .assistant: return "AI chat" } }
+        var symbol: String { switch self { case .lookup: return "number.square"; case .database: return "books.vertical"; case .assistant: return "sparkles" } }
+        var english: String { switch self { case .lookup: return "Error code"; case .database: return "Database"; case .assistant: return "AI chat" } }
     }
 
     var body: some View {
@@ -182,13 +196,12 @@ struct RepairView: View {
                             }.buttonStyle(.plain)
                         }
                     }.padding(.horizontal,20)
-                    if mode != .image {
+                    do {
                         Text(featureText("KI kann Fehler machen.","AI can make mistakes.")).font(.subheadline.bold()).foregroundColor(AppColor.accent).padding(.horizontal,20)
                     }
                     switch mode {
                     case .lookup: lookupSection
                     case .database: databaseSection
-                    case .image: imageSection
                     case .assistant: EmptyView() // öffnet den KI-Chat als eigene Seite
                     }
                 }
@@ -235,6 +248,7 @@ struct RepairView: View {
                 if let result = vm.lookupResult {
                     RepairEntryCard(entry: result, expanded: true)
                 }
+                problemHintCard
                 recentLookups
             }
             .padding(20)
@@ -250,13 +264,21 @@ struct RepairView: View {
             if !vm.recent.isEmpty {Button(featureText("Verlauf löschen","Clear history")){vm.clearRecent()}.font(.caption)}
         }
     }
-    private var imageSection:some View {
-        VStack(spacing:18) {
-            Image(systemName:"camera.viewfinder").font(.system(size:48,weight:.light)).foregroundColor(AppColor.textSecondary)
-            Text(featureText("Dein Fahrzeug im Blick.","A closer look at your vehicle.")).font(.title2.bold()).foregroundColor(AppColor.textPrimary)
-            Text(featureText("Die Bilddiagnose kommt später. Bis dahin helfen dir Fehlercodes und die Datenbank.","Image diagnosis is coming later. For now, use error codes and the database.")).font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
-            Button(featureText("Fehlercode nachschlagen","Look up an error code")) {mode = .lookup}.buttonStyle(SafetyPrimaryStyle())
-        }.padding(28).frame(maxHeight:.infinity)
+    /// „Problem beschreiben“: kurze Grundantwort der KI für alle; ausführlicher Chat und Bilddiagnose gibt es mit Plus.
+    private var problemHintCard: some View {
+        FeatureCard(title: featureText("Kein Fehlercode? Problem beschreiben", "No error code? Describe the problem")) {
+            RidiverseTextField(label: featureText("Was passiert?", "What is happening?"), text: $vm.problemText)
+                .onChange(of: vm.problemText) { value in if value.count > 500 { vm.problemText = String(value.prefix(500)) } }
+            Button(featureText("Hinweis anzeigen", "Show hint")) { Task { await vm.askProblemHint() } }
+                .buttonStyle(SafetyPrimaryStyle())
+                .disabled(vm.hintLoading || vm.problemText.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
+            if vm.hintLoading { ProgressView().tint(AppColor.accent) }
+            if let error = vm.hintError { Text(error).font(.footnote).foregroundColor(AppColor.error) }
+            if let hint = vm.hintText {
+                Text(hint).font(.subheadline).foregroundColor(AppColor.textPrimary)
+                Text(featureText("Grundlegende Einschätzung der KI. Sie kann sich irren und ersetzt keine Werkstatt. Ausführlicher geht es mit dem KI-Chat (Plus).", "Basic AI assessment. It can be wrong and does not replace a workshop. For more detail use the AI chat (Plus).")).font(.footnote).foregroundColor(AppColor.textSecondary)
+            }
+        }
     }
 
     // MARK: - Datenbank

@@ -109,6 +109,12 @@ final class AiRepository {
     func delete(id: String) async throws { _ = try await call("aiChatDelete", ["chatId": id]) }
     func continueChat(id: String) async throws -> String { try await call("aiChatContinue", ["chatId": id])["chatId"] as? String ?? "" }
 
+    /// Kurze Grundantwort zum Problem (auch kostenlos); Tageslimit und Zwischenspeicher liegen auf dem Server.
+    func problemHint(category: String, brand: String, model: String, text: String, lang: String) async throws -> String {
+        let d = try await call("aiProblemHint", ["category": category, "brand": brand, "model": model, "text": text, "lang": lang])
+        return d["answer"] as? String ?? ""
+    }
+
     func submitWish(text: String, images: [String]) async throws -> AiWishResult {
         let d = try await call("aiWishSubmit", ["text": text, "images": images])
         return AiWishResult(reply: d["reply"] as? String ?? "", rewarded: d["rewarded"] as? Bool ?? false, rewardHours: int(d, "rewardHours"), nextAt: double(d, "nextAt") ?? 0)

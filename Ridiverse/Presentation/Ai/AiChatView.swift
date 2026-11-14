@@ -198,14 +198,14 @@ struct AiChatView: View {
         let maxImages = vm.status?.maxImagesPerMessage ?? 3
         let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !vm.sending && vm.status?.available == true
         return HStack(alignment: .bottom, spacing: RVSpacing.s) {
-            if isPlus && (vm.status?.imagesLeft ?? 0) > 0 {
+            // Foto anhängen ist für alle möglich, Senden nur mit Plus (der Server prüft es zusätzlich).
+            if !isPlus || (vm.status?.imagesLeft ?? 0) > 0 {
                 PhotosPicker(selection: $picked, maxSelectionCount: maxImages, matching: .images) {
                     Image(systemName: "photo.badge.plus").font(.system(size: 22)).foregroundColor(AppColor.accent).frame(width: 32, height: 32)
                 }
             } else {
                 Button {
-                    if !isPlus { notice = featureText("Die Bilddiagnose ist Teil von Plus.", "Image diagnosis is part of Plus."); showPlus = true }
-                    else { notice = featureText("Deine drei Bilder sind für die nächsten Stunden verbraucht.", "Your three images are used up for the next few hours.") }
+                    notice = featureText("Deine drei Bilder sind für die nächsten Stunden verbraucht.", "Your three images are used up for the next few hours.")
                 } label: {
                     Image(systemName: "photo.badge.plus").font(.system(size: 22)).foregroundColor(AppColor.textSecondary).frame(width: 32, height: 32)
                 }
@@ -220,6 +220,7 @@ struct AiChatView: View {
                     if value.count > limit { draft = String(value.prefix(limit)) }
                 }
             Button {
+                if !isPlus { notice = featureText("Der KI-Chat ist Teil von Plus.", "The AI chat is part of Plus."); showPlus = true; return }
                 let text = draft
                 Task { if await vm.send(text) { draft = "" } }
             } label: {
@@ -256,9 +257,9 @@ struct AiChatView: View {
                 let left = vm.status?.imagesLeft ?? 0
                 Text(featureText("Bilddiagnose: noch \(left) von 3 Bildern in diesem 3-Stunden-Fenster.", "Image diagnosis: \(left) of 3 images left in this 3-hour window.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             } else {
-                Text(featureText("Mit Plus: Bilddiagnose, mehr Nachrichten und Vorlesen.", "With Plus: image diagnosis, more messages and read-aloud.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                Text(featureText("KI-Chat und Bilddiagnose sind Teil von Plus. Du kannst deine Frage schon schreiben und Fotos anhängen – zum Senden brauchst du Plus. Für einen Fehlercode oder ein kurzes Problem hilft dir der Reparatur-Tab kostenlos.", "AI chat and image diagnosis are part of Plus. You can already write your question and attach photos – sending needs Plus. For an error code or a short problem the Repair tab helps you for free.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
-            if let left = vm.status?.messagesLeftToday {
+            if isPlus, let left = vm.status?.messagesLeftToday {
                 Text(featureText("Heute noch \(left) Nachrichten.", "\(left) messages left today.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
         }
