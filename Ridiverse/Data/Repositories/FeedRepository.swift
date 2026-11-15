@@ -398,7 +398,8 @@ enum VideoPreparation {
     /// Umwandlung fehl, wird die Originaldatei zurückgegeben.
     static func compressToMP4(_ url: URL, highQuality: Bool) async -> URL {
         let asset = AVURLAsset(url: url)
-        let preset = highQuality ? AVAssetExportPreset1920x1080 : AVAssetExportPreset1280x720
+        // HighestQuality preserves source dimensions/orientation; do not force a 720p/1080p frame.
+        let preset = AVAssetExportPresetHighestQuality
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { return url }
         let output = FileManager.default.temporaryDirectory
             .appendingPathComponent("upload-\(UUID().uuidString).mp4")
@@ -409,8 +410,11 @@ enum VideoPreparation {
             session.exportAsynchronously { continuation.resume() }
         }
         if session.status == .completed {
-            return output
+            let originalBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            let outputBytes = (try? output.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            if outputBytes > 0 && (originalBytes <= 0 || outputBytes < originalBytes) { return output }
         }
+        try? FileManager.default.removeItem(at: output)
         return url
     }
 }

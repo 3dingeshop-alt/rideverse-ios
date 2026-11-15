@@ -82,7 +82,8 @@ final class FeedViewModel: ObservableObject {
     private var rankedPostIds: [String] = []
     private var lastTotals: (likes: Int, comments: Int, followers: Int) = (0, 0, 0)
     private var isPlusUser = false
-    private var freeViewsPer30Minutes = 30
+    private var freeViewsPer30Minutes = 1_000_000_000
+    private var viewLimitEnabled = false
     private var viewLimitTimer: Task<Void, Never>?
     private var processingTasks: [String: Task<Void, Never>] = [:]
     private var likesInFlight = Set<String>()
@@ -397,7 +398,7 @@ final class FeedViewModel: ObservableObject {
         settings.minimumFetchInterval = 3_600
         #endif
         remoteConfig.configSettings = settings
-        remoteConfig.setDefaults(["free_views_per_30min": NSNumber(value: 30)])
+        remoteConfig.setDefaults(["free_views_per_30min": NSNumber(value: 1_000_000_000), "feed_view_limit_enabled": NSNumber(value: false)])
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             remoteConfig.fetchAndActivate { [weak self] _, _ in
                 let configuredLimit = remoteConfig["free_views_per_30min"].numberValue.intValue
@@ -406,7 +407,8 @@ final class FeedViewModel: ObservableObject {
                         continuation.resume()
                         return
                     }
-                    self.freeViewsPer30Minutes = configuredLimit > 0 ? configuredLimit : 30
+                    self.freeViewsPer30Minutes = configuredLimit > 0 ? configuredLimit : 1_000_000_000
+                    self.viewLimitEnabled = remoteConfig["feed_view_limit_enabled"].boolValue && self.freeViewsPer30Minutes < 1_000_000_000
                     self.refreshViewLimitState()
                     continuation.resume()
                 }
@@ -416,6 +418,7 @@ final class FeedViewModel: ObservableObject {
 
     var viewAllowanceLabel:String {
         if isPlusUser{return "Plus"}
+        if !viewLimitEnabled{return ""}
         let start=UserDefaults.standard.object(forKey:viewStartKey) as? Date
         let elapsed=start.map{Date().timeIntervalSince($0)} ?? Self.viewLimitWindowSeconds
         let count=elapsed>=0 && elapsed<Self.viewLimitWindowSeconds ? UserDefaults.standard.integer(forKey:viewCountKey):0
@@ -424,7 +427,8 @@ final class FeedViewModel: ObservableObject {
         return "\(remaining) / \(freeViewsPer30Minutes) "+featureText("Videos","videos")
     }
     private func refreshViewLimitState() {
-        guard !isPlusUser else {
+        guard !isPlusUser && viewLimitEnabled else {
+            rewardNudgeDue = false
             viewLimitReached = false
             viewLimitSecondsRemaining = 0
             viewLimitTimer?.cancel()
@@ -498,7 +502,7 @@ final class FeedViewModel: ObservableObject {
     }
 
     private func recordShortView() {
-        guard !isPlusUser else { return }
+        guard !isPlusUser && viewLimitEnabled else { return }
         let defaults = UserDefaults.standard
         let now = Date()
         let windowStart = defaults.object(forKey: viewStartKey) as? Date
