@@ -106,7 +106,7 @@ struct UserProfileView: View {
                             CachedAsyncImage(url: bannerURL) { phase in
                                 if let image = phase.image { image.resizable().aspectRatio(contentMode: .fill) } else { AppColor.surface }
                             }
-                            .frame(height: 120 + 44)
+                            .frame(height: 168 + 44)
                             .frame(maxWidth: .infinity)
                             .clipped()
                         }
@@ -140,6 +140,7 @@ struct UserProfileView: View {
                     HStack(spacing:24) {
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{profileStat(user.followerCount,"Follower")}.buttonStyle(.plain)
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Gefolgt")} label:{profileStat(user.followingCount,"Gefolgt")}.buttonStyle(.plain)
+                        profileStat(Int64(vm.shorts.reduce(0){$0+$1.likeCount}+vm.posts.reduce(0){$0+$1.likeCount}),"Likes")
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
                 AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:80)

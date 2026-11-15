@@ -11,7 +11,7 @@ struct AuthorAvatar: View {
         ZStack {
             Circle().fill(AppColor.brandGradient)
             if let avatarUrl, let url = URL(string: avatarUrl), !avatarUrl.isEmpty {
-                AsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
                         image.resizable().aspectRatio(contentMode: .fill)

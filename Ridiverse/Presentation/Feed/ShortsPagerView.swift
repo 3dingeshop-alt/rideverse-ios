@@ -120,6 +120,8 @@ private struct ShortPage: View {
     let onAuthorTap: (String) -> Void
 
     @State private var paused = false
+    @State private var heartBurst = 0
+    @State private var heartShown = false
 
     private var isOwn: Bool { item.authorUid == user.uid }
 
@@ -187,7 +189,20 @@ private struct ShortPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
         .contentShape(Rectangle())
+        .onTapGesture(count: 2) {
+            // Doppeltipp = Gefällt mir wie bei TikTok; Zurücknehmen geht nur über das Herz.
+            if !vm.isLiked(item, uid: user.uid) { Task { await vm.toggleLike(item, user: user) } }
+            heartBurst += 1; withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { heartShown = true }
+        }
         .onTapGesture { paused.toggle(); vm.feedChromeQuiet = !paused }
+        .overlay {
+            if heartBurst > 0 {
+                Image(systemName: "heart.fill").font(.system(size: 96)).foregroundColor(AppColor.heart)
+                    .id(heartBurst).transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
+                    .task(id: heartBurst) { try? await Task.sleep(nanoseconds: 650_000_000); withAnimation { heartShown = false } }
+                    .opacity(heartShown ? 1 : 0)
+            }
+        }
         .clipped()
         .task(id:isFeedActive && isActive && !paused) {
             guard isFeedActive && isActive && !paused else {return}

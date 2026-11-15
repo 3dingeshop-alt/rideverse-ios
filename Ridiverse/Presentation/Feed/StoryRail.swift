@@ -70,7 +70,7 @@ struct StoryRail: View {
                 ForEach(store.stories.filter { $0.expires > Date().timeIntervalSince1970 * 1000 }) { story in
                     Button { store.selected = story } label: {
                         VStack(spacing: 3) {
-                            AsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
+                            CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
                                 if let image = phase.image { image.resizable().scaledToFill() }
                                 else { Circle().fill(Color.gray.opacity(0.25)) }
                             }.frame(width: 42, height: 42).clipShape(Circle())
@@ -146,7 +146,7 @@ private struct StoryViewer: View {
                 }
                 .frame(height: 3).padding(.horizontal, 12)
                 HStack(spacing: 10) {
-                    CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
+                    CachedCachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { Circle().fill(Color.gray.opacity(0.3)) }
                     }.frame(width: 34, height: 34).clipShape(Circle())
                     Text(story.name).font(.subheadline.weight(.semibold)).lineLimit(1)

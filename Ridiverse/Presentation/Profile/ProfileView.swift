@@ -76,12 +76,12 @@ struct ProfileView: View {
             PhotosPicker(selection: $bannerItem, matching: .images) {
                 Group {
                     if let url = user.bannerUrl, let imageUrl = URL(string: url) {
-                        AsyncImage(url: imageUrl) { image in image.resizable().aspectRatio(contentMode: .fill) } placeholder: { AppColor.surface }
+                        CachedAsyncImage(url: imageUrl) { phase in if let image = phase.image { image.resizable().aspectRatio(contentMode: .fill) } else { AppColor.surface } }
                     } else {
                         AppColor.surface
                     }
                 }
-                .frame(height: 120)
+                .frame(height: 168)
                 .frame(maxWidth: .infinity)
                 .clipped()
             }
@@ -180,10 +180,20 @@ struct ProfileView: View {
         return (myVideos + local).reduce(into: [String: ShortVideo]()) { $0[$1.id] = $1 }.values.sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
     }
 
+    /// Profilbilder sind rund: mittiger Quadrat-Ausschnitt (wie Android `JpegImagePreparer`).
+    private static func centerSquare(_ image: UIImage) -> UIImage {
+        let normalized = image.imageOrientation == .up ? image : UIGraphicsImageRenderer(size: image.size).image { _ in image.draw(at: .zero) }
+        guard let cg = normalized.cgImage else { return image }
+        let side = min(cg.width, cg.height)
+        let rect = CGRect(x: (cg.width - side) / 2, y: (cg.height - side) / 2, width: side, height: side)
+        guard let cropped = cg.cropping(to: rect) else { return image }
+        return UIImage(cgImage: cropped, scale: normalized.scale, orientation: .up)
+    }
+
     private func uploadAvatar(_ item: PhotosPickerItem?) async {
         guard let item else { return }
         guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = UIImage(data: data),
+              let image = UIImage(data: data).map({ Self.centerSquare($0) }),
               let jpeg = CreatePostSheet.downscaledJPEG(image, maxDimension: 800) else {
             auth.toastMessage = NSLocalizedString("Das Bild konnte nicht geladen werden.", comment: "")
             return

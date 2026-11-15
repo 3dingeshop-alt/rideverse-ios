@@ -78,7 +78,7 @@ struct ProfileMediaGrid:View {
             GeometryReader {geo in
                 ZStack(alignment:.bottomLeading) {
                     AppColor.surface
-                    if let image,let url=URL(string:image) {AsyncImage(url:url){phase in if let loaded=phase.image {loaded.resizable().scaledToFill()} else {placeholder(title,symbol)}}}
+                    if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in if let loaded=phase.image {loaded.resizable().scaledToFill()} else {placeholder(title,symbol)}}}
                     else {placeholder(title,symbol)}
                     LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
                     Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
