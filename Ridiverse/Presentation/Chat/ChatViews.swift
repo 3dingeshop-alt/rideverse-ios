@@ -22,7 +22,7 @@ struct ChatEntryButton: View {
                         .foregroundColor(.white)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(AppColor.magenta)
+                        .background(AppColor.heart)
                         .clipShape(Capsule())
                         .offset(x: 4, y: -2)
                 }
@@ -46,7 +46,7 @@ struct ChatListView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             VStack(spacing: 8) {
                 Picker("Bereich", selection: $tab) {
                     Text("Chats").tag(Tab.chats)
@@ -258,7 +258,7 @@ struct ChatView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             VStack(spacing: 0) {
                 messageArea
                 bottomBar
@@ -344,7 +344,7 @@ struct ChatView: View {
                 }
             }
             .padding(16)
-            .background(AppColor.surface)
+            .background(AppColor.glassTint)
         } else if let conversation = vm.conversation, conversation.isPending, conversation.requestedBy == me {
             infoBar("Anfrage gesendet. Du kannst weiterschreiben, sobald @\(vm.other.username) sie annimmt.")
         } else if let conversation = vm.conversation, conversation.isDeclined, conversation.requestedBy == me {
@@ -392,7 +392,7 @@ struct ChatView: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(16)
-            .background(AppColor.surface)
+            .background(AppColor.glassTint)
     }
 }
 
@@ -413,7 +413,7 @@ struct MessageBubble: View {
                         .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
+                        .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.glass))
                         .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
                 }
                 Text(chatTimeLabel(message.createdAtEpochMillis))

@@ -86,7 +86,7 @@ struct NewGroupView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             VStack(spacing: 0) {
                 TextField(featureText("Gruppenname", "Group name"), text: $name)
                     .font(.subheadline)
@@ -165,7 +165,7 @@ struct GroupChatView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             VStack(spacing: 0) {
                 messageArea
                 bottomBar
@@ -250,7 +250,7 @@ struct GroupChatView: View {
                 }
             }
             .padding(16)
-            .background(AppColor.surface)
+            .background(AppColor.glassTint)
         } else if let group = vm.group, group.isMember(me) {
             HStack(spacing: 10) {
                 LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 })
