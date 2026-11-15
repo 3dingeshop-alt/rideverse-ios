@@ -14,14 +14,23 @@ struct SosHoldButton: View {
     @State private var progress: Double = 0
     @State private var holdTask: Task<Void, Never>?
     @State private var pressStart: Date?
+    @State private var breathing = false
     private let holdSeconds = 3.0
 
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
+                // V2-Optik: weiches, atmendes Leuchten hinter dem Knopf und leichtes Einfedern beim Halten (nur Darstellung).
+                if enabled {
+                    Circle().fill(AppColor.signal.opacity(breathing ? 0.26 : 0.08))
+                }
                 Circle().stroke(AppColor.textSecondary.opacity(0.18), lineWidth: 10)
                 Circle().trim(from: 0, to: progress).stroke(AppColor.textPrimary, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
-                Circle().fill(enabled ? AppColor.error : AppColor.surface).padding(18)
+                Circle().fill(enabled ? AnyShapeStyle(AppColor.signalGradient) : AnyShapeStyle(AppColor.surfaceElevated))
+                    .overlay(Circle().stroke(Color.white.opacity(enabled ? 0.28 : 0.08), lineWidth: 1))
+                    .padding(18)
+                    .scaleEffect(progress > 0 ? 0.95 : 1)
+                    .animation(RVMotion.press, value: progress > 0)
                 VStack(spacing: 2) {
                     Text("SOS").font(.system(size: 44, weight: .black)).foregroundColor(.white)
                     Text(progress > 0 ? "\(Int(ceil((1 - progress) * holdSeconds))) s" : featureText("Halten", "Hold"))
@@ -29,6 +38,7 @@ struct SosHoldButton: View {
                 }
             }
             .frame(width: 196, height: 196)
+            .onAppear { withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { breathing = true } }
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -78,19 +88,29 @@ struct SosCountdownOverlay: View {
     let isFall: Bool
     let onCancel: () -> Void
     @ObservedObject private var ride = RideSafetyMonitor.shared
+    /// Gesamtdauer beim Einblenden – nur für den Fortschrittsring.
+    @State private var totalSeconds: TimeInterval = 0
 
     var body: some View {
         ZStack {
-            Color(red: 0.165, green: 0.027, blue: 0.027).ignoresSafeArea()
+            LinearGradient(colors: [Color(red: 0.227, green: 0.043, blue: 0.071), Color(red: 0.071, green: 0.020, blue: 0.039)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             VStack {
                 VStack(spacing: 12) {
                     Text(isFall ? featureText("Möglicher Sturz erkannt", "Possible fall detected") : featureText("SOS ausgelöst", "SOS triggered"))
                         .font(.title2.bold()).foregroundColor(.white).multilineTextAlignment(.center)
                     Text(featureText("Deine Notfallkontakte werden benachrichtigt in", "Your emergency contacts will be notified in"))
                         .foregroundColor(.white.opacity(0.8)).multilineTextAlignment(.center)
+                    // V2: Restzeit als Ring um die Zahl (nur Darstellung; die Frist kommt unverändert vom Server).
                     TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                        Text("\(max(0, Int(ceil(endsAt.timeIntervalSince(context.date)))))")
-                            .font(.system(size: 120, weight: .black)).foregroundColor(.white).monospacedDigit()
+                        let left = max(0, endsAt.timeIntervalSince(context.date))
+                        ZStack {
+                            Circle().stroke(Color.white.opacity(0.14), lineWidth: 8)
+                            Circle().trim(from: 0, to: totalSeconds > 0 ? min(1, left / totalSeconds) : 0)
+                                .stroke(Color.white, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
+                            Text("\(Int(ceil(left)))")
+                                .font(.system(size: 96, weight: .black)).foregroundColor(.white).monospacedDigit()
+                        }
+                        .frame(width: 220, height: 220)
                     }
                     Text(featureText("Sekunden", "seconds")).font(.headline).foregroundColor(.white.opacity(0.8))
                     // Ehrlicher Übermittlungsstand: „registriert“ erst, wenn der Server den Alarm bestätigt hat.
@@ -116,6 +136,7 @@ struct SosCountdownOverlay: View {
             }
             .padding(24)
         }
+        .onAppear { totalSeconds = max(1, endsAt.timeIntervalSinceNow) }
         .interactiveDismissDisabled()
     }
 }
@@ -129,7 +150,7 @@ struct CaretakerStatusView: View {
             Text(featureText("Kümmert sich: ", "Taking care: ") + labels.joined(separator: ", "))
                 .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppColor.volt.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                .background(AppColor.pulse.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
         }
     }
 }

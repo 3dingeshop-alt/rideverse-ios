@@ -1,19 +1,21 @@
 import SwiftUI
 import UIKit
 
-/// Rideverse V2 „Nightfall“: tiefes Blauschwarz, Pulse-Violett als Signatur, Sky-Blau als zweiter Akzent,
-/// Signal-Rot für SOS und Fehler. Flächen- und Textfarben sind **dynamisch** (Hell/Dunkel) und folgen der
-/// Einstellung „Darstellung“. Android spiegelt dieselben Namen und Werte in `core/theme/Color.kt` und `RideverseColors.kt`.
+/// Rideverse V2: Farben abhängig von der gewählten Farbwelt (`RVPalette`: Nightfall, Sommer, Herbst, Winter).
+/// Flächen- und Textfarben sind **dynamisch** (Hell/Dunkel) und folgen der Einstellung „Darstellung“.
+/// Android spiegelt dieselben Namen und Werte in `core/theme/RideverseColors.kt` und `RvPalette.kt`.
 enum AppColor {
-    // MARK: Marke V2 (in beiden Modi gleich, für Flächen/Füllungen)
-    static let pulse = Color(hex: 0x6F60F7)
-    static let pulseDeep = Color(hex: 0x5646E0)
-    static let sky = Color(hex: 0x3FB6FF)
-    static let aurora = Color(hex: 0x4F8CFF)
+    // MARK: Marke V2 (folgt der Farbwelt, in Hell und Dunkel gleich)
+    static var pulse: Color { Color(hex: RVPalette.current.brand) }
+    static var pulseDeep: Color { Color(hex: RVPalette.current.brandDeep) }
+    /// Endpunkt des Markenverlaufs.
+    static var pulseEnd: Color { Color(hex: RVPalette.current.brandEnd) }
+    /// Zweiter Akzent der Farbwelt.
+    static var secondary: Color { Color(hex: RVPalette.current.secondary) }
     static let heart = Color(hex: 0xFF4F8B)
     static let signal = Color(hex: 0xFF5C6C)
-    /// Text/Icons auf Pulse-Flächen (Buttons, Badges, Chips). Weiß: Kontrast ≥ 4,5 : 1 auf `pulse`.
-    static let onBrand = Color.white
+    /// Text/Icons auf Markenflächen (Buttons, Badges, Chips) – Kontrast ≥ 4,5 : 1 in jeder Farbwelt.
+    static var onBrand: Color { Color(hex: RVPalette.current.onBrand) }
 
     // MARK: Legacy V1 – nicht für neue Bildschirme
     // Die Startanimation (`Presentation/Splash/*`) bleibt unverändert und nutzt `volt`/`cyan` direkt. Werte nie ändern.
@@ -27,20 +29,26 @@ enum AppColor {
     static let onGold = Color(hex: 0x2B1700)
 
     // MARK: Semantische Farben (dynamisch)
+    /// Hintergrund bleibt in allen Farbwelten gleich (= Splash-Hintergrund).
     static let background = dynamic(light: 0xF5F6FA, dark: 0x07080B)
-    static let surface = dynamic(light: 0xFFFFFF, dark: 0x12141C)
-    static let surfaceElevated = dynamic(light: 0xECEEF5, dark: 0x1B1E2A)
+    static var surface: Color { dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceDark) }
+    static var surfaceElevated: Color { dynamic(light: 0xECEEF5, dark: RVPalette.current.surfaceElevatedDark) }
     /// Dritte Ebene: Menüs, Sheets, gedrückte Karten.
-    static let surfaceRaised = dynamic(light: 0xE3E6F0, dark: 0x252938)
+    static var surfaceRaised: Color { dynamic(light: 0xE3E6F0, dark: RVPalette.current.surfaceRaisedDark) }
     static let textPrimary = dynamic(light: 0x111320, dark: 0xF4F5FA)
     static let textSecondary = dynamic(light: 0x586075, dark: 0x9AA0AC)
     static let separator = dynamic(light: 0x111320, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.07)
-    /// Akzent für Text, Symbole und Links: helles Violett im Dunkeln, dunkleres im Hellen (Kontrast ≥ 4,5 : 1).
-    static let accent = dynamic(light: 0x5846E0, dark: 0xA99DFF)
+    /// Akzent für Text, Symbole und Links (Kontrast ≥ 4,5 : 1).
+    static var accent: Color { dynamic(light: RVPalette.current.accentLight, dark: RVPalette.current.accentDark) }
     /// Dezente Akzentfläche (ausgewählte Zeile, Tab-Indikator).
-    static let accentSoft = dynamic(light: 0x6F60F7, dark: 0x6F60F7, lightAlpha: 0.12, darkAlpha: 0.18)
-    /// Glas-Flächen (Leisten, schwebende Elemente) zusätzlich zu `.ultraThinMaterial`.
-    static let glassTint = dynamic(light: 0xFFFFFF, dark: 0x12141C, lightAlpha: 0.78, darkAlpha: 0.72)
+    static var accentSoft: Color { dynamic(light: RVPalette.current.brand, dark: RVPalette.current.brand, lightAlpha: 0.14, darkAlpha: 0.18) }
+    /// Farbe des weichen Leuchtens im Hintergrund.
+    static var glow: Color { Color(hex: RVPalette.current.brand) }
+    /// Durchscheinende Fläche (Karten, Leisten, Sheets) und ihre feine Randlinie – zusätzlich zu `.ultraThinMaterial`.
+    static var glass: Color { dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceElevatedDark, lightAlpha: 0.72, darkAlpha: 0.62) }
+    static let glassBorder = dynamic(light: 0x111320, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.10)
+    /// Glas-Flächen (Leisten, schwebende Elemente).
+    static var glassTint: Color { dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceDark, lightAlpha: 0.78, darkAlpha: 0.72) }
     /// Text und Symbole über Videos und Fotos – immer hell, unabhängig vom Modus.
     static let onMedia = Color.white
     static let onMediaMuted = Color.white.opacity(0.75)
@@ -50,9 +58,9 @@ enum AppColor {
     static let warning = Color(hex: 0xFFB84D)
 
     // MARK: Verläufe
-    static let brandGradient = LinearGradient(colors: [pulse, aurora], startPoint: .leading, endPoint: .trailing)
+    static var brandGradient: LinearGradient { LinearGradient(colors: [pulse, pulseEnd], startPoint: .leading, endPoint: .trailing) }
     static let signalGradient = LinearGradient(colors: [Color(hex: 0xFF7A86), signal], startPoint: .top, endPoint: .bottom)
-    static let heroGradient = LinearGradient(colors: [dynamic(light: 0xFFFFFF, dark: 0x14172A), background], startPoint: .top, endPoint: .bottom)
+    static var heroGradient: LinearGradient { LinearGradient(colors: [dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceElevatedDark), background], startPoint: .top, endPoint: .bottom) }
 
     static func scrimGradient(base: Color = .black) -> LinearGradient {
         LinearGradient(colors: [base.opacity(0), base.opacity(0.85)], startPoint: .top, endPoint: .bottom)

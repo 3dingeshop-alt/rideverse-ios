@@ -56,6 +56,9 @@ struct ProfileMenuView: View {
                         .padding(RVSpacing.m)
                     }
 
+                    RVSectionHeader(title: featureText("Farbwelt", "Color theme"))
+                    RVGroup { RVPalettePicker() }
+
                     RVSectionHeader(title: featureText("Hilfe", "Help"))
                     RVGroup {
                         NavigationLink { HelpView() } label: {

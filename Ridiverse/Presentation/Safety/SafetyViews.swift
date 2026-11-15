@@ -111,7 +111,7 @@ struct SafetyPrimaryStyle: ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
         configuration.label.font(.headline).frame(maxWidth:.infinity,minHeight:52)
             .foregroundColor(danger ? .white : AppColor.onBrand)
-            .background(danger ? AppColor.error : AppColor.volt,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous))
+            .background(danger ? AppColor.error : AppColor.pulse,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.35)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
     }
@@ -144,7 +144,7 @@ struct SafetyView: View {
                 if vm.safety.featureBool("consentAccepted") && vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains(where:{$0.featureString("status")=="CONFIRMED"}) && vm.safety.featureRecord("incident").isEmpty && !ride.rideActive {
                     Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
                 }
-                NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.volt,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
+                NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.pulse,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
                 // Unterwegs-Bereiche liegen hier beim SOS (nicht mehr im Profilmenü).
                 VStack(spacing: 0) {
                     RVSectionHeader(title: featureText("Unterwegs", "On the road"))
@@ -172,7 +172,7 @@ struct SafetyView: View {
                 }
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 legalLinks(vm.postal)
-            }.padding(20) }.background(AppColor.background).foregroundColor(AppColor.textPrimary)
+            }.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
             .navigationTitle(featureText("Fahrt & Sicherheit","Ride & safety")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
             .task {await vm.refresh();while !Task.isCancelled {try? await Task.sleep(nanoseconds:5_000_000_000);if !vm.safety.featureRecord("incident").isEmpty {await vm.refresh()}}}.refreshable { await vm.refresh() }.toast($vm.message)
@@ -254,7 +254,7 @@ private struct SafetyPassView:View {
             }
             OfflineSOSCard()
             legalLinks(vm.postal)
-        }.onAppear {first=vm.safety.featureString("firstName");last=vm.safety.featureString("lastName")}.padding(20) }.background(AppColor.background).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+        }.onAppear {first=vm.safety.featureString("firstName");last=vm.safety.featureString("lastName")}.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
     }
 }
 struct SafetyRideView:View {
@@ -294,7 +294,7 @@ struct SafetyRideView:View {
                     }
                 }.padding(.top,14)
             }.padding(20).background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous)).tint(AppColor.accent)
-        }.padding(20) }.background(AppColor.background).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Fahrt & Sicherheit","Ride & safety")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+        }.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Fahrt & Sicherheit","Ride & safety")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
     }
 }
 extension Dictionary where Key==String,Value==Any { var featureIdentity:String {featureString("id")} }
@@ -377,7 +377,7 @@ struct PostalAdminView:View {
             ForEach(filtered,id:\.featureIdentity) {PostalQueueCard(item:$0,vm:vm)}
             if filtered.isEmpty && !vm.busy {VStack(spacing:10) {Image(systemName:"tray").font(.largeTitle);Text(featureText("Keine passenden Briefanfragen.","No matching letter requests."))}.foregroundColor(AppColor.textSecondary).padding(40)}
             Button(featureText("Weitere laden","Load more")) {Task {await vm.loadAdmin(reset:false)}}.padding(12).disabled(vm.busy)
-        }.padding(20)}.background(AppColor.background).foregroundColor(AppColor.textPrimary)
+        }.padding(20)}.background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
         .navigationTitle(featureText("Briefanfragen","Letter requests")).navigationBarTitleDisplayMode(.inline)
         .searchable(text:$query,prompt:featureText("Name oder Stadt","Name or city"))
         .toolbar {ToolbarItem(placement:.navigationBarTrailing) {NavigationLink {PostalSettingsView(vm:vm)} label: {Image(systemName:"gearshape")}}}
@@ -473,5 +473,5 @@ private struct SafetyIncidentStatus:View {
 }
 
 struct BetaBadge:View {
-    var body:some View {Text("Beta").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent).padding(.horizontal,7).padding(.vertical,3).background(AppColor.volt.opacity(0.12),in:Capsule())}
+    var body:some View {Text("Beta").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent).padding(.horizontal,7).padding(.vertical,3).background(AppColor.pulse.opacity(0.12),in:Capsule())}
 }

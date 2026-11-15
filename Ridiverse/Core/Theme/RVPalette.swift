@@ -1,0 +1,183 @@
+import SwiftUI
+
+/// V2-Farbwelten: Nightfall (Standard), Sommer, Herbst, Winter. Gleiche Werte wie Android `RvPalettes`.
+/// Die Auswahl gilt gerätelokal (`@AppStorage`) und bestimmt Markenfarbe, Verlauf, Akzenttext, die Tönung der
+/// Flächen und das Leuchten im Hintergrund. Der Hintergrund selbst bleibt in allen Welten gleich (passt zur Startanimation).
+enum RVPalette: String, CaseIterable, Identifiable {
+    case nightfall, summer, autumn, winter
+
+    static let storageKey = "rideverse.palette"
+    var id: String { rawValue }
+
+    /// Aktuelle Auswahl – wird beim Auflösen dynamischer Farben gelesen.
+    static var current: RVPalette {
+        RVPalette(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .nightfall
+    }
+
+    var title: String {
+        switch self {
+        case .nightfall: return "Nightfall"
+        case .summer: return featureText("Sommer", "Summer")
+        case .autumn: return featureText("Herbst", "Autumn")
+        case .winter: return "Winter"
+        }
+    }
+
+    var brand: UInt32 {
+        switch self {
+        case .nightfall: return 0x6F60F7
+        case .summer: return 0xFF8A3D
+        case .autumn: return 0xD9622B
+        case .winter: return 0x56AEF2
+        }
+    }
+    var brandDeep: UInt32 {
+        switch self {
+        case .nightfall: return 0x5646E0
+        case .summer: return 0xE86A1A
+        case .autumn: return 0xB84A18
+        case .winter: return 0x2F8AD4
+        }
+    }
+    var brandEnd: UInt32 {
+        switch self {
+        case .nightfall: return 0x4F8CFF
+        case .summer: return 0xFFC247
+        case .autumn: return 0xE8A33D
+        case .winter: return 0xA9DCFF
+        }
+    }
+    var secondary: UInt32 {
+        switch self {
+        case .nightfall: return 0x3FB6FF
+        case .summer: return 0x2FD4C8
+        case .autumn: return 0x9BBF6A
+        case .winter: return 0xC9E6FF
+        }
+    }
+    /// Text/Symbole auf Markenflächen (Kontrast ≥ 4,5 : 1).
+    var onBrand: UInt32 {
+        switch self {
+        case .nightfall: return 0xFFFFFF
+        case .summer: return 0x2A1200
+        case .autumn: return 0x2A1000
+        case .winter: return 0x04202F
+        }
+    }
+    var accentDark: UInt32 {
+        switch self {
+        case .nightfall: return 0xA99DFF
+        case .summer: return 0xFFB27A
+        case .autumn: return 0xF2A56A
+        case .winter: return 0x9AD4FF
+        }
+    }
+    var accentLight: UInt32 {
+        switch self {
+        case .nightfall: return 0x5846E0
+        case .summer: return 0xB24A00
+        case .autumn: return 0x9A4414
+        case .winter: return 0x1C6AA8
+        }
+    }
+    var surfaceDark: UInt32 {
+        switch self {
+        case .nightfall: return 0x12141C
+        case .summer: return 0x0F171B
+        case .autumn: return 0x17120F
+        case .winter: return 0x0F151C
+        }
+    }
+    var surfaceElevatedDark: UInt32 {
+        switch self {
+        case .nightfall: return 0x1B1E2A
+        case .summer: return 0x17242B
+        case .autumn: return 0x211A15
+        case .winter: return 0x17202B
+        }
+    }
+    var surfaceRaisedDark: UInt32 {
+        switch self {
+        case .nightfall: return 0x252938
+        case .summer: return 0x203139
+        case .autumn: return 0x2C231C
+        case .winter: return 0x212C3A
+        }
+    }
+    /// Vorschaufarben für die Auswahl.
+    var swatches: [UInt32] {
+        switch self {
+        case .nightfall: return [0x6F60F7, 0x4F8CFF, 0x12141C]
+        case .summer: return [0xFF8A3D, 0xFFC247, 0x2FD4C8]
+        case .autumn: return [0xD9622B, 0xE8A33D, 0x9BBF6A]
+        case .winter: return [0x56AEF2, 0xA9DCFF, 0x0F151C]
+        }
+    }
+}
+
+/// Hintergrund mit zwei weichen Farbleuchten (oben links Markenfarbe, unten rechts Verlaufsende). Erst durch dieses
+/// Leuchten sieht man die Transparenz der Glas-Flächen. Spiegel zu Android `rvBackdrop`.
+struct RVBackdrop: View {
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                AppColor.background
+                RadialGradient(colors: [AppColor.glow.opacity(0.22), .clear], center: .topLeading, startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.75)
+                RadialGradient(colors: [AppColor.pulseEnd.opacity(0.12), .clear], center: UnitPoint(x: 0.95, y: 0.92), startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.6)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Durchscheinende Glas-Fläche (echte Weichzeichnung + Tönung + feine Randlinie); Zugriff über `View.rvGlass` in `DesignSystem.swift`.
+struct RVGlassModifier: ViewModifier {
+    let radius: CGFloat
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background(.ultraThinMaterial, in: shape)
+            .background(AppColor.glass, in: shape)
+            .overlay(shape.stroke(AppColor.glassBorder, lineWidth: 0.5))
+            .clipShape(shape)
+    }
+}
+
+/// Auswahl der Farbwelt: vier Kacheln mit je drei Farbpunkten; die gewählte bekommt einen Rand in der Markenfarbe.
+struct RVPalettePicker: View {
+    @AppStorage(RVPalette.storageKey) private var raw = RVPalette.nightfall.rawValue
+
+    var body: some View {
+        HStack(spacing: RVSpacing.s) {
+            ForEach(RVPalette.allCases) { palette in
+                let selected = palette.rawValue == raw
+                Button {
+                    withAnimation(RVMotion.settle) { raw = palette.rawValue }
+                } label: {
+                    VStack(spacing: RVSpacing.s) {
+                        HStack(spacing: -6) {
+                            ForEach(palette.swatches, id: \.self) { hex in
+                                Circle().fill(Color(hex: hex)).frame(width: 20, height: 20)
+                                    .overlay(Circle().stroke(AppColor.surface, lineWidth: 1.5))
+                            }
+                        }
+                        Text(palette.title)
+                            .font(.caption.weight(selected ? .semibold : .medium))
+                            .foregroundColor(selected ? AppColor.textPrimary : AppColor.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, RVSpacing.m)
+                    .background(AppColor.surfaceElevated.opacity(0.6), in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous)
+                            .stroke(selected ? Color(hex: palette.brand) : AppColor.glassBorder, lineWidth: selected ? 2 : 0.5)
+                    )
+                }
+                .buttonStyle(RVPressStyle(scale: 0.95))
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(RVSpacing.m)
+    }
+}

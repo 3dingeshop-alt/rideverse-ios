@@ -141,8 +141,7 @@ struct RVGroup<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(AppColor.surface, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.separator, lineWidth: 0.5))
+            .rvGlass(cornerRadius: RVRadius.l)
             .padding(.horizontal, RVSpacing.l)
     }
 }
@@ -156,14 +155,11 @@ struct RVDivider: View {
 extension View {
     /// Karte: Oberfläche, Radius 16, feine Kontur statt großer Schatten.
     func rvCard(padding: CGFloat = RVSpacing.l) -> some View {
-        self.padding(padding)
-            .background(AppColor.surface, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.separator, lineWidth: 0.5))
+        self.padding(padding).rvGlass(cornerRadius: RVRadius.l)
     }
 
-    /// Durchscheinende Glasfläche für schwebende Leisten und Bedienelemente.
+    /// Durchscheinende Glasfläche (Weichzeichnung + Tönung + Randlinie) für Karten, schwebende Leisten und Bedienelemente.
     func rvGlass(cornerRadius: CGFloat = RVRadius.l) -> some View {
-        self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(AppColor.separator, lineWidth: 0.5))
+        modifier(RVGlassModifier(radius: cornerRadius))
     }
 }

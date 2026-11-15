@@ -38,8 +38,7 @@ struct RideverseTabBar: View {
         }
         .padding(.horizontal, 6)
         .frame(height: 64)
-        .background(AppColor.surface.opacity(0.97), in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(AppColor.separator, lineWidth: 0.5))
+        .rvGlass(cornerRadius: 30)
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .padding(.horizontal, 16)
         .padding(.top, 8)
