@@ -1,0 +1,186 @@
+import SwiftUI
+import AVKit
+import CoreImage
+
+/// Filter des Video-Editors (V2). Vorschau und Export nutzen dieselbe Berechnung (`apply`). Spiegel zu Android `VideoFilter`.
+enum VideoFilter: String, CaseIterable, Identifiable {
+    case none, mono, warm, cool, vivid
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .none: return featureText("Original", "Original")
+        case .mono: return featureText("Schwarz-Weiß", "Mono")
+        case .warm: return featureText("Warm", "Warm")
+        case .cool: return featureText("Kalt", "Cool")
+        case .vivid: return featureText("Kräftig", "Vivid")
+        }
+    }
+
+    private func matrix(_ image: CIImage, r: CGFloat, b: CGFloat) -> CIImage {
+        let filter = CIFilter(name: "CIColorMatrix")!
+        filter.setValue(image, forKey: kCIInputImageKey)
+        filter.setValue(CIVector(x: r, y: 0, z: 0, w: 0), forKey: "inputRVector")
+        filter.setValue(CIVector(x: 0, y: 1, z: 0, w: 0), forKey: "inputGVector")
+        filter.setValue(CIVector(x: 0, y: 0, z: b, w: 0), forKey: "inputBVector")
+        return filter.outputImage ?? image
+    }
+
+    func apply(_ image: CIImage) -> CIImage {
+        switch self {
+        case .none: return image
+        case .mono: return image.applyingFilter("CIPhotoEffectMono")
+        case .warm: return matrix(image, r: 1.12, b: 0.9)
+        case .cool: return matrix(image, r: 0.92, b: 1.12)
+        case .vivid: return image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.3, kCIInputContrastKey: 1.1])
+        }
+    }
+
+    /// Videokomposition für Vorschau und Export; `nil` ohne Filter.
+    func composition(for asset: AVAsset) -> AVVideoComposition? {
+        guard self != .none else { return nil }
+        return AVMutableVideoComposition(asset: asset, applyingCIFiltersWithHandler: { request in
+            let output = self.apply(request.sourceImage.clampedToExtent()).cropped(to: request.sourceImage.extent)
+            request.finish(with: output, context: nil)
+        })
+    }
+}
+
+/// Einstellungen des Video-Editors: Ausschnitt (Sekunden), Tempo, Filter.
+struct VideoEdit {
+    var start: Double
+    var end: Double
+    var speed: Double = 1
+    var filter: VideoFilter = .none
+}
+
+enum VideoEditorError: Error { case noVideoTrack, exportFailed }
+
+enum VideoEditor {
+    /// Rendert die Bearbeitung in eine neue Datei (Höchstqualität). Wirft bei einem Fehler; der Aufrufer behält das Original.
+    /// Danach läuft der normale Upload mit seiner Komprimierung (`VideoPreparation.compressToMP4`).
+    static func export(url: URL, edit: VideoEdit) async throws -> URL {
+        let asset = AVURLAsset(url: url)
+        guard let sourceVideo = try await asset.loadTracks(withMediaType: .video).first else { throw VideoEditorError.noVideoTrack }
+        let composition = AVMutableComposition()
+        let range = CMTimeRange(start: CMTime(seconds: edit.start, preferredTimescale: 600), end: CMTime(seconds: edit.end, preferredTimescale: 600))
+        guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw VideoEditorError.exportFailed }
+        try video.insertTimeRange(range, of: sourceVideo, at: .zero)
+        video.preferredTransform = try await sourceVideo.load(.preferredTransform)
+        if let sourceAudio = try await asset.loadTracks(withMediaType: .audio).first,
+           let audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+            try audio.insertTimeRange(range, of: sourceAudio, at: .zero)
+        }
+        if edit.speed != 1 {
+            composition.scaleTimeRange(CMTimeRange(start: .zero, duration: range.duration), toDuration: CMTimeMultiplyByFloat64(range.duration, multiplier: 1 / edit.speed))
+        }
+        guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw VideoEditorError.exportFailed }
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("edited-\(UUID().uuidString).mp4")
+        session.outputURL = output
+        session.outputFileType = .mp4
+        session.videoComposition = edit.filter.composition(for: composition)
+        await session.export()
+        guard session.status == .completed else { throw VideoEditorError.exportFailed }
+        return output
+    }
+}
+
+/// Video-Editor (V2, wie bei TikTok in klein): Ausschnitt, Tempo (0,5×–2×) und Filter mit Live-Vorschau.
+/// „Fertig“ rendert die Datei auf dem Gerät; erst danach geht sie in den normalen Upload. Reine Bearbeitung –
+/// Upload, Kontingente und Veröffentlichung bleiben im `CreatePostSheet` und auf dem Server. Spiegel zu Android `VideoEditorDialog`.
+struct VideoEditorView: View {
+    let url: URL
+    let onCancel: () -> Void
+    let onDone: (URL) -> Void
+
+    @State private var duration: Double = 0
+    @State private var start: Double = 0
+    @State private var end: Double = 1
+    @State private var speed: Double = 1
+    @State private var filter: VideoFilter = .none
+    @State private var player = AVPlayer()
+    @State private var exporting = false
+    @State private var failed = false
+    @State private var observer: Any?
+
+    private func time(_ seconds: Double) -> String { String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button(featureText("Abbrechen", "Cancel")) { onCancel() }.disabled(exporting)
+                Spacer()
+                Button(featureText("Fertig", "Done")) { Task { await export() } }
+                    .font(.headline).foregroundColor(AppColor.accent)
+                    .disabled(exporting || duration <= 0 || end - start < 1)
+            }
+            .padding()
+            if exporting { ProgressView().progressViewStyle(.linear).tint(AppColor.accent).padding(.horizontal) }
+            VideoPlayer(player: player).frame(maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: 10) {
+                if failed { Text(featureText("Das Video konnte nicht bearbeitet werden. Du kannst das Original verwenden.", "The video could not be edited. You can use the original.")).font(.footnote).foregroundColor(AppColor.error) }
+                Text("\(featureText("Ausschnitt", "Trim")) \(time(start)) – \(time(end))").font(.footnote.weight(.semibold))
+                if duration > 0 {
+                    Slider(value: $start, in: 0...max(0.1, duration)) { _ in if start > end - 1 { end = min(duration, start + 1) } }
+                    Slider(value: $end, in: 0...max(0.1, duration)) { _ in if end < start + 1 { start = max(0, end - 1) } }
+                }
+                Text(featureText("Tempo", "Speed")).font(.footnote.weight(.semibold))
+                HStack(spacing: RVSpacing.s) {
+                    ForEach([(0.5, "0,5×"), (1.0, "1×"), (1.5, "1,5×"), (2.0, "2×")], id: \.0) { value, label in
+                        RidiverseChip(title: label, isSelected: speed == value) { if !exporting { speed = value } }
+                    }
+                }
+                Text(featureText("Filter", "Filter")).font(.footnote.weight(.semibold))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: RVSpacing.s) {
+                        ForEach(VideoFilter.allCases) { item in
+                            RidiverseChip(title: item.title, isSelected: filter == item) { if !exporting { filter = item } }
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+        .foregroundColor(.white)
+        .background(Color.black.ignoresSafeArea())
+        .task {
+            let asset = AVURLAsset(url: url)
+            let seconds = (try? await asset.load(.duration).seconds) ?? 0
+            duration = seconds.isFinite ? seconds : 0
+            end = max(1, duration)
+            player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+            applyPreview()
+            player.play()
+            // Vorschau läuft im Ausschnitt in einer Schleife.
+            observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { current in
+                if current.seconds >= end || current.seconds < start - 0.5 { seek() }
+            }
+        }
+        .onChange(of: start) { _ in seek() }
+        .onChange(of: end) { _ in seek() }
+        .onChange(of: speed) { _ in applyPreview() }
+        .onChange(of: filter) { _ in applyPreview() }
+        .onDisappear {
+            player.pause()
+            if let observer { player.removeTimeObserver(observer) }
+        }
+    }
+
+    private func seek() {
+        player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.rate = Float(speed)
+    }
+
+    private func applyPreview() {
+        if let item = player.currentItem { item.videoComposition = filter.composition(for: item.asset) }
+        player.rate = Float(speed)
+    }
+
+    private func export() async {
+        exporting = true; failed = false
+        player.pause()
+        do { onDone(try await VideoEditor.export(url: url, edit: VideoEdit(start: start, end: end, speed: speed, filter: filter))) }
+        catch { failed = true; player.play() }
+        exporting = false
+    }
+}

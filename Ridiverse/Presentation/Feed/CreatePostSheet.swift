@@ -41,6 +41,7 @@ struct CreatePostSheet: View {
     @State private var pickedVideoURL: URL?
     @State private var pickedImageData: Data?
     @State private var isLoadingMedia = false
+    @State private var showEditor = false
     @State private var errorText: String?
 
     init(vm: FeedViewModel, defaultCategory: VehicleCategory) {
@@ -87,6 +88,14 @@ struct CreatePostSheet: View {
         .presentationDetents([.fraction(0.88), .large])
         .presentationDragIndicator(.visible)
         .task {await loadDraftAndAllowance()}
+        .fullScreenCover(isPresented:$showEditor) {
+            if let source=pickedVideoURL {
+                VideoEditorView(url:source,onCancel:{showEditor=false},onDone:{edited in
+                    if let uid=auth.currentUser?.uid {pickedVideoURL=ComposerDraft.saveVideo(edited,uid)} else {pickedVideoURL=edited}
+                    showEditor=false
+                })
+            }
+        }
         .onChange(of:caption){value in if let uid=auth.currentUser?.uid {ComposerDraft.saveCaption(value,uid)}}
     }
     private var kindPicker:some View {
@@ -119,6 +128,10 @@ struct CreatePostSheet: View {
                 }
                 // Gewähltes Video vor dem Veröffentlichen ansehen.
                 if kind == .video,let url=pickedVideoURL {PickedVideoPreview(url:url)}
+                // Video bearbeiten (Ausschnitt, Tempo, Filter) – das Ergebnis ersetzt das gewählte Video; Upload bleibt unverändert.
+                if kind == .video,pickedVideoURL != nil {
+                    RidiverseSecondaryButton(title:LocalizedStringKey(featureText("Video bearbeiten","Edit video"))){showEditor=true}
+                }
             }
         }
     }
