@@ -10,7 +10,7 @@ struct LoginView: View {
 
     var body: some View {
         ZStack {
-            AppColor.heroGradient.ignoresSafeArea()
+            RVBackdrop()
             ScrollView {
                 VStack(spacing: 20) {
                     Spacer(minLength: 60)

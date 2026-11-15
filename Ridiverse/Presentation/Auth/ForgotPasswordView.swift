@@ -10,7 +10,7 @@ struct ForgotPasswordView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.background.ignoresSafeArea()
+                RVBackdrop()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         Text("Gib deine E-Mail-Adresse ein. Falls dazu ein Konto existiert, schicken wir dir einen Link zum Zurücksetzen.")

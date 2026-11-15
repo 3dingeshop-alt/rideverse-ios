@@ -91,7 +91,7 @@ struct UpdateRequiredView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             VStack(spacing: RVSpacing.l) {
                 Image(systemName: "arrow.down.app.fill")
                     .font(.system(size: 52))

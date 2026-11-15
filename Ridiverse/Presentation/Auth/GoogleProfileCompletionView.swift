@@ -19,7 +19,7 @@ struct GoogleProfileCompletionView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.background.ignoresSafeArea()
+                RVBackdrop()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         Text("Profil fertigstellen")

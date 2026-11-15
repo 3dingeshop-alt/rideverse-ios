@@ -14,7 +14,7 @@ struct ToastModifier: ViewModifier {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                    .background((isError ? AppColor.magenta : Color.black).opacity(0.9))
+                    .background((isError ? AppColor.heart : Color.black).opacity(0.9))
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .padding(.horizontal, 24)
                     .padding(.bottom, 90)

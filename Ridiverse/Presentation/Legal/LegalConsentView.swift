@@ -82,7 +82,7 @@ struct LegalConsentView: View {
             }
             .padding(RVSpacing.xl)
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .interactiveDismissDisabled()
         .onAppear { emailUpdates = model.state?.emailUpdates ?? false }
     }
