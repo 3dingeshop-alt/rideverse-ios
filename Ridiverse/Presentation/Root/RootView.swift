@@ -19,6 +19,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
+    @State private var keyboardVisible = false
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
     @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
@@ -99,7 +100,22 @@ struct RootView: View {
         }
     }
 
+    /// Inhalt und V2-Tab-Leiste untereinander (nicht überlagert), damit Beschreibung, Aufrufe und Bedienelemente am unteren
+    /// Rand nie unter der Leiste liegen. Bei sichtbarer Tastatur blendet sich die Leiste aus, damit Eingabefelder frei bleiben.
     private var mainTabs: some View {
+        VStack(spacing: 0) {
+            tabContent
+            if !keyboardVisible {
+                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(RVMotion.settle, value: keyboardVisible)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
+    }
+
+    private var tabContent: some View {
         TabView(selection: $selectedTab) {
             FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed)
                 .tabItem { Label("Feed", systemImage: "play.rectangle") }
@@ -126,9 +142,6 @@ struct RootView: View {
                 .tag(AppTab.profile)
         }
         .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
-        }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
         .tint(AppColor.accent)

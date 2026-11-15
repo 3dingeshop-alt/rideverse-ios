@@ -34,6 +34,8 @@ enum UploadState: Equatable {
 /// Löschen, Kommentare, Upload und die lokale Benachrichtigungsleiste.
 @MainActor
 final class FeedViewModel: ObservableObject {
+    /// Anschau-Limit ist seit V2 für alle entfernt (Werbung läuft zwischendurch im Feed). Code bleibt für ein mögliches Wiedereinschalten.
+    private static let viewLimitEnabled = false
     private static let viewLimitCountKey = "shorts_view_limit_count"
     private static let viewLimitWindowStartKey = "shorts_view_limit_window_start"
     private var viewCountKey:String {Self.viewLimitCountKey+"_"+(currentUserUid ?? "guest")}
@@ -415,6 +417,7 @@ final class FeedViewModel: ObservableObject {
     }
 
     var viewAllowanceLabel:String {
+        if !Self.viewLimitEnabled { return isPlusUser ? "Plus" : "" }
         if isPlusUser{return "Plus"}
         let start=UserDefaults.standard.object(forKey:viewStartKey) as? Date
         let elapsed=start.map{Date().timeIntervalSince($0)} ?? Self.viewLimitWindowSeconds
@@ -424,7 +427,7 @@ final class FeedViewModel: ObservableObject {
         return "\(remaining) / \(freeViewsPer30Minutes) "+featureText("Videos","videos")
     }
     private func refreshViewLimitState() {
-        guard !isPlusUser else {
+        guard Self.viewLimitEnabled, !isPlusUser else {
             viewLimitReached = false
             viewLimitSecondsRemaining = 0
             viewLimitTimer?.cancel()
@@ -498,7 +501,7 @@ final class FeedViewModel: ObservableObject {
     }
 
     private func recordShortView() {
-        guard !isPlusUser else { return }
+        guard Self.viewLimitEnabled, !isPlusUser else { return }
         let defaults = UserDefaults.standard
         let now = Date()
         let windowStart = defaults.object(forKey: viewStartKey) as? Date
@@ -812,7 +815,7 @@ final class FeedViewModel: ObservableObject {
             if duration > limit {
                 throw FeedRepositoryError.videoTooLong(seconds: duration, limit: limit)
             }
-            let prepared = await VideoPreparation.compressToMP4(fileURL, highQuality: user.isPlus)
+            let prepared = await VideoPreparation.compressToMP4(fileURL, highQuality: true)
             preparedURL = prepared
             uploadState = .working("Video wird hochgeladen …")
             draft.processingStatus = "uploading"

@@ -300,7 +300,7 @@ struct GarageView: View {
             Button { photoVehicleId = scooter.id; showPhotoPicker = true } label: {
                 ZStack(alignment: .bottomTrailing) {
                     if let photo = scooter.photoUrl, let url = URL(string: photo) {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
+                        CachedAsyncImage(url: url) { phase in if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() } }
                             .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
                     } else {
                         Image(systemName: iconName(for: scooter.vehicleCategory)).font(.system(size: 22, weight: .semibold))
@@ -354,7 +354,7 @@ private struct GarageBackdrop: View {
             ZStack {
                 AppColor.background
                 if let photoUrl, let url = URL(string: photoUrl) {
-                    AsyncImage(url: url, transaction: Transaction(animation: .easeInOut(duration: 0.35))) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         if let image = phase.image {
                             ZStack {
                                 image.resizable().scaledToFill()

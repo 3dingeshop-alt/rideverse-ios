@@ -5,6 +5,19 @@ import SwiftUI
 /// ScooterConnectScreen.kt (Android) – siehe dort den Hintergrund zum unsicheren Protokoll.
 struct ScooterConnectView: View {
     @StateObject private var model = ScooterGattInspector()
+    /// Standard: nur Geräte, deren Name nach Roller klingt. Mit dem Schalter erscheinen alle Bluetooth-Geräte.
+    @State private var showAllDevices = false
+
+    private static let scooterNameHints = ["scooter", "miscooter", "mi electric", "xiaomi", "ninebot", "nbscooter", "segway", "niu", "kugoo",
+                                           "m365", "essential", "e-scooter", "escooter", "kickscooter", "e-roller", "eroller"]
+
+    /// Grobe Namenserkennung – ein Hinweis, kein Beweis (es gibt kein offizielles Protokoll). Spiegel zu Android `looksLikeScooter`.
+    private var visibleDevices: [(name: String?, id: UUID, rssi: Int)] {
+        showAllDevices ? model.devices : model.devices.filter { device in
+            let lower = (device.name ?? "").lowercased().trimmingCharacters(in: .whitespaces)
+            return !lower.isEmpty && Self.scooterNameHints.contains { lower.contains($0) }
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -23,12 +36,14 @@ struct ScooterConnectView: View {
                     RidiversePrimaryButton(title: LocalizedStringKey(featureText("Suche starten", "Start search"))) { model.startScan() }
                 case .scanning:
                     RVSectionHeader(title: featureText("Gefundene Geräte", "Devices found"))
-                    if model.devices.isEmpty {
+                    Toggle(featureText("Alle Bluetooth-Geräte anzeigen", "Show all Bluetooth devices"), isOn: $showAllDevices)
+                        .font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
+                    if visibleDevices.isEmpty {
                         HStack(spacing: 10) { ProgressView().tint(AppColor.accent); Text(featureText("Suche läuft …", "Searching …")).foregroundColor(AppColor.textSecondary) }
                             .padding(RVSpacing.m)
                     } else {
                         RVGroup {
-                            ForEach(Array(model.devices.enumerated()), id: \.element.id) { index, device in
+                            ForEach(Array(visibleDevices.enumerated()), id: \.element.id) { index, device in
                                 if index > 0 { RVDivider() }
                                 Button { model.connect(to: device.id) } label: {
                                     HStack {
