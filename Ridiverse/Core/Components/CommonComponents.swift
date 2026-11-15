@@ -38,10 +38,11 @@ struct RidiversePrimaryButton: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 48)
+            .frame(height: 52)
             .background(isEnabled ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
-            .clipShape(RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
         }
+        .buttonStyle(RVPressStyle())
         .disabled(!isEnabled || isLoading)
     }
 }
@@ -59,9 +60,11 @@ struct RidiverseSecondaryButton: View {
                 .foregroundColor(isDestructive ? AppColor.error : AppColor.textPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
+                .frame(height: 52)
+                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.separator, lineWidth: 0.5))
         }
+        .buttonStyle(RVPressStyle())
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.5)
     }

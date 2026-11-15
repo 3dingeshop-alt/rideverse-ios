@@ -120,6 +120,10 @@ struct RootView: View {
                 .tabItem { Label("Profil", systemImage: "person.circle") }
                 .tag(AppTab.profile)
         }
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
+        }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
         .tint(AppColor.accent)

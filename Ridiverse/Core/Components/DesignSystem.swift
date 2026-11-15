@@ -9,13 +9,25 @@ enum RVSpacing {
     static let l: CGFloat = 16
     static let xl: CGFloat = 20
     static let xxl: CGFloat = 24
+    static let xxxl: CGFloat = 32
 }
 
+/// V2-Radien: Chips/Symbolkacheln s, Eingabefelder m, Karten/Buttons l, Sheets/Hero xl (wie Android `RVRadius`).
 enum RVRadius {
-    static let s: CGFloat = 8
-    static let m: CGFloat = 12
-    static let l: CGFloat = 16
-    static let xl: CGFloat = 22
+    static let s: CGFloat = 10
+    static let m: CGFloat = 14
+    static let l: CGFloat = 20
+    static let xl: CGFloat = 28
+}
+
+/// Federndes Drücken (97 %) für Buttons, Chips und Zeilen – wie Android `rvClickable`.
+struct RVPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.97
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(RVMotion.press, value: configuration.isPressed)
+    }
 }
 
 /// Kompaktes Suchfeld (36 pt hoch) statt großer grauer Flächen.
@@ -96,8 +108,8 @@ struct RVListRow: View {
             Image(systemName: icon)
                 .font(.system(size: 17, weight: .medium))
                 .foregroundColor(tint)
-                .frame(width: 30, height: 30)
-                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                .frame(width: 36, height: 36)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: RVSpacing.s) {
                     Text(title).font(.body).foregroundColor(AppColor.textPrimary).lineLimit(1)
@@ -109,7 +121,7 @@ struct RVListRow: View {
             if showsChevron { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundColor(AppColor.textSecondary.opacity(0.7)) }
         }
         .padding(.horizontal, RVSpacing.l)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 }
