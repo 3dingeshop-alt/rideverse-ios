@@ -140,7 +140,7 @@ private struct PostCard: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: liked ? "heart.fill" : "heart")
-                            .foregroundColor(liked ? AppColor.magenta : AppColor.textPrimary)
+                            .foregroundColor(liked ? AppColor.heart : AppColor.textPrimary)
                         Text("\(post.likeCount)").foregroundColor(AppColor.textSecondary)
                     }
                 }
@@ -160,7 +160,6 @@ private struct PostCard: View {
             .font(.subheadline)
         }
         .padding(14)
-        .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+        .rvGlass(cornerRadius: RVRadius.l)
     }
 }

@@ -37,7 +37,8 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                (tab == .shorts ? Color.black : AppColor.background).ignoresSafeArea()
+                // V2: Videos auf Schwarz; die Beitragsliste lässt den leuchtenden Hintergrund durch die Glas-Karten scheinen.
+                Group { if tab == .shorts { Color.black } else { RVBackdrop() } }.ignoresSafeArea()
                 if tab == .feed {
                     // Feed-Tab: Kopfleiste und Liste untereinander (nichts überlagert sich), damit der
                     // Name, "Folgen" und das Menü jedes Beitrags immer sichtbar sind.
@@ -204,7 +205,6 @@ struct FeedView: View {
             if let user { StoryRail(uid: user.uid, isShowing: $showStory).id(user.uid) }
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
-        .background(tab == .feed ? AppColor.background : Color.clear)
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
     }
@@ -307,7 +307,7 @@ private struct FeedModeToggle: View {
             .background(selected == tab ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(Color.clear))
             .clipShape(Capsule())
             .contentShape(Capsule())
-            .onTapGesture { selected = tab }
+            .onTapGesture { withAnimation(RVMotion.settle) { selected = tab } }
     }
 }
 

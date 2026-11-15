@@ -244,7 +244,7 @@ private struct ShortPage: View {
 
             RailButton(
                 systemImage: "heart.fill",
-                tint: vm.isLiked(item, uid: user.uid) ? AppColor.magenta : .white,
+                tint: vm.isLiked(item, uid: user.uid) ? AppColor.heart : .white,
                 count: item.likeCount
             ) {
                 Task { await vm.toggleLike(item, user: user) }
