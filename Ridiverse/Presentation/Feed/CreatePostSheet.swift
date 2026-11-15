@@ -117,6 +117,8 @@ struct CreatePostSheet: View {
                 if kind == .image,let data=pickedImageData,let image=UIImage(data:data) {
                     Image(uiImage:image).resizable().scaledToFill().frame(height:220).frame(maxWidth:.infinity).clipped().clipShape(RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous))
                 }
+                // Gewähltes Video vor dem Veröffentlichen ansehen.
+                if kind == .video,let url=pickedVideoURL {PickedVideoPreview(url:url)}
             }
         }
     }

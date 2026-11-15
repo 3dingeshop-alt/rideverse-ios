@@ -103,21 +103,26 @@ struct RootView: View {
         TabView(selection: $selectedTab) {
             FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed)
                 .tabItem { Label("Feed", systemImage: "play.rectangle") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.feed)
             GarageView()
                 .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.garage)
             RepairView()
                 .tabItem { Label("Reparatur", systemImage: "gearshape") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.repair)
             SafetyView()
                 .id(safetyNotifications.request)
                 .tabItem { Label(featureText("Fahrt", "Ride"), systemImage: "cross.case") }
                 // Sichtbarer Fahrtstatus: Kennzeichnung am SOS-Tab, solange eine Fahrt läuft.
                 .badge(rideMonitor.rideActive ? Text("•") : nil)
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.safety)
             ProfileView()
                 .tabItem { Label("Profil", systemImage: "person.circle") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.profile)
         }
         .toolbar(.hidden, for: .tabBar)
