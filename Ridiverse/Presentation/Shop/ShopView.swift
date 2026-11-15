@@ -260,7 +260,7 @@ struct ShopView: View {
     private func card(_ item: ShopItem) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let imageUrl = item.imageUrl, let url = URL(string: imageUrl), !imageUrl.isEmpty {
-                AsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
                         image.resizable().aspectRatio(contentMode: .fill)

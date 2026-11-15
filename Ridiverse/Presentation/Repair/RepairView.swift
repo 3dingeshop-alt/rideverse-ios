@@ -370,7 +370,7 @@ struct RepairEntryCard: View {
             RepairFeedbackControl(entry:entry)
             if expanded {
                 if let imageUrl = entry.imageUrl, let url = URL(string: imageUrl), !imageUrl.isEmpty {
-                    AsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image):
                             image.resizable().aspectRatio(contentMode: .fill)

@@ -26,6 +26,8 @@ struct User: Identifiable, Equatable {
     var avatarUrl: String?
     /// Profilbanner (wie bei TikTok/Instagram) – oben auf dem eigenen Profil, optional.
     var bannerUrl: String?
+    /// Kurzbeschreibung („Bio“), bis 150 Zeichen; schreibt der Nutzer selbst in sein users-Dokument.
+    var bio: String = ""
     var isBanned: Bool
     var fcmToken: String?
     var followerCount: Int64
@@ -106,6 +108,7 @@ struct User: Identifiable, Equatable {
         self.isVerified = data["isVerified"] as? Bool ?? false
         self.avatarUrl = data["avatarUrl"] as? String
         self.bannerUrl = data["bannerUrl"] as? String
+        self.bio = data["bio"] as? String ?? ""
         self.isBanned = data["isBanned"] as? Bool ?? false
         self.isModerator = data["isModerator"] as? Bool ?? false
         self.fcmToken = data["fcmToken"] as? String

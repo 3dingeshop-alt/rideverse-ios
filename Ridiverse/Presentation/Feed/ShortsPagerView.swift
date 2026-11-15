@@ -131,9 +131,11 @@ private struct ShortPage: View {
 
             if case .video(let short) = item, let thumbnail = short.thumbnailUrl, let url = URL(string: thumbnail) {
                 GeometryReader { geometry in
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill().frame(width: geometry.size.width, height: geometry.size.height).blur(radius: 28).opacity(0.4).clipped()
-                    } placeholder: { Color.black }
+                    CachedAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill().frame(width: geometry.size.width, height: geometry.size.height).blur(radius: 28).opacity(0.4).clipped()
+                        } else { Color.black }
+                    }
                 }.allowsHitTesting(false)
             }
 

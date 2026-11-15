@@ -306,6 +306,12 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
+    func updateBio(_ bio: String) async {
+        guard let uid = currentUser?.uid else { return }
+        do { currentUser?.bio = try await repository.updateBio(uid: uid, bio: bio) }
+        catch { toastMessage = error.localizedDescription }
+    }
+
     func updateAvatar(jpegData: Data) async {
         guard let uid = currentUser?.uid else { return }
         do {

@@ -287,6 +287,14 @@ final class AuthRepository {
         try await PushDeviceRegistration.shared.register(token:token)
     }
 
+    /// Speichert die Bio (höchstens 150 Zeichen) im eigenen users/{uid}-Dokument.
+    func updateBio(uid: String, bio: String) async throws -> String {
+        let filtered = String(String.UnicodeScalarView(bio.unicodeScalars.filter { $0.value >= 32 || $0 == "\n" }))
+        let clean = String(filtered.trimmingCharacters(in: .whitespacesAndNewlines).prefix(150))
+        try await db.collection("users").document(uid).updateData(["bio": clean])
+        return clean
+    }
+
     func updateAvatar(uid: String, jpegData: Data) async throws -> String {
         let ref = storage.reference().child("users/\(uid)/avatar.jpg")
         let metadata = StorageMetadata()

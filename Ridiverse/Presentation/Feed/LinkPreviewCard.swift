@@ -56,7 +56,7 @@ struct LinkPreviewCard: View {
         } label: {
             HStack(spacing: 10) {
                 if let image = loader.preview?.imageUrl {
-                    AsyncImage(url: image) { phase in
+                    CachedAsyncImage(url: image) { phase in
                         if let img = phase.image {
                             img.resizable().aspectRatio(contentMode: .fill)
                         } else {

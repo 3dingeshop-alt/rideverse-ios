@@ -12,6 +12,9 @@ struct ProfileView: View {
     @State private var myVideos: [ShortVideo] = []
     @ObservedObject private var uploads = VideoUploadStatus.shared
     @State private var showUsernameEditor = false
+    @State private var showBioEditor = false
+    @State private var bioDraft = ""
+    @State private var cropImage: UIImage?
     @State private var usernameDraft = ""
 
     private let feedRepo = FeedRepository()
@@ -53,6 +56,19 @@ struct ProfileView: View {
             if auth.currentUser?.bannerUrl != nil {
                 Button(featureText("Banner entfernen", "Remove banner"), role: .destructive) { Task { await auth.removeBanner() } }
             }
+        }
+        .fullScreenCover(isPresented: Binding(get: { cropImage != nil }, set: { if !$0 { cropImage = nil } })) {
+            if let image = cropImage {
+                AvatarCropView(image: image, onCancel: { cropImage = nil }) { cropped in
+                    cropImage = nil
+                    if let jpeg = CreatePostSheet.downscaledJPEG(cropped, maxDimension: 800) { Task { await auth.updateAvatar(jpegData: jpeg) } }
+                }
+            }
+        }
+        .alert(featureText("Bio bearbeiten", "Edit bio"), isPresented: $showBioEditor) {
+            TextField(featureText("Bis 150 Zeichen", "Up to 150 characters"), text: $bioDraft)
+            Button("Abbrechen", role: .cancel) {}
+            Button("Speichern") { Task { await auth.updateBio(String(bioDraft.prefix(150))) } }
         }
         .alert(featureText("Atlas-ID ändern", "Change Atlas ID"), isPresented: $showUsernameEditor) {
             TextField("Atlas ID", text: $usernameDraft)
@@ -136,7 +152,9 @@ struct ProfileView: View {
             HStack(spacing: RVSpacing.xxl) {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }.buttonStyle(.plain)
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }.buttonStyle(.plain)
+                stat(Int64(ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }), "Likes")
             }
+            if !user.bio.isEmpty { Text(user.bio).font(.subheadline).foregroundColor(AppColor.textPrimary).frame(maxWidth: .infinity, alignment: .leading) }
             CommunityBadgeRow(badges: user.profileBadges)
             let canChangeUsername = user.usernameChangedAtEpochMillis.map {
                 $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
@@ -153,6 +171,12 @@ struct ProfileView: View {
                         .background(AppColor.surfaceElevated, in: Capsule())
                 }
                 .disabled(!canChangeUsername)
+                Button { bioDraft = user.bio; showBioEditor = true } label: {
+                    Text(user.bio.isEmpty ? featureText("Bio hinzufügen", "Add bio") : featureText("Bio bearbeiten", "Edit bio"))
+                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
+                        .background(AppColor.surfaceElevated, in: Capsule())
+                }
                 if user.isPlus {
                     Label("Plus", systemImage: "sparkles").font(.footnote.weight(.semibold)).foregroundColor(AppColor.onBrand)
                         .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
@@ -193,12 +217,13 @@ struct ProfileView: View {
     private func uploadAvatar(_ item: PhotosPickerItem?) async {
         guard let item else { return }
         guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = UIImage(data: data).map({ Self.centerSquare($0) }),
-              let jpeg = CreatePostSheet.downscaledJPEG(image, maxDimension: 800) else {
+              let image = UIImage(data: data) else {
             auth.toastMessage = NSLocalizedString("Das Bild konnte nicht geladen werden.", comment: "")
             return
         }
-        await auth.updateAvatar(jpegData: jpeg)
+        // Zuerst zuschneiden (Zoom/Verschieben), danach läuft der normale Upload.
+        avatarItem = nil
+        cropImage = image
     }
 
     private func uploadBanner(_ item: PhotosPickerItem?) async {
