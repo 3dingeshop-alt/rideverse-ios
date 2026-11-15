@@ -93,7 +93,7 @@ struct UserProfileView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             if vm.isLoading && vm.user == nil {
                 ProgressView().tint(AppColor.accent)
             } else if let error = vm.loadError {
@@ -171,7 +171,7 @@ struct UserProfileView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 64)
         .padding(.bottom, 24)
-        .background(AppColor.background)
+        .background(RVBackdrop())
     }
 
     private func profileStat(_ count: Int64, _ title: String) -> some View {

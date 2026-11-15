@@ -175,7 +175,7 @@ struct RepairView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.background.ignoresSafeArea()
+                RVBackdrop()
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Reparatur")
                         .font(.largeTitle.bold())

@@ -115,7 +115,7 @@ struct ProfileMenuView: View {
                 }
             }
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle(featureText("Menü", "Menu"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(featureText("Wirklich ausloggen?", "Log out now?"), isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -147,7 +147,7 @@ struct VehicleInterestsView: View {
             Spacer()
         }
         .padding(RVSpacing.l)
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle(featureText("Meine Fahrzeuge", "My vehicles"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { selected = Set(auth.currentUser?.vehicleCategories ?? []) }
@@ -186,7 +186,7 @@ struct PlusStatusView: View {
             .rvCard()
             .padding(RVSpacing.l)
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle("Rideverse Plus")
         .navigationBarTitleDisplayMode(.inline)
     }

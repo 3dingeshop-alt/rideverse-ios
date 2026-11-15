@@ -52,7 +52,7 @@ struct HelpView: View {
                 .padding(.bottom, RVSpacing.xxl)
             }
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle(featureText("Hilfe & Über RideVerse", "Help & about RideVerse"))
         .navigationBarTitleDisplayMode(.inline)
     }

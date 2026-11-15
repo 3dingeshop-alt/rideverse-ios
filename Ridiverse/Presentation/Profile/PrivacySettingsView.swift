@@ -54,7 +54,7 @@ struct PrivacySettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(AppColor.background)
+            .background(RVBackdrop())
             .foregroundStyle(AppColor.textPrimary)
             .task { emailUpdates = try? await LegalConsentRepository().load().emailUpdates }
             .navigationTitle("Privatsphäre")

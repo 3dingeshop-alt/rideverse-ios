@@ -19,7 +19,7 @@ struct FollowListView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             if isLoading {
                 ProgressView().tint(AppColor.accent)
             } else if failed {

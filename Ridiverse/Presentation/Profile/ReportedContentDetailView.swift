@@ -34,7 +34,7 @@ struct ReportedContentDetailView:View {
                 Text(report.reason).font(.footnote).foregroundColor(AppColor.textSecondary)
                 moderationActions
             }.padding(16)
-        }.background(AppColor.background)
+        }.background(RVBackdrop())
         .navigationTitle(featureText("Gemeldeter Inhalt","Reported content")).navigationBarTitleDisplayMode(.inline)
         .task {await vm.load(report.id)}
         .onAppear {active=true}.onDisappear {active=false}

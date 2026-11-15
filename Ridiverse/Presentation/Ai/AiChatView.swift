@@ -127,7 +127,7 @@ struct AiChatView: View {
             }
             if vm.showHistory { historyList } else { conversation(isPlus: isPlus) }
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle(featureText("KI-Assistent", "AI assistant"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

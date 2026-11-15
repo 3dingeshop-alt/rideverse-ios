@@ -119,7 +119,7 @@ struct AiWishView: View {
             }
             .padding(RVSpacing.l)
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle(featureText("Vorschlag der Woche", "Suggestion of the week"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.refresh() }

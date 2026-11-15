@@ -49,7 +49,7 @@ struct AiWishReviewView: View {
             }
             .padding(RVSpacing.l)
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle(featureText("Vorschläge prüfen", "Review suggestions"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.refresh() }

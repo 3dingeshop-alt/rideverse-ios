@@ -104,7 +104,7 @@ struct AdminView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             VStack(spacing: 12) {
                 if !reportsOnly { RidiverseTextField(label: "Nutzername suchen", text: $query)
                     .padding(.horizontal, 16)

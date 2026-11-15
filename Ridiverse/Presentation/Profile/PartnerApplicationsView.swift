@@ -92,7 +92,7 @@ struct PartnerApplicationsView: View {
 
     var body: some View {
         ZStack {
-            AppColor.background.ignoresSafeArea()
+            RVBackdrop()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Picker("", selection: $filter) {

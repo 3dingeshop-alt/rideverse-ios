@@ -19,7 +19,7 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppColor.background.ignoresSafeArea()
+                RVBackdrop()
                 if let user = auth.currentUser {
                     ScrollView {
                         VStack(spacing: 0) {

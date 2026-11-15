@@ -73,7 +73,7 @@ struct ScooterConnectView: View {
             }
             .padding(.vertical, RVSpacing.m)
         }
-        .background(AppColor.background.ignoresSafeArea())
+        .background(RVBackdrop())
         .navigationTitle(featureText("Roller verbinden (Beta)", "Connect scooter (Beta)"))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { model.disconnect() }
