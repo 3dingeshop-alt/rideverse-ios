@@ -44,6 +44,10 @@ struct AiStatus {
     var wishMinChars = 60
     var wishMaxChars = 1500
     var wishMaxImages = 2
+    /// Offene Rückfrage der KI zum Vorschlag der Woche (nil = keine) und Nachrichten-Obergrenze.
+    var wishFollowUp: String?
+    var wishRound = 0
+    var wishMaxMessages = 5
 }
 
 struct AiMessage: Identifiable, Equatable {
@@ -54,7 +58,7 @@ struct AiMessage: Identifiable, Equatable {
 struct AiChatSummary: Identifiable { let id: String; let title: String; let closed: Bool }
 struct AiChatDetail { let id: String; let closed: Bool; let tokens: Int; let tokenLimit: Int; let messages: [AiMessage] }
 struct AiReply { let chatId: String; let reply: String; let tokens: Int; let tokenLimit: Int; let closed: Bool }
-struct AiWishResult { let reply: String; let rewarded: Bool; let rewardHours: Int; let nextAt: Double; var pending = false }
+struct AiWishResult { let reply: String; let rewarded: Bool; let rewardHours: Int; let nextAt: Double; var pending = false; var followUp: String? = nil; var round = 0; var maxMessages = 5 }
 /// Offener Vorschlag zur Prüfung durch den Inhaber (nur Admin). `recommendedHours` ist die Empfehlung der KI.
 struct AiWishItem: Identifiable { let id: String; let category: String; let score: Int; let summary: String; let text: String; let imageCount: Int; let recommendedHours: Int; let user: String; let alreadyPlus: Bool }
 
@@ -83,12 +87,15 @@ final class AiRepository {
     func status() async throws -> AiStatus {
         let d = try await call("aiStatus")
         let wish = d["wish"] as? [String: Any] ?? [:]
+        let followUp = wish["followUp"] as? [String: Any] ?? [:]
+        let question = (followUp["question"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         return AiStatus(
             available: d["available"] as? Bool ?? false, isPlus: d["isPlus"] as? Bool ?? false,
             chatTokenLimit: int(d, "chatTokenLimit"), messageMaxChars: int(d, "messageMaxChars"),
             messagesLeftToday: int(d, "messagesLeftToday"), imagesLeft: int(d, "imagesLeft"), maxImagesPerMessage: int(d, "maxImagesPerMessage"),
             wishAvailable: wish["available"] as? Bool ?? false, wishNextAt: double(wish, "nextAt"),
-            wishMinChars: int(wish, "minChars"), wishMaxChars: int(wish, "maxChars"), wishMaxImages: int(wish, "maxImages"))
+            wishMinChars: int(wish, "minChars"), wishMaxChars: int(wish, "maxChars"), wishMaxImages: int(wish, "maxImages"),
+            wishFollowUp: question, wishRound: int(followUp, "round"), wishMaxMessages: int(followUp, "maxMessages") > 0 ? int(followUp, "maxMessages") : 5)
     }
 
     func send(chatId: String?, text: String, images: [String]) async throws -> AiReply {
@@ -117,9 +124,12 @@ final class AiRepository {
         return d["answer"] as? String ?? ""
     }
 
-    func submitWish(text: String, images: [String]) async throws -> AiWishResult {
-        let d = try await call("aiWishSubmit", ["text": text, "images": images])
-        return AiWishResult(reply: d["reply"] as? String ?? "", rewarded: d["rewarded"] as? Bool ?? false, rewardHours: int(d, "rewardHours"), nextAt: double(d, "nextAt") ?? 0, pending: d["pending"] as? Bool ?? false)
+    /// `followUp` = Antwort auf eine Rückfrage der KI (höchstens `wishMaxMessages` Nachrichten insgesamt; der Server entscheidet).
+    func submitWish(text: String, images: [String], followUp: Bool = false) async throws -> AiWishResult {
+        let d = try await call("aiWishSubmit", ["text": text, "images": images, "followUp": followUp])
+        let question = (d["followUp"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return AiWishResult(reply: d["reply"] as? String ?? "", rewarded: d["rewarded"] as? Bool ?? false, rewardHours: int(d, "rewardHours"), nextAt: double(d, "nextAt") ?? 0, pending: d["pending"] as? Bool ?? false,
+                             followUp: question, round: int(d, "round"), maxMessages: int(d, "maxMessages") > 0 ? int(d, "maxMessages") : 5)
     }
 
     func reviewList() async throws -> [AiWishItem] {

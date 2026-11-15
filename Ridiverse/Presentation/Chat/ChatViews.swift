@@ -351,7 +351,7 @@ struct ChatView: View {
             infoBar("@\(vm.other.username) hat deine Chat-Anfrage abgelehnt.")
         } else {
             HStack(spacing: 10) {
-                LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 })
+                LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 }, onLive: { until in Task { _ = await vm.send(featureText("📍 Ich teile meinen Live-Standort bis ", "📍 I am sharing my live location until ") + Date(timeIntervalSince1970: until / 1000).formatted(date: .omitted, time: .shortened) + featureText(" (Freunde-Karte).", " (friends map).")) } })
                 TextField(vm.conversation == nil ? "Chat-Anfrage schreiben …" : "Nachricht", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.subheadline)

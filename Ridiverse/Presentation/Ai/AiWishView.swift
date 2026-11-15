@@ -8,12 +8,22 @@ final class AiWishViewModel: ObservableObject {
     @Published var sending = false
     @Published var images: [Data] = []
     @Published var result: AiWishResult?
+    /// Offene Rückfrage der KI (aus dem Serverstatus oder der letzten Antwort) und Zähler „Nachricht x von y“.
+    @Published var followUp: String?
+    @Published var round = 0
+    @Published var maxMessages = 5
     @Published var error: String?
 
     private let repository = AiRepository.shared
 
     func refresh() async {
-        do { status = try await repository.status() } catch { self.error = error.aiMessage }
+        do {
+            let fresh = try await repository.status()
+            status = fresh
+            followUp = fresh.wishFollowUp
+            round = fresh.wishRound
+            maxMessages = fresh.wishMaxMessages
+        } catch { self.error = error.aiMessage }
         loading = false
     }
 
@@ -32,7 +42,10 @@ final class AiWishViewModel: ObservableObject {
             return
         }
         do {
-            result = try await repository.submitWish(text: text.trimmingCharacters(in: .whitespacesAndNewlines), images: encoded)
+            let reply = try await repository.submitWish(text: text.trimmingCharacters(in: .whitespacesAndNewlines), images: encoded, followUp: followUp != nil)
+            // Rückfrage der KI: Vorschlag bleibt offen, kein Endergebnis. Sonst ist die Bewertung endgültig.
+            if let question = reply.followUp { followUp = question; round = reply.round; maxMessages = reply.maxMessages }
+            else { result = reply; followUp = nil }
             images = []
         } catch { self.error = error.aiMessage }
         sending = false
@@ -61,7 +74,28 @@ struct AiWishView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if vm.sending || vm.loading { ProgressView().progressViewStyle(.linear).tint(AppColor.accent) }
-                if let result = vm.result {
+                if vm.result == nil, let question = vm.followUp {
+                    // Claude hat nachgefragt: Frage zeigen, kurze Antwort erlauben. Nach der letzten Nachricht wird bewertet.
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(featureText("Eine Rückfrage zu deinem Vorschlag", "A follow-up question about your suggestion")).font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
+                        Text(question).foregroundColor(AppColor.textPrimary)
+                        Text(featureText("Nachricht \(vm.round + 1) von \(vm.maxMessages)", "Message \(vm.round + 1) of \(vm.maxMessages)")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                    }
+                    .padding(RVSpacing.l).frame(maxWidth: .infinity, alignment: .leading)
+                    .rvCard(padding: 0)
+                    TextField(featureText("Deine Antwort …", "Your answer …"), text: $text, axis: .vertical)
+                        .lineLimit(3...8)
+                        .foregroundColor(AppColor.textPrimary)
+                        .padding(14)
+                        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                        .onChange(of: text) { value in if value.count > maxChars { text = String(value.prefix(maxChars)) } }
+                    if let error = vm.error { Text(error).font(.footnote).foregroundColor(AppColor.error).onTapGesture { vm.error = nil } }
+                    RidiversePrimaryButton(title: LocalizedStringKey(featureText("Antworten", "Reply")), isLoading: vm.sending, isEnabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !vm.sending) {
+                        let answer = text
+                        text = ""
+                        Task { await vm.submit(answer) }
+                    }
+                } else if let result = vm.result {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(result.pending ? featureText("Danke – das klingt hilfreich!", "Thanks – that sounds helpful!") : featureText("Danke für deine Nachricht!", "Thanks for your message!"))
                             .font(.headline).foregroundColor(AppColor.textPrimary)

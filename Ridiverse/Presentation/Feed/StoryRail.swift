@@ -41,9 +41,11 @@ import FirebaseAuth
         catch { self.error = featureText("Melden fehlgeschlagen.", "Could not report story.") }
     }
     func advance(_ direction: Int) {
-        guard let id = selected?.id, let index = stories.firstIndex(where: { $0.id == id }) else { selected = nil; return }
+        // Abgelaufene Stories (24 h) werden übersprungen; am Ende schließt der Betrachter.
+        let live = stories.filter { $0.expires > Date().timeIntervalSince1970 * 1000 }
+        guard let id = selected?.id, let index = live.firstIndex(where: { $0.id == id }) else { selected = nil; return }
         let next = index + direction
-        selected = stories.indices.contains(next) ? stories[next] : nil
+        selected = live.indices.contains(next) ? live[next] : nil
     }
     private enum StoryError: Error { case invalidImage }
 }
@@ -97,44 +99,107 @@ struct StoryRail: View {
     }
 }
 
+/// V2-Story-Betrachter: Bild füllt den Schirm, ein Balken läuft ~5 s und wechselt dann automatisch zur nächsten Story.
+/// Gedrückt halten pausiert, Tippen links = zurück, rechts = weiter. Oben: Autor mit „Folgen“, Schließen; unten Melden/Löschen.
+/// Stories verschwinden spätestens nach 24 Stunden (Server und Rail blenden sie anhand `expires` aus). Spiegel zu Android `StoryViewer.kt`.
 private struct StoryViewer: View {
     let story: RideStory
     let uid: String
     @ObservedObject var store: StoryStore
     @State private var reveal = false
+    @State private var progress: Double = 0
+    @State private var paused = false
+    @State private var following = false
+    private let duration: Double = 5
+
     var body: some View {
-        VStack {
-            HStack {
-                Text(story.name).font(.headline)
-                Spacer()
-                Button { store.selected = nil } label: { Image(systemName: "xmark").padding() }
-                    .accessibilityLabel(featureText("Schließen", "Close"))
-            }.padding(.horizontal)
+        ZStack {
+            Color.black.ignoresSafeArea()
             if !story.reported || reveal {
-            AsyncImage(url: URL(string: story.image)) { phase in
-                if let image = phase.image { image.resizable().scaledToFit() }
-                else if phase.error != nil { Text(featureText("Bild konnte nicht geladen werden.", "Could not load image.")) }
-                else { ProgressView() }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else { Button(featureText("Gemeldete Story anzeigen", "Show reported story")) { reveal = true }.frame(maxWidth: .infinity, maxHeight: .infinity) }
-            HStack {
-                Button(featureText("Zurück", "Previous")) { store.advance(-1) }
-                Spacer()
-                if story.uid == uid { Button(featureText("Löschen", "Delete"), role: .destructive) { Task { await store.delete(story) } }.disabled(store.busy) }
-                else {
-                    Menu(featureText("Melden", "Report")) {
-                        ForEach([featureText("Spam", "Spam"), featureText("Unangemessener Inhalt", "Inappropriate content"), featureText("Belästigung", "Harassment")], id: \.self) { reason in
-                            Button(reason) { Task { await store.report(story, reason: reason) } }
-                        }
-                    }.disabled(store.busy || story.reported)
+                CachedAsyncImage(url: URL(string: story.image)) { phase in
+                    if let image = phase.image { image.resizable().scaledToFit() }
+                    else if phase.error != nil { Text(featureText("Bild konnte nicht geladen werden.", "Could not load image.")).foregroundStyle(.white) }
+                    else { ProgressView().tint(.white) }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in paused = true }
+                        .onEnded { value in
+                            paused = false
+                            // Kurzes Tippen: links = zurück, sonst weiter. Langes Halten pausiert nur.
+                            if value.translation == .zero || (abs(value.translation.width) < 10 && abs(value.translation.height) < 10) {
+                                if value.startLocation.x < UIScreen.main.bounds.width / 3 { store.advance(-1) } else { store.advance(1) }
+                            }
+                        }
+                )
+            } else {
+                Button(featureText("Gemeldete Story anzeigen", "Show reported story")) { reveal = true }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            VStack(spacing: 8) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.3))
+                        Capsule().fill(Color.white).frame(width: proxy.size.width * progress)
+                    }
+                }
+                .frame(height: 3).padding(.horizontal, 12)
+                HStack(spacing: 10) {
+                    CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() } else { Circle().fill(Color.gray.opacity(0.3)) }
+                    }.frame(width: 34, height: 34).clipShape(Circle())
+                    Text(story.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    if story.uid != uid {
+                        Button { toggleFollow() } label: {
+                            Text(following ? featureText("Folge ich", "Following") : featureText("Folgen", "Follow"))
+                                .font(.caption.weight(.bold))
+                                .foregroundColor(following ? .white : AppColor.onBrand)
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(following ? AnyShapeStyle(Color.white.opacity(0.18)) : AnyShapeStyle(AppColor.brandGradient), in: Capsule())
+                        }
+                    }
+                    Spacer()
+                    Button { store.selected = nil } label: { Image(systemName: "xmark").padding(8) }
+                        .accessibilityLabel(featureText("Schließen", "Close"))
+                }.padding(.horizontal, 12)
                 Spacer()
-                Button(featureText("Weiter", "Next")) { store.advance(1) }
-            }.padding()
-        }.foregroundStyle(.white).background(Color.black.ignoresSafeArea())
+                HStack {
+                    Spacer()
+                    if story.uid == uid { Button(role: .destructive) { Task { await store.delete(story) } } label: { Image(systemName: "trash").padding(10) }.disabled(store.busy) }
+                    else {
+                        Menu {
+                            ForEach([featureText("Spam", "Spam"), featureText("Unangemessener Inhalt", "Inappropriate content"), featureText("Belästigung", "Harassment")], id: \.self) { reason in
+                                Button(reason) { Task { await store.report(story, reason: reason) } }
+                            }
+                        } label: { Image(systemName: "flag").padding(10) }.disabled(store.busy || story.reported)
+                    }
+                }.padding(.horizontal, 12)
+            }
+            .padding(.top, 8).padding(.bottom, 8)
+        }
+        .foregroundStyle(.white)
         .task(id: story.id) {
-            let delay = max(0, story.expires / 1000 - Date().timeIntervalSince1970)
-            do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)); store.selected = nil } catch { }
+            progress = 0; following = false
+            if story.uid != uid, let value = try? await SocialRepository().isFollowing(targetUid: story.uid) { following = value }
+            // Fortschritt läuft in 50-ms-Schritten, solange nicht pausiert und nicht verdeckt; am Ende zur nächsten Story.
+            while !Task.isCancelled && progress < 1 {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                if Task.isCancelled { return }
+                if !paused && (!story.reported || reveal) { progress = min(1, progress + 0.05 / duration) }
+                // Nach 24 Stunden verschwindet die Story auch während der Anzeige.
+                if story.expires / 1000 <= Date().timeIntervalSince1970 { store.selected = nil; return }
+            }
+            if !Task.isCancelled { store.advance(1) }
+        }
+    }
+
+    private func toggleFollow() {
+        let was = following
+        following.toggle()
+        Task {
+            do { if was { try await SocialRepository().unfollow(targetUid: story.uid) } else { try await SocialRepository().follow(targetUid: story.uid) } }
+            catch { following = was }
         }
     }
 }

@@ -101,6 +101,15 @@ struct UserProfileView: View {
             } else if let user = vm.user {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
+                        // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
+                        if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
+                            CachedAsyncImage(url: bannerURL) { phase in
+                                if let image = phase.image { image.resizable().aspectRatio(contentMode: .fill) } else { AppColor.surface }
+                            }
+                            .frame(height: 120 + 44)
+                            .frame(maxWidth: .infinity)
+                            .clipped()
+                        }
                         header(user)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                         .padding(16)

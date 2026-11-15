@@ -19,6 +19,7 @@ struct RideverseTabBar: View {
             Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
             Item(tab: .repair, title: "Reparatur", icon: "gearshape"),
             Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
+            Item(tab: .feedback, title: "Feedback", icon: "text.bubble"),
             Item(tab: .profile, title: "Profil", icon: "person.circle"),
         ]
     }

@@ -5,6 +5,7 @@ enum AppTab: Hashable {
     case garage
     case repair
     case safety
+    case feedback
     case profile
 }
 
@@ -136,6 +137,10 @@ struct RootView: View {
                 .badge(rideMonitor.rideActive ? Text("•") : nil)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.safety)
+            FeedbackView()
+                .tabItem { Label("Feedback", systemImage: "text.bubble") }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(AppTab.feedback)
             ProfileView()
                 .tabItem { Label("Profil", systemImage: "person.circle") }
                 .toolbar(.hidden, for: .tabBar)
