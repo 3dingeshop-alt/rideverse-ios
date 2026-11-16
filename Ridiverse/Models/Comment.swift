@@ -9,6 +9,7 @@ struct Comment: Identifiable, Equatable {
     var authorAvatarUrl: String? = nil
     var authorIsVerified: Bool = false
     var text: String = ""
+    var stickerId: String? = nil
     var createdAtEpochMillis: Int64 = 0
     var editedAtEpochMillis: Int64? = nil
     var heartedByAuthor: Bool = false
@@ -45,6 +46,7 @@ struct Comment: Identifiable, Equatable {
         self.authorAvatarUrl = data.str("authorAvatarUrl")
         self.authorIsVerified = data.bool("authorIsVerified")
         self.text = data.string("text")
+        self.stickerId = data.str("stickerId")
         self.createdAtEpochMillis = data.int64("createdAtEpochMillis")
         self.editedAtEpochMillis = data.optInt64("editedAtEpochMillis")
         self.heartedByAuthor = data.bool("heartedByAuthor")

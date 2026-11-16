@@ -27,12 +27,13 @@ private struct SealShape: Shape {
 /// Verifizierungs-Emblem: Gold->Orange-Verlauf, heller Innenring, dunkler Haken (wie auf Android).
 struct VerifiedBadge: View {
     var size: CGFloat = 20
+    var green = false
 
     var body: some View {
         ZStack {
             SealShape()
                 .fill(LinearGradient(
-                    colors: [AppColor.gold, AppColor.orange],
+                    colors: green ? [AppColor.accent, AppColor.accent] : [AppColor.gold, AppColor.orange],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ))
@@ -41,9 +42,9 @@ struct VerifiedBadge: View {
                 .frame(width: size * 0.66, height: size * 0.66)
             Image(systemName: "checkmark")
                 .font(.system(size: size * 0.46, weight: .heavy))
-                .foregroundColor(AppColor.onGold)
+                .foregroundColor(green ? AppColor.onBrand : AppColor.onGold)
         }
         .frame(width: size, height: size)
-        .accessibilityLabel("Verifiziert")
+        .accessibilityLabel(green ? featureText("Grünes Abzeichen", "Green badge") : featureText("Verifiziert", "Verified"))
     }
 }

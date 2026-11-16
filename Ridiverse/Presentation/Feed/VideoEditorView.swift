@@ -55,7 +55,7 @@ struct VideoEdit {
 }
 
 /// Schalter für den Video-Editor im Erstellen-Dialog; aus, bis der Inhaber ihn freigibt.
-let videoEditorEnabled = false
+let videoEditorEnabled = true
 
 enum VideoEditorError: Error { case noVideoTrack, exportFailed }
 
@@ -114,12 +114,14 @@ struct VideoEditorView: View {
                 Button(featureText("Abbrechen", "Cancel")) { onCancel() }.disabled(exporting)
                 Spacer()
                 Button(featureText("Fertig", "Done")) { Task { await export() } }
-                    .font(.headline).foregroundColor(AppColor.accent)
+                    .font(.headline).foregroundColor(exporting || duration <= 0 || end - start < 1 ? AppColor.textSecondary : AppColor.accent)
                     .disabled(exporting || duration <= 0 || end - start < 1)
             }
             .padding()
             if exporting { ProgressView().progressViewStyle(.linear).tint(AppColor.accent).padding(.horizontal) }
-            VideoPlayer(player: player).frame(maxHeight: .infinity)
+            GeometryReader { geometry in
+                ScrollView {
+            VideoPlayer(player: player).frame(height: min(420, max(160, geometry.size.height * 0.55)))
             VStack(alignment: .leading, spacing: 10) {
                 if failed { Text(featureText("Das Video konnte nicht bearbeitet werden. Du kannst das Original verwenden.", "The video could not be edited. You can use the original.")).font(.footnote).foregroundColor(AppColor.error) }
                 Text("\(featureText("Ausschnitt", "Trim")) \(time(start)) – \(time(end))").font(.footnote.weight(.semibold))
@@ -143,6 +145,9 @@ struct VideoEditorView: View {
                 }
             }
             .padding()
+            .disabled(exporting)
+                }
+            }
         }
         .foregroundColor(.white)
         .background(Color.black.ignoresSafeArea())

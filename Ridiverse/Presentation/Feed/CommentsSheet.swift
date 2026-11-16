@@ -7,6 +7,7 @@ struct CommentsSheet: View {
     let onAuthorTap: (String) -> Void
 
     @State private var draft = ""
+    @State private var showStickers = false
     /// Kommentar, für den gerade die Melde-Bestätigung offen ist. Ein Tipp auf das Symbol meldet
     /// nicht mehr sofort, sondern fragt erst nach.
     @State private var pendingReport: Comment?
@@ -57,6 +58,18 @@ struct CommentsSheet: View {
                     Button { replyTo = nil } label: { Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary) }
                 }
                 .padding(.horizontal, 16)
+            }
+            HStack {
+                Button("Sticker") { showStickers.toggle() }.font(.footnote).foregroundColor(AppColor.accent)
+                Spacer()
+            }.padding(.horizontal, RVSpacing.l)
+            if showStickers {
+                CommentStickerPicker { command in
+                    let target = replyTo
+                    replyTo = nil
+                    showStickers = false
+                    Task { await vm.addComment(command, user: user, replyTo: target) }
+                }
             }
             HStack(spacing: 10) {
                 TextField("Kommentar schreiben …", text: $draft)
@@ -115,10 +128,13 @@ struct CommentsSheet: View {
                 } label: {
                     UsernameLabel(username: comment.authorUsername, isVerified: comment.authorIsVerified, font: .subheadline.weight(.bold), prefix: "",uid: comment.authorUid)
                 }
-                Text(comment.text)
+                if let sticker = CommentSticker.all.first(where: { $0.id == comment.stickerId }) {
+                    CommentStickerCard(sticker: sticker)
+                } else { Text(comment.text)
                     .font(.subheadline)
                     .foregroundColor(AppColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Button { replyTo = comment } label: {
                     Text(featureText("Antworten", "Reply")).font(.caption).foregroundColor(AppColor.textSecondary)
                 }

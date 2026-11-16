@@ -353,6 +353,13 @@ final class FeedRepository {
     }
 
     func addComment(item: FeedItem, author: User, text: String, replyTo: Comment? = nil) async throws -> Comment {
+        if let sticker = CommentSticker.all.first(where: { $0.command == text }) {
+            var payload: [String: Any] = ["collection": collectionName(for: item), "parentId": item.id, "stickerId": sticker.id]
+            if let replyTo { payload["replyToId"] = replyTo.parentCommentId ?? replyTo.id }
+            let result = try await Functions.functions(region: "europe-west3").httpsCallable("sendCommentSticker").call(payload)
+            guard let data = result.data as? [String: Any], let saved = data["comment"] as? [String: Any], let id = saved["id"] as? String else { throw FeedRepositoryError.unreadableMedia }
+            return Comment(id: id, data: saved)
+        }
         let parent = db.collection(collectionName(for: item)).document(item.id)
         let ref = parent.collection("comments").document()
         var comment = Comment(
@@ -398,7 +405,8 @@ enum VideoPreparation {
     /// Umwandlung fehl, wird die Originaldatei zurückgegeben.
     static func compressToMP4(_ url: URL, highQuality: Bool) async -> URL {
         let asset = AVURLAsset(url: url)
-        let preset = highQuality ? AVAssetExportPreset1920x1080 : AVAssetExportPreset1280x720
+        // Upload quality is shared by free and Plus accounts; export still compresses to MP4.
+        let preset = AVAssetExportPreset1920x1080
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { return url }
         let output = FileManager.default.temporaryDirectory
             .appendingPathComponent("upload-\(UUID().uuidString).mp4")

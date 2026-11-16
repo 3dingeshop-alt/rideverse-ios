@@ -258,6 +258,15 @@ private struct SafetyPassView:View {
     }
 }
 struct SafetyRideView:View {
+    private var startHint: String? {
+        if vm.safety.isEmpty { return featureText("Sicherheitsstatus wird geladen …", "Loading safety status …") }
+        if !vm.safety.featureBool("enabled") { return featureText("Der Sicherheitsbereich ist momentan nicht verfügbar.", "Safety features are currently unavailable.") }
+        if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") { return featureText("Die Zustimmung deiner sorgeberechtigten Person fehlt noch. Prüfe die Einladung im Notfallpass.", "Your guardian's consent is still missing. Check the invitation in your safety pass.") }
+        if !vm.safety.featureBool("profileReady") { return featureText("Speichere Vorname und Nachname im Notfallpass.", "Save your first and last name in your safety pass.") }
+        if !vm.safety.featureRows("contacts").contains(where: { $0.featureString("status") == "CONFIRMED" }) { return featureText("Dein Notfallkontakt muss die Einladung per E-Mail bestätigen. Hinzufügen allein reicht noch nicht.", "Your emergency contact must confirm the email invitation. Adding a contact alone is not enough.") }
+        if !consent { return featureText("Erlaube Standort und Bewegung für diese Fahrt.", "Allow location and motion for this ride.") }
+        return nil
+    }
     @ObservedObject var vm:SafetyViewModel
     @ObservedObject private var ride=RideSafetyMonitor.shared
     @State private var consentLocal=false
@@ -270,6 +279,7 @@ struct SafetyRideView:View {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 if !vm.safety.featureBool("consentAccepted") { Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consentLocal).tint(AppColor.accent) }
                 Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !consent || !vm.safety.featureBool("enabled") || !vm.safety.featureBool("profileReady") || !vm.safety.featureRows("contacts").contains {$0.featureString("status")=="CONFIRMED"})
+                if let hint = startHint { Text(hint).font(.footnote).foregroundColor(AppColor.textSecondary) }
                 Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish();await vm.refresh()}}.frame(maxWidth:.infinity,minHeight:44)
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
             }

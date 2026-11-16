@@ -64,10 +64,12 @@ final class AiChatViewModel: ObservableObject {
     }
 
     func newChat() {
+        guard !sending else { return }
         chatId = nil; messages = []; tokens = 0; closed = false; images = []; showHistory = false; error = nil
     }
 
     func continueInNewChat() async {
+        guard !sending else { return }
         guard let id = chatId else { return }
         sending = true
         do {
@@ -79,12 +81,14 @@ final class AiChatViewModel: ObservableObject {
     }
 
     func toggleHistory() async {
+        guard !sending else { return }
         showHistory.toggle()
         guard showHistory else { return }
         do { history = try await repository.chats() } catch { self.error = error.aiMessage }
     }
 
     func open(_ id: String) async {
+        guard !sending else { return }
         do {
             let detail = try await repository.chat(id: id)
             chatId = detail.id; messages = detail.messages; tokens = detail.tokens; tokenLimit = detail.tokenLimit; closed = detail.closed
@@ -93,6 +97,7 @@ final class AiChatViewModel: ObservableObject {
     }
 
     func delete(_ id: String) async {
+        guard !sending else { return }
         do {
             try await repository.delete(id: id)
             history.removeAll { $0.id == id }
@@ -158,11 +163,22 @@ struct AiChatView: View {
                         ForEach(vm.messages) { message in
                             bubble(message, canSpeak: isPlus).id(message.id)
                         }
+                        if vm.sending {
+                            HStack(spacing: RVSpacing.s) {
+                                ProgressView().tint(AppColor.accent)
+                                Text(featureText("Antwort wird erstellt …", "Preparing your answer …"))
+                                    .font(.footnote).foregroundColor(AppColor.textSecondary)
+                                Spacer()
+                            }.id("ai-working")
+                        }
                     }
                     .padding(RVSpacing.l)
                 }
                 .onChange(of: vm.messages.count) { _ in
                     if let last = vm.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                }
+                .onChange(of: vm.sending) { working in
+                    if working { withAnimation { proxy.scrollTo("ai-working", anchor: .bottom) } }
                 }
             }
             if vm.closed {

@@ -12,6 +12,7 @@ struct AiApiError: Error {
     var userMessage: String {
         switch reason {
         case "AI_UNAVAILABLE": return featureText("Die KI ist noch nicht verfügbar. Bitte später wieder versuchen.", "The AI is not available yet. Please try again later.")
+        case "ai-incomplete": return featureText("Die Antwort konnte nicht abgeschlossen werden. Bitte stelle eine kürzere Frage.", "The answer could not be completed. Please ask a shorter question.")
         case "PLUS_REQUIRED": return featureText("Die Bilddiagnose ist Teil von Plus.", "Image diagnosis is part of Plus.")
         case "IMAGES": return featureText("Deine drei Bilder sind für die nächsten Stunden verbraucht.", "Your three images are used up for the next few hours.")
         case "DAILY": return featureText("Das Tageslimit ist erreicht. Morgen geht es weiter, mit Plus gibt es deutlich mehr.", "The daily limit is reached. Try again tomorrow; Plus gives you far more.")
@@ -69,7 +70,9 @@ final class AiRepository {
 
     private func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         do {
-            return try await functions.httpsCallable(name).call(data).data as? [String: Any] ?? [:]
+            let callable = functions.httpsCallable(name)
+            callable.timeoutInterval = 100
+            return try await callable.call(data).data as? [String: Any] ?? [:]
         } catch {
             let nsError = error as NSError
             let details = nsError.userInfo[FunctionsErrorDetailsKey] as? [String: Any] ?? [:]
