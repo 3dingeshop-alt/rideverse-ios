@@ -45,8 +45,8 @@ struct CommentStickerPicker: View {
             if let error {Text(error).font(.footnote).foregroundColor(AppColor.textSecondary);Button(featureText("Erneut versuchen","Retry")){Task{await load()}}}
             ScrollView {
                 LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:RVSpacing.s),count:3),spacing:RVSpacing.s){
-                    ForEach(rows){row in Button{onPick("rv-sticker:\(row.id)")}
-                        label:{RemoteStickerImage(url:row.imageUrl).frame(height:72).frame(maxWidth:.infinity)}.buttonStyle(.plain).disabled(busy)}
+                    ForEach(Array(rows.enumerated()),id:\.offset){entry in Button{onPick("rv-sticker:\(entry.element.id)")}
+                        label:{RemoteStickerImage(url:entry.element.imageUrl).frame(height:72).frame(maxWidth:.infinity)}.buttonStyle(.plain).disabled(busy)}
                 }
             }.frame(maxHeight:200)
             if !own {
@@ -69,6 +69,6 @@ struct CommentStickerPicker: View {
             guard let data=try await item.loadTransferable(type:Data.self),data.count<=20_000_000,
                   let source=CGImageSourceCreateWithData(data as CFData,nil),let cg=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:512,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary),let png=UIImage(cgImage:cg).pngData() else{throw URLError(.cannotDecodeContentData)}
             let saved=try await repository.create(png);onPick("rv-sticker:\(saved.id)")
-        }catch{error=featureText("Sticker konnte nicht erstellt werden. Dafür benötigst du Plus.","Could not create sticker. This requires Plus.")}
+        }catch{self.error=featureText("Sticker konnte nicht erstellt werden. Dafür benötigst du Plus.","Could not create sticker. This requires Plus.")}
     }
 }
