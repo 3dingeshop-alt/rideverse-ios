@@ -182,24 +182,10 @@ final class FeedViewModel: ObservableObject {
             return (item, score)
         }
 
-        var result: [FeedItem] = []
-        var previousAuthor: String?
-        var previousCategory: VehicleCategory?
-        while !remaining.isEmpty {
-            let bestIndex = remaining.indices.max { lhs, rhs in
-                func adjusted(_ index: Int) -> Double {
-                    let (item, score) = remaining[index]
-                    return score - (item.authorUid == previousAuthor ? 0.18 : 0) -
-                        (item.vehicleCategory == previousCategory ? 0.08 : 0)
-                }
-                return adjusted(lhs) < adjusted(rhs)
-            }!
-            let (item, _) = remaining.remove(at: bestIndex)
-            result.append(item)
-            previousAuthor = item.authorUid
-            previousCategory = item.vehicleCategory
-        }
-        return result
+        return FeedDiversity.order(remaining, author: { $0.0.authorUid }, score: { $0.1 }, discovery: {
+            if case .video(let video) = $0.0 { return video.viewCount < 100 && !seen.contains(video.id) }
+            return false
+        }).map { $0.0 }
     }
 
     /// Beiträge nutzen dieselben Signale wie Videos (Aktualität, Interaktion, Kategorie, Autor, Folgen) – ohne „gesehen“, weil es

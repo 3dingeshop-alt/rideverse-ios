@@ -49,6 +49,7 @@ struct UsernameLabel: View {
     @State private var liveHandle:String?
     @State private var liveName:String?
     @State private var liveVerified:Bool?
+    @State private var livePlus = false
     @State private var greenUntil:Double = 0
     @State private var identityListener:ListenerRegistration?
 
@@ -63,6 +64,7 @@ struct UsernameLabel: View {
             if (uid == nil ? isVerified : liveVerified == true) {
                 VerifiedBadge(size: 16)
             }
+            if livePlus { Text("Plus").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent) }
             if greenUntil > 0 {
                 TimelineView(.explicit([Date(timeIntervalSince1970: greenUntil / 1000)])) { context in
                     if greenUntil > context.date.timeIntervalSince1970 * 1000 {
@@ -81,6 +83,7 @@ struct UsernameLabel: View {
                 liveName=(doc.data()?["displayName"] as? String)?.nilIfBlank ?? doc.data()?["username"] as? String
                 liveHandle=(doc.data()?["username"] as? String)?.nilIfBlank
                 liveVerified=doc.exists && doc.data()?["isVerified"] as? Bool == true
+                livePlus=doc.data()?["isPlus"] as? Bool == true
                 greenUntil=(doc.data()?["greenBadgeUntilEpochMillis"] as? NSNumber)?.doubleValue ?? 0
             }
         }.onDisappear {identityListener?.remove();identityListener=nil}

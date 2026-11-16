@@ -353,7 +353,7 @@ final class FeedRepository {
     }
 
     func addComment(item: FeedItem, author: User, text: String, replyTo: Comment? = nil) async throws -> Comment {
-        if let sticker = CommentSticker.all.first(where: { $0.command == text }) {
+        if let sticker = CommentSticker.fromCommand(text) {
             var payload: [String: Any] = ["collection": collectionName(for: item), "parentId": item.id, "stickerId": sticker.id]
             if let replyTo { payload["replyToId"] = replyTo.parentCommentId ?? replyTo.id }
             let result = try await Functions.functions(region: "europe-west3").httpsCallable("sendCommentSticker").call(payload)

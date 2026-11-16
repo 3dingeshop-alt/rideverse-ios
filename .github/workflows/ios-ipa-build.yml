@@ -34,6 +34,8 @@ jobs:
 
       - name: Sturzerkennung mit gemeinsamen Sensorszenarien prüfen
         run: |
+          swiftc Ridiverse/Core/FeedDiversity.swift Tests/FeedDiversityChecks.swift -o "$RUNNER_TEMP/feed-diversity-checks"
+          "$RUNNER_TEMP/feed-diversity-checks"
           swiftc Ridiverse/Presentation/Safety/RideRecognition.swift Tests/RideRecognitionChecks.swift -o "$RUNNER_TEMP/ride-recognition-checks"
           "$RUNNER_TEMP/ride-recognition-checks" Tests/RideDetectionScenarios.json
           swiftc Ridiverse/Data/Relay/RelayPacket.swift Tests/RelayPacketChecks.swift -o "$RUNNER_TEMP/relay-packet-checks"
@@ -42,6 +44,7 @@ jobs:
           "$RUNNER_TEMP/relay-transport-checks" Tests/RelayPacketVector.json
 
       - name: App bauen (unsigniert, für ein echtes iPhone)
+        # Sensor/Relay und Feed-Regeln werden vor dem Release gebaut und ausgeführt.
         run: |
           set -o pipefail
           xcodebuild build \

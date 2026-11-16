@@ -128,7 +128,7 @@ struct CommentsSheet: View {
                 } label: {
                     UsernameLabel(username: comment.authorUsername, isVerified: comment.authorIsVerified, font: .subheadline.weight(.bold), prefix: "",uid: comment.authorUid)
                 }
-                if let sticker = CommentSticker.all.first(where: { $0.id == comment.stickerId }) {
+                if let sticker = CommentSticker.fromId(comment.stickerId) {
                     CommentStickerCard(sticker: sticker)
                 } else { Text(comment.text)
                     .font(.subheadline)

@@ -162,6 +162,7 @@ struct RepairView: View {
     @StateObject private var vm = RepairViewModel()
     @State private var mode: Mode = .lookup
     @State private var showAssistant = false
+    @State private var showPlus = false
 
     enum Mode: String, CaseIterable, Identifiable {
         case lookup = "Fehlercode"
@@ -186,7 +187,7 @@ struct RepairView: View {
                     // Kompakte Auswahl statt großer Kacheln: Symbol und Beschriftung nebeneinander, 40 pt hoch.
                     HStack(spacing:RVSpacing.s) {
                         ForEach(Mode.allCases) { option in
-                            Button { if option == .assistant { showAssistant = true } else { mode = option } } label: {
+                            Button { if option == .assistant { if auth.currentUser?.isPlus == true { showAssistant = true } else { showPlus = true } } else { mode = option } } label: {
                                 HStack(spacing:6) {
                                     Image(systemName:option.symbol).font(.subheadline)
                                     Text(featureText(option.rawValue,option.english)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
@@ -208,6 +209,7 @@ struct RepairView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showAssistant) { AiChatView() }
+            .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { PlusStatusView(user: user) } } }
         }
         .task {
             if let user = auth.currentUser { await vm.prefill(user: user) }

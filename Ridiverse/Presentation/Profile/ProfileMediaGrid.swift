@@ -69,6 +69,11 @@ struct ProfileMediaGrid:View {
                         .background(Color.black.opacity(0.35), in: Circle())
                 }
                 .padding(6)
+            } else if isSpotlight {
+                Label(featureText("Angeheftet", "Pinned"), systemImage: "pin.fill")
+                    .font(.caption2.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                    .padding(RVSpacing.xs).background(AppColor.surface.opacity(0.85), in: Capsule())
+                    .padding(RVSpacing.xs).allowsHitTesting(false)
             }
         }
     }

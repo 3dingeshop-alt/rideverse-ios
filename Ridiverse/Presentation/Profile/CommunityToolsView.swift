@@ -96,7 +96,7 @@ struct CommunityToolsView:View {
     }
     private var nameSection:some View {
         VStack(alignment:.leading,spacing:16){
-            Text(featureText("Dein Anzeigename muss nicht eindeutig sein. Du kannst ihn alle 24 Stunden ändern. Deine eindeutige @Atlas-ID bleibt erhalten.","Your display name does not have to be unique. Change it once every 24 hours. Your unique @Atlas ID stays the same.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+            Text(featureText("Dein Anzeigename muss nicht eindeutig sein. Du kannst ihn alle 24 Stunden ändern. Deine eindeutige @Benutzername bleibt erhalten.","Your display name does not have to be unique. Change it once every 24 hours. Your unique @username stays the same.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             RidiverseTextField(label:LocalizedStringKey(featureText("Anzeigename","Display name")),text:$draft)
             if nextChange > Date() {Text(featureText("Wieder änderbar: ","Change again: ")+nextChange.formatted()).font(.footnote).foregroundColor(AppColor.textSecondary)}
             RidiversePrimaryButton(title:LocalizedStringKey(featureText("Speichern","Save")),isEnabled:!vm.busy && (1...40).contains(draft.trimmingCharacters(in:.whitespacesAndNewlines).count) && nextChange <= Date()) {

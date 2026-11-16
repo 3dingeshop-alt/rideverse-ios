@@ -69,8 +69,8 @@ struct ProfileView: View {
             BioEditorSheet(text: $bioDraft) { saved in Task { await auth.updateBio(saved) } }
                 .presentationDetents([.medium])
         }
-        .alert(featureText("Atlas-ID ändern", "Change Atlas ID"), isPresented: $showUsernameEditor) {
-            TextField("Atlas ID", text: $usernameDraft)
+        .alert(featureText("Benutzername ändern", "Change username"), isPresented: $showUsernameEditor) {
+            TextField(featureText("Benutzername (@…)", "Username (@…)"), text: $usernameDraft)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("Abbrechen", role: .cancel) {}
@@ -150,7 +150,7 @@ struct ProfileView: View {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }.buttonStyle(.plain)
                 stat(Int64(ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }), "Likes")
             }
-            if !user.bio.isEmpty { Text(user.bio).font(.subheadline).foregroundColor(AppColor.textPrimary).frame(maxWidth: .infinity, alignment: .leading) }
+            if !user.bio.isEmpty { ProfileBio(text: user.bio) }
             CommunityBadgeRow(badges: user.profileBadges)
             let canChangeUsername = user.usernameChangedAtEpochMillis.map {
                 $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
@@ -160,7 +160,7 @@ struct ProfileView: View {
                     usernameDraft = user.username
                     showUsernameEditor = true
                 } label: {
-                    Text(canChangeUsername ? featureText("Atlas-ID ändern", "Change Atlas ID") : featureText("Wieder änderbar am ", "Change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis))
+                    Text(canChangeUsername ? featureText("Benutzername ändern", "Change username") : featureText("Wieder änderbar am ", "Change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis))
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(canChangeUsername ? AppColor.textPrimary : AppColor.textSecondary)
                         .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
