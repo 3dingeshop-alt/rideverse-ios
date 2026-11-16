@@ -352,11 +352,14 @@ final class FeedRepository {
         return docs.filter { $0.data()["isHiddenByModerator"] as? Bool != true }.map { Comment(id: $0.documentID, data: $0.data()) }
     }
 
-    func addComment(item: FeedItem, author: User, text: String, replyTo: Comment? = nil) async throws -> Comment {
-        if let sticker = CommentSticker.fromCommand(text) {
+    func addComment(item: FeedItem, author: User, text: String, replyTo: Comment? = nil, stickerId: String? = nil, clientRequestId: String? = nil) async throws -> Comment {
+        if let stickerId,CommentSticker.fromId(stickerId)==nil {throw FeedRepositoryError.unreadableMedia}
+        if let sticker = CommentSticker.fromId(stickerId) ?? CommentSticker.fromCommand(text) {
             var payload: [String: Any] = ["collection": collectionName(for: item), "parentId": item.id, "stickerId": sticker.id]
+            if let clientRequestId { payload["clientRequestId"] = clientRequestId }
             if let replyTo { payload["replyToId"] = replyTo.parentCommentId ?? replyTo.id }
-            let result = try await Functions.functions(region: "europe-west3").httpsCallable("sendCommentSticker").call(payload)
+            let callable=functions.httpsCallable("sendCommentSticker");callable.timeoutInterval=40
+            let result = try await callable.call(payload)
             guard let data = result.data as? [String: Any], let saved = data["comment"] as? [String: Any], let id = saved["id"] as? String else { throw FeedRepositoryError.unreadableMedia }
             return Comment(id: id, data: saved)
         }

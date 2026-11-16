@@ -36,6 +36,8 @@ jobs:
         run: |
           swiftc Ridiverse/Core/FeedDiversity.swift Tests/FeedDiversityChecks.swift -o "$RUNNER_TEMP/feed-diversity-checks"
           "$RUNNER_TEMP/feed-diversity-checks"
+          swiftc -parse-as-library Ridiverse/Models/CommentSticker.swift Ridiverse/Data/Repositories/StickerHTTPClient.swift Tests/StickerHTTPChecks.swift -o "$RUNNER_TEMP/sticker-http-checks"
+          "$RUNNER_TEMP/sticker-http-checks"
           swiftc Ridiverse/Presentation/Safety/RideRecognition.swift Tests/RideRecognitionChecks.swift -o "$RUNNER_TEMP/ride-recognition-checks"
           "$RUNNER_TEMP/ride-recognition-checks" Tests/RideDetectionScenarios.json
           swiftc Ridiverse/Data/Relay/RelayPacket.swift Tests/RelayPacketChecks.swift -o "$RUNNER_TEMP/relay-packet-checks"

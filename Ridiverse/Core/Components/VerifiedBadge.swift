@@ -33,7 +33,7 @@ struct VerifiedBadge: View {
         ZStack {
             SealShape()
                 .fill(LinearGradient(
-                    colors: green ? [AppColor.accent, AppColor.accent] : [AppColor.gold, AppColor.orange],
+                    colors: green ? [AppColor.verifiedGreen, AppColor.verifiedGreen] : [AppColor.gold, AppColor.orange],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ))
@@ -42,7 +42,7 @@ struct VerifiedBadge: View {
                 .frame(width: size * 0.66, height: size * 0.66)
             Image(systemName: "checkmark")
                 .font(.system(size: size * 0.46, weight: .heavy))
-                .foregroundColor(green ? AppColor.onBrand : AppColor.onGold)
+                .foregroundColor(green ? AppColor.onVerifiedGreen : AppColor.onGold)
         }
         .frame(width: size, height: size)
         .accessibilityLabel(green ? featureText("Grünes Abzeichen", "Green badge") : featureText("Verifiziert", "Verified"))

@@ -24,6 +24,8 @@ enum AppColor {
     static let cyan = Color(hex: 0x35E6E0)
     static let magenta = Color(hex: 0xFF3D7F)
     static let blueChip = Color(hex: 0x1D9BF0)
+    static let verifiedGreen = Color(hex: 0x35D6A0)
+    static let onVerifiedGreen = Color(hex: 0x07080B)
     static let gold = Color(hex: 0xFFD25A)
     static let orange = Color(hex: 0xFF8A1F)
     static let onGold = Color(hex: 0x2B1700)

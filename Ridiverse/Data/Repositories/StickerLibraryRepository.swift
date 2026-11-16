@@ -1,17 +1,30 @@
 import Foundation
 import FirebaseFunctions
+import FirebaseAuth
 
 struct LibrarySticker: Identifiable { let id: String; let imageUrl: String }
 
 @MainActor final class StickerLibraryRepository {
+    static let shared=StickerLibraryRepository()
     private let functions = Functions.functions(region: "europe-west3")
     private var key: String?
+    private var keyOwner:String?
+    private var keyTask:Task<String,Error>?
     private func apiKey() async throws -> String {
-        if let key { return key }
-        let result = try await functions.httpsCallable("getCommentStickerConfig").call(["platform":"ios"])
-        let value = (result.data as? [String:Any])?["giphyKey"] as? String ?? ""
-        guard !value.isEmpty else { throw URLError(.userAuthenticationRequired) }
-        key = value; return value
+        guard let uid=Auth.auth().currentUser?.uid else{throw URLError(.userAuthenticationRequired)}
+        if keyOwner==uid,let key{return key}
+        if keyOwner==uid,let task=keyTask{return try await task.value}
+        keyTask?.cancel();key=nil;keyOwner=uid
+        let task=Task<String,Error>{
+            let callable=functions.httpsCallable("getCommentStickerConfig");callable.timeoutInterval=30
+            let result=try await callable.call(["platform":"ios"])
+            let value=(result.data as? [String:Any])?["giphyKey"] as? String ?? ""
+            guard !value.isEmpty else{throw URLError(.userAuthenticationRequired)}
+            return value
+        }
+        keyTask=task
+        do{let value=try await task.value;if keyOwner==uid{key=value;keyTask=nil};return value}
+        catch{if keyOwner==uid{keyTask=nil};throw error}
     }
     private func giphy(_ path: String, parameters: [URLQueryItem]) async throws -> [String:Any] {
         let key = try await apiKey()
@@ -54,17 +67,6 @@ struct LibrarySticker: Identifiable { let id: String; let imageUrl: String }
         return LibrarySticker(id:id,imageUrl:url)
     }
     static func download(_ url: URL, maxBytes: Int) async throws -> Data {
-        guard url.scheme=="https",url.user==nil,let host=url.host,
-              host=="api.giphy.com" || host.range(of:"^media[0-9]*\\.giphy\\.com$",options:.regularExpression) != nil || host=="firebasestorage.googleapis.com" else {throw URLError(.badURL)}
-        let config=URLSessionConfiguration.ephemeral
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForRequest=12
-        let session=URLSession(configuration:config)
-        defer {session.invalidateAndCancel()}
-        let (stream,response)=try await session.bytes(from:url)
-        guard (response as? HTTPURLResponse)?.statusCode==200 else{throw URLError(.badServerResponse)}
-        var data=Data()
-        for try await byte in stream {guard data.count<maxBytes else{throw URLError(.dataLengthExceedsMaximum)};data.append(byte)}
-        return data
+        try await StickerHTTPClient(limit:maxBytes).load(url)
     }
 }

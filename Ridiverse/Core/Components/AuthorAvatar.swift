@@ -1,7 +1,7 @@
 import SwiftUI
 import FirebaseFirestore
 
-/// Rundes Profilbild mit Initiale als Fallback. Wird dort verwendet, wo ein Tipp aufs Profil führt.
+/// Rundes Profilbild mit Initiale als Fallback. Wird dort verwendet, wo ein Tipp aufs Profil fÃ¼hrt.
 struct AuthorAvatar: View {
     let avatarUrl: String?
     let username: String
@@ -37,56 +37,56 @@ struct AuthorAvatar: View {
 
 /// Name (+ Verifiziert-Emblem) in einer Zeile ohne Umbruch.
 struct UsernameLabel: View {
-    let username: String
-    let isVerified: Bool
-    var font: Font = .subheadline.weight(.bold)
-    var color: Color = AppColor.textPrimary
-    var prefix: String = "@"
+    let username:String
+    let isVerified:Bool
+    var font:Font = .subheadline.weight(.bold)
+    var color:Color = AppColor.textPrimary
+    var prefix:String = "@"
     var uid:String? = nil
     var displayName:String? = nil
-    /// Zeigt die eindeutige @-ID zusätzlich und zurückhaltend. Rechte und Zuordnung laufen weiter über die UID.
-    var showHandle = false
+    var showHandle=false
+    var greenBadgeUntilEpochMillis:Int64 = 0
     @State private var liveHandle:String?
     @State private var liveName:String?
     @State private var liveVerified:Bool?
-    @State private var livePlus = false
-    @State private var greenUntil:Double = 0
+    @State private var livePlus=false
+    @State private var greenUntil:Double?
+    @State private var badgeNow=Date().timeIntervalSince1970*1000
     @State private var identityListener:ListenerRegistration?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 5) {
-            Text(liveName ?? displayName?.nilIfBlank ?? (showHandle ? (liveHandle ?? username) : "\(prefix)\(username)"))
-                .font(font)
-                .foregroundColor(color)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if (uid == nil ? isVerified : liveVerified == true) {
-                VerifiedBadge(size: 16)
+    private var expiry:Double {greenUntil ?? Double(greenBadgeUntilEpochMillis)}
+    var body:some View {
+        VStack(alignment:.leading,spacing:0){
+            HStack(spacing:5){
+                Text(liveName ?? displayName?.nilIfBlank ?? (showHandle ? (liveHandle ?? username):"\(prefix)\(username)"))
+                    .font(font).foregroundColor(color).lineLimit(1).truncationMode(.tail).layoutPriority(-1)
+                HStack(spacing:5){
+                    if liveVerified ?? isVerified {VerifiedBadge(size:16).fixedSize()}
+                    if expiry>badgeNow {VerifiedBadge(size:16,green:true).fixedSize()}
+                    if livePlus {Text("Plus").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent)}
+                }.fixedSize(horizontal:true,vertical:false).layoutPriority(1)
             }
-            if livePlus { Text("Plus").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent) }
-            if greenUntil > 0 {
-                TimelineView(.explicit([Date(timeIntervalSince1970: greenUntil / 1000)])) { context in
-                    if greenUntil > context.date.timeIntervalSince1970 * 1000 {
-                        VerifiedBadge(size: 16, green: true)
-                    }
-                }
-            }
-        }
-            if showHandle, let handle = (liveHandle ?? username).nilIfBlank, handle.caseInsensitiveCompare(liveName ?? displayName?.nilIfBlank ?? handle) != .orderedSame {
+            if showHandle,let handle=(liveHandle ?? username).nilIfBlank,handle.caseInsensitiveCompare(liveName ?? displayName?.nilIfBlank ?? handle) != .orderedSame {
                 Text("@\(handle)").font(.caption).foregroundColor(color.opacity(0.6)).lineLimit(1).truncationMode(.tail)
             }
-        }.onAppear {
-            guard identityListener==nil,let uid,!uid.isEmpty else{return}
-            identityListener=Firestore.firestore().collection("users").document(uid).addSnapshotListener {doc,_ in
-                guard let doc else{return}
+        }.task(id:expiry){
+            badgeNow=Date().timeIntervalSince1970*1000
+            while expiry>badgeNow {
+                do {try await Task.sleep(nanoseconds:UInt64(min(expiry-badgeNow,86_400_000)*1_000_000))}catch{return}
+                badgeNow=Date().timeIntervalSince1970*1000
+            }
+        }.task(id:uid){
+            identityListener?.remove();identityListener=nil
+            liveName=nil;liveHandle=nil;liveVerified=nil;livePlus=false;greenUntil=nil
+            guard let uid,!uid.isEmpty else{return}
+            identityListener=Firestore.firestore().collection("users").document(uid).addSnapshotListener{doc,error in
+                guard error==nil,let doc else{return}
                 liveName=(doc.data()?["displayName"] as? String)?.nilIfBlank ?? doc.data()?["username"] as? String
                 liveHandle=(doc.data()?["username"] as? String)?.nilIfBlank
                 liveVerified=doc.exists && doc.data()?["isVerified"] as? Bool == true
                 livePlus=doc.data()?["isPlus"] as? Bool == true
                 greenUntil=(doc.data()?["greenBadgeUntilEpochMillis"] as? NSNumber)?.doubleValue ?? 0
             }
-        }.onDisappear {identityListener?.remove();identityListener=nil}
+        }.onDisappear{identityListener?.remove();identityListener=nil}
     }
 }
 

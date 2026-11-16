@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-/// Eigenes Profil im Referenzdesign: Kopf mit Name/@-ID/Zahlen, Inhalteraster; alle Einstellungen im ☰-Menü (`ProfileMenuView`).
+/// Eigenes Profil im Referenzdesign: Kopf mit Name/@-ID/Zahlen, Inhalteraster; alle Einstellungen im â˜°-MenÃ¼ (`ProfileMenuView`).
 struct ProfileView: View {
     @EnvironmentObject var auth: AuthViewModel
 
@@ -69,8 +69,8 @@ struct ProfileView: View {
             BioEditorSheet(text: $bioDraft) { saved in Task { await auth.updateBio(saved) } }
                 .presentationDetents([.medium])
         }
-        .alert(featureText("Benutzername ändern", "Change username"), isPresented: $showUsernameEditor) {
-            TextField(featureText("Benutzername (@…)", "Username (@…)"), text: $usernameDraft)
+        .alert(featureText("Benutzername Ã¤ndern", "Change username"), isPresented: $showUsernameEditor) {
+            TextField(featureText("Benutzername (@â€¦)", "Username (@â€¦)"), text: $usernameDraft)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("Abbrechen", role: .cancel) {}
@@ -79,13 +79,13 @@ struct ProfileView: View {
             }
             .disabled(usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 || usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count > 24)
         } message: {
-            Text("3–24 Zeichen: Buchstaben, Zahlen, Punkt oder Unterstrich. Eine Änderung ist alle 14 Tage möglich.")
+            Text("3â€“24 Zeichen: Buchstaben, Zahlen, Punkt oder Unterstrich. Eine Ã„nderung ist alle 14 Tage mÃ¶glich.")
         }
     }
 
-    /// Profilbanner (wie TikTok/Instagram) – optional, tippen lädt ein neues Bild hoch. Der
-    /// "..."-Knopf liegt als eigenständiges Geschwister-Element über dem Bild, NICHT verschachtelt
-    /// im PhotosPicker-Button (zwei ineinander verschachtelte Tipp-Ziele wären nicht zuverlässig).
+    /// Profilbanner (wie TikTok/Instagram) â€“ optional, tippen lÃ¤dt ein neues Bild hoch. Der
+    /// "..."-Knopf liegt als eigenstÃ¤ndiges Geschwister-Element Ã¼ber dem Bild, NICHT verschachtelt
+    /// im PhotosPicker-Button (zwei ineinander verschachtelte Tipp-Ziele wÃ¤ren nicht zuverlÃ¤ssig).
     private func banner(_ user: User) -> some View {
         ZStack(alignment: .topTrailing) {
             PhotosPicker(selection: $bannerItem, matching: .images) {
@@ -98,7 +98,7 @@ struct ProfileView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(featureText("Profilbanner ändern", "Change profile banner"))
+            .accessibilityLabel(featureText("Profilbanner Ã¤ndern", "Change profile banner"))
             if user.bannerUrl != nil {
                 Button { showBannerActions = true } label: {
                     Image(systemName: "ellipsis").font(.caption.weight(.bold)).foregroundColor(.white)
@@ -109,18 +109,18 @@ struct ProfileView: View {
         }
     }
 
-    /// Obere Leiste wie im Referenzdesign: links Anzeigename bearbeiten, rechts ☰-Menü.
+    /// Obere Leiste wie im Referenzdesign: links Anzeigename bearbeiten, rechts â˜°-MenÃ¼.
     private func topBar(_ user: User) -> some View {
         HStack {
             NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
                 Image(systemName: "pencil").font(.system(size: 19, weight: .semibold)).foregroundColor(AppColor.textPrimary).frame(width: 40, height: 40)
             }
-            .accessibilityLabel(featureText("Anzeigename ändern", "Change display name"))
+            .accessibilityLabel(featureText("Anzeigename Ã¤ndern", "Change display name"))
             Spacer()
             NavigationLink { ProfileMenuView() } label: {
                 Image(systemName: "line.3.horizontal").font(.system(size: 20, weight: .semibold)).foregroundColor(AppColor.textPrimary).frame(width: 40, height: 40)
             }
-            .accessibilityLabel(featureText("Menü", "Menu"))
+            .accessibilityLabel(featureText("MenÃ¼", "Menu"))
         }
         .padding(.horizontal, RVSpacing.s)
         .padding(.top, RVSpacing.xs)
@@ -130,7 +130,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: RVSpacing.m) {
             HStack(alignment: .center, spacing: RVSpacing.l) {
                 VStack(alignment: .leading, spacing: RVSpacing.xs) {
-                    UsernameLabel(username: user.username, isVerified: user.isVerified, font: .system(size: 26, weight: .bold), color: AppColor.textPrimary, prefix: "", uid: user.uid)
+                    UsernameLabel(username: user.username, isVerified: user.isVerified, font: .system(size: 26, weight: .bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
                     Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,7 +143,7 @@ struct ProfileView: View {
                                 .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
                         }
                 }
-                .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
+                .accessibilityLabel(featureText("Profilbild Ã¤ndern", "Change profile picture"))
             }
             HStack(spacing: RVSpacing.xxl) {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }.buttonStyle(.plain)
@@ -160,7 +160,7 @@ struct ProfileView: View {
                     usernameDraft = user.username
                     showUsernameEditor = true
                 } label: {
-                    Text(canChangeUsername ? featureText("Benutzername ändern", "Change username") : featureText("Wieder änderbar am ", "Change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis))
+                    Text(canChangeUsername ? featureText("Benutzername Ã¤ndern", "Change username") : featureText("Wieder Ã¤nderbar am ", "Change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis))
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(canChangeUsername ? AppColor.textPrimary : AppColor.textSecondary)
                         .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
@@ -168,7 +168,7 @@ struct ProfileView: View {
                 }
                 .disabled(!canChangeUsername)
                 Button { bioDraft = user.bio; showBioEditor = true } label: {
-                    Text(user.bio.isEmpty ? featureText("Bio hinzufügen", "Add bio") : featureText("Bio bearbeiten", "Edit bio"))
+                    Text(user.bio.isEmpty ? featureText("Bio hinzufÃ¼gen", "Add bio") : featureText("Bio bearbeiten", "Edit bio"))
                         .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                         .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
                         .background(AppColor.surfaceElevated, in: Capsule())
@@ -217,7 +217,7 @@ struct ProfileView: View {
             auth.toastMessage = NSLocalizedString("Das Bild konnte nicht geladen werden.", comment: "")
             return
         }
-        // Zuerst zuschneiden (Zoom/Verschieben), danach läuft der normale Upload.
+        // Zuerst zuschneiden (Zoom/Verschieben), danach lÃ¤uft der normale Upload.
         avatarItem = nil
         cropImage = image
     }
@@ -233,7 +233,7 @@ struct ProfileView: View {
         await auth.updateBanner(jpegData: jpeg)
     }
 
-    /// Video oder Beitrag als "Spotlight" anheften/lösen (siehe ProfileViewModel.toggleSpotlight, Android).
+    /// Video oder Beitrag als "Spotlight" anheften/lÃ¶sen (siehe ProfileViewModel.toggleSpotlight, Android).
     private func toggleSpotlight(_ kind: String, _ id: String) {
         let currentlySpotlighted = myVideos.filter { $0.isSpotlight }.count + myPosts.filter { $0.isSpotlight }.count
         let isVideo = kind == "video"
@@ -259,7 +259,7 @@ struct ProfileView: View {
     }
 }
 
-/// Höchstens so viele eigene Inhalte können gleichzeitig als "Spotlight" angeheftet sein (Android: SPOTLIGHT_LIMIT).
+/// HÃ¶chstens so viele eigene Inhalte kÃ¶nnen gleichzeitig als "Spotlight" angeheftet sein (Android: SPOTLIGHT_LIMIT).
 let spotlightLimit = 3
 
 private let usernameChangeCooldownMillis: Int64 = 14 * 24 * 60 * 60 * 1000

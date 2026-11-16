@@ -22,6 +22,7 @@ struct User: Identifiable, Equatable {
     var vehicleCategories: [VehicleCategory]
     var isPlus: Bool
     var role: UserRole
+    var greenBadgeUntilEpochMillis: Int64 = 0
     var isVerified: Bool
     var avatarUrl: String?
     /// Profilbanner (wie bei TikTok/Instagram) – oben auf dem eigenen Profil, optional.
@@ -106,6 +107,7 @@ struct User: Identifiable, Equatable {
         self.plusAutoRenewing = data["plusAutoRenewing"] as? Bool ?? false
         self.role = UserRole(rawValue: data["role"] as? String ?? "") ?? .member
         self.isVerified = data["isVerified"] as? Bool ?? false
+        self.greenBadgeUntilEpochMillis = (data["greenBadgeUntilEpochMillis"] as? NSNumber)?.int64Value ?? 0
         self.avatarUrl = data["avatarUrl"] as? String
         self.bannerUrl = data["bannerUrl"] as? String
         self.bio = data["bio"] as? String ?? ""

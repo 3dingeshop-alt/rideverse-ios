@@ -8,6 +8,11 @@ struct CommentsSheet: View {
 
     @State private var draft = ""
     @State private var showStickers = false
+    @State private var isSending=false
+    @State private var sendError:String?
+    @State private var pendingSticker:CommentSticker?
+    @State private var clientRequestId=UUID().uuidString
+    @State private var detent:PresentationDetent = .medium
     /// Kommentar, für den gerade die Melde-Bestätigung offen ist. Ein Tipp auf das Symbol meldet
     /// nicht mehr sofort, sondern fragt erst nach.
     @State private var pendingReport: Comment?
@@ -55,24 +60,36 @@ struct CommentsSheet: View {
                 HStack {
                     Text(featureText("Antwort an ", "Replying to ") + target.authorUsername).font(.footnote).foregroundColor(AppColor.textSecondary)
                     Spacer()
-                    Button { replyTo = nil } label: { Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary) }
+                    Button { replyTo = nil } label: { Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary) }.disabled(isSending)
                 }
                 .padding(.horizontal, 16)
             }
             HStack {
-                Button("Sticker") { showStickers.toggle() }.font(.footnote).foregroundColor(AppColor.accent)
+                Button("Sticker") { showStickers.toggle() }.font(.footnote).foregroundColor(AppColor.accent).disabled(isSending)
                 Spacer()
             }.padding(.horizontal, RVSpacing.l)
             if showStickers {
-                CommentStickerPicker { command in
-                    let target = replyTo
-                    replyTo = nil
-                    showStickers = false
-                    Task { await vm.addComment(command, user: user, replyTo: target) }
-                }
+                CommentStickerPicker { sticker in
+                    guard !isSending else{return}
+                    pendingSticker=sticker;clientRequestId=UUID().uuidString
+                    Task {await submit()}
+                }.disabled(isSending)
+            }
+            if isSending {
+                HStack {ProgressView().tint(AppColor.accent);Text(featureText("Wird gesendet …","Sending …")).font(.footnote)}.padding(RVSpacing.s)
+            }
+            if let sendError {
+                VStack(alignment:.leading,spacing:RVSpacing.s){
+                    Text(sendError).font(.footnote).foregroundColor(AppColor.error)
+                    HStack {
+                        Button(featureText("Erneut senden","Retry send")){Task{await submit()}}
+                        Button(featureText("Abbrechen","Cancel")){self.sendError=nil;pendingSticker=nil;clientRequestId=UUID().uuidString}
+                    }.disabled(isSending)
+                }.padding(.horizontal,RVSpacing.l)
             }
             HStack(spacing: 10) {
                 TextField("Kommentar schreiben …", text: $draft)
+                    .disabled(isSending)
                     .font(.subheadline)
                     .padding(.horizontal, RVSpacing.m + 2).padding(.vertical, 9)
                     .background(AppColor.fieldGlass)
@@ -80,11 +97,8 @@ struct CommentsSheet: View {
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(AppColor.separator, lineWidth: 0.5))
                 Button {
-                    let text = draft
-                    let target = replyTo
-                    draft = ""
-                    replyTo = nil
-                    Task { await vm.addComment(text, user: user, replyTo: target) }
+                    pendingSticker=nil;clientRequestId=UUID().uuidString
+                    Task {await submit()}
                 } label: {
                     Image(systemName: "paperplane.fill")
                         .foregroundColor(AppColor.onBrand)
@@ -92,11 +106,13 @@ struct CommentsSheet: View {
                         .background(AppColor.brandGradient)
                         .clipShape(Circle())
                 }
-                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(isSending || draft.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(16)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large],selection:$detent)
+        .interactiveDismissDisabled(isSending)
+        .onChange(of:showStickers){open in if open {detent = .large}}
         .rideverseAppearance()
         .rvGlassSheet()
         .confirmationDialog(
@@ -113,6 +129,18 @@ struct CommentsSheet: View {
         } message: { _ in
             Text(String(localized: "feed_report_comment_message"))
         }
+    }
+
+    @MainActor private func submit() async {
+        guard !isSending,pendingSticker != nil || !draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return}
+        isSending=true;sendError=nil
+        let sticker=pendingSticker,target=replyTo,requestId=clientRequestId,text=draft
+        defer{isSending=false}
+        do {
+            try await vm.sendComment(item:item,text:sticker?.title ?? text,user:user,replyTo:target,stickerId:sticker?.id,clientRequestId:sticker == nil ? nil:requestId)
+            if sticker == nil {draft=""}
+            pendingSticker=nil;replyTo=nil;showStickers=false;clientRequestId=UUID().uuidString
+        }catch{sendError=error.stickerErrorMessage}
     }
 
     private func commentRow(_ comment: Comment) -> some View {
