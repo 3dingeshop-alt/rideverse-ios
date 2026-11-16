@@ -146,7 +146,7 @@ private struct StoryViewer: View {
                 }
                 .frame(height: 3).padding(.horizontal, 12)
                 HStack(spacing: 10) {
-                    CachedCachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
+                    CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { Circle().fill(Color.gray.opacity(0.3)) }
                     }.frame(width: 34, height: 34).clipShape(Circle())
                     Text(story.name).font(.subheadline.weight(.semibold)).lineLimit(1)
