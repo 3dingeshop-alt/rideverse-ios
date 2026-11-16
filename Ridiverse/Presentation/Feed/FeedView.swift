@@ -30,6 +30,7 @@ struct FeedView: View {
     @State private var showStory = false
     @State private var showSearch = false
     @State private var showCreate = false
+    @ObservedObject private var createRequest = CreateRequest.shared
     @State private var uploadBanner: String?
 
     private var user: User? { auth.currentUser }
@@ -88,6 +89,9 @@ struct FeedView: View {
                 })
             }
         }
+        // Mittel-„+“ der Tab-Leiste: Anfrage verbrauchen und den Erstellen-Dialog öffnen (auch beim ersten Aufbau des Feeds).
+        .onChange(of: createRequest.pending) { pending in if pending { createRequest.pending = false; showCreate = true } }
+        .onAppear { if createRequest.pending { createRequest.pending = false; showCreate = true } }
         .sheet(isPresented: $showCreate) {
             if let user {
                 CreatePostSheet(vm: vm, defaultCategory: user.vehicleCategories.first ?? .eScooter)
@@ -184,7 +188,6 @@ struct FeedView: View {
                 Spacer(minLength:0)
                 Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
                 ChatEntryButton(onVideo:tab == .shorts)
-                Button {showCreate=true} label: {Image(systemName:"plus.square").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Beitrag erstellen","Create post"))
             }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
             HStack {
                 Menu {

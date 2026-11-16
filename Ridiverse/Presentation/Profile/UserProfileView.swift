@@ -11,6 +11,8 @@ final class UserProfileViewModel: ObservableObject {
     @Published var posts: [Post] = []
     @Published var isFollowing = false
     @Published var isBlocked = false
+    /// Freundschaft mit Bestätigung (Server `friendships.js`): keine, angefragt, Anfrage an mich, Freunde.
+    @Published var friendState: FriendState = .none
     @Published var toast: String?
 
     private let auth = AuthRepository()
@@ -35,6 +37,22 @@ final class UserProfileViewModel: ObservableObject {
         posts = (try? await feed.getPostsByAuthor(uid: uid)) ?? []
         isFollowing = (try? await social.isFollowing(targetUid: uid)) ?? false
         isBlocked = ((try? await social.getBlockedUids()) ?? []).contains(uid)
+        friendState = (try? await FriendRepository.shared.status(uid: uid)) ?? .none
+    }
+
+    /// Freund anfragen / Anfrage annehmen / Anfrage zurückziehen / Freundschaft beenden – je nach Zustand.
+    func friendAction() async {
+        do {
+            switch friendState {
+            case .none: friendState = try await FriendRepository.shared.request(uid: uid)
+            case .incoming: friendState = try await FriendRepository.shared.respond(uid: uid, accept: true)
+            case .requested, .friends: friendState = try await FriendRepository.shared.remove(uid: uid)
+            }
+        } catch { toast = error.localizedDescription }
+    }
+
+    func declineFriendRequest() async {
+        do { friendState = try await FriendRepository.shared.respond(uid: uid, accept: false) } catch { toast = error.localizedDescription }
     }
 
     func toggleFollow() async {
@@ -103,12 +121,7 @@ struct UserProfileView: View {
                     VStack(spacing: 0) {
                         // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            CachedAsyncImage(url: bannerURL) { phase in
-                                if let image = phase.image { image.resizable().aspectRatio(contentMode: .fill) } else { AppColor.surface }
-                            }
-                            .frame(height: 168 + 44)
-                            .frame(maxWidth: .infinity)
-                            .clipped()
+                            RVBannerImage(url: bannerURL, height: 168 + 44)
                         }
                         header(user)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
@@ -163,6 +176,28 @@ struct UserProfileView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 6)
+            if !vm.isBlocked && user.uid != auth.currentUser?.uid {
+                // Freundschaft mit Bestätigung: erst wenn beide zugestimmt haben, gilt man für die Freunde-Karte als Freund.
+                HStack(spacing: 10) {
+                    let label: String = {
+                        switch vm.friendState {
+                        case .none: return featureText("Freund hinzufügen", "Add friend")
+                        case .requested: return featureText("Angefragt – zurückziehen", "Requested – withdraw")
+                        case .incoming: return featureText("Freundschaft annehmen", "Accept friend request")
+                        case .friends: return featureText("Freunde ✓", "Friends ✓")
+                        }
+                    }()
+                    if vm.friendState == .none || vm.friendState == .incoming {
+                        RidiversePrimaryButton(title: LocalizedStringKey(label)) { Task { await vm.friendAction() } }
+                    } else {
+                        RidiverseSecondaryButton(title: LocalizedStringKey(label)) { Task { await vm.friendAction() } }
+                    }
+                    if vm.friendState == .incoming {
+                        RidiverseSecondaryButton(title: LocalizedStringKey(featureText("Ablehnen", "Decline")), isDestructive: true) { Task { await vm.declineFriendRequest() } }
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
             if !vm.isBlocked {
                 NavigationLink {
                     ChatView(otherUid: user.uid)

@@ -252,7 +252,8 @@ struct FriendsMapView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 BetaBadge()
-                Text(featureText("Nur bestätigte Freunde (ihr folgt euch gegenseitig) sehen deinen Standort – und nur, wenn du ihn bewusst für eine begrenzte Zeit freigibst. Standardmäßig bist du unsichtbar.", "Only confirmed friends (you follow each other) can see your location – and only when you deliberately share it for a limited time. By default you are invisible."))
+                FriendsManageView()
+                Text(featureText("Nur bestätigte Freunde (beide haben die Freundschaft angenommen) sehen deinen Standort – und nur, wenn du ihn bewusst für eine begrenzte Zeit freigibst. Standardmäßig bist du unsichtbar.", "Only confirmed friends (both agreed to the friendship) can see your location – and only when you deliberately share it for a limited time. By default you are invisible."))
                     .font(.subheadline).foregroundColor(AppColor.textSecondary)
                 Map(coordinateRegion: $region, annotationItems: model.friends) { friend in
                     MapAnnotation(coordinate: friend.coordinate) {
@@ -266,7 +267,7 @@ struct FriendsMapView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                 if model.friends.isEmpty {
-                    Text(model.friendCount == 0 ? featureText("Noch keine bestätigten Freunde. Folgt euch gegenseitig, um euch hier zu sehen.", "No confirmed friends yet. Follow each other to see each other here.")
+                    Text(model.friendCount == 0 ? featureText("Noch keine bestätigten Freunde. Sende auf einem Profil „Freund hinzufügen“ – die Person muss zustimmen.", "No confirmed friends yet. Follow each other to see each other here.")
                          : featureText("Gerade teilt kein Freund seinen Standort.", "No friend is sharing their location right now."))
                         .font(.footnote).foregroundColor(AppColor.textSecondary)
                 }

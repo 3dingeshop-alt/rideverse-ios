@@ -65,10 +65,9 @@ struct ProfileView: View {
                 }
             }
         }
-        .alert(featureText("Bio bearbeiten", "Edit bio"), isPresented: $showBioEditor) {
-            TextField(featureText("Bis 150 Zeichen", "Up to 150 characters"), text: $bioDraft)
-            Button("Abbrechen", role: .cancel) {}
-            Button("Speichern") { Task { await auth.updateBio(String(bioDraft.prefix(150))) } }
+        .sheet(isPresented: $showBioEditor) {
+            BioEditorSheet(text: $bioDraft) { saved in Task { await auth.updateBio(saved) } }
+                .presentationDetents([.medium])
         }
         .alert(featureText("Atlas-ID ändern", "Change Atlas ID"), isPresented: $showUsernameEditor) {
             TextField("Atlas ID", text: $usernameDraft)
@@ -92,14 +91,11 @@ struct ProfileView: View {
             PhotosPicker(selection: $bannerItem, matching: .images) {
                 Group {
                     if let url = user.bannerUrl, let imageUrl = URL(string: url) {
-                        CachedAsyncImage(url: imageUrl) { phase in if let image = phase.image { image.resizable().aspectRatio(contentMode: .fill) } else { AppColor.surface } }
+                        RVBannerImage(url: imageUrl, height: 168)
                     } else {
-                        AppColor.surface
+                        RVBannerPlaceholder(height: 168)
                     }
                 }
-                .frame(height: 168)
-                .frame(maxWidth: .infinity)
-                .clipped()
             }
             .buttonStyle(.plain)
             .accessibilityLabel(featureText("Profilbanner ändern", "Change profile banner"))

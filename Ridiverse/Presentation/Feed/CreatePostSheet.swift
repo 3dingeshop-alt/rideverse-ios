@@ -129,7 +129,8 @@ struct CreatePostSheet: View {
                 // Gewähltes Video vor dem Veröffentlichen ansehen.
                 if kind == .video,let url=pickedVideoURL {PickedVideoPreview(url:url)}
                 // Video bearbeiten (Ausschnitt, Tempo, Filter) – das Ergebnis ersetzt das gewählte Video; Upload bleibt unverändert.
-                if kind == .video,pickedVideoURL != nil {
+                // Noch nicht freigegeben: Editor bleibt im Code, der Einstieg ist ausgeblendet (videoEditorEnabled).
+                if videoEditorEnabled,kind == .video,pickedVideoURL != nil {
                     RidiverseSecondaryButton(title:LocalizedStringKey(featureText("Video bearbeiten","Edit video"))){showEditor=true}
                 }
             }

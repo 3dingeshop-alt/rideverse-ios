@@ -54,6 +54,9 @@ struct VideoEdit {
     var filter: VideoFilter = .none
 }
 
+/// Schalter für den Video-Editor im Erstellen-Dialog; aus, bis der Inhaber ihn freigibt.
+let videoEditorEnabled = false
+
 enum VideoEditorError: Error { case noVideoTrack, exportFailed }
 
 enum VideoEditor {

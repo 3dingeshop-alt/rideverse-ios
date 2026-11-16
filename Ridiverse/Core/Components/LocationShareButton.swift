@@ -5,7 +5,7 @@ import FirebaseFunctions
 /// Rundknopf im Composer für „Standort teilen“. Ein Tipp öffnet die Auswahl:
 ///  • Einmalig: aktuelle Position als Nachricht (kein laufendes Tracking) – wie bisher.
 ///  • Live (15 min / 1 h / 4 h): startet die zeitlich begrenzte Live-Freigabe der Freunde-Karte (`shareFriendLocation`); im Chat
-///    erscheint dazu eine Hinweis-Nachricht. Live sehen nur bestätigte Freunde (gegenseitiges Folgen) auf der Freunde-Karte.
+///    erscheint dazu eine Hinweis-Nachricht. Live sehen nur bestätigte Freunde (angenommene Freundschaft) auf der Freunde-Karte.
 ///    Auf iOS wird die Position nur aktualisiert, solange dieser Chat geöffnet ist (kein Hintergrunddienst wie auf Android).
 /// Spiegelt LocationShareButton in ChatScreens.kt (Android).
 struct LocationShareButton: View {
@@ -72,8 +72,8 @@ struct LocationShareButton: View {
             Button(featureText("Live teilen · 4 h", "Share live · 4 h")) { start(minutes: 240) }
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
         } message: {
-            Text(featureText("Einmalig sendet nur deinen jetzigen Standort. Live endet automatisch – Live sehen nur bestätigte Freunde (ihr folgt euch gegenseitig) auf der Freunde-Karte.",
-                             "One-time sends only your current location. Live ends automatically – only confirmed friends (you follow each other) see live on the friends map."))
+            Text(featureText("Einmalig sendet nur deinen jetzigen Standort. Live endet automatisch – Live sehen nur bestätigte Freunde (angenommene Freundschaft) auf der Freunde-Karte.",
+                             "One-time sends only your current location. Live ends automatically – only confirmed friends (both agreed to the friendship) see live on the friends map."))
         }
         // Solange der Chat offen ist und die Freigabe läuft, Position alle 15 Sekunden nachführen.
         .task(id: liveUntil) {

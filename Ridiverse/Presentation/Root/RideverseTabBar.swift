@@ -26,7 +26,21 @@ struct RideverseTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(items, id: \.tab) { item in
+            ForEach(Array(items.enumerated()), id: \.element.tab) { index, item in
+                // TikTok-Stil: Das „+“ sitzt in der Mitte der Leiste und öffnet „Beitrag erstellen“.
+                if index == items.count / 2 {
+                    Button {
+                        CreateRequest.shared.pending = true
+                        withAnimation(RVMotion.settle) { selection = .feed }
+                    } label: {
+                        Image(systemName: "plus").font(.system(size: 18, weight: .bold)).foregroundColor(AppColor.onBrand)
+                            .frame(width: 46, height: 32)
+                            .background(AppColor.brandGradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
+                    }
+                    .buttonStyle(RVPressStyle(scale: 0.9))
+                    .accessibilityLabel(Text(featureText("Beitrag erstellen", "Create post")))
+                }
                 TabButton(
                     title: item.title,
                     icon: item.icon,
@@ -74,8 +88,9 @@ struct RideverseTabBar: View {
                         }
                     }
                     Text(LocalizedStringKey(title))
-                        .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                        .font(.system(size: 10, weight: selected ? .semibold : .medium))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 .foregroundColor(selected ? AppColor.accent : AppColor.textSecondary)
                 .frame(maxWidth: .infinity)
