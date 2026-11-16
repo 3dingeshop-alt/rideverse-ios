@@ -147,7 +147,7 @@ struct UserProfileView: View {
             }
             HStack(spacing:20) {
                 VStack(alignment:.leading,spacing:12) {
-                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.system(size:28,weight:.bold),color:AppColor.textPrimary,prefix:"",uid: user.uid)
+                    UsernameLabel(username:user.username,isVerified:user.isVerified,font:.system(size:26,weight:.bold),color:AppColor.textPrimary,prefix:"",uid: user.uid)
                     Text("@"+user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
                     if !user.bio.isEmpty { Text(user.bio).font(.subheadline).foregroundColor(AppColor.textPrimary) }
                     CommunityBadgeRow(badges:user.profileBadges)
@@ -160,9 +160,9 @@ struct UserProfileView: View {
                 AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:80)
             }.padding(.horizontal,20)
             if !user.vehicleCategories.isEmpty {
-                HStack(spacing: 6) {
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) {
                     ForEach(user.vehicleCategories) { VehicleCategoryChip(category: $0) }
-                }
+                } }
             }
             HStack(spacing: 10) {
                 if vm.isFollowing {
@@ -176,7 +176,7 @@ struct UserProfileView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 6)
-            if !vm.isBlocked && user.uid != auth.currentUser?.uid {
+            if !vm.isBlocked && user.uid != session.currentUser?.uid {
                 // Freundschaft mit Bestätigung: erst wenn beide zugestimmt haben, gilt man für die Freunde-Karte als Freund.
                 HStack(spacing: 10) {
                     let label: String = {

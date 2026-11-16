@@ -130,7 +130,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: RVSpacing.m) {
             HStack(alignment: .center, spacing: RVSpacing.l) {
                 VStack(alignment: .leading, spacing: RVSpacing.xs) {
-                    UsernameLabel(username: user.username, isVerified: user.isVerified, font: .system(size: 28, weight: .bold), color: AppColor.textPrimary, prefix: "", uid: user.uid)
+                    UsernameLabel(username: user.username, isVerified: user.isVerified, font: .system(size: 26, weight: .bold), color: AppColor.textPrimary, prefix: "", uid: user.uid)
                     Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

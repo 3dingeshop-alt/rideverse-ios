@@ -53,6 +53,7 @@ struct UsernameLabel: View {
     @State private var identityListener:ListenerRegistration?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 5) {
             Text(liveName ?? displayName?.nilIfBlank ?? (showHandle ? (liveHandle ?? username) : "\(prefix)\(username)"))
                 .font(font)
@@ -69,6 +70,7 @@ struct UsernameLabel: View {
                     }
                 }
             }
+        }
             if showHandle, let handle = (liveHandle ?? username).nilIfBlank, handle.caseInsensitiveCompare(liveName ?? displayName?.nilIfBlank ?? handle) != .orderedSame {
                 Text("@\(handle)").font(.caption).foregroundColor(color.opacity(0.6)).lineLimit(1).truncationMode(.tail)
             }
