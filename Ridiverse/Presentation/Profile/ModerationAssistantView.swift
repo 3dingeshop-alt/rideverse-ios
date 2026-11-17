@@ -15,8 +15,13 @@ struct SystemAccountProfile: View {
     let uid: String
     let own: Bool
     @State private var official = false
+    @State private var reviewPending = false
     var body: some View {
         Group {
+            if reviewPending {
+                Label(featureText("Prüfung offen · kein bestätigter Verstoß", "Review pending · no confirmed violation"),systemImage:"info.circle")
+                    .font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.m)
+            }
             if official {
                 SystemAccountNotice()
                 if own { NavigationLink { SystemConsoleView() } label: {
@@ -26,6 +31,7 @@ struct SystemAccountProfile: View {
         }.task(id: uid) {
             let response = try? await Functions.functions(region: "europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":uid])
             official = (response?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
+            reviewPending = (response?.data as? [String:Any])?["reviewPending"] as? Bool ?? false
         }
     }
 }
