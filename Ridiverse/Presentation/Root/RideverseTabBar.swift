@@ -34,6 +34,14 @@ struct RideverseTabBar: View {
                 ) {
                     withAnimation(RVMotion.settle) { selection = item.tab }
                 }
+                // Der Upload ist eine eigene, zentrale Aktion und kein Tab.  Sie muss auch
+                // für kostenlose Konten sichtbar bleiben; das serverseitige Kontingent
+                // entscheidet erst im Erstellen-Dialog über die tatsächliche Freigabe.
+                if index == 2 {
+                    CreateButton {
+                        CreateRequest.shared.pending = true
+                    }
+                }
             }
         }
         .padding(.horizontal, 6)
@@ -43,6 +51,24 @@ struct RideverseTabBar: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 4)
+    }
+
+    private struct CreateButton: View {
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                Image(systemName: "plus")
+                    .font(.system(size: 25, weight: .bold))
+                    .foregroundColor(AppColor.onBrand)
+                    .frame(width: 48, height: 36)
+                    .background(AppColor.brandGradient, in: Capsule())
+                    .overlay(Capsule().stroke(Color.white.opacity(0.28), lineWidth: 1))
+            }
+            .buttonStyle(RVPressStyle(scale: 0.9))
+            .accessibilityLabel(Text(featureText("Neuen Beitrag erstellen", "Create a new post")))
+            .frame(maxWidth: .infinity)
+        }
     }
 
     private struct TabButton: View {
