@@ -21,6 +21,7 @@ struct RootView: View {
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
     @State private var keyboardVisible = false
+    @ObservedObject private var suspension = SuspensionNotice.shared
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
     @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
@@ -47,6 +48,7 @@ struct RootView: View {
             } else {
                 LoginView()
             }
+            if let suspended = suspension.user { SuspensionNoticeView(user:suspended).zIndex(20) }
             // Pflicht-Update (Verteilung per Website): sperrt die App, bis die neue Version installiert ist.
             // Ein laufender SOS-Countdown wird nie verdeckt.
             if updateNotice.mustUpdate, auth.currentUser != nil, rideSafety.countdownEndsAt == nil, let required = updateNotice.notice {

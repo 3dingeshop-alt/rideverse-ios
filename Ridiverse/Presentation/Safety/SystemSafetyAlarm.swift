@@ -1,0 +1,43 @@
+import SwiftUI
+#if canImport(AlarmKit)
+import AlarmKit
+#endif
+
+/// Alarm authorization is requested during setup, never during an emergency.
+@MainActor enum SystemSafetyAlarm {
+    private static var active: UUID?
+    static func authorize() async -> Bool {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) { return (try? await AlarmManager.shared.requestAuthorization()) == .authorized }
+        #endif
+        return false
+    }
+    static func start(seconds: Double) {
+        stop()
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *), AlarmManager.shared.authorizationState == .authorized {
+            let id = UUID(); active = id
+            Task {
+                let presentation = AlarmPresentation.Alert(title: "RideVerse SOS", stopButton: AlarmButton(text: "OK", textColor: .white, systemImageName: "stop.circle"))
+                let attributes = AlarmAttributes<SafetyAlarmMetadata>(presentation: AlarmPresentation(alert: presentation), tintColor: AppColor.accent)
+                let configuration = AlarmManager.AlarmConfiguration<SafetyAlarmMetadata>(schedule: .fixed(Date().addingTimeInterval(1)), attributes: attributes)
+                do {
+                    _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+                    guard active == id else { try? AlarmManager.shared.cancel(id: id); return }
+                    try? await Task.sleep(nanoseconds: UInt64(max(1,seconds) * 1_000_000_000))
+                    if active == id { stop() }
+                } catch { if active == id { active = nil } }
+            }
+        }
+        #endif
+    }
+    static func stop() {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *), let id = active { try? AlarmManager.shared.cancel(id:id) }
+        #endif
+        active = nil
+    }
+}
+#if canImport(AlarmKit)
+@available(iOS 26.0, *) private struct SafetyAlarmMetadata: AlarmMetadata {}
+#endif

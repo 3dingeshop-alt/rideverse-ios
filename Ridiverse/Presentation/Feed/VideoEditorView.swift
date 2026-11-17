@@ -52,6 +52,7 @@ struct VideoEdit {
     var end: Double
     var speed: Double = 1
     var filter: VideoFilter = .none
+    var soundURL: URL? = nil
 }
 
 /// Schalter für den Video-Editor im Erstellen-Dialog; aus, bis der Inhaber ihn freigibt.
@@ -70,18 +71,37 @@ enum VideoEditor {
         guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw VideoEditorError.exportFailed }
         try video.insertTimeRange(range, of: sourceVideo, at: .zero)
         video.preferredTransform = try await sourceVideo.load(.preferredTransform)
-        if let sourceAudio = try await asset.loadTracks(withMediaType: .audio).first,
+        if edit.soundURL == nil, let sourceAudio = try await asset.loadTracks(withMediaType: .audio).first,
            let audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
             try audio.insertTimeRange(range, of: sourceAudio, at: .zero)
         }
         if edit.speed != 1 {
             composition.scaleTimeRange(CMTimeRange(start: .zero, duration: range.duration), toDuration: CMTimeMultiplyByFloat64(range.duration, multiplier: 1 / edit.speed))
         }
+        var soundMix: AVAudioMix?
+        if let soundURL=edit.soundURL {
+            let musicAsset=AVURLAsset(url:soundURL)
+            if let source=try await musicAsset.loadTracks(withMediaType:.audio).first,
+               let track=composition.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid) {
+                let duration=try await musicAsset.load(.duration)
+                guard duration.seconds.isFinite, duration.seconds > 0 else { throw VideoEditorError.exportFailed }
+                let targetDuration = composition.duration
+                var cursor = CMTime.zero
+                while CMTimeCompare(cursor, targetDuration) < 0 {
+                    let part = CMTimeMinimum(duration, CMTimeSubtract(targetDuration, cursor))
+                    try track.insertTimeRange(CMTimeRange(start:.zero,duration:part),of:source,at:cursor)
+                    cursor = CMTimeAdd(cursor, part)
+                }
+                let parameters=AVMutableAudioMixInputParameters(track:track);parameters.setVolume(1,at:.zero)
+                let mix=AVMutableAudioMix();mix.inputParameters=[parameters];soundMix=mix
+            }
+        }
         guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw VideoEditorError.exportFailed }
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("edited-\(UUID().uuidString).mp4")
         session.outputURL = output
         session.outputFileType = .mp4
         session.videoComposition = edit.filter.composition(for: composition)
+        session.audioMix = soundMix
         await session.export()
         guard session.status == .completed else { throw VideoEditorError.exportFailed }
         return output
@@ -105,6 +125,9 @@ struct VideoEditorView: View {
     @State private var exporting = false
     @State private var failed = false
     @State private var observer: Any?
+    @State private var showSounds = false
+    @State private var soundURL: URL?
+    @State private var soundTitle = ""
 
     private func time(_ seconds: Double) -> String { String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) }
 
@@ -130,6 +153,12 @@ struct VideoEditorView: View {
                     Slider(value: $end, in: 0...max(0.1, duration)) { _ in if end < start + 1 { start = max(0, end - 1) } }
                 }
                 Text(featureText("Tempo", "Speed")).font(.footnote.weight(.semibold))
+                Button(featureText("Sound hinzufügen", "Add sound")) { player.pause();showSounds=true }
+                if soundURL != nil {
+                    Text(soundTitle).font(.caption)
+                    Text(featureText("Der gewählte Sound ersetzt den Originalton.", "The selected sound replaces the original audio.")).font(.caption)
+                    Button(featureText("Sound entfernen", "Remove sound")) { soundURL=nil;soundTitle="" }
+                }
                 HStack(spacing: RVSpacing.s) {
                     ForEach([(0.5, "0,5×"), (1.0, "1×"), (1.5, "1,5×"), (2.0, "2×")], id: \.0) { value, label in
                         RidiverseChip(title: label, isSelected: speed == value) { if !exporting { speed = value } }
@@ -172,6 +201,7 @@ struct VideoEditorView: View {
             player.pause()
             if let observer { player.removeTimeObserver(observer) }
         }
+        .sheet(isPresented:$showSounds) { VideoSoundPicker { url,title in soundURL=url;soundTitle=title } }
     }
 
     private func seek() {
@@ -187,7 +217,7 @@ struct VideoEditorView: View {
     private func export() async {
         exporting = true; failed = false
         player.pause()
-        do { onDone(try await VideoEditor.export(url: url, edit: VideoEdit(start: start, end: end, speed: speed, filter: filter))) }
+        do { onDone(try await VideoEditor.export(url: url, edit: VideoEdit(start: start, end: end, speed: speed, filter: filter, soundURL:soundURL))) }
         catch { failed = true; player.play() }
         exporting = false
     }

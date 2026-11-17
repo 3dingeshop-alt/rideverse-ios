@@ -21,13 +21,14 @@ struct RideLogView: View {
                     RVGroup {
                         ForEach(Array(rides.enumerated()), id: \.offset) { index, ride in
                             if index > 0 { RVDivider() }
-                            VStack(alignment: .leading, spacing: 2) {
+                            NavigationLink { RideDetailView(ride:ride) } label: { VStack(alignment: .leading, spacing: 2) {
                                 Text(String(format: "%.1f km · %d min", ride.distanceMeters / 1000, max(1, Int(ride.durationSeconds / 60)))).font(.headline).foregroundColor(AppColor.textPrimary)
                                 Text("\(featureText("Ø ", "Avg ")) \(kmh(ride.averageSpeedMps)) · \(featureText("Höchstens ", "Max ")) \(kmh(ride.maxSpeedMps))").font(.footnote).foregroundColor(AppColor.textSecondary)
                                 Text(ride.startedAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundColor(AppColor.textSecondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
+                            }.buttonStyle(.plain)
                         }
                     }
                     Button(featureText("Alle löschen", "Delete all")) { RideLog.clear(); rides = [] }
@@ -38,5 +39,25 @@ struct RideLogView: View {
         .background(AppColor.background.ignoresSafeArea())
         .navigationTitle(featureText("Meine Fahrten", "My rides"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct RideDetailView: View {
+    let ride: RideRecord
+    @EnvironmentObject var auth: AuthViewModel
+    private var csv: String {
+        "start,duration_seconds,distance_meters,average_kmh,max_kmh\n\(ISO8601DateFormatter().string(from:ride.startedAt)),\(ride.durationSeconds),\(ride.distanceMeters),\(ride.averageSpeedMps*3.6),\(ride.maxSpeedMps*3.6)"
+    }
+    var body: some View {
+        List {
+            LabeledContent(featureText("Start", "Start"),value:ride.startedAt.formatted(date:.abbreviated,time:.shortened))
+            LabeledContent(featureText("Ende", "End"),value:ride.startedAt.addingTimeInterval(ride.durationSeconds).formatted(date:.abbreviated,time:.shortened))
+            LabeledContent(featureText("Dauer", "Duration"),value:String(format:"%.1f min",ride.durationSeconds/60))
+            LabeledContent(featureText("Strecke", "Distance"),value:String(format:"%.2f km",ride.distanceMeters/1000))
+            LabeledContent(featureText("Durchschnitt", "Average"),value:String(format:"%.1f km/h",ride.averageSpeedMps*3.6))
+            LabeledContent(featureText("Höchstgeschwindigkeit", "Top speed"),value:String(format:"%.1f km/h",ride.maxSpeedMps*3.6))
+            Text(featureText("Die Zusammenfassung bleibt auf deinem Gerät. Eine genaue Route wurde nicht gespeichert.", "This summary stays on your device. No detailed route was recorded.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+            if auth.currentUser?.isPlus == true { ShareLink(item:csv) { Label(featureText("Fahrt als CSV teilen · Plus", "Share ride as CSV · Plus"),systemImage:"square.and.arrow.up") } }
+        }.navigationTitle(featureText("Fahrtdetails", "Ride details"))
     }
 }

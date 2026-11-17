@@ -113,6 +113,7 @@ struct SosCountdownOverlay: View {
                         .frame(width: 220, height: 220)
                     }
                     Text(featureText("Sekunden", "seconds")).font(.headline).foregroundColor(.white.opacity(0.8))
+                    if ride.repeatWarning { Text(featureText("Mehrere SOS-Auslösungen in zehn Minuten. Bitte Fehlalarme abbrechen. Deine Hilfsfunktion bleibt verfügbar.", "Multiple SOS activations in ten minutes. Cancel false alarms. Your safety feature remains available.")).font(.footnote).foregroundColor(.white).multilineTextAlignment(.center) }
                     // Ehrlicher Übermittlungsstand: „registriert“ erst, wenn der Server den Alarm bestätigt hat.
                     switch ride.delivery {
                     case "CONFIRMED": Text(featureText("Beim Server registriert – Kontakte werden nach dem Countdown benachrichtigt.", "Registered on the server – contacts are notified after the countdown.")).font(.subheadline).foregroundColor(Color(red: 0.72, green: 0.96, blue: 0.75)).multilineTextAlignment(.center)

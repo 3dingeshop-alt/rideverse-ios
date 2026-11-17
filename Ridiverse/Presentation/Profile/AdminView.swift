@@ -202,6 +202,7 @@ struct AdminView: View {
             CommunityBadgeRow(badges:user.profileBadges)
             NavigationLink {CommunityToolsView(mode:"badges",targetUid:user.uid)} label:{Label(featureText("Community-Abzeichen vergeben","Award community badges"),systemImage:"rosette")}.tint(AppColor.accent)
             Text(user.email).font(.caption).foregroundColor(AppColor.textSecondary)
+            if user.role != .admin { NavigationLink { SuspensionEditorView(uid:user.uid) } label: { Label(featureText("Sperre mit Grund und Dauer", "Suspend with reason and duration"),systemImage:"clock.badge.exclamationmark") } }
             if user.role == .admin {
                 RidiverseChip(title: "Admin", isSelected: true)
             } else {

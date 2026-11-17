@@ -117,6 +117,8 @@ struct ChatMessage: Identifiable, Equatable {
     var text: String
     var createdAtEpochMillis: Int64
     var location: SharedLocation?
+    var photoId: String?
+    var photoExpiresAt: Int64 = 0
 
     var isLocationShare: Bool { location != nil }
 
@@ -126,6 +128,8 @@ struct ChatMessage: Identifiable, Equatable {
         text = data.string("text")
         createdAtEpochMillis = data.int64("createdAtEpochMillis")
         location = SharedLocation(data["location"] as? [String: Any])
+        photoId = data["photoId"] as? String
+        photoExpiresAt = (data["photoExpiresAt"] as? NSNumber)?.int64Value ?? 0
     }
 }
 

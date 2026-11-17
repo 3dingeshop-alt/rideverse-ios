@@ -13,7 +13,7 @@ struct OwnVideoDetailView: View {
             } else {
                 VStack(spacing: 14) {
                     if video.processingStatus != "failed" { ProgressView().tint(.white) }
-                    Text(NSLocalizedString("upload_state_\(video.processingStatus)", comment: "Upload status"))
+                    Text(video.processingStatus == "review" ? featureText("Wartet auf menschliche Prüfung", "Waiting for human review") : video.processingStatus == "held" ? featureText("Von der Moderation zurückgehalten", "Held by moderation") : NSLocalizedString("upload_state_\(video.processingStatus)", comment: "Upload status"))
                     Text(video.caption).font(.footnote)
                 }.foregroundColor(.white).padding()
             }
@@ -24,9 +24,9 @@ struct OwnVideoDetailView: View {
         .onAppear {active=true}.onDisappear {active=false}
         .task {
             while !Task.isCancelled && video.processingStatus != "ready" && video.processingStatus != "failed" {
-                if let current = try? await repo.getShortsByAuthor(uid: video.authorUid).first(where: { $0.id == video.id }) { video = current }
-                if let local = VideoUploadStatus.shared.videos.first(where: { $0.id == video.id }), video.processingStatus != "ready" { video = local }
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                if let current = try? await repo.getOwnVideoStatus(id:video.id) { video = current }
+                if let local = VideoUploadStatus.shared.videos.first(where: { $0.id == video.id && $0.processingStatus == "ready" }), video.processingStatus != "ready" { video = local }
+                try? await Task.sleep(nanoseconds: video.processingStatus == "review" || video.processingStatus == "held" ? 60_000_000_000 : 15_000_000_000)
             }
         }
     }

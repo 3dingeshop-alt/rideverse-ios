@@ -92,8 +92,9 @@ final class UserProfileViewModel: ObservableObject {
     }
 
     func reportProfile() async {
+        guard let reason = await ReportReasonPrompt.ask() else { return }
         do {
-            try await FeedRepository().reportProfile(uid: uid)
+            try await FeedRepository().reportProfile(uid: uid, reason: reason)
             ReportVisibility.shared.mark("users/\(uid)")
             toast = NSLocalizedString("report_sent", comment: "Report submitted")
         } catch { toast = error.localizedDescription }
@@ -124,6 +125,7 @@ struct UserProfileView: View {
                             RVBannerImage(url: bannerURL, height: 168 + 44)
                         }
                         header(user)
+                        SystemAccountProfile(uid: user.uid, own: false)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                         .padding(16)
                     }

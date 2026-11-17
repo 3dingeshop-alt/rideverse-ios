@@ -30,6 +30,8 @@ struct User: Identifiable, Equatable {
     /// Kurzbeschreibung („Bio“), bis 150 Zeichen; schreibt der Nutzer selbst in sein users-Dokument.
     var bio: String = ""
     var isBanned: Bool
+    var banReason: String = ""
+    var banExpiresAtEpochMillis: Int64 = 0
     var fcmToken: String?
     var followerCount: Int64
     var followingCount: Int64
@@ -91,6 +93,8 @@ struct User: Identifiable, Equatable {
     init(uid: String, data: [String: Any]) {
         self.uid = uid
         self.username = data["username"] as? String ?? ""
+        self.banReason = data["banReason"] as? String ?? ""
+        self.banExpiresAtEpochMillis = (data["banExpiresAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
         self.displayName=data["displayName"] as? String ?? self.username
         self.displayNameChangedAtEpochMillis=(data["displayNameChangedAtEpochMillis"] as? NSNumber)?.int64Value
         self.profileBadges=(data["profileBadges"] as? [[String:Any]] ?? []).map {ProfileBadge(id:$0["id"] as? String ?? "",name:$0["name"] as? String ?? "",imageUrl:$0["imageUrl"] as? String ?? "")}

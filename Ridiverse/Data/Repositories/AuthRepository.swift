@@ -96,6 +96,7 @@ final class AuthRepository {
             throw AuthRepositoryError.profileNotFound
         }
         if user.isBanned {
+            await SuspensionNotice.shared.show(user)
             try? auth.signOut()
             throw AuthRepositoryError.accountBanned
         }
@@ -108,6 +109,7 @@ final class AuthRepository {
             return nil
         }
         if user.isBanned {
+            await SuspensionNotice.shared.show(user)
             try? auth.signOut()
             throw AuthRepositoryError.accountBanned
         }
@@ -180,6 +182,7 @@ final class AuthRepository {
         guard let uid = currentUserId else { return nil }
         let user = try await fetchUser(uid: uid, healAdminRole: true)
         if user?.isBanned == true {
+            if let user { await SuspensionNotice.shared.show(user) }
             try? auth.signOut()
             return nil
         }

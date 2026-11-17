@@ -23,6 +23,7 @@ import FirebaseFunctions
     @Published var countdownIsFall = false
     /// Übermittlungsstand: "" · PENDING (lokal aktiv, Server wird angefragt) · RETRYING · CONFIRMED (Server hat den Alarm registriert).
     @Published var delivery = ""
+    @Published var repeatWarning = false
     /// Ob gerade eine Fahrt läuft (sichtbare Statusanzeige im SOS-Tab, auf der SOS-Startseite und im Fahrt-Bereich).
     @Published var rideActive = false
     private let location = CLLocationManager()
@@ -102,8 +103,7 @@ import FirebaseFunctions
                 guard state.featureBool("autoOptIn"), automaticAllowed, state.featureRecord("learning").featureNumber("count") >= 3 else { status = featureText("Es fehlen Lernfahrten oder die gesonderte Freischaltung.", "Learning rides or separate enablement are missing."); return }
             }
             }
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            if location.authorizationStatus == .notDetermined {
+            if mode != .alert && location.authorizationStatus == .notDetermined {
                 pendingMode = mode; location.requestWhenInUseAuthorization(); return
             }
             if mode != .alert && location.authorizationStatus != .authorizedAlways && location.authorizationStatus != .authorizedWhenInUse {
@@ -177,6 +177,7 @@ import FirebaseFunctions
     private func startLocalAlert(automatic: Bool) {
         guard !localAlert, signedIn else { return }
         localAlert = true; alertGeneration += 1
+        repeatWarning = false
         let generation = alertGeneration
         let now = ProcessInfo.processInfo.systemUptime
         // Abbruchfrist: 60 s beim SOS-Knopf, 30 s bei erkanntem Sturz. Maßgeblich ist der Server, sobald er antwortet.
@@ -209,6 +210,7 @@ import FirebaseFunctions
                 let id = response.featureString("incidentId")
                 if generation != alertGeneration { if !localAlert, !id.isEmpty { _ = await stopRemote(id) }; return }
                 incidentId = id; delivery = "CONFIRMED"
+                repeatWarning = response.featureBool("repeatWarning")
                 OfflineSOS.shared.clearOwnAlert()
                 let now = ProcessInfo.processInfo.systemUptime
                 let serverNow = response.featureNumber("serverNow") > 0 ? response.featureNumber("serverNow") : (Date().timeIntervalSince1970 + serverOffset) * 1000

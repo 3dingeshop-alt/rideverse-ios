@@ -208,8 +208,9 @@ final class GroupChatViewModel: ObservableObject {
     }
 
     func reportMessage(_ message: ChatMessage) async {
+        guard let reason = await ReportReasonPrompt.ask() else { return }
         do {
-            try await FeedRepository().reportMessage(id: message.id, conversationId: groupId, isGroup: true)
+            try await FeedRepository().reportMessage(id: message.id, conversationId: groupId, isGroup: true, reason: reason)
             ReportVisibility.shared.mark("groups/\(groupId)/messages/\(message.id)")
             reportToast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch { errorToast = error.localizedDescription }
@@ -291,8 +292,9 @@ final class ChatThreadViewModel: ObservableObject {
     }
 
     func reportMessage(_ message: ChatMessage) async {
+        guard let reason = await ReportReasonPrompt.ask() else { return }
         do {
-            try await FeedRepository().reportMessage(id: message.id, conversationId: conversationId)
+            try await FeedRepository().reportMessage(id: message.id, conversationId: conversationId, reason: reason)
             ReportVisibility.shared.mark("conversations/\(conversationId)/messages/\(message.id)")
             reportToast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch { errorToast = error.localizedDescription }

@@ -140,6 +140,7 @@ struct SafetyView: View {
                 // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Fahrt, Freunde-Karte, Meldungen und Karte liegen im ☰-Menü des Profils.
                 RideStatusCard()
                 SafetySOSCard(vm:vm)
+                NavigationLink { SafetyPermissionsView() } label: { Label(featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"),systemImage:"checkmark.shield").font(.subheadline) }
                 // Direkter Fahrtstart ohne Umweg über das Menü; nur wenn die Einwilligung schon gespeichert ist, sonst über „Fahrt & Sicherheit“.
                 if vm.safety.featureBool("consentAccepted") && vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains(where:{$0.featureString("status")=="CONFIRMED"}) && vm.safety.featureRecord("incident").isEmpty && !ride.rideActive {
                     Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)

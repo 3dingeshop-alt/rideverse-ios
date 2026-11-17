@@ -29,6 +29,12 @@ jobs:
       - name: XcodeGen installieren
         run: brew install xcodegen
 
+      - name: Xcode mit iOS-26-SDK verwenden
+        run: |
+          XCODE_APP=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then sudo xcode-select -s "$XCODE_APP/Contents/Developer"; fi
+          xcodebuild -version
+
       - name: Xcode-Projekt erzeugen
         run: xcodegen generate
 

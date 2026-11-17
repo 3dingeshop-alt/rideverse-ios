@@ -29,15 +29,17 @@ struct ProfileView: View {
                             banner(user)
                             topBar(user)
                             header(user)
+                            SystemAccountProfile(uid: user.uid, own: true)
                             ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
                         }
                     }
                     .task(id: user.uid) {
-                        repeat {
-                            if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
-                            if let posts=try? await feedRepo.getPostsByAuthor(uid:user.uid){myPosts=posts}
-                            try? await Task.sleep(nanoseconds: 10_000_000_000)
-                        } while !Task.isCancelled
+                        if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
+                        if let posts=try? await feedRepo.getPostsByAuthor(uid:user.uid){myPosts=posts}
+                    }
+                    .refreshable {
+                        if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
+                        if let posts = try? await feedRepo.getPostsByAuthor(uid: user.uid) { myPosts = posts }
                     }
                 } else {
                     EmptyStateView(message: NSLocalizedString("Kein Profil geladen.", comment: ""))

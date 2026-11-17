@@ -61,6 +61,14 @@ struct ProfileMenuView: View {
 
                     RVSectionHeader(title: featureText("Hilfe", "Help"))
                     RVGroup {
+                        NavigationLink { SafetyPermissionsView() } label: {
+                            RVListRow(icon: "bell.badge", title: featureText("Sicherheit einrichten", "Set up safety"), subtitle: featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { FeedbackView() } label: {
+                            RVListRow(icon: "text.bubble", title: "Feedback", subtitle: featureText("Idee, Problem oder Lob senden", "Send an idea, problem or praise"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { HelpView() } label: {
                             RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
                         }.buttonStyle(.plain)
@@ -69,6 +77,10 @@ struct ProfileMenuView: View {
                     if user.canModerateReports {
                         RVSectionHeader(title: featureText("Verwaltung", "Administration"))
                         RVGroup {
+                            NavigationLink { ModerationAssistantView() } label: {
+                                RVListRow(icon: "sparkles", title: featureText("KI-Vorprüfung", "AI review"), subtitle: featureText("Uploads, Meldungen und deine Korrekturen", "Uploads, reports and your corrections"))
+                            }.buttonStyle(.plain)
+                            RVDivider()
                             NavigationLink { AdminView(reportsOnly: true) } label: {
                                 RVListRow(icon: "flag", title: featureText("Gemeldete Inhalte", "Reported content"), subtitle: featureText("Videos, Kommentare, Nachrichten und Profile prüfen", "Review videos, comments, messages and profiles"))
                             }.buttonStyle(.plain)

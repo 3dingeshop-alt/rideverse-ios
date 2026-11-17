@@ -13,6 +13,7 @@ import UserNotifications
     private var stops:[String:Task<Void,Never>]=[:]
     func start(key:String,seconds:Double) {
         stop(key:key)
+        if key == "caller" { SystemSafetyAlarm.start(seconds:seconds) }
         guard seconds>0,let url=Bundle.main.url(forResource:"rideverse-alarm",withExtension:"wav") else{return}
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback,mode:.default,options:[.duckOthers])
@@ -22,6 +23,7 @@ import UserNotifications
         } catch { /* The countdown and server alert remain available when audio is interrupted. */ }
     }
     func stop(key:String) {
+        if key == "caller" { SystemSafetyAlarm.stop() }
         stops.removeValue(forKey:key)?.cancel();players.removeValue(forKey:key)?.stop()
         if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
     }

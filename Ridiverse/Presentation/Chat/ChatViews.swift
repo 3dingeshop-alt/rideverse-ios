@@ -351,6 +351,7 @@ struct ChatView: View {
             infoBar("@\(vm.other.username) hat deine Chat-Anfrage abgelehnt.")
         } else {
             HStack(spacing: 10) {
+                if vm.conversation?.isAccepted == true { ChatPhotoButton(conversationId:vm.conversationId,onError:{vm.errorToast=$0}) }
                 LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 }, onLive: { until in Task { _ = await vm.send(featureText("📍 Ich teile meinen Live-Standort bis ", "📍 I am sharing my live location until ") + Date(timeIntervalSince1970: until / 1000).formatted(date: .omitted, time: .shortened) + featureText(" (Freunde-Karte).", " (friends map).")) } })
                 TextField(vm.conversation == nil ? "Chat-Anfrage schreiben …" : "Nachricht", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
@@ -405,7 +406,8 @@ struct MessageBubble: View {
         HStack {
             if isMine { Spacer(minLength: 60) }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
-                if let location = message.location {
+                if let photoId = message.photoId { ChatPhotoBubble(id:photoId,expiresAt:message.photoExpiresAt) }
+                else if let location = message.location {
                     LocationShareBubble(lat: location.lat, lng: location.lng, label: featureText("In Karten öffnen", "Open in Maps"))
                 } else {
                     Text(message.text)

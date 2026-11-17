@@ -1,0 +1,41 @@
+import SwiftUI
+import UserNotifications
+import CoreLocation
+
+@MainActor final class SafetyPermissionSetup: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var notifications = false
+    @Published var alarm = false
+    @Published var locationGranted = false
+    private let manager = CLLocationManager()
+    override init() { super.init(); manager.delegate = self }
+    func refresh() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        notifications = settings.authorizationStatus == .authorized
+        locationGranted = [.authorizedAlways,.authorizedWhenInUse].contains(manager.authorizationStatus)
+    }
+    func notificationPermission() async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.badge,.sound])
+        UIApplication.shared.registerForRemoteNotifications()
+        await refresh()
+    }
+    func locationPermission() { manager.requestWhenInUseAuthorization() }
+    func backgroundPermission() { manager.requestAlwaysAuthorization() }
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { locationGranted = [.authorizedAlways,.authorizedWhenInUse].contains(manager.authorizationStatus) }
+}
+struct SafetyPermissionsView: View {
+    @StateObject private var model = SafetyPermissionSetup()
+    var body: some View {
+        Form {
+            Section(featureText("Vor der ersten Fahrt", "Before your first ride")) {
+                Button { Task { await model.notificationPermission() } } label: { Label(featureText("Benachrichtigungen erlauben", "Allow notifications"),systemImage:model.notifications ? "checkmark.circle.fill":"bell") }
+                Button { model.locationPermission() } label: { Label(featureText("Standort erlauben", "Allow location"),systemImage:model.locationGranted ? "checkmark.circle.fill":"location") }
+                Button(featureText("Hintergrundstandort für Fahrtbegleitung", "Background location for ride protection")) { model.backgroundPermission() }
+                if #available(iOS 26.0, *) {
+                    Button { Task { model.alarm = await SystemSafetyAlarm.authorize() } } label: { Label(featureText("Systemalarm erlauben", "Allow system alarms"),systemImage:model.alarm ? "checkmark.circle.fill":"alarm") }
+                }
+                Text(featureText("Systemalarme können auf unterstützten iPhones trotz Stummschaltung klingeln. Bluetooth-Weiterleitung aktivierst du gesondert in den Sicherheitseinstellungen.", "System alarms can ring on supported iPhones despite silent mode. Enable Bluetooth relay separately in safety settings.")).font(.footnote)
+            }
+            Button(featureText("Geräteeinstellungen öffnen", "Open device settings")) { if let url = URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+        }.navigationTitle(featureText("Sicherheit einrichten", "Set up safety")).task { await model.refresh() }
+    }
+}
