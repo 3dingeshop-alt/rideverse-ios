@@ -332,7 +332,9 @@ struct ChatView: View {
     @ViewBuilder
     private var bottomBar: some View {
         let me = vm.myUid
-        if let conversation = vm.conversation, conversation.isPending, conversation.requestedTo == me {
+        if vm.conversation?.isSystemConversation == true {
+            infoBar(featureText("Systemmitteilung · Antworten sind nicht möglich.","System notice · Replies are unavailable."))
+        } else if let conversation = vm.conversation, conversation.isPending, conversation.requestedTo == me {
             VStack(spacing: 10) {
                 Text(String(format: NSLocalizedString("chat_request_decision_bar_text", comment: "Chat request notice"), vm.other.username))
                     .font(.footnote)

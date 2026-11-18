@@ -23,14 +23,17 @@ import CoreLocation
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { locationGranted = [.authorizedAlways,.authorizedWhenInUse].contains(manager.authorizationStatus) }
 }
 struct SafetyPermissionsView: View {
+    @AppStorage("sos-system-tone") private var tone="system"
     @StateObject private var model = SafetyPermissionSetup()
     var body: some View {
         Form {
             Section(featureText("Vor der ersten Fahrt", "Before your first ride")) {
+                Text(featureText("Bei SOS wird dein verfügbarer Standort sofort mit deinen bestätigten Notfallkontakten geteilt, auch während des Countdowns. Du kannst die Freigabe beenden.","During SOS, your available location is shared with confirmed emergency contacts immediately, including during the countdown. You can stop sharing.")).font(.footnote)
                 Button { Task { await model.notificationPermission() } } label: { Label(featureText("Benachrichtigungen erlauben", "Allow notifications"),systemImage:model.notifications ? "checkmark.circle.fill":"bell") }
                 Button { model.locationPermission() } label: { Label(featureText("Standort erlauben", "Allow location"),systemImage:model.locationGranted ? "checkmark.circle.fill":"location") }
                 Button(featureText("Hintergrundstandort für Fahrtbegleitung", "Background location for ride protection")) { model.backgroundPermission() }
                 if #available(iOS 26.0, *) {
+                    Picker(featureText("Ton auf dem Sperrbildschirm","Lock screen sound"),selection:$tone){Text(featureText("Systemalarm","System alarm")).tag("system");Text("RideVerse").tag("rideverse")}
                     Button { Task { model.alarm = await SystemSafetyAlarm.authorize() } } label: { Label(featureText("Systemalarm erlauben", "Allow system alarms"),systemImage:model.alarm ? "checkmark.circle.fill":"alarm") }
                 }
                 Text(featureText("Systemalarme können auf unterstützten iPhones trotz Stummschaltung klingeln. Bluetooth-Weiterleitung aktivierst du gesondert in den Sicherheitseinstellungen.", "System alarms can ring on supported iPhones despite silent mode. Enable Bluetooth relay separately in safety settings.")).font(.footnote)

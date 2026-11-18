@@ -98,6 +98,7 @@ struct AdminView: View {
     @StateObject private var vm = AdminViewModel()
     @State private var query = ""
     @State private var moderatorTarget: User?
+    @State private var banTarget: User?
 
     /// Nur der Admin darf Konten sperren; Moderatoren bearbeiten ausschließlich Meldungen.
     private var isAdmin: Bool { auth.currentUser?.role == .admin }
@@ -137,6 +138,10 @@ struct AdminView: View {
         .navigationTitle(reportsOnly ? "Gemeldete Inhalte" : "Moderation")
         .navigationBarTitleDisplayMode(.inline)
         .toast($vm.toast)
+        .confirmationDialog(featureText("Kontosperre ändern?","Change account suspension?"),isPresented:Binding(get:{banTarget != nil},set:{if !$0 {banTarget=nil}}),titleVisibility:.visible,presenting:banTarget) { target in
+            Button(target.isBanned ? featureText("Entsperren","Unsuspend") : featureText("Sperren","Suspend"),role:target.isBanned ? nil : .destructive){banTarget=nil;Task{await vm.toggleBanned(target)}}
+            Button(featureText("Abbrechen","Cancel"),role:.cancel){banTarget=nil}
+        } message: { target in Text("@"+target.username) }
         .task { if reportsOnly { await vm.loadReports() } else { await vm.search("") } }
         .refreshable { if reportsOnly { await vm.loadReports() } }
         .onChange(of: query) { newValue in
@@ -216,7 +221,7 @@ struct AdminView: View {
                     Task { await vm.toggleVerified(user) }
                 }
                 RidiverseSecondaryButton(title: user.isBanned ? "Entsperren" : "Sperren", isDestructive: !user.isBanned) {
-                    Task { await vm.toggleBanned(user) }
+                    banTarget = user
                 }
             }
         }

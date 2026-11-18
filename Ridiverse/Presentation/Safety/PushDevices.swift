@@ -11,10 +11,22 @@ import UserNotifications
     static let shared=CountdownAudio()
     private var players:[String:AVAudioPlayer]=[:]
     private var stops:[String:Task<Void,Never>]=[:]
+    private var deadlines:[String:TimeInterval]=[:]
+    private var observers:[NSObjectProtocol]=[]
+    private init(){
+        observers.append(NotificationCenter.default.addObserver(forName:UIApplication.didEnterBackgroundNotification,object:nil,queue:.main){[weak self] _ in Task{@MainActor in self?.updateSystemAlarm()}})
+        observers.append(NotificationCenter.default.addObserver(forName:UIApplication.didBecomeActiveNotification,object:nil,queue:.main){_ in Task{@MainActor in SystemSafetyAlarm.stop()}})
+    }
+    private func updateSystemAlarm(){
+        guard UIApplication.shared.applicationState != .active else {SystemSafetyAlarm.stop();return}
+        let remaining=deadlines.filter{$0.key != "preview"}.values.map{$0-ProcessInfo.processInfo.systemUptime}.max() ?? 0
+        if remaining>0 {SystemSafetyAlarm.start(seconds:remaining)} else {SystemSafetyAlarm.stop()}
+    }
     func start(key:String,seconds:Double) {
         stop(key:key)
-        if key == "caller" { SystemSafetyAlarm.start(seconds:seconds) }
         guard seconds>0,let url=Bundle.main.url(forResource:"rideverse-alarm",withExtension:"wav") else{return}
+        deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)
+        updateSystemAlarm()
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback,mode:.default,options:[.duckOthers])
             try AVAudioSession.sharedInstance().setActive(true)
@@ -24,7 +36,8 @@ import UserNotifications
         } catch { /* The countdown and server alert remain available when audio is interrupted. */ }
     }
     func stop(key:String) {
-        if key == "caller" { SystemSafetyAlarm.stop() }
+        deadlines.removeValue(forKey:key)
+        updateSystemAlarm()
         stops.removeValue(forKey:key)?.cancel();players.removeValue(forKey:key)?.stop()
         AlarmAttention.shared.stop(key)
         if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}

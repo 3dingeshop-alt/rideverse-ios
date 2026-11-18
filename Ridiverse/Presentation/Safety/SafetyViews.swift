@@ -202,6 +202,7 @@ VStack(spacing:14) {
                         Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { cancelSos() }.buttonStyle(SafetyPrimaryStyle())
                     } else {
                         SosHoldButton(enabled:canStart, onTrigger:{ startSos() }, onTapToConfirm:{ confirmSos=true })
+                        Text(featureText("SOS teilt deinen verfügbaren Standort sofort mit bestätigten Notfallkontakten. Abbrechen beendet die Freigabe.","SOS shares your available location with confirmed emergency contacts immediately. Cancel to stop sharing.")).font(.footnote).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                         if !canStart { Text(setupHint).font(.caption).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center) }
                     }
                 }

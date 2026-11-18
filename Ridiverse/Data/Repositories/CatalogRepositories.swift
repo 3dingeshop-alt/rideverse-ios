@@ -220,7 +220,7 @@ final class AdminRepository {
     }
 
     func setBanned(uid: String, banned: Bool) async throws {
-        try await db.collection("users").document(uid).updateData(["isBanned": banned])
+        _ = try await Functions.functions(region:"europe-west3").httpsCallable("setAccountSuspension").call(["uid":uid,"banned":banned,"hours":0,"reason":"Durch die Moderation gesperrt."])
     }
 
     private func fanOut(uid: String, collection: String, field: String, value: Any) async {

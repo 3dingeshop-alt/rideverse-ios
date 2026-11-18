@@ -68,6 +68,8 @@ import FirebaseFunctions
     private var uploading = false
     private var requesting = false
     private var lastUpload = 0.0
+    private var uploadedFixAt = 0.0
+    private var lastUploadAttempt = 0.0
     private var timer: Timer?
     private var running = false
     private var tickTask: Task<Void, Never>?
@@ -117,7 +119,9 @@ import FirebaseFunctions
             }
             if mode == .automatic { watching = true }
             if location.authorizationStatus == .authorizedAlways || location.authorizationStatus == .authorizedWhenInUse {
+                if let cached = location.location, cached.horizontalAccuracy >= 0, cached.horizontalAccuracy <= 200, abs(cached.timestamp.timeIntervalSinceNow) < 120 { latest = cached }
                 location.allowsBackgroundLocationUpdates = true; location.startUpdatingLocation()
+                location.requestLocation()
             }
             if motion.isDeviceMotionAvailable {
                 motion.deviceMotionUpdateInterval = 0.02
@@ -205,11 +209,12 @@ import FirebaseFunctions
         var attempt = 0
         while generation == alertGeneration {
             do {
-                var data: [String: Any] = ["automatic":automatic,"localElapsedMs":max(0,(ProcessInfo.processInfo.systemUptime - alertStarted)*1000)]; if let coordinate = coordinate() { data["location"] = coordinate }
+                var data: [String: Any] = ["shareLocationImmediately":true,"automatic":automatic,"localElapsedMs":max(0,(ProcessInfo.processInfo.systemUptime - alertStarted)*1000)]; if let coordinate = coordinate() { data["location"] = coordinate }
                 let response = try await api.call("triggerSafetyAlert", data)
                 let id = response.featureString("incidentId")
                 if generation != alertGeneration { if !localAlert, !id.isEmpty { _ = await stopRemote(id) }; return }
                 incidentId = id; delivery = "CONFIRMED"
+                lastUpload = 0; uploadedFixAt = 0; lastUploadAttempt = 0
                 repeatWarning = response.featureBool("repeatWarning")
                 OfflineSOS.shared.clearOwnAlert()
                 let now = ProcessInfo.processInfo.systemUptime
@@ -278,9 +283,12 @@ import FirebaseFunctions
                 CountdownAudio.shared.stop(key:"caller"); countdownEndsAt = nil
             }
             if remaining > 0 && remaining % 10 == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate) }
-            if let id = incidentId, now - lastUpload >= 15, !uploading, let coordinate = coordinate() {
-                uploading = true; defer { uploading = false }; lastUpload = now
-                if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]), !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller") }
+            if let id = incidentId, (lastUpload == 0 || now - lastUpload >= 15), now - lastUploadAttempt >= 3, !uploading, let coordinate = coordinate(), let captured = coordinate["capturedAt"] as? Double, captured > uploadedFixAt {
+                uploading = true; defer { uploading = false }; lastUploadAttempt = now
+                if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]) {
+                    lastUpload = now; uploadedFixAt = captured
+                    if !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller") }
+                }
             }
         } else if rideId != nil && rideAutomatic && now - lastMoving > 600 {
             // Fahrtende: automatisch gestartete Fahrt, seit 10 Minuten keine Bewegung.

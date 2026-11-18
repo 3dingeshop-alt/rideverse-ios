@@ -36,9 +36,11 @@ struct ReceivedSafetyAlertView:View {
                 if failed {
                     Text(featureText("Die Meldung ist beendet, nicht freigegeben oder gerade nicht erreichbar.","This alert has ended, is not shared with you, or cannot be reached."))
                     Button(featureText("Erneut prüfen","Try again")){retry+=1}
-                } else if state.featureBool("pending") {
-                    Text(featureText("SOS-Countdown läuft. Vor Ablauf wird kein Standort geteilt.","SOS countdown in progress. Location is not shared until it ends."))
-                } else if !state.isEmpty {
+                }
+                if !failed && state.featureBool("pending") {
+                    Text(featureText("SOS-Countdown läuft. Die Person kann noch abbrechen.","SOS countdown in progress. The person can still cancel."))
+                }
+                if !failed && !state.isEmpty {
                     let point=state.featureRecord("location")
                     if let lat=point["latitude"] as? Double,let lon=point["longitude"] as? Double,(-90...90).contains(lat),(-180...180).contains(lon),let url=URL(string:"https://maps.apple.com/?daddr=\(lat),\(lon)&dirflg=d") {
                         Text(featureText("Letzter gemeldeter Standort","Last reported location"))
@@ -46,7 +48,7 @@ struct ReceivedSafetyAlertView:View {
                         Text(String(format:"%.5f, %.5f",lat,lon)).font(.caption.monospaced())
                         Button(featureText("Navigation zum Kontakt starten","Start navigation to contact")){ReceivedSafetyRouter.shared.stop(incidentId);muted=true;UIApplication.shared.open(url)}.buttonStyle(SafetyPrimaryStyle())
                     } else {Text(featureText("Noch keine Position verfügbar.","No location available yet."))}
-                } else {ProgressView()}
+                } else if !failed {ProgressView()}
                 // "Ich kümmere mich": Die auslösende Person und andere Kontakte sehen, dass jemand reagiert.
                 if !failed && !state.isEmpty {
                     CaretakerStatusView(incident:state)

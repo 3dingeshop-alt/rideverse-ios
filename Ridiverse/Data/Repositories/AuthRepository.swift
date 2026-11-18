@@ -197,7 +197,15 @@ final class AuthRepository {
         }
         return db.collection("users").document(uid).addSnapshotListener { snapshot, error in
             guard error == nil, let data = snapshot?.data() else { return }
-            onChange(User(uid: uid, data: data))
+            let user = User(uid: uid, data: data)
+            Task { @MainActor [weak self] in
+                guard let self, self.currentUserId == uid else { return }
+                if user.isBanned {
+                    SuspensionNotice.shared.show(user)
+                    try? self.auth.signOut()
+                    onChange(nil)
+                } else { onChange(user) }
+            }
         }
     }
 

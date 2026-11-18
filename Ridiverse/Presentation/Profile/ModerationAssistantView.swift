@@ -2,6 +2,21 @@ import SwiftUI
 import FirebaseFunctions
 import AVKit
 
+struct SystemAccountIdentity: View {
+    let user: User
+    let own: Bool
+    var body: some View {
+        ScrollView {VStack(alignment:.leading,spacing:RVSpacing.l) {
+            AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:80)
+            Text(user.displayName.isEmpty ? user.username : user.displayName).font(.largeTitle.bold())
+            Text("@"+user.username).foregroundColor(AppColor.textSecondary)
+            SystemAccountNotice()
+            Text(featureText("Offizielle Hinweise zur Moderation. Antworten, Folgen und Freundschaftsanfragen sind hier nicht möglich.","Official moderation notices. Replies, follows and friend requests are unavailable.")).foregroundColor(AppColor.textSecondary)
+            if own {NavigationLink {SystemConsoleView()} label:{Label(featureText("KI-Verwaltung öffnen","Open AI administration"),systemImage:"checkmark.shield")}}
+        }.padding(RVSpacing.l).frame(maxWidth:.infinity,alignment:.leading)}
+    }
+}
+
 struct SystemAccountNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: RVSpacing.s) {

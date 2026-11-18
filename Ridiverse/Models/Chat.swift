@@ -33,9 +33,11 @@ struct Conversation: Identifiable, Equatable {
     var createdAtEpochMillis: Int64
     var updatedAtEpochMillis: Int64
     var readAt: [String: Int64]
+    var isSystemConversation: Bool
 
     init(id: String, data: [String: Any]) {
         self.id = id
+        isSystemConversation = data.bool("isSystemConversation")
         participants = data.strings("participants")
         status = data.str("status") ?? Conversation.statusPending
         requestedBy = data.string("requestedBy")

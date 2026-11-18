@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseFunctions
 
 @MainActor
 final class UserProfileViewModel: ObservableObject {
@@ -6,6 +7,7 @@ final class UserProfileViewModel: ObservableObject {
 
     @Published var user: User?
     @Published var isLoading = true
+    @Published var systemAccount = false
     @Published var loadError: String?
     @Published var shorts: [ShortVideo] = []
     @Published var posts: [Post] = []
@@ -29,6 +31,8 @@ final class UserProfileViewModel: ObservableObject {
         loadError = nil
         do {
             user = try await auth.getUserById(uid: uid)
+            let result = try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":uid])
+            systemAccount = (result?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
         } catch {
             loadError = error.localizedDescription
         }
@@ -117,6 +121,8 @@ struct UserProfileView: View {
                 ProgressView().tint(AppColor.accent)
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
+            } else if let user = vm.user, vm.systemAccount {
+                SystemAccountIdentity(user:user,own:false)
             } else if let user = vm.user {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
