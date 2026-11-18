@@ -255,6 +255,7 @@ private struct SafetyPassView:View {
                 Text(featureText("Nur wenn du als bestätigter Notfallkontakt hinterlegt bist. iPhone-Pushs benötigen eine von Apple unterstützte Push-Signierung. Eine E-Mail allein kann dein Handy nicht klingeln lassen.","Only for people who added you as a confirmed emergency contact. iPhone pushes require Apple-supported push signing. Email alone cannot make your phone ring.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 PushReadinessView()
             }
+            CallStationSetupView()
             OfflineSOSCard()
             legalLinks(vm.postal)
         }.onAppear {first=vm.safety.featureString("firstName");last=vm.safety.featureString("lastName")}.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
