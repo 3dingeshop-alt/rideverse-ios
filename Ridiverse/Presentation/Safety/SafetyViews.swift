@@ -169,6 +169,8 @@ struct SafetyView: View {
                         NavigationLink { MobilityMapView() } label: {
                             RVListRow(icon: "fuelpump", title: featureText("In deiner Nähe", "Nearby"), subtitle: featureText("Tankstellen und Ladestationen", "Fuel and charging stations"))
                         }.buttonStyle(.plain)
+                        RVDivider()
+                        RVListRow(icon: "location.north", title: featureText("Navigation", "Navigation"), subtitle: featureText("Routenplanung kommt bald", "Route planning is coming soon"))
                     }
                 }
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
