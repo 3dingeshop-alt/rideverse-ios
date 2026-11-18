@@ -18,13 +18,15 @@ import UserNotifications
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback,mode:.default,options:[.duckOthers])
             try AVAudioSession.sharedInstance().setActive(true)
-            let player=try AVAudioPlayer(contentsOf:url);player.numberOfLoops = -1;player.prepareToPlay();player.play();players[key]=player
-            stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(60,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
+            let player=try AVAudioPlayer(contentsOf:url);player.numberOfLoops = -1;player.volume=1;player.prepareToPlay();player.play();players[key]=player
+            AlarmAttention.shared.start(key)
+            stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(180,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
         } catch { /* The countdown and server alert remain available when audio is interrupted. */ }
     }
     func stop(key:String) {
         if key == "caller" { SystemSafetyAlarm.stop() }
         stops.removeValue(forKey:key)?.cancel();players.removeValue(forKey:key)?.stop()
+        AlarmAttention.shared.stop(key)
         if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
     }
     func stopAll() {for key in Array(players.keys){stop(key:key)}}

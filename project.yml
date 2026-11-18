@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.13.0"
-    CURRENT_PROJECT_VERSION: "63"
+    MARKETING_VERSION: "0.13.1"
+    CURRENT_PROJECT_VERSION: "64"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -87,6 +87,7 @@ targets:
         NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem möglichen Sturz einen hörbaren Systemalarm anzeigen."
         NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschlüsselte SOS-Pakete ohne Empfang mit RideVerse-Geräten in der Nähe auszutauschen."
         NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
+        NSCameraUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse das Kamerablitzlicht als sichtbaren SOS-Alarm. Es werden dafür keine Bilder aufgenommen."
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - remote-notification

@@ -12,19 +12,20 @@ import FirebaseFunctions
     private func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         try await api.httpsCallable(name).call(data).data as? [String: Any] ?? [:]
     }
-    func refresh() async {
-        message = nil
+    func refresh(clearMessage: Bool = true) async {
+        if clearMessage { message = nil }
         defer { loaded = true }
         do { state = try await call("getSafetyCallSetup") }
-        catch { message = error.localizedDescription }
+        catch { message = [message, featureText("Status konnte nicht aktualisiert werden: ", "Could not refresh status: ") + error.localizedDescription].compactMap { $0 }.joined(separator: "\n") }
     }
     func perform(_ name: String, _ data: [String: Any] = [:]) async {
         guard !busy else { return }; busy = true; message = nil; defer { busy = false }
         do {
             let result = try await call(name, data)
             if name == "issueSafetyCallStation" { credential = result.featureString("credential") }
+            if name == "setSafetyCallContactPhone" { message = result.featureBool("confirmed") ? featureText("Nummer gespeichert. Anrufe sind bestätigt.", "Number saved. Calls are confirmed.") : featureText("Nummer gespeichert. Die Anruf-Zustimmung steht noch aus.", "Number saved. Call consent is still pending.") }
             if name == "requestSafetyVoiceConsent" { message = featureText("Bestätigungsmail gesendet. Der Kontakt muss seine Nummer und die Anrufe ausdrücklich bestätigen.", "Confirmation email sent. The contact must explicitly confirm their number and calls.") }
-            await refresh()
+            await refresh(clearMessage: false)
         } catch { message = error.localizedDescription }
     }
 }
@@ -95,6 +96,7 @@ private struct CallStationContactRow: View {
                 TextField(featureText("Telefonnummer mit +49 …", "Phone number with country code …"), text: $phone).keyboardType(.phonePad).textFieldStyle(.roundedBorder)
                 Text(featureText("Keine Notrufnummern wie 112. Nur die private Nummer dieser Person.", "No emergency numbers such as 112. Only this person's private number.")).font(.caption)
                 Button(featureText("Nummer speichern", "Save number")) { action("setSafetyCallContactPhone", ["contactId": contact.featureString("id"), "phone": phone]) }.disabled(busy || phone.isEmpty)
+                Text(contact.featureString("phone").isEmpty ? featureText("Noch keine Telefonnummer gespeichert", "No phone number saved yet") : featureText("Gespeichert: ", "Saved: ") + contact.featureString("phone")).font(.caption).privacySensitive()
                 Text(contact.featureBool("confirmed") ? featureText("Anrufen ausdrücklich erlaubt", "Calls explicitly allowed") : featureText("Anruf-Zustimmung noch offen", "Call consent pending")).font(.caption).foregroundColor(AppColor.textSecondary)
                 Button(featureText("Bestätigungsmail senden", "Send confirmation email")) { action("requestSafetyVoiceConsent", ["contactId": contact.featureString("id")]) }.disabled(busy || contact.featureString("phone").isEmpty)
             } else {

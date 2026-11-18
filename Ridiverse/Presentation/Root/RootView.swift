@@ -59,10 +59,11 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
-            if phase == .active, auth.currentUser != nil { Task { await updateNotice.check(); await OfflineSOS.shared.refresh() } }
+            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh() } }
+            else { SafetyInbox.shared.stop() }
         }
         .rideverseAppearance()
-        .sheet(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
+        .fullScreenCover(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil && rideSafety.countdownEndsAt == nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
             if let id=receivedSafety.incidentId {ReceivedSafetyAlertView(incidentId:id)}
         }
         // SOS-/Sturz-Countdown als Vollbild mit großer Abbrechen-Schaltfläche, unabhängig vom offenen Tab.
@@ -74,6 +75,7 @@ struct RootView: View {
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
         .task(id: auth.currentUser?.uid) {
+            if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
             if auth.currentUser != nil { await updateNotice.check() }

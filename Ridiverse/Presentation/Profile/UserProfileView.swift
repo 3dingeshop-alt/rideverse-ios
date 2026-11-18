@@ -11,7 +11,7 @@ final class UserProfileViewModel: ObservableObject {
     @Published var posts: [Post] = []
     @Published var isFollowing = false
     @Published var isBlocked = false
-    /// Freundschaft mit BestÃ¤tigung (Server `friendships.js`): keine, angefragt, Anfrage an mich, Freunde.
+    /// Freundschaft mit Bestätigung (Server `friendships.js`): keine, angefragt, Anfrage an mich, Freunde.
     @Published var friendState: FriendState = .none
     @Published var toast: String?
 
@@ -40,7 +40,7 @@ final class UserProfileViewModel: ObservableObject {
         friendState = (try? await FriendRepository.shared.status(uid: uid)) ?? .none
     }
 
-    /// Freund anfragen / Anfrage annehmen / Anfrage zurÃ¼ckziehen / Freundschaft beenden â€“ je nach Zustand.
+    /// Freund anfragen / Anfrage annehmen / Anfrage zurückziehen / Freundschaft beenden – je nach Zustand.
     func friendAction() async {
         do {
             switch friendState {
@@ -120,7 +120,7 @@ struct UserProfileView: View {
             } else if let user = vm.user {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
-                        // Profilbanner ist fÃ¼r alle sichtbar (nicht nur im eigenen Profil).
+                        // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
                             RVBannerImage(url: bannerURL, height: 168 + 44)
                         }
@@ -179,14 +179,14 @@ struct UserProfileView: View {
             .padding(.horizontal, 20)
             .padding(.top, 6)
             if !vm.isBlocked && user.uid != session.currentUser?.uid {
-                // Freundschaft mit BestÃ¤tigung: erst wenn beide zugestimmt haben, gilt man fÃ¼r die Freunde-Karte als Freund.
+                // Freundschaft mit Bestätigung: erst wenn beide zugestimmt haben, gilt man für die Freunde-Karte als Freund.
                 HStack(spacing: 10) {
                     let label: String = {
                         switch vm.friendState {
-                        case .none: return featureText("Freund hinzufÃ¼gen", "Add friend")
-                        case .requested: return featureText("Angefragt â€“ zurÃ¼ckziehen", "Requested â€“ withdraw")
+                        case .none: return featureText("Freund hinzufügen", "Add friend")
+                        case .requested: return featureText("Angefragt – zurückziehen", "Requested – withdraw")
                         case .incoming: return featureText("Freundschaft annehmen", "Accept friend request")
-                        case .friends: return featureText("Freunde âœ“", "Friends âœ“")
+                        case .friends: return featureText("Freunde ✓", "Friends ✓")
                         }
                     }()
                     if vm.friendState == .none || vm.friendState == .incoming {

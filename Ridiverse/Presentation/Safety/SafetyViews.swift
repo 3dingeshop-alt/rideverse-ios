@@ -147,14 +147,6 @@ struct SafetyView: View {
                     Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
                 }
                 NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.pulse,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
-                if auth.currentUser?.email.lowercased() == "s60560925@gmail.com" {
-                    NavigationLink {
-                        ScrollView { CallStationSetupView().padding(20) }.background(RVBackdrop())
-                            .navigationTitle(featureText("Private Anrufstation", "Private call station")).navigationBarTitleDisplayMode(.inline)
-                    } label: {
-                        RVListRow(icon: "phone.connection", title: featureText("Private Anrufstation", "Private call station"), subtitle: featureText("Oukitel koppeln und Anrufnummern einrichten", "Pair Oukitel and set up call numbers"))
-                    }.buttonStyle(.plain)
-                }
                 // Unterwegs-Bereiche liegen hier beim SOS (nicht mehr im Profilmenü).
                 VStack(spacing: 0) {
                     RVSectionHeader(title: featureText("Unterwegs", "On the road"))
@@ -179,7 +171,7 @@ struct SafetyView: View {
                             RVListRow(icon: "fuelpump", title: featureText("In deiner Nähe", "Nearby"), subtitle: featureText("Tankstellen und Ladestationen", "Fuel and charging stations"))
                         }.buttonStyle(.plain)
                         RVDivider()
-                        RVListRow(icon: "location.north", title: featureText("Navigation", "Navigation"), subtitle: featureText("Routenplanung kommt bald", "Route planning is coming soon"))
+                        NavigationLink {SafetyNavigationView()} label:{RVListRow(icon: "location.north", title: featureText("Navigation", "Navigation"), subtitle: featureText("Ziel eingeben und Route starten", "Enter a destination and start a route"))}.buttonStyle(.plain)
                     }
                 }
                 Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
@@ -264,7 +256,6 @@ private struct SafetyPassView:View {
                 Text(featureText("Nur wenn du als bestätigter Notfallkontakt hinterlegt bist. iPhone-Pushs benötigen eine von Apple unterstützte Push-Signierung. Eine E-Mail allein kann dein Handy nicht klingeln lassen.","Only for people who added you as a confirmed emergency contact. iPhone pushes require Apple-supported push signing. Email alone cannot make your phone ring.")).font(.caption).foregroundColor(AppColor.textSecondary)
                 PushReadinessView()
             }
-            CallStationSetupView()
             OfflineSOSCard()
             legalLinks(vm.postal)
         }.onAppear {first=vm.safety.featureString("firstName");last=vm.safety.featureString("lastName")}.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)

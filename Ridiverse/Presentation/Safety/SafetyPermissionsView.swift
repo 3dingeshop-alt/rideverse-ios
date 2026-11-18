@@ -34,6 +34,8 @@ struct SafetyPermissionsView: View {
                     Button { Task { model.alarm = await SystemSafetyAlarm.authorize() } } label: { Label(featureText("Systemalarm erlauben", "Allow system alarms"),systemImage:model.alarm ? "checkmark.circle.fill":"alarm") }
                 }
                 Text(featureText("Systemalarme können auf unterstützten iPhones trotz Stummschaltung klingeln. Bluetooth-Weiterleitung aktivierst du gesondert in den Sicherheitseinstellungen.", "System alarms can ring on supported iPhones despite silent mode. Enable Bluetooth relay separately in safety settings.")).font(.footnote)
+                Button(featureText("SOS-Blitzlicht bei geöffneter App erlauben", "Allow SOS flashlight while the app is open")){Task{_=await AlarmAttention.allowFlash()}}
+                Text(featureText("Das Blitzlicht in der App nutzt die Kameraberechtigung. Bei gesperrtem iPhone steuert iOS das Blitzlicht für Hinweise über die Bedienungshilfen.", "The in-app flashlight uses camera permission. When the iPhone is locked, iOS controls flash alerts through accessibility settings.")).font(.footnote)
             }
             Button(featureText("Geräteeinstellungen öffnen", "Open device settings")) { if let url = URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
         }.navigationTitle(featureText("Sicherheit einrichten", "Set up safety")).task { await model.refresh() }
