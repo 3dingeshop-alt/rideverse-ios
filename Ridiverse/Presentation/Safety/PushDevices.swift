@@ -27,12 +27,12 @@ import UserNotifications
         guard seconds>0,let url=Bundle.main.url(forResource:"rideverse-alarm",withExtension:"wav") else{return}
         deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)
         updateSystemAlarm()
+        stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(180,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback,mode:.default,options:[.duckOthers])
             try AVAudioSession.sharedInstance().setActive(true)
             let player=try AVAudioPlayer(contentsOf:url);player.numberOfLoops = -1;player.volume=1;player.prepareToPlay();player.play();players[key]=player
             AlarmAttention.shared.start(key)
-            stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(180,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
         } catch { /* The countdown and server alert remain available when audio is interrupted. */ }
     }
     func stop(key:String) {
@@ -42,7 +42,7 @@ import UserNotifications
         AlarmAttention.shared.stop(key)
         if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
     }
-    func stopAll() {for key in Array(players.keys){stop(key:key)}}
+    func stopAll() {for key in Set(players.keys).union(deadlines.keys){stop(key:key)};SystemSafetyAlarm.stop()}
 }
 @MainActor final class PushDeviceRegistration:ObservableObject {
     static let shared=PushDeviceRegistration()

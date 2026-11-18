@@ -20,6 +20,7 @@ struct ReportedContentDetailView:View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var active=false
+    @State private var confirmBan=false
     private var target:[String:Any] {vm.data?["target"] as? [String:Any] ?? [:]}
     private var parent:[String:Any]? {vm.data?["parent"] as? [String:Any]}
     private var type:String {vm.data?["type"] as? String ?? report.type}
@@ -37,6 +38,10 @@ struct ReportedContentDetailView:View {
         }.background(RVBackdrop())
         .navigationTitle(featureText("Gemeldeter Inhalt","Reported content")).navigationBarTitleDisplayMode(.inline)
         .task {await vm.load(report.id)}
+        .alert(featureText("Konto wirklich sperren?","Really suspend this account?"),isPresented:$confirmBan){
+            Button(featureText("Sperren","Suspend"),role:.destructive){perform("ban")}
+            Button(featureText("Abbrechen","Cancel"),role:.cancel){}
+        }
         .onAppear {active=true}.onDisappear {active=false}
     }
     private var originalContent:some View {
@@ -75,6 +80,7 @@ struct ReportedContentDetailView:View {
         }
     }
     private func action(_ title:String,_ value:String,_ destructive:Bool=false)->some View {
-        RidiverseSecondaryButton(title:LocalizedStringKey(title),isEnabled:!vm.busy,isDestructive:destructive){vm.busy=true;Task{await resolve(value);dismiss()}}
+        RidiverseSecondaryButton(title:LocalizedStringKey(title),isEnabled:!vm.busy,isDestructive:destructive){if value == "ban" {confirmBan=true} else {perform(value)}}
     }
+    private func perform(_ value:String){guard !vm.busy else{return};vm.busy=true;Task{await resolve(value);dismiss()}}
 }
