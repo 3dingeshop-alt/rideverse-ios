@@ -36,8 +36,10 @@ struct SafetyPermissionsView: View {
                 Text(featureText("Systemalarme können auf unterstützten iPhones trotz Stummschaltung klingeln. Bluetooth-Weiterleitung aktivierst du gesondert in den Sicherheitseinstellungen.", "System alarms can ring on supported iPhones despite silent mode. Enable Bluetooth relay separately in safety settings.")).font(.footnote)
                 Button(featureText("SOS-Blitzlicht bei geöffneter App erlauben", "Allow SOS flashlight while the app is open")){Task{_=await AlarmAttention.allowFlash()}}
                 Text(featureText("Das Blitzlicht in der App nutzt die Kameraberechtigung. Bei gesperrtem iPhone steuert iOS das Blitzlicht für Hinweise über die Bedienungshilfen.", "The in-app flashlight uses camera permission. When the iPhone is locked, iOS controls flash alerts through accessibility settings.")).font(.footnote)
+                Button(featureText("Alarmton und Vibration 8 Sekunden testen", "Test alarm sound and vibration for 8 seconds")){CountdownAudio.shared.start(key:"preview",seconds:8)}
+                Button(featureText("Alarmtest stoppen", "Stop alarm test")){CountdownAudio.shared.stop(key:"preview")}
             }
             Button(featureText("Geräteeinstellungen öffnen", "Open device settings")) { if let url = URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
-        }.navigationTitle(featureText("Sicherheit einrichten", "Set up safety")).task { await model.refresh() }
+        }.navigationTitle(featureText("Sicherheit einrichten", "Set up safety")).task { await model.refresh() }.onDisappear{CountdownAudio.shared.stop(key:"preview")}
     }
 }
