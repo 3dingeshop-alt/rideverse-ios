@@ -129,6 +129,7 @@ private struct SafetyMenuRow: View {
     }
 }
 struct SafetyView: View {
+    @EnvironmentObject private var auth: AuthViewModel
     @StateObject private var vm = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
     var body:some View {
@@ -146,6 +147,14 @@ struct SafetyView: View {
                     Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
                 }
                 NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.pulse,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
+                if auth.currentUser?.email.lowercased() == "s60560925@gmail.com" {
+                    NavigationLink {
+                        ScrollView { CallStationSetupView().padding(20) }.background(RVBackdrop())
+                            .navigationTitle(featureText("Private Anrufstation", "Private call station")).navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        RVListRow(icon: "phone.connection", title: featureText("Private Anrufstation", "Private call station"), subtitle: featureText("Oukitel koppeln und Anrufnummern einrichten", "Pair Oukitel and set up call numbers"))
+                    }.buttonStyle(.plain)
+                }
                 // Unterwegs-Bereiche liegen hier beim SOS (nicht mehr im Profilmenü).
                 VStack(spacing: 0) {
                     RVSectionHeader(title: featureText("Unterwegs", "On the road"))

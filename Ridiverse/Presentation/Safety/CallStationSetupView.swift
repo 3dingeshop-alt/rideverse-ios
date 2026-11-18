@@ -6,11 +6,15 @@ import FirebaseFunctions
     @Published var busy = false
     @Published var message: String?
     @Published var credential = ""
+    @Published var loaded = false
     private let api = Functions.functions(region: "europe-west3")
+    init() { Task { await refresh() } }
     private func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         try await api.httpsCallable(name).call(data).data as? [String: Any] ?? [:]
     }
     func refresh() async {
+        message = nil
+        defer { loaded = true }
         do { state = try await call("getSafetyCallSetup") }
         catch { message = error.localizedDescription }
     }
@@ -26,6 +30,7 @@ import FirebaseFunctions
 }
 
 struct CallStationSetupView: View {
+    @EnvironmentObject private var auth: AuthViewModel
     @StateObject private var model = CallStationSetupModel()
     @State private var confirmPairing = false
     var body: some View {
@@ -58,9 +63,18 @@ struct CallStationSetupView: View {
                     if model.busy { ProgressView() }
                     if let message = model.message { Text(message).font(.footnote) }
                 }
+            } else if auth.currentUser?.email.lowercased() == "s60560925@gmail.com" {
+                FeatureCard(title: featureText("Private Anrufstation", "Private call station"), beta: true) {
+                    Text(featureText("Angemeldet als: ", "Signed in as: ") + (auth.currentUser?.email ?? "")).font(.caption)
+                    if !model.loaded {
+                        ProgressView(featureText("Freigabe wird geladen …", "Loading access …"))
+                    } else {
+                        Text(model.message ?? featureText("Für dieses angemeldete Konto wurde keine Einrichtungsfreigabe zurückgegeben.", "No setup access was returned for this signed-in account.")).font(.footnote)
+                        Button(featureText("Freigabe erneut laden", "Reload access")) { Task { await model.refresh() } }
+                    }
+                }
             }
         }
-        .task { await model.refresh() }
         .onDisappear { model.credential = "" }
         .confirmationDialog(featureText("Neuen Stationszugang erstellen? Ein bisheriger Zugang wird ungültig und Anrufe werden ausgeschaltet.", "Create new station access? Previous access becomes invalid and calls are switched off."), isPresented: $confirmPairing, titleVisibility: .visible) {
             Button(featureText("Zugang erstellen", "Create access")) { Task { await model.perform("issueSafetyCallStation") } }
