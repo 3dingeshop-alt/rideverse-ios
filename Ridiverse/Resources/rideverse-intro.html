@@ -56,13 +56,6 @@
 <div id="host">
   <div id="frame">
     <canvas id="c" role="img" aria-label="RideVerse Intro: Eine Simson S51 fährt am Bildschirm vorbei und enthüllt das RideVerse Logo."></canvas>
-    <button class="btn" id="replay" type="button" aria-label="Animation neu abspielen" title="Neu abspielen">
-      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-    </button>
-    <button class="btn" id="sound" type="button" aria-pressed="false" aria-label="Motorsound einschalten" title="Motorsound">
-      <svg class="on" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
-      <svg class="off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
-    </button>
   </div>
 </div>
 
@@ -376,7 +369,7 @@ function drawBike(P) {
 
 /* ---------- Zustand ---------- */
 var particles = [], prevT = 0, startReal = performance.now(), forcedT = null;
-var audio = null, soundOn = false;
+
 
 function bikeState(t) {
   var u = clamp((t - T0) / DUR);
@@ -545,7 +538,7 @@ function draw(t) {
   var fa = 1 - smooth(t / .7);
   if (fa > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fa + ')'; ctx.fillRect(0, 0, W, Hd); }
 
-  updateAudio(t, B);
+
 }
 
 function drawLogo(t, wipeX, cy) {
@@ -619,45 +612,6 @@ function drawPill(t) {
   ctx.restore();
 }
 
-/* ---------- Motorsound (synthetisch, optional) ---------- */
-function initAudio() {
-  if (audio) return audio;
-  var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  try {
-    var ac = new AC(), master = ac.createGain(); master.gain.value = 0;
-    var pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
-    var o1 = ac.createOscillator(); o1.type = 'sawtooth';
-    var o2 = ac.createOscillator(); o2.type = 'square';
-    var g1 = ac.createGain(); g1.gain.value = .5; var g2 = ac.createGain(); g2.gain.value = .22;
-    var nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = nb.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    var ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true;
-    var nf = ac.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1900; nf.Q.value = .8; var ng = ac.createGain(); ng.gain.value = .12;
-    var am = ac.createGain(); am.gain.value = .6; var lfo = ac.createOscillator(); lfo.type = 'sine'; var lg = ac.createGain(); lg.gain.value = .4; lfo.connect(lg); lg.connect(am.gain);
-    var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 3;
-    o1.connect(g1); o2.connect(g2); g1.connect(am); g2.connect(am); ns.connect(nf); nf.connect(ng); ng.connect(am);
-    am.connect(lp); lp.connect(master); if (pan) { master.connect(pan); pan.connect(ac.destination); } else master.connect(ac.destination);
-    o1.start(); o2.start(); ns.start(); lfo.start();
-    audio = { ac: ac, master: master, pan: pan, o1: o1, o2: o2, lfo: lfo, lp: lp };
-  } catch (e) { audio = null; }
-  return audio;
-}
-function updateAudio(t, B) {
-  if (!audio || !soundOn) return;
-  var now = audio.ac.currentTime, c = (B.sx + R * 2.4 - 540) / 560;
-  var presence = smooth((t - (T0 - .5)) / .8) * (1 - smooth((t - (T0 + DUR + .1)) / 1.0));
-  var near = Math.exp(-c * c * .5);
-  var gain = presence * (.12 + .5 * near);
-  var doppler = 1 - .13 * Math.tanh(c * 2.4);
-  var rpm = 5200 + 1900 * Math.sin(Math.PI * clamp((B.u - .1) / .6));
-  var f = rpm / 60 * doppler;
-  audio.master.gain.setTargetAtTime(gain, now, .04);
-  audio.o1.frequency.setTargetAtTime(f, now, .03);
-  audio.o2.frequency.setTargetAtTime(f * .5, now, .03);
-  audio.lfo.frequency.setTargetAtTime(f * 2, now, .03);
-  audio.lp.frequency.setTargetAtTime(900 + 1500 * near, now, .05);
-  if (audio.pan) audio.pan.pan.setTargetAtTime(clamp(c * .9, -.9, .9), now, .05);
-}
-
 /* ---------- Layout & Schleife ---------- */
 function resize() {
   var hw = hostEl.clientWidth, hh = hostEl.clientHeight; if (!hw || !hh) return;
@@ -675,20 +629,9 @@ function loop(now) {
 }
 function replay() { startReal = performance.now(); forcedT = null; particles.length = 0; prevT = 0; }
 
-$('replay').addEventListener('click', replay);
 
-$('sound').addEventListener('click', function () {
-  soundOn = !soundOn;
-  this.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
-  this.setAttribute('aria-label', soundOn ? 'Motorsound ausschalten' : 'Motorsound einschalten');
-  if (soundOn) { var a = initAudio(); if (a && a.ac.state === 'suspended') a.ac.resume(); if (!a) { soundOn = false; this.setAttribute('aria-pressed', 'false'); } }
-  else if (audio) audio.master.gain.setTargetAtTime(0, audio.ac.currentTime, .05);
-});
-document.addEventListener('visibilitychange', function () {
-  if (document.hidden && audio) audio.ac.suspend();
-  if (!document.hidden) requestAnimationFrame(loop);
-});
-window.__stopIntro = function () { forcedT = 6.5; soundOn = false; if (audio) audio.ac.close(); draw(6.5); };
+window.__stopIntro = function () { forcedT=6.5; draw(6.5); };
+window.__introElapsed = function () { return Math.max(0,Math.min(6.5,(performance.now()-startReal)/1000)); };
 window.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(hostEl);
 window.__setT = function (v) { forcedT = v; };

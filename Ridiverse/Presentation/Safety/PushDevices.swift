@@ -10,6 +10,7 @@ import UserNotifications
 @MainActor final class CountdownAudio {
     static let shared=CountdownAudio()
     private var players:[String:AVAudioPlayer]=[:]
+    var hasActiveAlarm:Bool {!deadlines.isEmpty}
     private var stops:[String:Task<Void,Never>]=[:]
     private var deadlines:[String:TimeInterval]=[:]
     private var observers:[NSObjectProtocol]=[]
@@ -24,6 +25,7 @@ import UserNotifications
         if remaining>0 {SystemSafetyAlarm.start(seconds:remaining,incoming:incoming)} else {SystemSafetyAlarm.stop()}
     }
     func start(key:String,seconds:Double) {
+        IntroSound.shared.stop(restorePlayback:false)
         stop(key:key)
         guard seconds>0,let url=Bundle.main.url(forResource:key=="caller" ? "rideverse-alarm":"rideverse-incoming",withExtension:key=="caller" ? "wav":"caf") else{return}
         deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)

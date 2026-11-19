@@ -22,12 +22,21 @@ private struct IntroCanvas: UIViewRepresentable {
     }
     func updateUIView(_ view:WKWebView,context:Context) {}
     func makeCoordinator()->Coordinator{Coordinator()}
-    final class Coordinator:NSObject,WKNavigationDelegate {
+    @MainActor final class Coordinator:NSObject,WKNavigationDelegate {
+        var disposed=false
+        private var started=false
+        func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) {
+            guard !disposed,!started else{return};started=true
+            webView.evaluateJavaScript("window.__introElapsed ? window.__introElapsed() : 6.5"){[weak self] value,_ in
+                Task{@MainActor in guard self?.disposed==false else{return};IntroSound.shared.start(at:(value as? NSNumber)?.doubleValue ?? 6.5)}
+            }
+        }
         func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void) {
             decisionHandler(action.navigationType == .other && (action.request.url?.absoluteString=="about:blank" || action.request.url?.host=="intro.rideverse.invalid") ? .allow : .cancel)
         }
     }
     static func dismantleUIView(_ view:WKWebView,coordinator:Coordinator) {
+        coordinator.disposed=true;IntroSound.shared.stop()
         view.evaluateJavaScript("window.__stopIntro && window.__stopIntro()",completionHandler:nil)
         view.stopLoading();view.navigationDelegate=nil
     }
@@ -37,15 +46,12 @@ struct SplashView: View {
     let contentReady:Bool
     let onFinished:()->Void
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var scenePhase
     @State private var waiting=false
     var body:some View {
         ZStack(alignment:.bottom) {
             Color.black.ignoresSafeArea()
             IntroCanvas().ignoresSafeArea()
-            VStack(spacing:RVSpacing.s) {
-                if waiting && !contentReady {Text(featureText("Feed wird geladen …","Loading feed …")).font(.footnote)}
-                Button(featureText("Weiter","Continue"),action:onFinished).padding(RVSpacing.m)
-            }.foregroundColor(.white).padding(RVSpacing.l)
         }.environment(\.colorScheme,.dark)
         .task {
             do {
@@ -55,6 +61,7 @@ struct SplashView: View {
                 onFinished()
             }catch{}
         }
+        .onChange(of:scenePhase){phase in if phase != .active {IntroSound.shared.stop()}}
         .onChange(of:contentReady){value in if value && waiting {onFinished()}}
         .onChange(of:waiting){value in if value && contentReady {onFinished()}}
     }
