@@ -14,6 +14,17 @@ struct ProfileMenuView: View {
         ScrollView {
             if let user = auth.currentUser {
                 VStack(spacing: 0) {
+                    RVSectionHeader(title: "RideVerse")
+                    RVGroup {
+                        Link(destination: URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!) {
+                            RVListRow(
+                                icon: "bubble.left.and.bubble.right",
+                                title: featureText("WhatsApp-Kanal", "WhatsApp channel"),
+                                subtitle: featureText("Updates, Ausfälle und Abstimmungen", "Updates, outages and polls")
+                            )
+                        }.buttonStyle(.plain)
+                    }
+
                     RVSectionHeader(title: featureText("Nachrichten", "Messages"))
                     RVGroup {
                         NavigationLink { ChatListView() } label: {
