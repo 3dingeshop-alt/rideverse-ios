@@ -35,7 +35,13 @@ struct RootView: View {
     var body: some View {
         ZStack {
             if auth.isCheckingSession {
-                AppColor.background.ignoresSafeArea()
+                ZStack {
+                    AppColor.background.ignoresSafeArea()
+                    VStack(spacing:RVSpacing.m) {
+                        ProgressView().tint(AppColor.accent)
+                        Text(featureText("Anmeldung wird geladen …","Loading your account …")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                    }
+                }
             } else if auth.needsEmailVerification {
                 EmailVerificationView()
             } else if auth.currentUser != nil {
