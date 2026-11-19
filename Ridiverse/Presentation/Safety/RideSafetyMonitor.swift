@@ -38,7 +38,7 @@ import FirebaseFunctions
     private var distance = 0.0
     private var rideStartedAt = Date()
     private var maxSpeed = 0.0
-    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0 }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
+    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0;status=featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.","Ride active – location stays on this device.");RideTouchLock.shared.relock() }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false
@@ -137,7 +137,7 @@ import FirebaseFunctions
                 }
             }
             running = true
-            if mode != .alert { status = featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.", "Ride active – location stays on this device.") }
+            if mode != .alert { status = mode == .automatic ? featureText("Automatischer Start bereit · wartet auf Fahrt","Automatic start ready · waiting for a ride") : featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.", "Ride active – location stays on this device.") }
             startTimer()
             RideLiveActivity.update(speed:rideCheck?.speedKmh,status:status,active:rideId != nil || watching)
         } catch { status = featureText(error.localizedDescription, "The safety feature could not start.") }

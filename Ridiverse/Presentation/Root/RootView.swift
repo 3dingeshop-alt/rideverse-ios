@@ -89,6 +89,7 @@ struct RootView: View {
         .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
         .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
+            if auth.currentUser==nil{RideLiveActivity.end()}
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-58-"+$0.uid) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
