@@ -21,6 +21,7 @@ struct RootView: View {
     @StateObject private var legalConsent = LegalConsentViewModel()
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashFinished = false
+    @ObservedObject private var startup=StartupReadiness.shared
     @State private var selectedTab: AppTab = .feed
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
@@ -33,16 +34,8 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if !splashFinished {
-                SplashView {
-                    withAnimation(.easeInOut(duration: 0.3)) { splashFinished = true }
-                }
-                .transition(.opacity)
-            } else if auth.isCheckingSession {
-                ZStack {
-                    AppColor.background.ignoresSafeArea()
-                    ProgressView().tint(AppColor.accent)
-                }
+            if auth.isCheckingSession {
+                AppColor.background.ignoresSafeArea()
             } else if auth.needsEmailVerification {
                 EmailVerificationView()
             } else if auth.currentUser != nil {
@@ -51,6 +44,11 @@ struct RootView: View {
                     .legalConsentGate(uid: auth.currentUser?.uid, model: legalConsent)
             } else {
                 LoginView()
+            }
+            if !splashFinished {
+                SplashView(contentReady:!auth.isCheckingSession && (auth.currentUser==nil || startup.ready)) {
+                    withAnimation(.easeOut(duration:0.25)){splashFinished=true}
+                }.zIndex(4)
             }
             if let suspended = suspension.user { SuspensionNoticeView(user:suspended).zIndex(20) }
             if rainLocked && auth.currentUser != nil && suspension.user==nil && !legalConsent.mustAccept && !rideSafety.hasAlert && receivedSafety.incidentId==nil {
@@ -85,8 +83,10 @@ struct RootView: View {
                 SosCountdownOverlay(endsAt:endsAt,isFall:rideSafety.countdownIsFall) { Task { await rideSafety.cancelAlert() } }
             }
         }
+        .onChange(of:receivedSafety.incidentId){id in if id != nil {splashFinished=true}}
+        .onChange(of:rideSafety.countdownEndsAt){date in if date != nil {splashFinished=true}}
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
-        .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
+        .onChange(of: safetyNotifications.request) { _ in splashFinished=true;selectedTab = .safety }
         .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
             if auth.currentUser==nil{RideLiveActivity.end()}
@@ -139,7 +139,7 @@ struct RootView: View {
 
     private var tabContent: some View {
         TabView(selection: $selectedTab) {
-            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && !tutorialVisible && !rainLocked)
+            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible && !rainLocked)
                 .tabItem { Label("Feed", systemImage: "play.rectangle") }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.feed)

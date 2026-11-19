@@ -111,8 +111,8 @@ enum ScooterConnectStage { case idle, scanning, connecting, connected, error }
             self.stage = .connected
         }
         // Read values and configure notifications; never send vehicle control commands.
-        chars.filter { $0.properties.contains(.read) }.forEach { peripheral.readValue(for: $0) }
-        chars.filter { $0.properties.contains(.notify) || $0.properties.contains(.indicate) }
+        chars.filter { VehicleValueDecoder.decode(service.uuid.uuidString,$0.uuid.uuidString,nil) != nil && $0.properties.contains(.read) }.forEach { peripheral.readValue(for: $0) }
+        chars.filter { VehicleValueDecoder.decode(service.uuid.uuidString,$0.uuid.uuidString,nil) != nil && ($0.properties.contains(.notify) || $0.properties.contains(.indicate)) }
             .forEach { peripheral.setNotifyValue(true, for: $0) }
     }
 

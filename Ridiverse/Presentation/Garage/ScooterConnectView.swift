@@ -6,7 +6,8 @@ import SwiftUI
 struct ScooterConnectView: View {
     @StateObject private var model = ScooterGattInspector()
     /// Standard: nur Geräte, deren Name nach Roller klingt. Mit dem Schalter erscheinen alle Bluetooth-Geräte.
-    @State private var showAllDevices = false
+    @State private var showAllDevices = true
+    @State private var details=false
 
     private static let scooterNameHints = ["scooter", "miscooter", "mi electric", "xiaomi", "ninebot", "nbscooter", "segway", "niu", "kugoo",
                                            "m365", "essential", "e-scooter", "escooter", "kickscooter", "e-roller", "eroller"]
@@ -24,8 +25,8 @@ struct ScooterConnectView: View {
             VStack(alignment: .leading, spacing: RVSpacing.m) {
                 RVGroup {
                     Text(featureText(
-                        "Experimentell: Für Xiaomi- und Ninebot-Roller gibt es kein offiziell veröffentlichtes Bluetooth-Protokoll. Diese Seite verbindet sich nur zum Testen mit deinem eigenen Roller und zeigt seine technischen Daten – es wird nichts gesendet oder verändert.",
-                        "Experimental: Xiaomi and Ninebot scooters have no officially published Bluetooth protocol. This page connects to your own scooter for testing only and shows its technical data – nothing is sent or changed."
+                        "Verbinde ein kompatibles Fahrzeug oder einen Fahrradsensor. Standardisierte Geräte-, Akku-, Leistungs- und Trainingswerte werden automatisch zugeordnet. Geschützte Herstellerfunktionen benötigen eine freigegebene Schnittstelle.",
+                        "Connect a compatible vehicle or cycling sensor. Standard device, battery, power and training data are mapped automatically. Protected manufacturer functions require an approved interface."
                     ))
                     .font(.footnote).foregroundColor(AppColor.textSecondary)
                     .padding(RVSpacing.m)
@@ -62,12 +63,24 @@ struct ScooterConnectView: View {
                     HStack(spacing: 10) { ProgressView().tint(AppColor.accent); Text(featureText("Verbinde …", "Connecting …")).foregroundColor(AppColor.textSecondary) }
                         .padding(RVSpacing.m)
                 case .connected:
+                    RVSectionHeader(title:featureText("Dein Fahrzeug","Your vehicle"))
+                    let known=model.characteristics.compactMap { c in VehicleValueDecoder.decode(c.serviceUUID,c.characteristicUUID,model.lastValues[c.characteristicUUID]) }
+                    RVGroup {
+                        VStack(alignment:.leading,spacing:RVSpacing.m) {
+                            if known.isEmpty {Text(featureText("Dieses Fahrzeug nutzt eine noch nicht unterstützte Herstellerschnittstelle. Es werden keine Werte oder Steuerbefehle geraten.","This vehicle uses an unsupported manufacturer interface. Values and control commands are never guessed.")).font(.footnote).foregroundColor(AppColor.textSecondary)}
+                            ForEach(Array(known.enumerated()),id:\.offset){_,value in
+                                HStack {Text(featureText(value.de,value.en));Spacer();Text(value.value ?? featureText("Noch nicht verfügbar","Not available yet")).foregroundColor(AppColor.textSecondary)}.font(.subheadline)
+                            }
+                        }.padding(RVSpacing.m)
+                    }
+                    Button(featureText("Technische Details","Technical details")){details.toggle()}
+                    if details {
                     RVSectionHeader(title: featureText("Gefundene Dienste", "Services found"))
                     if model.characteristics.isEmpty {
                         Text(featureText("Keine Dienste gefunden.", "No services found.")).foregroundColor(AppColor.textSecondary).padding(RVSpacing.m)
                     } else {
                         RVGroup {
-                            ForEach(Array(model.characteristics.enumerated()), id: \.element.id) { index, c in
+                            ForEach(Array(model.characteristics.prefix(64).enumerated()), id: \.element.id) { index, c in
                                 if index > 0 { RVDivider() }
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(c.characteristicUUID).font(.footnote).foregroundColor(AppColor.textPrimary)
@@ -80,6 +93,7 @@ struct ScooterConnectView: View {
                             }
                         }
                     }
+                    }
                     Button(featureText("Trennen", "Disconnect")) { model.disconnect() }.foregroundColor(AppColor.textSecondary)
                 case .error:
                     Text(model.errorMessage ?? featureText("Unbekannter Fehler.", "Unknown error.")).foregroundColor(.red).padding(RVSpacing.m)
@@ -89,7 +103,7 @@ struct ScooterConnectView: View {
             .padding(.vertical, RVSpacing.m)
         }
         .background(RVBackdrop())
-        .navigationTitle(featureText("Roller verbinden (Beta)", "Connect scooter (Beta)"))
+        .navigationTitle(featureText("Fahrzeug verbinden (Beta)", "Connect vehicle (Beta)"))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { model.disconnect() }
     }

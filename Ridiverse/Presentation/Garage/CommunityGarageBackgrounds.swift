@@ -59,6 +59,7 @@ import FirebaseAuth
 struct CommunityGarageBackgroundsView: View {
     @ObservedObject var model:CommunityGarageBackgrounds
     let uploadMode:Bool
+    let hasPlus:Bool
     @Environment(\.dismiss) private var dismiss
     @State private var item:PhotosPickerItem?
     @State private var bytes:Data?
@@ -77,11 +78,11 @@ struct CommunityGarageBackgroundsView: View {
                         Button(featureText("Wieder Fahrzeugfoto verwenden","Use vehicle photo again")){Task{await model.select(nil)}}.disabled(model.busy)
                         ForEach(model.items,id:\.featureIdentity){row in
                             VStack(alignment:.leading,spacing:RVSpacing.m){
-                                if let text=row["url"] as? String,let url=URL(string:text){CachedAsyncImage(url:url){phase in if let image=phase.image{image.resizable().scaledToFit()}else{ProgressView()}}}
+                                if let text=row["url"] as? String,let url=URL(string:text){CachedAsyncImage(url:url){phase in if let image=phase.image{image.resizable().scaledToFit()}else{ZStack{RoundedRectangle(cornerRadius:RVSpacing.m).fill(AppColor.surface);ProgressView().tint(AppColor.accent)}.aspectRatio(16/9,contentMode:.fit)}}}
                                 else if let preview=row["previewBase64"] as? String,let data=Data(base64Encoded:preview),let image=UIImage(data:data){Image(uiImage:image).resizable().scaledToFit()}
                                 Text(row.featureString("title")).font(.headline)
                                 if row.featureString("status")=="PUBLIC" {
-                                    Button(featureText("Herunterladen & verwenden","Download & use")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy)
+                                    Button(hasPlus ? featureText("Herunterladen & verwenden","Download & use") : featureText("Mit Plus verwenden","Use with Plus")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy || !hasPlus)
                                 }else{
                                     Text(featureText("Wartet auf Freigabe","Awaiting approval")).font(.caption).foregroundColor(AppColor.textSecondary)
                                     if model.canReview && row.featureString("status")=="REVIEW" {

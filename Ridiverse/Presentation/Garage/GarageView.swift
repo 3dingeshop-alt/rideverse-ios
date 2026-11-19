@@ -113,7 +113,7 @@ struct GarageView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottomTrailing) {
-                GarageBackdrop(photoUrl: backgrounds.selectedURL ?? activeScooter?.photoUrl)
+                GarageBackdrop(photoUrl: (auth.currentUser?.isPlus==true ? backgrounds.selectedURL : nil) ?? activeScooter?.photoUrl)
 
                 VStack(alignment: .leading, spacing: RVSpacing.m) {
                     HStack(alignment: .center) {
@@ -168,7 +168,7 @@ struct GarageView: View {
             Button(featureText("Hintergrund hochladen","Upload background")){uploadBackground=true;showBackgrounds=true}
             Button(featureText("Hintergrund herunterladen","Download background")){uploadBackground=false;showBackgrounds=true}
         }
-        .sheet(isPresented:$showBackgrounds){CommunityGarageBackgroundsView(model:backgrounds,uploadMode:uploadBackground)}
+        .sheet(isPresented:$showBackgrounds){CommunityGarageBackgroundsView(model:backgrounds,uploadMode:uploadBackground,hasPlus:auth.currentUser?.isPlus==true)}
         .sheet(isPresented: $showAdd) {
             if let user = auth.currentUser {
                 AddScooterSheet(models: vm.models, defaultCategory: user.vehicleCategories.first ?? .eScooter) { scooter, photo in

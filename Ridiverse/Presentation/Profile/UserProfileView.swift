@@ -8,6 +8,7 @@ final class UserProfileViewModel: ObservableObject {
     @Published var user: User?
     @Published var isLoading = true
     @Published var systemAccount = false
+    @Published var officialAccount=false
     @Published var loadError: String?
     @Published var shorts: [ShortVideo] = []
     @Published var posts: [Post] = []
@@ -32,6 +33,7 @@ final class UserProfileViewModel: ObservableObject {
         do {
             user = try await auth.getUserById(uid: uid)
             let result = try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":uid])
+            officialAccount=(result?.data as? [String:Any])?["officialAccount"] as? Bool ?? false
             systemAccount = (result?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
         } catch {
             loadError = error.localizedDescription
@@ -178,9 +180,9 @@ struct UserProfileView: View {
                 } else {
                     RidiversePrimaryButton(title: "Folgen") { Task { await vm.toggleFollow() } }
                 }
-                RidiverseSecondaryButton(title: vm.isBlocked ? "Entblocken" : "Blockieren", isDestructive: !vm.isBlocked) {
+                if !vm.officialAccount {RidiverseSecondaryButton(title: vm.isBlocked ? "Entblocken" : "Blockieren", isDestructive: !vm.isBlocked) {
                     Task { await vm.toggleBlock() }
-                }
+                }}
             }
             .padding(.horizontal, 20)
             .padding(.top, 6)

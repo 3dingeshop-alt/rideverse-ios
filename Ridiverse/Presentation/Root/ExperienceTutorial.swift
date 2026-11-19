@@ -12,6 +12,7 @@ struct ExperienceTutorial:View {
     var body:some View {
         VStack(alignment:.leading,spacing:RVSpacing.l){
             HStack{Text("RideVerse").font(.headline);Spacer();Button(featureText("Überspringen","Skip"),action:done)}
+            ProgressView(value:Double(page+1),total:Double(pages.count)).tint(AppColor.accent)
             ScrollView{VStack(alignment:.leading,spacing:RVSpacing.l){
                 Image(systemName:pages[page].0).font(.largeTitle).foregroundColor(AppColor.accent)
                 Text(pages[page].1).font(.title2.bold())

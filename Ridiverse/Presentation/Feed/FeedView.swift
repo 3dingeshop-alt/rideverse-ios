@@ -76,7 +76,7 @@ struct FeedView: View {
             }
         }
         .task {
-            if let user {await vm.load(user:user);if contentLinks.request>0 {await openContentLink()}}
+            if let user {await vm.load(user:user);if vm.videos.isEmpty {StartupReadiness.shared.ready=true};if contentLinks.request>0 {await openContentLink()}}
         }
         .onAppear {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}
         .onChange(of:isActive){active in if active {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}}

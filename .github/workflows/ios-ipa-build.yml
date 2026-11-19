@@ -40,6 +40,8 @@ jobs:
 
       - name: Sturzerkennung mit gemeinsamen Sensorszenarien prüfen
         run: |
+          swiftc -parse-as-library Ridiverse/Core/Scooter/VehicleValueDecoder.swift Tests/VehicleValueChecks.swift -o "$RUNNER_TEMP/vehicle-values"
+          "$RUNNER_TEMP/vehicle-values"
           swiftc Ridiverse/Core/FeedDiversity.swift Tests/FeedDiversityChecks.swift -o "$RUNNER_TEMP/feed-diversity-checks"
           "$RUNNER_TEMP/feed-diversity-checks"
           swiftc -parse-as-library Ridiverse/Models/CommentSticker.swift Ridiverse/Data/Repositories/StickerHTTPClient.swift Tests/StickerHTTPChecks.swift -o "$RUNNER_TEMP/sticker-http-checks"
