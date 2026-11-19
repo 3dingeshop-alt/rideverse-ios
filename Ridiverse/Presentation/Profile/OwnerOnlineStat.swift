@@ -25,7 +25,7 @@ import FirebaseDatabase
                 self.clearCount()
                 guard online else { return }
                 let reading = self.readingEpoch
-                let counter = IOSOnlinePresence.shared.database.reference(withPath: "iosConnections")
+                let counter = IOSOnlinePresence.shared.database.reference(withPath: "onlineConnections")
                 self.countReference = counter
                 self.countHandle = counter.observe(.value, with: { [weak self] snapshot in
                     let uniqueAccounts = Int64(snapshot.childrenCount)
@@ -71,22 +71,22 @@ import FirebaseDatabase
                     VStack(alignment: .leading, spacing: 0) {
                         Text(model.count.map(String.init) ?? "—")
                             .font(.system(size: 20, weight: .bold)).foregroundColor(AppColor.textPrimary)
-                        Text(featureText("Online · iOS", "Online · iOS"))
+                        Text(featureText("Online", "Online"))
                             .font(.subheadline).foregroundColor(AppColor.textSecondary)
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(featureText("Aktuell online auf iOS", "Currently online on iOS"))
+                .accessibilityLabel(featureText("Aktuell online", "Currently online"))
                 .accessibilityValue(model.count.map(String.init) ?? featureText("Nicht verbunden", "Not connected"))
                 .task(id: "\(uid)-\(phase)") {
                     if phase == .active { model.start(uid: uid) } else { model.stop() }
                 }
                 .onDisappear { model.stop() }
-                .alert(featureText("Online auf iOS", "Online on iOS"), isPresented: $showExplanation) {
+                .alert(featureText("Aktuell online", "Currently online"), isPresented: $showExplanation) {
                     Button("OK", role: .cancel) {}
                 } message: {
-                    Text(featureText("Gezählt werden angemeldete Nutzer aktualisierter iOS-Versionen, deren App gerade im Vordergrund mit dem Server verbunden ist. Mehrere Geräte eines Kontos zählen einmal. Bei Netzabbruch kann die Offline-Erkennung kurz dauern. Android und ältere Versionen sind nicht enthalten.", "Counts signed-in users on updated iOS versions whose app is connected in the foreground. Multiple devices on one account count once. Detecting a lost connection can take a moment. Android and older versions are not included."))
+                    Text(featureText("Gezählt werden angemeldete Nutzer aktualisierter Android- und iOS-Versionen, deren App gerade im Vordergrund mit dem Server verbunden ist. Mehrere Geräte eines Kontos zählen einmal. Bei Netzabbruch kann die Offline-Erkennung kurz dauern. Ältere Versionen sind nicht enthalten.", "Counts signed-in users on updated Android and iOS versions whose app is connected in the foreground. Multiple devices on one account count once. Detecting a lost connection can take a moment. Older versions are not included."))
                 }
             }
         }

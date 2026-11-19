@@ -79,7 +79,7 @@ import UIKit
     }
 
     private func publish(_ lease: OnlineSessionState.Lease) {
-        let reference = database.reference(withPath: "iosConnections").child(lease.uid).childByAutoId()
+        let reference = database.reference(withPath: "onlineConnections").child(lease.uid).child("ios").childByAutoId()
         leaseReference = reference
         // Arm cleanup on the server BEFORE publishing the connection.
         reference.onDisconnectRemoveValue { [weak self] error, _ in
