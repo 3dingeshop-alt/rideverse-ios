@@ -20,6 +20,47 @@ struct ScooterConnectView: View {
         }
     }
 
+    private var decodedValues:[VehicleValueDecoder.Value] {
+        model.characteristics.compactMap { c in
+            VehicleValueDecoder.decode(c.serviceUUID,c.characteristicUUID,model.lastValues[c.characteristicUUID])
+        }
+    }
+    private var connectedContent:some View {
+        VStack(alignment:.leading,spacing:RVSpacing.m) {
+                    RVSectionHeader(title:featureText("Dein Fahrzeug","Your vehicle"))
+                    RVGroup {
+                        VStack(alignment:.leading,spacing:RVSpacing.m) {
+                            if decodedValues.isEmpty {Text(featureText("Dieses Fahrzeug nutzt eine noch nicht unterstützte Herstellerschnittstelle. Es werden keine Werte oder Steuerbefehle geraten.","This vehicle uses an unsupported manufacturer interface. Values and control commands are never guessed.")).font(.footnote).foregroundColor(AppColor.textSecondary)}
+                            ForEach(Array(decodedValues.enumerated()),id:\.offset){_,value in
+                                HStack {Text(featureText(value.de,value.en));Spacer();Text(value.value ?? featureText("Noch nicht verfügbar","Not available yet")).foregroundColor(AppColor.textSecondary)}.font(.subheadline)
+                            }
+                        }.padding(RVSpacing.m)
+                    }
+                    Button(featureText("Technische Details","Technical details")){details.toggle()}
+                    if details {
+                    RVSectionHeader(title: featureText("Gefundene Dienste", "Services found"))
+                    if model.characteristics.isEmpty {
+                        Text(featureText("Keine Dienste gefunden.", "No services found.")).foregroundColor(AppColor.textSecondary).padding(RVSpacing.m)
+                    } else {
+                        RVGroup {
+                            ForEach(Array(model.characteristics.prefix(64).enumerated()), id: \.element.id) { index, c in
+                                if index > 0 { RVDivider() }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(c.characteristicUUID).font(.footnote).foregroundColor(AppColor.textPrimary)
+                                    let caps = [c.canRead ? "R" : nil, c.canWrite ? "W" : nil, c.canNotify ? "N" : nil].compactMap { $0 }.joined(separator: "·")
+                                    let value = model.lastValues[c.characteristicUUID]
+                                    Text(featureText("Fähigkeiten: ", "Capabilities: ") + (caps.isEmpty ? "–" : caps) + (value.map { " · " + featureText("Letzter Wert: ", "Last value: ") + $0 } ?? ""))
+                                        .font(.caption).foregroundColor(AppColor.textSecondary)
+                                }
+                                .padding(RVSpacing.m)
+                            }
+                        }
+                    }
+                    }
+                    Button(featureText("Trennen", "Disconnect")) { model.disconnect() }.foregroundColor(AppColor.textSecondary)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.m) {
@@ -63,38 +104,7 @@ struct ScooterConnectView: View {
                     HStack(spacing: 10) { ProgressView().tint(AppColor.accent); Text(featureText("Verbinde …", "Connecting …")).foregroundColor(AppColor.textSecondary) }
                         .padding(RVSpacing.m)
                 case .connected:
-                    RVSectionHeader(title:featureText("Dein Fahrzeug","Your vehicle"))
-                    let known=model.characteristics.compactMap { c in VehicleValueDecoder.decode(c.serviceUUID,c.characteristicUUID,model.lastValues[c.characteristicUUID]) }
-                    RVGroup {
-                        VStack(alignment:.leading,spacing:RVSpacing.m) {
-                            if known.isEmpty {Text(featureText("Dieses Fahrzeug nutzt eine noch nicht unterstützte Herstellerschnittstelle. Es werden keine Werte oder Steuerbefehle geraten.","This vehicle uses an unsupported manufacturer interface. Values and control commands are never guessed.")).font(.footnote).foregroundColor(AppColor.textSecondary)}
-                            ForEach(Array(known.enumerated()),id:\.offset){_,value in
-                                HStack {Text(featureText(value.de,value.en));Spacer();Text(value.value ?? featureText("Noch nicht verfügbar","Not available yet")).foregroundColor(AppColor.textSecondary)}.font(.subheadline)
-                            }
-                        }.padding(RVSpacing.m)
-                    }
-                    Button(featureText("Technische Details","Technical details")){details.toggle()}
-                    if details {
-                    RVSectionHeader(title: featureText("Gefundene Dienste", "Services found"))
-                    if model.characteristics.isEmpty {
-                        Text(featureText("Keine Dienste gefunden.", "No services found.")).foregroundColor(AppColor.textSecondary).padding(RVSpacing.m)
-                    } else {
-                        RVGroup {
-                            ForEach(Array(model.characteristics.prefix(64).enumerated()), id: \.element.id) { index, c in
-                                if index > 0 { RVDivider() }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.characteristicUUID).font(.footnote).foregroundColor(AppColor.textPrimary)
-                                    let caps = [c.canRead ? "R" : nil, c.canWrite ? "W" : nil, c.canNotify ? "N" : nil].compactMap { $0 }.joined(separator: "·")
-                                    let value = model.lastValues[c.characteristicUUID]
-                                    Text(featureText("Fähigkeiten: ", "Capabilities: ") + (caps.isEmpty ? "–" : caps) + (value.map { " · " + featureText("Letzter Wert: ", "Last value: ") + $0 } ?? ""))
-                                        .font(.caption).foregroundColor(AppColor.textSecondary)
-                                }
-                                .padding(RVSpacing.m)
-                            }
-                        }
-                    }
-                    }
-                    Button(featureText("Trennen", "Disconnect")) { model.disconnect() }.foregroundColor(AppColor.textSecondary)
+                    connectedContent
                 case .error:
                     Text(model.errorMessage ?? featureText("Unbekannter Fehler.", "Unknown error.")).foregroundColor(.red).padding(RVSpacing.m)
                     RidiversePrimaryButton(title: LocalizedStringKey(featureText("Erneut versuchen", "Try again"))) { model.startScan() }
