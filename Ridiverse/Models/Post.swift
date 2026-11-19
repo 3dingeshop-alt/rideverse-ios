@@ -62,7 +62,7 @@ struct Post: Identifiable, Equatable {
         self.authorUsername = data["authorUsername"] as? String ?? ""
         self.authorAvatarUrl = data["authorAvatarUrl"] as? String
         self.authorIsVerified = data["authorIsVerified"] as? Bool ?? false
-        self.vehicleCategory = VehicleCategory(rawValue: data["vehicleCategory"] as? String ?? "") ?? .eScooter
+        self.vehicleCategory = VehicleCategory.decode(data)
         self.type = PostType(rawValue: data["type"] as? String ?? "") ?? .text
         self.text = data["text"] as? String ?? ""
         self.imageUrl = data["imageUrl"] as? String
@@ -81,7 +81,8 @@ struct Post: Identifiable, Equatable {
             "authorUsername": authorUsername,
             "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
             "authorIsVerified": authorIsVerified,
-            "vehicleCategory": vehicleCategory.rawValue,
+            "vehicleCategory": vehicleCategory.wireValue,
+            "vehicleCategoryDetail": vehicleCategory == .car ? "CAR" : "",
             "type": type.rawValue,
             "text": text,
             "imageUrl": imageUrl ?? NSNull(),

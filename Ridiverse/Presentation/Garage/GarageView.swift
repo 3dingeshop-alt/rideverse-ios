@@ -91,6 +91,7 @@ private func iconName(for category: VehicleCategory) -> String {
     case .eMotorcycle: return "bolt.fill"
     case .simson: return "gearshape.fill"
     case .other: return "ellipsis.circle.fill"
+    case .car: return "car"
     }
 }
 
@@ -98,6 +99,10 @@ struct GarageView: View {
     @EnvironmentObject var auth: AuthViewModel
     @StateObject private var vm = GarageViewModel()
     @State private var showAdd = false
+    @State private var showActions = false
+    @State private var showBackgrounds = false
+    @State private var uploadBackground = false
+    @StateObject private var backgrounds = CommunityGarageBackgrounds()
     @State private var photoItem: PhotosPickerItem?
     @State private var photoVehicleId: String?
     @State private var showPhotoPicker = false
@@ -108,7 +113,7 @@ struct GarageView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottomTrailing) {
-                GarageBackdrop(photoUrl: activeScooter?.photoUrl)
+                GarageBackdrop(photoUrl: backgrounds.selectedURL ?? activeScooter?.photoUrl)
 
                 VStack(alignment: .leading, spacing: RVSpacing.m) {
                     HStack(alignment: .center) {
@@ -141,7 +146,7 @@ struct GarageView: View {
                     }
                 }
 
-                Button { showAdd = true } label: {
+                Button { showActions = true } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 24, weight: .bold))
                         .foregroundColor(AppColor.onBrand)
@@ -156,8 +161,14 @@ struct GarageView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .task {
-            if let uid = auth.currentUser?.uid { await vm.load(uid: uid) }
+            if let uid = auth.currentUser?.uid { await vm.load(uid: uid); await backgrounds.refresh() }
         }
+        .confirmationDialog("Garage",isPresented:$showActions,titleVisibility:.visible){
+            Button(featureText("Fahrzeug hinzufügen","Add vehicle")){showAdd=true}
+            Button(featureText("Hintergrund hochladen","Upload background")){uploadBackground=true;showBackgrounds=true}
+            Button(featureText("Hintergrund herunterladen","Download background")){uploadBackground=false;showBackgrounds=true}
+        }
+        .sheet(isPresented:$showBackgrounds){CommunityGarageBackgroundsView(model:backgrounds,uploadMode:uploadBackground)}
         .sheet(isPresented: $showAdd) {
             if let user = auth.currentUser {
                 AddScooterSheet(models: vm.models, defaultCategory: user.vehicleCategories.first ?? .eScooter) { scooter, photo in

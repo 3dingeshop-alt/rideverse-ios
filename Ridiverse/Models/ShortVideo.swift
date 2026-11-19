@@ -98,7 +98,7 @@ struct ShortVideo: Identifiable, Equatable {
         self.authorUsername = data["authorUsername"] as? String ?? ""
         self.authorAvatarUrl = data["authorAvatarUrl"] as? String
         self.authorIsVerified = data["authorIsVerified"] as? Bool ?? false
-        self.vehicleCategory = VehicleCategory(rawValue: data["vehicleCategory"] as? String ?? "") ?? .eScooter
+        self.vehicleCategory = VehicleCategory.decode(data)
         self.videoUrl = data["videoUrl"] as? String ?? ""
         self.thumbnailUrl = data["thumbnailUrl"] as? String
         self.bunnyLibraryId = data["bunnyLibraryId"] as? String
@@ -125,7 +125,8 @@ struct ShortVideo: Identifiable, Equatable {
             "authorUsername": authorUsername,
             "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
             "authorIsVerified": authorIsVerified,
-            "vehicleCategory": vehicleCategory.rawValue,
+            "vehicleCategory": vehicleCategory.wireValue,
+            "vehicleCategoryDetail": vehicleCategory == .car ? "CAR" : "",
             "videoUrl": videoUrl,
             "thumbnailUrl": thumbnailUrl ?? NSNull(),
             "bunnyLibraryId": bunnyLibraryId ?? NSNull(),

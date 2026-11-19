@@ -21,6 +21,8 @@ struct RootView: View {
     @State private var splashFinished = false
     @State private var selectedTab: AppTab = .feed
     @State private var keyboardVisible = false
+    @State private var tutorialNeeded=false
+    private var tutorialVisible:Bool { tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil }
     @ObservedObject private var suspension = SuspensionNotice.shared
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
@@ -49,6 +51,12 @@ struct RootView: View {
                 LoginView()
             }
             if let suspended = suspension.user { SuspensionNoticeView(user:suspended).zIndex(20) }
+            if tutorialVisible {
+                ExperienceTutorial {
+                    if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-58-"+uid)}
+                    tutorialNeeded=false
+                }.zIndex(5)
+            }
             // Pflicht-Update (Verteilung per Website): sperrt die App, bis die neue Version installiert ist.
             // Ein laufender SOS-Countdown wird nie verdeckt.
             if updateNotice.mustUpdate, auth.currentUser != nil, rideSafety.countdownEndsAt == nil, let required = updateNotice.notice {
@@ -75,6 +83,7 @@ struct RootView: View {
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
         .task(id: auth.currentUser?.uid) {
+            tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-58-"+$0.uid) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
@@ -122,7 +131,7 @@ struct RootView: View {
 
     private var tabContent: some View {
         TabView(selection: $selectedTab) {
-            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed)
+            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && !tutorialVisible)
                 .tabItem { Label("Feed", systemImage: "play.rectangle") }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.feed)

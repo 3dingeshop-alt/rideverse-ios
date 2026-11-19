@@ -35,7 +35,7 @@ struct ScooterProfile: Identifiable, Equatable {
     init(id: String, data: [String: Any]) {
         self.id = id
         self.ownerUid = data.string("ownerUid")
-        self.vehicleCategory = VehicleCategory(rawValue: data.string("vehicleCategory")) ?? .eScooter
+        self.vehicleCategory = VehicleCategory.decode(data)
         self.brand = data.string("brand")
         self.model = data.string("model")
         self.nickname = data.string("nickname")
@@ -50,7 +50,8 @@ struct ScooterProfile: Identifiable, Equatable {
         [
             "id": id,
             "ownerUid": ownerUid,
-            "vehicleCategory": vehicleCategory.rawValue,
+            "vehicleCategory": vehicleCategory.wireValue,
+            "vehicleCategoryDetail": vehicleCategory == .car ? "CAR" : "",
             "brand": brand,
             "model": model,
             "nickname": nickname,

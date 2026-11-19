@@ -219,7 +219,7 @@ final class AuthRepository {
 
     func updateVehicleCategories(uid: String, categories: [VehicleCategory]) async throws {
         try await db.collection("users").document(uid)
-            .updateData(["vehicleCategories": categories.map { $0.rawValue }])
+            .updateData(["vehicleCategories": Array(Set(categories.map { $0.wireValue })), "vehicleCategoryDetails": categories.map { $0.rawValue }])
     }
 
     func updatePrivacySettings(uid: String, followListVisibility: String, chatRequestsPrivacy: String) async throws {

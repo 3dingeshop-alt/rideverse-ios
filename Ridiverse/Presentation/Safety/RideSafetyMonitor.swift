@@ -93,16 +93,12 @@ import FirebaseFunctions
                 // Nur der Zeitversatz zum Server; der Alarm wartet nicht darauf.
                 Task { if let state = try? await api.call("getSafetyStatus") { serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970 } }
             } else {
-            let state = try await api.call("getSafetyStatus")
-            serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970
-            guard state.featureBool("enabled"), state.featureBool("profileReady") else { status = featureText("Notfallpass noch nicht freigeschaltet.", "Safety pass is not enabled yet."); return }
-            automaticAllowed = state.featureBool("autoDetectionEnabled")
-            fallDetectionEnabled = state.featureBool("fallDetectionEnabled")
-            fallOptIn = state.featureBool("fallDetectionOptIn")
-            learnedKey = state.featureString("learningKey")
-            learnedAverage = state.featureRecord("learning").featureNumber("averageSpeedMps")
+            automaticAllowed = LocalRideSettings.autoOptIn && LocalRideSettings.count >= 3
+            fallDetectionEnabled = LocalRideSettings.fallAllowed
+            fallOptIn = LocalRideSettings.fallOptIn
+            learnedAverage = LocalRideSettings.average
             if mode == .automatic {
-                guard state.featureBool("autoOptIn"), automaticAllowed, state.featureRecord("learning").featureNumber("count") >= 3 else { status = featureText("Es fehlen Lernfahrten oder die gesonderte Freischaltung.", "Learning rides or separate enablement are missing."); return }
+                guard automaticAllowed else { status = featureText("Aktiviere die automatische Erkennung nach drei Lernfahrten.", "Enable automatic detection after three learning rides."); return }
             }
             }
             if mode != .alert && location.authorizationStatus == .notDetermined {
@@ -115,7 +111,7 @@ import FirebaseFunctions
                 pendingMode = mode; location.requestAlwaysAuthorization(); status = featureText("Automatische Fahrterkennung benötigt die bewusst erteilte Hintergrundfreigabe.", "Automatic ride detection requires explicit background permission."); return
             }
             if mode == .ride && rideId == nil {
-                let response = try await api.call("startSafetyRide", ["automatic": false]); rideId = response.featureString("rideId"); rideAutomatic = false; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
+                rideId = "local-" + UUID().uuidString; rideAutomatic = false; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
             }
             if mode == .automatic { watching = true }
             if location.authorizationStatus == .authorizedAlways || location.authorizationStatus == .authorizedWhenInUse {
@@ -168,8 +164,7 @@ import FirebaseFunctions
         let capturedAt = ProcessInfo.processInfo.systemUptime + value.timestamp.timeIntervalSinceNow
         let auto = recognition.fix(at: capturedAt, speed: value.speed, accuracy: value.horizontalAccuracy, learnedAverage: learnedAverage)
         if watching && automaticAllowed && rideId == nil && auto && !requesting {
-            requesting = true
-            Task { defer { requesting = false }; do { let response = try await api.call("startSafetyRide", ["automatic": true,"learningKey":learnedKey]); rideId = response.featureString("rideId"); rideAutomatic = true; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil } catch { status = featureText(error.localizedDescription, "Automatic ride start failed.");watching=false;if rideId == nil && !localAlert { stopLocal() } } }
+            rideId = "local-" + UUID().uuidString; rideAutomatic = true; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
         }
         if timer == nil { startTimer() }
     }
@@ -336,7 +331,7 @@ import FirebaseFunctions
     func finish() async {
         if localAlert { await cancelAlert() }
         if rideId != nil { RideLog.add(RideRecord(startedAt: rideStartedAt, durationSeconds: movingSeconds, distanceMeters: distance, maxSpeedMps: maxSpeed)) }
-        if rideId != nil { _ = try? await api.call("finishSafetyRide", ["summary":["movingSeconds":movingSeconds,"distanceMeters":distance,"averageSpeedMps":movingSeconds > 0 ? distance/movingSeconds : 0]]) }
+        if rideId != nil { LocalRideSettings.learn(seconds:movingSeconds,meters:distance) }
         stopLocal()
     }
     func disableAutomatic() { watching = false; if rideId == nil && !localAlert { stopLocal() } }

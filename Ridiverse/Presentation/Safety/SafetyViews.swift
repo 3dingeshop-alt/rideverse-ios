@@ -32,7 +32,7 @@ extension Dictionary where Key == String, Value == Any {
     private let api = Functions.functions(region: "europe-west3")
     init() {
         // Zuletzt bekannte SOS-Einstellungen sofort anzeigen – auch offline, bevor der Server antwortet.
-        if let cached = SafetyStatusCache.load() { safety = cached; postal = cached }
+        if let cached = SafetyStatusCache.load() { safety = cached; postal = cached; LocalRideSettings.cache(cached) }
     }
     func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         let result = try await api.httpsCallable(name).call(data)
@@ -43,7 +43,7 @@ extension Dictionary where Key == String, Value == Any {
         do { try await action() } catch { message = featureText(error.localizedDescription, "This action could not be completed. Please check the setup and try again.") }
     }
     func refresh() async { await perform { try await refreshNow() } }
-    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; SafetyStatusCache.save(safety); OfflineSOS.shared.rememberEligibility(safety); RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn")) }
+    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; SafetyStatusCache.save(safety); LocalRideSettings.cache(safety); OfflineSOS.shared.rememberEligibility(safety); RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn")) }
     func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow(); message = featureText("Dein kostenloser Brief ist angefragt.", "Your free letter has been requested.") } }
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }
@@ -144,7 +144,7 @@ struct SafetyView: View {
                 NavigationLink { SafetyPermissionsView() } label: { Label(featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"),systemImage:"checkmark.shield").font(.subheadline) }
                 // Direkter Fahrtstart ohne Umweg über das Menü; nur wenn die Einwilligung schon gespeichert ist, sonst über „Fahrt & Sicherheit“.
                 if vm.safety.featureBool("consentAccepted") && vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains(where:{$0.featureString("status")=="CONFIRMED"}) && vm.safety.featureRecord("incident").isEmpty && !ride.rideActive {
-                    Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
+                    Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle())
                 }
                 NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.pulse,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
                 // Unterwegs-Bereiche liegen hier beim SOS (nicht mehr im Profilmenü).
@@ -275,6 +275,7 @@ struct SafetyRideView:View {
     @ObservedObject var vm:SafetyViewModel
     @ObservedObject private var ride=RideSafetyMonitor.shared
     @State private var consentLocal=false
+    @State private var localAuto=LocalRideSettings.autoOptIn
     /// Die Zustimmung wird einmal beim Server gespeichert (consentAccepted); der Schalter gilt nur, bis sie vorliegt.
     private var consent:Bool { consentLocal || vm.safety.featureBool("consentAccepted") }
     var body:some View {
@@ -282,10 +283,9 @@ struct SafetyRideView:View {
             RideStatusCard()
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
-                if !vm.safety.featureBool("consentAccepted") { Toggle(featureText("Standort und Bewegung für diese Fahrt verwenden","Use location and motion for this ride"),isOn:$consentLocal).tint(AppColor.accent) }
-                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !consent || !vm.safety.featureBool("enabled") || !vm.safety.featureBool("profileReady") || !vm.safety.featureRows("contacts").contains {$0.featureString("status")=="CONFIRMED"})
-                if let hint = startHint { Text(hint).font(.footnote).foregroundColor(AppColor.textSecondary) }
-                Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish();await vm.refresh()}}.frame(maxWidth:.infinity,minHeight:44)
+                Text(featureText("Fahren funktioniert auch ohne eingerichtetes SOS und ohne Serververbindung.","Rides work without SOS setup and without a server connection.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(ride.rideActive)
+                Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish()}}.frame(maxWidth:.infinity,minHeight:44)
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
             }
             FeatureCard(title:featureText("Sturzerkennung","Fall detection"),beta:true) {
@@ -302,10 +302,10 @@ struct SafetyRideView:View {
             FallTestCard(rideActive: ride.rideActive)
             DisclosureGroup(featureText("Automatische Erkennung","Automatic detection")) {
                 VStack(alignment:.leading,spacing:14) {
-                    Text(featureText("Optional: mindestens drei geeignete Lernfahrten. Mit der Aktivierung willigst du ausdrücklich in die Verarbeitung von Standort, Bewegung und möglichen Sturzhinweisen sowie deren Weitergabe bei einem Alarm an deine bestätigten Kontakte ein.","Optional: at least three suitable learning rides. By enabling this, you explicitly consent to location, motion and possible fall information being processed and shared with confirmed contacts in an alert.")).font(.footnote)
-                    Toggle(featureText("Lernfahrten erlauben","Allow learning rides"),isOn:Binding(get:{vm.safety.featureBool("autoOptIn")},set:{value in if !value {ride.disableAutomatic()};Task {await vm.auto(value)}})).disabled(vm.busy || !vm.safety.featureBool("profileReady"))
-                    if vm.safety.featureBool("autoDetectionEnabled") && vm.safety.featureBool("autoOptIn") && vm.safety.featureRecord("learning").featureNumber("count")>=3 {
-                        Button(featureText("Automatisch erkennen","Detect automatically")) {Task {await ride.begin(mode:.automatic)}}.buttonStyle(SafetyPrimaryStyle()).disabled(!consent)
+                    Text(featureText("Optional nach drei geeigneten Lernfahrten: Die App erkennt eine Fahrt aus Standort und Bewegung. Die Lernwerte bleiben auf diesem Gerät. SOS und Sturzerkennung benötigen weiterhin ihre eigene Einrichtung.","Optional after three suitable learning rides: detect rides from location and motion. Learning values stay on this device. SOS and fall detection still need their own setup.")).font(.footnote)
+                    Toggle(featureText("Automatische Fahrterkennung erlauben","Allow automatic ride detection"),isOn:Binding(get:{localAuto},set:{value in localAuto=value;LocalRideSettings.setAuto(value);if !value {ride.disableAutomatic()}}))
+                    if localAuto && LocalRideSettings.count>=3 {
+                        Button(featureText("Automatisch erkennen","Detect automatically")) {Task {await ride.begin(mode:.automatic)}}.buttonStyle(SafetyPrimaryStyle())
                     }
                 }.padding(.top,14)
             }.padding(20).background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous)).tint(AppColor.accent)

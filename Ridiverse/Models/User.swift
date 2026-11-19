@@ -103,9 +103,12 @@ struct User: Identifiable, Equatable {
         self.email = data["email"] as? String ?? ""
         self.birthDateEpochDay = (data["birthDateEpochDay"] as? NSNumber)?.int64Value ?? 0
         self.ageMode = AgeMode(rawValue: data["ageMode"] as? String ?? "") ?? .select
-        self.vehicleCategories = (data["vehicleCategories"] as? [String])?.compactMap {
-            VehicleCategory(rawValue: $0)
-        } ?? []
+        let wireCategories=(data["vehicleCategories"] as? [String] ?? []).compactMap { VehicleCategory(rawValue:$0) }
+        let categoryDetails=(data["vehicleCategoryDetails"] as? [String] ?? []).compactMap { VehicleCategory(rawValue:$0) }
+        self.vehicleCategories=wireCategories.flatMap { category -> [VehicleCategory] in
+            let matching=categoryDetails.filter { $0.wireValue==category.rawValue }
+            return matching.isEmpty ? [category] : matching
+        }
         self.isPlus = data["isPlus"] as? Bool ?? false
         self.plusExpiresAtEpochMillis = (data["plusExpiresAtEpochMillis"] as? NSNumber)?.int64Value
         self.plusAutoRenewing = data["plusAutoRenewing"] as? Bool ?? false
@@ -132,7 +135,8 @@ struct User: Identifiable, Equatable {
             "email": email,
             "birthDateEpochDay": birthDateEpochDay,
             "ageMode": ageMode.rawValue,
-            "vehicleCategories": vehicleCategories.map { $0.rawValue },
+            "vehicleCategories": Array(Set(vehicleCategories.map { $0.wireValue })),
+            "vehicleCategoryDetails": vehicleCategories.map { $0.rawValue },
             "isPlus": isPlus,
             "role": role.rawValue,
             "isVerified": isVerified,
