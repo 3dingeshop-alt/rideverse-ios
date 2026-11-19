@@ -153,10 +153,11 @@ struct ProfileView: View {
                 }
                 .accessibilityLabel(featureText("Profilbild Ã¤ndern", "Change profile picture"))
             }
-            HStack(spacing: RVSpacing.xxl) {
+            HStack(spacing: user.uid == OnlinePresenceConfiguration.ownerUID ? RVSpacing.m : RVSpacing.xxl) {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }.buttonStyle(.plain)
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }.buttonStyle(.plain)
                 stat(Int64(ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }), "Likes")
+                if user.uid == OnlinePresenceConfiguration.ownerUID { OwnerOnlineStat(uid: user.uid) }
             }
             if !user.bio.isEmpty { ProfileBio(text: user.bio) }
             CommunityBadgeRow(badges: user.profileBadges)

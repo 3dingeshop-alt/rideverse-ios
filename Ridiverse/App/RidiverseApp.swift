@@ -31,6 +31,7 @@ struct RidiverseApp: App {
                 RootView()
                     .environmentObject(authViewModel)
                     .tint(AppColor.accent)
+                    .modifier(IOSPresenceLifecycle(uid: authViewModel.currentUser?.isBanned == true || authViewModel.needsEmailVerification ? nil : authViewModel.currentUser?.uid))
             }
         }
     }
@@ -70,5 +71,20 @@ struct ConfigMissingView: View {
             .padding(32)
         }
         .rideverseAppearance()
+    }
+}
+
+
+/// Account changes are independent of tabs, sheets and full-screen editors.
+@MainActor private struct IOSPresenceLifecycle: ViewModifier {
+    let uid: String?
+
+    func body(content: Content) -> some View {
+        content
+            .task { update() }
+            .onChange(of: uid) { _ in update() }
+    }
+    @MainActor private func update() {
+        IOSOnlinePresence.shared.updateProfile(uid: uid)
     }
 }
