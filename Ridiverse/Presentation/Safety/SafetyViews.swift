@@ -284,6 +284,7 @@ struct SafetyRideView:View {
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 Text(featureText("Fahren funktioniert auch ohne eingerichtetes SOS und ohne Serververbindung.","Rides work without SOS setup and without a server connection.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                RideLockSetting()
                 Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(ride.rideActive)
                 Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish()}}.frame(maxWidth:.infinity,minHeight:44)
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}

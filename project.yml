@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.13.0"
-    CURRENT_PROJECT_VERSION: "67"
+    CURRENT_PROJECT_VERSION: "68"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -32,10 +32,12 @@ targets:
       - path: Ridiverse
         excludes:
           - "Resources/Info.plist"
+      - path: Shared
     info:
       path: Ridiverse/Resources/Info.plist
       properties:
         CFBundleDisplayName: Rideverse
+        NSSupportsLiveActivities: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: de
@@ -68,6 +70,7 @@ targets:
           - zh
         CFBundleURLTypes:
           - CFBundleURLSchemes:
+              - rideverse
               - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm
         UILaunchScreen:
           UIColorName: LaunchBackground
@@ -116,6 +119,8 @@ targets:
         ADMOB_REWARDED_UPLOAD_ID: "ca-app-pub-1601769539347166/2146849741"
         ADMOB_REWARDED_FEED_ID: "ca-app-pub-1601769539347166/4581441391"
     dependencies:
+      - target: RideStatusWidget
+        embed: true
       - package: FirebaseSDK
         product: FirebaseRemoteConfig
       - package: FirebaseSDK
@@ -134,3 +139,24 @@ targets:
         product: GoogleMobileAds
       - package: UserMessagingPlatformSDK
         product: GoogleUserMessagingPlatform
+  RideStatusWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: RideStatusWidget
+        excludes:
+          - "Info.plist"
+      - path: Shared
+    info:
+      path: RideStatusWidget/Info.plist
+      properties:
+        CFBundleDisplayName: RideVerse Fahrt
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.scootverse.app.RideStatusWidget
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic

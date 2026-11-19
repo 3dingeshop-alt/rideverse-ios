@@ -35,7 +35,7 @@ struct RideRecognition {
     static let impactG = 3.5
     static let impactAfterFreeFallG = 3.0
     static let hardImpactG = 6.0
-    static let stillSeconds = 30.0
+    static let stillSeconds = 8.0
     static let orientationChangeDegrees = 30.0
     static let travelSpeed = 3.0
     static let stopSpeed = 2.0

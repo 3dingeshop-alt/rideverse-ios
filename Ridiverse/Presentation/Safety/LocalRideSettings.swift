@@ -8,6 +8,7 @@ import FirebaseAuth
     static func cache(_ state: [String: Any]) {
         guard !state.isEmpty else { return }
         store.set(state.featureBool("enabled") && state.featureBool("profileReady"), forKey:prefix+"ready")
+        store.set(state.featureBool("enabled") && state.featureBool("profileReady") && state.featureBool("consentAccepted") && state.featureRows("contacts").contains{$0.featureString("status")=="CONFIRMED"},forKey:prefix+"manualReady")
         store.set(state.featureBool("fallDetectionEnabled") && state.featureBool("fallDetectionOptIn"), forKey:prefix+"fall")
         store.set(state.featureBool("fallDetectionOptIn"), forKey:prefix+"fallOptIn")
         store.set(state.featureBool("autoOptIn"), forKey:prefix+"legacyAuto")
@@ -15,6 +16,7 @@ import FirebaseAuth
         store.set(state.featureRecord("learning").featureNumber("averageSpeedMps"), forKey:prefix+"legacyAverage")
     }
     static var fallAllowed: Bool { store.bool(forKey:prefix+"ready") && store.bool(forKey:prefix+"fall") }
+    static var manualReady:Bool {store.bool(forKey:prefix+"manualReady")}
     static var fallOptIn: Bool { store.bool(forKey:prefix+"fallOptIn") }
     static var autoOptIn: Bool { store.object(forKey:prefix+"auto") as? Bool ?? store.bool(forKey:prefix+"legacyAuto") }
     static func setAuto(_ value: Bool) { store.set(value,forKey:prefix+"auto") }

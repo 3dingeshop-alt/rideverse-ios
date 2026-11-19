@@ -20,11 +20,12 @@ import UserNotifications
     private func updateSystemAlarm(){
         guard UIApplication.shared.applicationState != .active else {SystemSafetyAlarm.stop();return}
         let remaining=deadlines.filter{$0.key != "preview"}.values.map{$0-ProcessInfo.processInfo.systemUptime}.max() ?? 0
-        if remaining>0 {SystemSafetyAlarm.start(seconds:remaining)} else {SystemSafetyAlarm.stop()}
+        let incoming=deadlines.keys.contains{$0 != "caller" && $0 != "preview"}
+        if remaining>0 {SystemSafetyAlarm.start(seconds:remaining,incoming:incoming)} else {SystemSafetyAlarm.stop()}
     }
     func start(key:String,seconds:Double) {
         stop(key:key)
-        guard seconds>0,let url=Bundle.main.url(forResource:"rideverse-alarm",withExtension:"wav") else{return}
+        guard seconds>0,let url=Bundle.main.url(forResource:key=="caller" ? "rideverse-alarm":"rideverse-incoming",withExtension:key=="caller" ? "wav":"caf") else{return}
         deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)
         updateSystemAlarm()
         stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(180,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
@@ -56,6 +57,7 @@ import UserNotifications
         _=try await Functions.functions(region:"europe-west3").httpsCallable("registerPushDevice").call([
             "token":token,"platform":"ios","apnsReady":apnsReady,"notificationsEnabled":notificationsEnabled,
             "appVersion":Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            "incomingAlarmAudioVersion":2,
             "language":Locale.current.language.languageCode?.identifier ?? "en"
         ])
     }

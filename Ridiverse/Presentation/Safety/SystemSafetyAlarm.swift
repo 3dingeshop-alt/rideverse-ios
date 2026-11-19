@@ -12,7 +12,7 @@ import AlarmKit
         #endif
         return false
     }
-    static func start(seconds: Double) {
+    static func start(seconds: Double,incoming:Bool=false) {
         stop()
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *), AlarmManager.shared.authorizationState == .authorized {
@@ -20,7 +20,7 @@ import AlarmKit
             Task {
                 let presentation = AlarmPresentation.Alert(title: "RideVerse SOS", stopButton: AlarmButton(text: "OK", textColor: .white, systemImageName: "stop.circle"))
                 let attributes = AlarmAttributes<SafetyAlarmMetadata>(presentation: AlarmPresentation(alert: presentation), tintColor: AppColor.accent)
-                let configuration = AlarmManager.AlarmConfiguration<SafetyAlarmMetadata>(schedule: .fixed(Date().addingTimeInterval(1)), attributes: attributes, sound:UserDefaults.standard.string(forKey:"sos-system-tone")=="rideverse" ? .named("rideverse-alarm.wav") : .default)
+                let configuration = AlarmManager.AlarmConfiguration<SafetyAlarmMetadata>(schedule: .fixed(Date().addingTimeInterval(1)), attributes: attributes, sound:incoming ? .named("rideverse-incoming.caf") : UserDefaults.standard.string(forKey:"sos-system-tone")=="rideverse" ? .named("rideverse-alarm.wav") : .default)
                 do {
                     _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
                     guard active == id else { try? AlarmManager.shared.cancel(id: id); return }

@@ -13,6 +13,8 @@ enum AppTab: Hashable {
 /// die Haupt-TabView (Feed, Garage, Reparatur, Shop, Profil).
 struct RootView: View {
     @ObservedObject private var rideMonitor = RideSafetyMonitor.shared
+    @ObservedObject private var rainLock=RideTouchLock.shared
+    private var rainLocked:Bool {rainLock.enabled && !rainLock.unlocked && rideMonitor.rideActive}
     @EnvironmentObject var auth: AuthViewModel
     @Environment(\.openURL) private var openURL
     @StateObject private var updateNotice = UpdateNoticeViewModel()
@@ -22,7 +24,7 @@ struct RootView: View {
     @State private var selectedTab: AppTab = .feed
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
-    private var tutorialVisible:Bool { tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil }
+    private var tutorialVisible:Bool { tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     @ObservedObject private var suspension = SuspensionNotice.shared
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
@@ -51,6 +53,9 @@ struct RootView: View {
                 LoginView()
             }
             if let suspended = suspension.user { SuspensionNoticeView(user:suspended).zIndex(20) }
+            if rainLocked && auth.currentUser != nil && suspension.user==nil && !legalConsent.mustAccept && !rideSafety.hasAlert && receivedSafety.incidentId==nil {
+                RideLockView{rainLock.unlock();selectedTab = .safety}.zIndex(6)
+            }
             if tutorialVisible {
                 ExperienceTutorial {
                     if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-58-"+uid)}
@@ -68,7 +73,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
             if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh() } }
-            else { SafetyInbox.shared.stop() }
+            else { rainLock.relock();SafetyInbox.shared.stop() }
         }
         .rideverseAppearance()
         .fullScreenCover(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil && rideSafety.countdownEndsAt == nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
@@ -82,6 +87,7 @@ struct RootView: View {
         }
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
+        .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-58-"+$0.uid) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
@@ -90,6 +96,7 @@ struct RootView: View {
             if auth.currentUser != nil { await updateNotice.check() }
         }
         .onOpenURL { url in
+            if url.scheme=="rideverse",url.host=="ride" {selectedTab = .safety;return}
             guard url.host == "cellystudio.de", url.path.hasPrefix("/rideverse/share/") else { return }
             let parts=url.pathComponents
             if parts.count==5 {contentLinks.open(kind:parts[3],id:parts[4])}
@@ -131,7 +138,7 @@ struct RootView: View {
 
     private var tabContent: some View {
         TabView(selection: $selectedTab) {
-            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && !tutorialVisible)
+            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && !tutorialVisible && !rainLocked)
                 .tabItem { Label("Feed", systemImage: "play.rectangle") }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.feed)
