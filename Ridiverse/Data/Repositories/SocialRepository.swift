@@ -1,6 +1,7 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import FirebaseFunctions
 
 /// Folgen/Entfolgen (users/{uid}/followers|following + Zähler) und Nutzer blockieren
 /// (/blockedUsers) – alles direkt über das Firebase SDK, ohne Cloud Functions.
@@ -69,6 +70,10 @@ final class SocialRepository {
 
     func blockUser(blockedUid: String) async throws {
         guard let me = myUid, me != blockedUid else { return }
+        let result=try await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":blockedUid]).data as? [String:Any]
+        guard result?["officialAccount"] as? Bool != true,result?["systemAccount"] as? Bool != true else {
+            throw NSError(domain:"RideVerse",code:403,userInfo:[NSLocalizedDescriptionKey:featureText("Dieses offizielle Systemkonto kann nicht blockiert werden.","This official system account cannot be blocked.")])
+        }
         try await db.collection("blockedUsers").document(blockDocId(me, blockedUid)).setData([
             "currentUserId": me,
             "blockedUserId": blockedUid,

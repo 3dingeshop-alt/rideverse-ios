@@ -10,22 +10,42 @@ import UserNotifications
 @MainActor final class CountdownAudio {
     static let shared=CountdownAudio()
     private var players:[String:AVAudioPlayer]=[:]
+    var hasActiveAlarm:Bool {!deadlines.isEmpty}
     private var stops:[String:Task<Void,Never>]=[:]
+    private var deadlines:[String:TimeInterval]=[:]
+    private var observers:[NSObjectProtocol]=[]
+    private init(){
+        observers.append(NotificationCenter.default.addObserver(forName:UIApplication.didEnterBackgroundNotification,object:nil,queue:.main){[weak self] _ in Task{@MainActor in self?.updateSystemAlarm()}})
+        observers.append(NotificationCenter.default.addObserver(forName:UIApplication.didBecomeActiveNotification,object:nil,queue:.main){_ in Task{@MainActor in SystemSafetyAlarm.stop()}})
+    }
+    private func updateSystemAlarm(){
+        guard UIApplication.shared.applicationState != .active else {SystemSafetyAlarm.stop();return}
+        let remaining=deadlines.filter{$0.key != "preview"}.values.map{$0-ProcessInfo.processInfo.systemUptime}.max() ?? 0
+        let incoming=deadlines.keys.contains{$0 != "caller" && $0 != "preview"}
+        if remaining>0 {SystemSafetyAlarm.start(seconds:remaining,incoming:incoming)} else {SystemSafetyAlarm.stop()}
+    }
     func start(key:String,seconds:Double) {
+        IntroSound.shared.stop(restorePlayback:false)
         stop(key:key)
-        guard seconds>0,let url=Bundle.main.url(forResource:"rideverse-alarm",withExtension:"wav") else{return}
+        guard seconds>0,let url=Bundle.main.url(forResource:key=="caller" ? "rideverse-alarm":"rideverse-incoming",withExtension:key=="caller" ? "wav":"caf") else{return}
+        deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)
+        updateSystemAlarm()
+        stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(180,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback,mode:.default,options:[.duckOthers])
             try AVAudioSession.sharedInstance().setActive(true)
-            let player=try AVAudioPlayer(contentsOf:url);player.numberOfLoops = -1;player.prepareToPlay();player.play();players[key]=player
-            stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(60,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}
+            let player=try AVAudioPlayer(contentsOf:url);player.numberOfLoops = -1;player.volume=1;player.prepareToPlay();player.play();players[key]=player
+            AlarmAttention.shared.start(key)
         } catch { /* The countdown and server alert remain available when audio is interrupted. */ }
     }
     func stop(key:String) {
+        deadlines.removeValue(forKey:key)
+        updateSystemAlarm()
         stops.removeValue(forKey:key)?.cancel();players.removeValue(forKey:key)?.stop()
+        AlarmAttention.shared.stop(key)
         if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
     }
-    func stopAll() {for key in Array(players.keys){stop(key:key)}}
+    func stopAll() {for key in Set(players.keys).union(deadlines.keys){stop(key:key)};SystemSafetyAlarm.stop()}
 }
 @MainActor final class PushDeviceRegistration:ObservableObject {
     static let shared=PushDeviceRegistration()
@@ -39,6 +59,7 @@ import UserNotifications
         _=try await Functions.functions(region:"europe-west3").httpsCallable("registerPushDevice").call([
             "token":token,"platform":"ios","apnsReady":apnsReady,"notificationsEnabled":notificationsEnabled,
             "appVersion":Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            "incomingAlarmAudioVersion":2,
             "language":Locale.current.language.languageCode?.identifier ?? "en"
         ])
     }

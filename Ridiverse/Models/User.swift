@@ -30,6 +30,8 @@ struct User: Identifiable, Equatable {
     /// Kurzbeschreibung („Bio“), bis 150 Zeichen; schreibt der Nutzer selbst in sein users-Dokument.
     var bio: String = ""
     var isBanned: Bool
+    var banReason: String = ""
+    var banExpiresAtEpochMillis: Int64 = 0
     var fcmToken: String?
     var followerCount: Int64
     var followingCount: Int64
@@ -91,6 +93,8 @@ struct User: Identifiable, Equatable {
     init(uid: String, data: [String: Any]) {
         self.uid = uid
         self.username = data["username"] as? String ?? ""
+        self.banReason = data["banReason"] as? String ?? ""
+        self.banExpiresAtEpochMillis = (data["banExpiresAtEpochMillis"] as? NSNumber)?.int64Value ?? 0
         self.displayName=data["displayName"] as? String ?? self.username
         self.displayNameChangedAtEpochMillis=(data["displayNameChangedAtEpochMillis"] as? NSNumber)?.int64Value
         self.profileBadges=(data["profileBadges"] as? [[String:Any]] ?? []).map {ProfileBadge(id:$0["id"] as? String ?? "",name:$0["name"] as? String ?? "",imageUrl:$0["imageUrl"] as? String ?? "")}
@@ -99,9 +103,12 @@ struct User: Identifiable, Equatable {
         self.email = data["email"] as? String ?? ""
         self.birthDateEpochDay = (data["birthDateEpochDay"] as? NSNumber)?.int64Value ?? 0
         self.ageMode = AgeMode(rawValue: data["ageMode"] as? String ?? "") ?? .select
-        self.vehicleCategories = (data["vehicleCategories"] as? [String])?.compactMap {
-            VehicleCategory(rawValue: $0)
-        } ?? []
+        let wireCategories=(data["vehicleCategories"] as? [String] ?? []).compactMap { VehicleCategory(rawValue:$0) }
+        let categoryDetails=(data["vehicleCategoryDetails"] as? [String] ?? []).compactMap { VehicleCategory(rawValue:$0) }
+        self.vehicleCategories=wireCategories.flatMap { category -> [VehicleCategory] in
+            let matching=categoryDetails.filter { $0.wireValue==category.rawValue }
+            return matching.isEmpty ? [category] : matching
+        }
         self.isPlus = data["isPlus"] as? Bool ?? false
         self.plusExpiresAtEpochMillis = (data["plusExpiresAtEpochMillis"] as? NSNumber)?.int64Value
         self.plusAutoRenewing = data["plusAutoRenewing"] as? Bool ?? false
@@ -128,7 +135,8 @@ struct User: Identifiable, Equatable {
             "email": email,
             "birthDateEpochDay": birthDateEpochDay,
             "ageMode": ageMode.rawValue,
-            "vehicleCategories": vehicleCategories.map { $0.rawValue },
+            "vehicleCategories": Array(Set(vehicleCategories.map { $0.wireValue })),
+            "vehicleCategoryDetails": vehicleCategories.map { $0.rawValue },
             "isPlus": isPlus,
             "role": role.rawValue,
             "isVerified": isVerified,

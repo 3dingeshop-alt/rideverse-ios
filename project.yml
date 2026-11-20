@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.12.0"
-    CURRENT_PROJECT_VERSION: "59"
+    MARKETING_VERSION: "0.13.0"
+    CURRENT_PROJECT_VERSION: "76"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -32,10 +32,12 @@ targets:
       - path: Ridiverse
         excludes:
           - "Resources/Info.plist"
+      - path: Shared
     info:
       path: Ridiverse/Resources/Info.plist
       properties:
         CFBundleDisplayName: Rideverse
+        NSSupportsLiveActivities: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: de
@@ -68,6 +70,7 @@ targets:
           - zh
         CFBundleURLTypes:
           - CFBundleURLSchemes:
+              - rideverse
               - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm
         UILaunchScreen:
           UIColorName: LaunchBackground
@@ -84,8 +87,10 @@ targets:
         NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort für eine bewusst gestartete Fahrt, die Karte und eine ausdrücklich aktivierte private Standortfreigabe."
         NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdrücklichen Freigabe nutzt RideVerse den Standort im Hintergrund für Fahrterkennung und aktive private Sicherheitsmeldungen."
         NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren während aktivierter Fahrten zur Fahrterkennung und zur Erkennung möglicher Stürze."
+        NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem möglichen Sturz einen hörbaren Systemalarm anzeigen."
         NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschlüsselte SOS-Pakete ohne Empfang mit RideVerse-Geräten in der Nähe auszutauschen."
         NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
+        NSCameraUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse das Kamerablitzlicht als sichtbaren SOS-Alarm. Es werden dafür keine Bilder aufgenommen."
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - remote-notification
@@ -114,12 +119,16 @@ targets:
         ADMOB_REWARDED_UPLOAD_ID: "ca-app-pub-1601769539347166/2146849741"
         ADMOB_REWARDED_FEED_ID: "ca-app-pub-1601769539347166/4581441391"
     dependencies:
+      - target: RideStatusWidget
+        embed: true
       - package: FirebaseSDK
         product: FirebaseRemoteConfig
       - package: FirebaseSDK
         product: FirebaseAuth
       - package: FirebaseSDK
         product: FirebaseFirestore
+      - package: FirebaseSDK
+        product: FirebaseDatabase
       - package: FirebaseSDK
         product: FirebaseStorage
       - package: FirebaseSDK
@@ -132,3 +141,26 @@ targets:
         product: GoogleMobileAds
       - package: UserMessagingPlatformSDK
         product: GoogleUserMessagingPlatform
+  RideStatusWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: RideStatusWidget
+        excludes:
+          - "Info.plist"
+      - path: Shared
+    info:
+      path: RideStatusWidget/Info.plist
+      properties:
+        CFBundleDisplayName: RideVerse Fahrt
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.scootverse.app.RideStatusWidget
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic

@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import FirebaseFunctions
 
 /// Eigenes Profil im Referenzdesign: Kopf mit Name/@-ID/Zahlen, Inhalteraster; alle Einstellungen im â˜°-MenÃ¼ (`ProfileMenuView`).
 struct ProfileView: View {
@@ -8,6 +9,7 @@ struct ProfileView: View {
     @State private var avatarItem: PhotosPickerItem?
     @State private var bannerItem: PhotosPickerItem?
     @State private var showBannerActions = false
+    @State private var systemAccount = false
     @State private var myPosts:[Post]=[]
     @State private var myVideos: [ShortVideo] = []
     @ObservedObject private var uploads = VideoUploadStatus.shared
@@ -26,18 +28,24 @@ struct ProfileView: View {
                 if let user = auth.currentUser {
                     ScrollView {
                         VStack(spacing: 0) {
-                            banner(user)
+                            if !systemAccount {banner(user)}
                             topBar(user)
-                            header(user)
-                            ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
+                            if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
+                                header(user)
+                                SystemAccountProfile(uid: user.uid, own: true)
+                                ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
+                            }
                         }
                     }
                     .task(id: user.uid) {
-                        repeat {
-                            if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
-                            if let posts=try? await feedRepo.getPostsByAuthor(uid:user.uid){myPosts=posts}
-                            try? await Task.sleep(nanoseconds: 10_000_000_000)
-                        } while !Task.isCancelled
+                        let response=try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":user.uid])
+                        systemAccount=(response?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
+                        if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
+                        if let posts=try? await feedRepo.getPostsByAuthor(uid:user.uid){myPosts=posts}
+                    }
+                    .refreshable {
+                        if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
+                        if let posts = try? await feedRepo.getPostsByAuthor(uid: user.uid) { myPosts = posts }
                     }
                 } else {
                     EmptyStateView(message: NSLocalizedString("Kein Profil geladen.", comment: ""))
@@ -145,10 +153,11 @@ struct ProfileView: View {
                 }
                 .accessibilityLabel(featureText("Profilbild Ã¤ndern", "Change profile picture"))
             }
-            HStack(spacing: RVSpacing.xxl) {
+            HStack(spacing: user.uid == OnlinePresenceConfiguration.ownerUID ? RVSpacing.m : RVSpacing.xxl) {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }.buttonStyle(.plain)
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }.buttonStyle(.plain)
                 stat(Int64(ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }), "Likes")
+                if user.uid == OnlinePresenceConfiguration.ownerUID { OwnerOnlineStat(uid: user.uid) }
             }
             if !user.bio.isEmpty { ProfileBio(text: user.bio) }
             CommunityBadgeRow(badges: user.profileBadges)

@@ -56,18 +56,28 @@ final class FeedRepository {
     }
 
     // MARK: - Lesen
-    func reportProfile(uid: String) async throws {
+    func getOwnVideoStatus(id: String) async throws -> ShortVideo? {
+        guard let uid = Auth.auth().currentUser?.uid else { return nil }
+        let publicDoc = try await db.collection("shorts").document(id).getDocument()
+        if let data = publicDoc.data(), data["authorUid"] as? String == uid { return ShortVideo(id:id,data:data) }
+        let pending = try await db.collection("shortUploadReservations").document("\(uid)_\(id)").getDocument()
+        guard let row = pending.data(), let data = row["shortData"] as? [String:Any] else { return nil }
+        var video = ShortVideo(id:id,data:data)
+        video.processingStatus = row["moderationDisplayState"] as? String ?? row["status"] as? String ?? "processing"
+        return video
+    }
+    func reportProfile(uid: String, reason: String = "Unangemessenes Profil") async throws {
         _ = try await functions.httpsCallable("submitContentReport").call([
-            "targetType": "profile", "targetId": uid, "reason": "Unangemessenes Profil",
+            "targetType": "profile", "targetId": uid, "reason": reason,
         ])
     }
 
     /// [isGroup]: Gruppen-Nachrichten liegen unter groups/, 1:1-Nachrichten unter conversations/.
-    func reportMessage(id: String, conversationId: String, isGroup: Bool = false) async throws {
+    func reportMessage(id: String, conversationId: String, isGroup: Bool = false, reason: String = "Unangemessene Nachricht") async throws {
         _ = try await functions.httpsCallable("submitContentReport").call([
             "targetType": "message", "targetId": id, "parentId": conversationId,
             "parentCollection": isGroup ? "groups" : "conversations",
-            "reason": "Unangemessene Nachricht",
+            "reason": reason,
         ])
     }
 
@@ -119,7 +129,7 @@ final class FeedRepository {
                 guard let status = doc.data()["status"] as? String, ["processing", "failed"].contains(status) else { return nil }
                 guard let data = doc.data()["shortData"] as? [String: Any] else { return nil }
                 var video = ShortVideo(id: doc.data()["shortId"] as? String ?? doc.documentID, data: data)
-                video.processingStatus = status
+                video.processingStatus = doc.data()["moderationDisplayState"] as? String ?? status
                 return video
             }
         }

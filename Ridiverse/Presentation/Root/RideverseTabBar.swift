@@ -19,7 +19,6 @@ struct RideverseTabBar: View {
             Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
             Item(tab: .repair, title: "Reparatur", icon: "gearshape"),
             Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
-            Item(tab: .feedback, title: "Feedback", icon: "text.bubble"),
             Item(tab: .profile, title: "Profil", icon: "person.circle"),
         ]
     }
@@ -27,20 +26,6 @@ struct RideverseTabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.tab) { index, item in
-                // TikTok-Stil: Das „+“ sitzt in der Mitte der Leiste und öffnet „Beitrag erstellen“.
-                if index == items.count / 2 {
-                    Button {
-                        CreateRequest.shared.pending = true
-                        withAnimation(RVMotion.settle) { selection = .feed }
-                    } label: {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .bold)).foregroundColor(AppColor.onBrand)
-                            .frame(width: 46, height: 32)
-                            .background(AppColor.brandGradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                            .frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
-                    }
-                    .buttonStyle(RVPressStyle(scale: 0.9))
-                    .accessibilityLabel(Text(featureText("Beitrag erstellen", "Create post")))
-                }
                 TabButton(
                     title: item.title,
                     icon: item.icon,
@@ -48,6 +33,14 @@ struct RideverseTabBar: View {
                     showDot: item.tab == .safety && rideActive
                 ) {
                     withAnimation(RVMotion.settle) { selection = item.tab }
+                }
+                // Der Upload ist eine eigene, zentrale Aktion und kein Tab.  Sie muss auch
+                // für kostenlose Konten sichtbar bleiben; das serverseitige Kontingent
+                // entscheidet erst im Erstellen-Dialog über die tatsächliche Freigabe.
+                if index == 2 {
+                    CreateButton {
+                        CreateRequest.shared.pending = true
+                    }
                 }
             }
         }
@@ -58,6 +51,24 @@ struct RideverseTabBar: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 4)
+    }
+
+    private struct CreateButton: View {
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                Image(systemName: "plus")
+                    .font(.system(size: 25, weight: .bold))
+                    .foregroundColor(AppColor.onBrand)
+                    .frame(width: 48, height: 36)
+                    .background(AppColor.brandGradient, in: Capsule())
+                    .overlay(Capsule().stroke(Color.white.opacity(0.28), lineWidth: 1))
+            }
+            .buttonStyle(RVPressStyle(scale: 0.9))
+            .accessibilityLabel(Text(featureText("Neuen Beitrag erstellen", "Create a new post")))
+            .frame(maxWidth: .infinity)
+        }
     }
 
     private struct TabButton: View {

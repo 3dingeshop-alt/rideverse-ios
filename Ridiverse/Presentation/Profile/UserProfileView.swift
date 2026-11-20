@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseFunctions
 
 @MainActor
 final class UserProfileViewModel: ObservableObject {
@@ -6,12 +7,14 @@ final class UserProfileViewModel: ObservableObject {
 
     @Published var user: User?
     @Published var isLoading = true
+    @Published var systemAccount = false
+    @Published var officialAccount=false
     @Published var loadError: String?
     @Published var shorts: [ShortVideo] = []
     @Published var posts: [Post] = []
     @Published var isFollowing = false
     @Published var isBlocked = false
-    /// Freundschaft mit BestÃ¤tigung (Server `friendships.js`): keine, angefragt, Anfrage an mich, Freunde.
+    /// Freundschaft mit Bestätigung (Server `friendships.js`): keine, angefragt, Anfrage an mich, Freunde.
     @Published var friendState: FriendState = .none
     @Published var toast: String?
 
@@ -29,6 +32,9 @@ final class UserProfileViewModel: ObservableObject {
         loadError = nil
         do {
             user = try await auth.getUserById(uid: uid)
+            let result = try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":uid])
+            officialAccount=(result?.data as? [String:Any])?["officialAccount"] as? Bool ?? false
+            systemAccount = (result?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
         } catch {
             loadError = error.localizedDescription
         }
@@ -40,7 +46,7 @@ final class UserProfileViewModel: ObservableObject {
         friendState = (try? await FriendRepository.shared.status(uid: uid)) ?? .none
     }
 
-    /// Freund anfragen / Anfrage annehmen / Anfrage zurÃ¼ckziehen / Freundschaft beenden â€“ je nach Zustand.
+    /// Freund anfragen / Anfrage annehmen / Anfrage zurückziehen / Freundschaft beenden – je nach Zustand.
     func friendAction() async {
         do {
             switch friendState {
@@ -92,8 +98,9 @@ final class UserProfileViewModel: ObservableObject {
     }
 
     func reportProfile() async {
+        guard let reason = await ReportReasonPrompt.ask() else { return }
         do {
-            try await FeedRepository().reportProfile(uid: uid)
+            try await FeedRepository().reportProfile(uid: uid, reason: reason)
             ReportVisibility.shared.mark("users/\(uid)")
             toast = NSLocalizedString("report_sent", comment: "Report submitted")
         } catch { toast = error.localizedDescription }
@@ -116,14 +123,17 @@ struct UserProfileView: View {
                 ProgressView().tint(AppColor.accent)
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
+            } else if let user = vm.user, vm.systemAccount {
+                SystemAccountIdentity(user:user,own:false)
             } else if let user = vm.user {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
-                        // Profilbanner ist fÃ¼r alle sichtbar (nicht nur im eigenen Profil).
+                        // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
                             RVBannerImage(url: bannerURL, height: 168 + 44)
                         }
                         header(user)
+                        SystemAccountProfile(uid: user.uid, own: false)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                         .padding(16)
                     }
@@ -170,21 +180,21 @@ struct UserProfileView: View {
                 } else {
                     RidiversePrimaryButton(title: "Folgen") { Task { await vm.toggleFollow() } }
                 }
-                RidiverseSecondaryButton(title: vm.isBlocked ? "Entblocken" : "Blockieren", isDestructive: !vm.isBlocked) {
+                if !vm.officialAccount {RidiverseSecondaryButton(title: vm.isBlocked ? "Entblocken" : "Blockieren", isDestructive: !vm.isBlocked) {
                     Task { await vm.toggleBlock() }
-                }
+                }}
             }
             .padding(.horizontal, 20)
             .padding(.top, 6)
             if !vm.isBlocked && user.uid != session.currentUser?.uid {
-                // Freundschaft mit BestÃ¤tigung: erst wenn beide zugestimmt haben, gilt man fÃ¼r die Freunde-Karte als Freund.
+                // Freundschaft mit Bestätigung: erst wenn beide zugestimmt haben, gilt man für die Freunde-Karte als Freund.
                 HStack(spacing: 10) {
                     let label: String = {
                         switch vm.friendState {
-                        case .none: return featureText("Freund hinzufÃ¼gen", "Add friend")
-                        case .requested: return featureText("Angefragt â€“ zurÃ¼ckziehen", "Requested â€“ withdraw")
+                        case .none: return featureText("Freund hinzufügen", "Add friend")
+                        case .requested: return featureText("Angefragt – zurückziehen", "Requested – withdraw")
                         case .incoming: return featureText("Freundschaft annehmen", "Accept friend request")
-                        case .friends: return featureText("Freunde âœ“", "Friends âœ“")
+                        case .friends: return featureText("Freunde ✓", "Friends ✓")
                         }
                     }()
                     if vm.friendState == .none || vm.friendState == .incoming {

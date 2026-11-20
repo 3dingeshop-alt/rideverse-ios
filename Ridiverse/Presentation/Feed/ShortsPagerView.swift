@@ -477,6 +477,12 @@ struct ShortVideoPlayer: UIViewRepresentable {
         view.spinner.startAnimating()
         coordinator.statusObserver = item.observe(\.status, options: [.initial, .new]) { [weak view] item, _ in
             DispatchQueue.main.async {
+                if item.status == .readyToPlay {
+                    // Fetch the first frame while the intro still covers the feed, without playing audio.
+                    player.preroll(atRate:1) { success in
+                        if success {Task { @MainActor in StartupReadiness.shared.ready=true }}
+                    }
+                }
                 if item.status == .failed {
                     view?.spinner.stopAnimating()
                     view?.errorLabel.text = NSLocalizedString("video_playback_failed", comment: "Stream load failure")

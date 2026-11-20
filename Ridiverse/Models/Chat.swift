@@ -33,9 +33,11 @@ struct Conversation: Identifiable, Equatable {
     var createdAtEpochMillis: Int64
     var updatedAtEpochMillis: Int64
     var readAt: [String: Int64]
+    var isSystemConversation: Bool
 
     init(id: String, data: [String: Any]) {
         self.id = id
+        isSystemConversation = data.bool("isSystemConversation")
         participants = data.strings("participants")
         status = data.str("status") ?? Conversation.statusPending
         requestedBy = data.string("requestedBy")
@@ -117,6 +119,8 @@ struct ChatMessage: Identifiable, Equatable {
     var text: String
     var createdAtEpochMillis: Int64
     var location: SharedLocation?
+    var photoId: String?
+    var photoExpiresAt: Int64 = 0
 
     var isLocationShare: Bool { location != nil }
 
@@ -126,6 +130,8 @@ struct ChatMessage: Identifiable, Equatable {
         text = data.string("text")
         createdAtEpochMillis = data.int64("createdAtEpochMillis")
         location = SharedLocation(data["location"] as? [String: Any])
+        photoId = data["photoId"] as? String
+        photoExpiresAt = (data["photoExpiresAt"] as? NSNumber)?.int64Value ?? 0
     }
 }
 

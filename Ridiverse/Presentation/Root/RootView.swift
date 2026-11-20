@@ -13,14 +13,20 @@ enum AppTab: Hashable {
 /// die Haupt-TabView (Feed, Garage, Reparatur, Shop, Profil).
 struct RootView: View {
     @ObservedObject private var rideMonitor = RideSafetyMonitor.shared
+    @ObservedObject private var rainLock=RideTouchLock.shared
+    private var rainLocked:Bool {rainLock.enabled && !rainLock.unlocked && rideMonitor.rideActive}
     @EnvironmentObject var auth: AuthViewModel
     @Environment(\.openURL) private var openURL
     @StateObject private var updateNotice = UpdateNoticeViewModel()
     @StateObject private var legalConsent = LegalConsentViewModel()
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashFinished = false
+    @ObservedObject private var startup=StartupReadiness.shared
     @State private var selectedTab: AppTab = .feed
     @State private var keyboardVisible = false
+    @State private var tutorialNeeded=false
+    private var tutorialVisible:Bool { tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
+    @ObservedObject private var suspension = SuspensionNotice.shared
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
     @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
@@ -28,15 +34,13 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if !splashFinished {
-                SplashView {
-                    withAnimation(.easeInOut(duration: 0.3)) { splashFinished = true }
-                }
-                .transition(.opacity)
-            } else if auth.isCheckingSession {
+            if auth.isCheckingSession {
                 ZStack {
                     AppColor.background.ignoresSafeArea()
-                    ProgressView().tint(AppColor.accent)
+                    VStack(spacing:RVSpacing.m) {
+                        ProgressView().tint(AppColor.accent)
+                        Text(featureText("Anmeldung wird geladen …","Loading your account …")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                    }
                 }
             } else if auth.needsEmailVerification {
                 EmailVerificationView()
@@ -46,6 +50,21 @@ struct RootView: View {
                     .legalConsentGate(uid: auth.currentUser?.uid, model: legalConsent)
             } else {
                 LoginView()
+            }
+            if !splashFinished {
+                SplashView(contentReady:!auth.isCheckingSession && (auth.currentUser==nil || startup.ready)) {
+                    withAnimation(.easeOut(duration:0.25)){splashFinished=true}
+                }.zIndex(4)
+            }
+            if let suspended = suspension.user { SuspensionNoticeView(user:suspended).zIndex(20) }
+            if rainLocked && auth.currentUser != nil && suspension.user==nil && !legalConsent.mustAccept && !rideSafety.hasAlert && receivedSafety.incidentId==nil {
+                RideLockView{rainLock.unlock();selectedTab = .safety}.zIndex(6)
+            }
+            if tutorialVisible {
+                ExperienceTutorial {
+                    if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-58-"+uid)}
+                    tutorialNeeded=false
+                }.zIndex(5)
             }
             // Pflicht-Update (Verteilung per Website): sperrt die App, bis die neue Version installiert ist.
             // Ein laufender SOS-Countdown wird nie verdeckt.
@@ -57,10 +76,11 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
-            if phase == .active, auth.currentUser != nil { Task { await updateNotice.check(); await OfflineSOS.shared.refresh() } }
+            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh() } }
+            else { rainLock.relock();SafetyInbox.shared.stop() }
         }
         .rideverseAppearance()
-        .sheet(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
+        .fullScreenCover(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil && rideSafety.countdownEndsAt == nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
             if let id=receivedSafety.incidentId {ReceivedSafetyAlertView(incidentId:id)}
         }
         // SOS-/Sturz-Countdown als Vollbild mit großer Abbrechen-Schaltfläche, unabhängig vom offenen Tab.
@@ -69,14 +89,21 @@ struct RootView: View {
                 SosCountdownOverlay(endsAt:endsAt,isFall:rideSafety.countdownIsFall) { Task { await rideSafety.cancelAlert() } }
             }
         }
+        .onChange(of:receivedSafety.incidentId){id in if id != nil {splashFinished=true}}
+        .onChange(of:rideSafety.countdownEndsAt){date in if date != nil {splashFinished=true}}
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
-        .onChange(of: safetyNotifications.request) { _ in selectedTab = .safety }
+        .onChange(of: safetyNotifications.request) { _ in splashFinished=true;selectedTab = .safety }
+        .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
+            if auth.currentUser==nil{RideLiveActivity.end()}
+            tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-58-"+$0.uid) } ?? false
+            if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
             if auth.currentUser != nil { await updateNotice.check() }
         }
         .onOpenURL { url in
+            if url.scheme=="rideverse",url.host=="ride" {selectedTab = .safety;return}
             guard url.host == "cellystudio.de", url.path.hasPrefix("/rideverse/share/") else { return }
             let parts=url.pathComponents
             if parts.count==5 {contentLinks.open(kind:parts[3],id:parts[4])}
@@ -118,7 +145,7 @@ struct RootView: View {
 
     private var tabContent: some View {
         TabView(selection: $selectedTab) {
-            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed)
+            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible && !rainLocked)
                 .tabItem { Label("Feed", systemImage: "play.rectangle") }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.feed)

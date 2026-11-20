@@ -23,6 +23,7 @@ import FirebaseFunctions
     @Published var countdownIsFall = false
     /// Übermittlungsstand: "" · PENDING (lokal aktiv, Server wird angefragt) · RETRYING · CONFIRMED (Server hat den Alarm registriert).
     @Published var delivery = ""
+    @Published var repeatWarning = false
     /// Ob gerade eine Fahrt läuft (sichtbare Statusanzeige im SOS-Tab, auf der SOS-Startseite und im Fahrt-Bereich).
     @Published var rideActive = false
     private let location = CLLocationManager()
@@ -37,7 +38,7 @@ import FirebaseFunctions
     private var distance = 0.0
     private var rideStartedAt = Date()
     private var maxSpeed = 0.0
-    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0 }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
+    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0;status=featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.","Ride active – location stays on this device.");RideTouchLock.shared.relock() }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false
@@ -67,6 +68,8 @@ import FirebaseFunctions
     private var uploading = false
     private var requesting = false
     private var lastUpload = 0.0
+    private var uploadedFixAt = 0.0
+    private var lastUploadAttempt = 0.0
     private var timer: Timer?
     private var running = false
     private var tickTask: Task<Void, Never>?
@@ -90,20 +93,15 @@ import FirebaseFunctions
                 // Nur der Zeitversatz zum Server; der Alarm wartet nicht darauf.
                 Task { if let state = try? await api.call("getSafetyStatus") { serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970 } }
             } else {
-            let state = try await api.call("getSafetyStatus")
-            serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970
-            guard state.featureBool("enabled"), state.featureBool("profileReady") else { status = featureText("Notfallpass noch nicht freigeschaltet.", "Safety pass is not enabled yet."); return }
-            automaticAllowed = state.featureBool("autoDetectionEnabled")
-            fallDetectionEnabled = state.featureBool("fallDetectionEnabled")
-            fallOptIn = state.featureBool("fallDetectionOptIn")
-            learnedKey = state.featureString("learningKey")
-            learnedAverage = state.featureRecord("learning").featureNumber("averageSpeedMps")
+            automaticAllowed = LocalRideSettings.autoOptIn && LocalRideSettings.count >= 3
+            fallDetectionEnabled = LocalRideSettings.fallAllowed
+            fallOptIn = LocalRideSettings.fallOptIn
+            learnedAverage = LocalRideSettings.average
             if mode == .automatic {
-                guard state.featureBool("autoOptIn"), automaticAllowed, state.featureRecord("learning").featureNumber("count") >= 3 else { status = featureText("Es fehlen Lernfahrten oder die gesonderte Freischaltung.", "Learning rides or separate enablement are missing."); return }
+                guard automaticAllowed else { status = featureText("Aktiviere die automatische Erkennung nach drei Lernfahrten.", "Enable automatic detection after three learning rides."); return }
             }
             }
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            if location.authorizationStatus == .notDetermined {
+            if mode != .alert && location.authorizationStatus == .notDetermined {
                 pendingMode = mode; location.requestWhenInUseAuthorization(); return
             }
             if mode != .alert && location.authorizationStatus != .authorizedAlways && location.authorizationStatus != .authorizedWhenInUse {
@@ -113,11 +111,13 @@ import FirebaseFunctions
                 pendingMode = mode; location.requestAlwaysAuthorization(); status = featureText("Automatische Fahrterkennung benötigt die bewusst erteilte Hintergrundfreigabe.", "Automatic ride detection requires explicit background permission."); return
             }
             if mode == .ride && rideId == nil {
-                let response = try await api.call("startSafetyRide", ["automatic": false]); rideId = response.featureString("rideId"); rideAutomatic = false; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
+                rideId = "local-" + UUID().uuidString; rideAutomatic = false; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
             }
             if mode == .automatic { watching = true }
             if location.authorizationStatus == .authorizedAlways || location.authorizationStatus == .authorizedWhenInUse {
+                if let cached = location.location, cached.horizontalAccuracy >= 0, cached.horizontalAccuracy <= 200, abs(cached.timestamp.timeIntervalSinceNow) < 120 { latest = cached }
                 location.allowsBackgroundLocationUpdates = true; location.startUpdatingLocation()
+                location.requestLocation()
             }
             if motion.isDeviceMotionAvailable {
                 motion.deviceMotionUpdateInterval = 0.02
@@ -137,8 +137,9 @@ import FirebaseFunctions
                 }
             }
             running = true
-            if mode != .alert { status = featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.", "Ride active – location stays on this device.") }
+            if mode != .alert { status = mode == .automatic ? featureText("Automatischer Start bereit · wartet auf Fahrt","Automatic start ready · waiting for a ride") : featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.", "Ride active – location stays on this device.") }
             startTimer()
+            RideLiveActivity.update(speed:rideCheck?.speedKmh,status:status,active:rideId != nil || watching)
         } catch { status = featureText(error.localizedDescription, "The safety feature could not start.") }
     }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -164,10 +165,11 @@ import FirebaseFunctions
         let capturedAt = ProcessInfo.processInfo.systemUptime + value.timestamp.timeIntervalSinceNow
         let auto = recognition.fix(at: capturedAt, speed: value.speed, accuracy: value.horizontalAccuracy, learnedAverage: learnedAverage)
         if watching && automaticAllowed && rideId == nil && auto && !requesting {
-            requesting = true
-            Task { defer { requesting = false }; do { let response = try await api.call("startSafetyRide", ["automatic": true,"learningKey":learnedKey]); rideId = response.featureString("rideId"); rideAutomatic = true; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil } catch { status = featureText(error.localizedDescription, "Automatic ride start failed.");watching=false;if rideId == nil && !localAlert { stopLocal() } } }
+            rideId = "local-" + UUID().uuidString; rideAutomatic = true; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
         }
         if timer == nil { startTimer() }
+        // A delivered background location fix also advances local detection, independently of networking.
+        if tickTask==nil {tickTask=Task{await tick();tickTask=nil}}
     }
     private func coordinate() -> [String: Any]? {
         guard let latest, abs(latest.timestamp.timeIntervalSinceNow) <= 120, latest.horizontalAccuracy <= 200 else { return nil }
@@ -177,6 +179,7 @@ import FirebaseFunctions
     private func startLocalAlert(automatic: Bool) {
         guard !localAlert, signedIn else { return }
         localAlert = true; alertGeneration += 1
+        repeatWarning = false
         let generation = alertGeneration
         let now = ProcessInfo.processInfo.systemUptime
         // Abbruchfrist: 60 s beim SOS-Knopf, 30 s bei erkanntem Sturz. Maßgeblich ist der Server, sobald er antwortet.
@@ -204,11 +207,13 @@ import FirebaseFunctions
         var attempt = 0
         while generation == alertGeneration {
             do {
-                var data: [String: Any] = ["automatic":automatic,"localElapsedMs":max(0,(ProcessInfo.processInfo.systemUptime - alertStarted)*1000)]; if let coordinate = coordinate() { data["location"] = coordinate }
+                var data: [String: Any] = ["shareLocationImmediately":true,"automatic":automatic,"localElapsedMs":max(0,(ProcessInfo.processInfo.systemUptime - alertStarted)*1000)]; if let coordinate = coordinate() { data["location"] = coordinate }
                 let response = try await api.call("triggerSafetyAlert", data)
                 let id = response.featureString("incidentId")
                 if generation != alertGeneration { if !localAlert, !id.isEmpty { _ = await stopRemote(id) }; return }
                 incidentId = id; delivery = "CONFIRMED"
+                lastUpload = 0; uploadedFixAt = 0; lastUploadAttempt = 0
+                repeatWarning = response.featureBool("repeatWarning")
                 OfflineSOS.shared.clearOwnAlert()
                 let now = ProcessInfo.processInfo.systemUptime
                 let serverNow = response.featureNumber("serverNow") > 0 ? response.featureNumber("serverNow") : (Date().timeIntervalSince1970 + serverOffset) * 1000
@@ -276,15 +281,22 @@ import FirebaseFunctions
                 CountdownAudio.shared.stop(key:"caller"); countdownEndsAt = nil
             }
             if remaining > 0 && remaining % 10 == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate) }
-            if let id = incidentId, now - lastUpload >= 15, !uploading, let coordinate = coordinate() {
-                uploading = true; defer { uploading = false }; lastUpload = now
-                if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]), !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller") }
+            if let id = incidentId, (lastUpload == 0 || now - lastUpload >= 15), now - lastUploadAttempt >= 3, !uploading, let coordinate = coordinate(), let captured = coordinate["capturedAt"] as? Double, captured > uploadedFixAt {
+                uploading = true; lastUploadAttempt = now
+                let generation=alertGeneration
+                Task { defer{uploading=false}
+                    if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]),generation==alertGeneration,incidentId==id {
+                        lastUpload = ProcessInfo.processInfo.systemUptime; uploadedFixAt = captured
+                        if !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller") }
+                    }
+                }
             }
         } else if rideId != nil && rideAutomatic && now - lastMoving > 600 {
             // Fahrtende: automatisch gestartete Fahrt, seit 10 Minuten keine Bewegung.
-            await finish()
+            await finish(keepWatching:watching && automaticAllowed)
         } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
         publishRideCheck(now: now)
+        RideLiveActivity.update(speed:rideCheck?.speedKmh,status:status,active:rideId != nil || watching)
     }
 
     private func updateOfflineRelay() {
@@ -323,14 +335,19 @@ import FirebaseFunctions
         status = done ? featureText("Sicherheitsmeldung beendet.", "Safety alert ended.") : featureText("Lokal beendet, aber der Server konnte nicht erreicht werden. Bitte erneut „Mir geht’s gut“ wählen.", "Ended locally, but the server could not be reached. Please tap I am safe again.")
         if rideId == nil && !watching && !localAlert { stopLocal() }
     }
-    func finish() async {
+    func finish(keepWatching:Bool=false) async {
         if localAlert { await cancelAlert() }
         if rideId != nil { RideLog.add(RideRecord(startedAt: rideStartedAt, durationSeconds: movingSeconds, distanceMeters: distance, maxSpeedMps: maxSpeed)) }
-        if rideId != nil { _ = try? await api.call("finishSafetyRide", ["summary":["movingSeconds":movingSeconds,"distanceMeters":distance,"averageSpeedMps":movingSeconds > 0 ? distance/movingSeconds : 0]]) }
-        stopLocal()
+        if rideId != nil { LocalRideSettings.learn(seconds:movingSeconds,meters:distance) }
+        if keepWatching {
+            rideId=nil;rideCheck=nil;previous=nil;recognition=RideRecognition();distance=0;movingSeconds=0
+            status=featureText("Automatischer Start bereit · wartet auf Fahrt","Automatic start ready · waiting for a ride")
+            RideLiveActivity.update(speed:nil,status:status,active:true)
+        }else{stopLocal()}
     }
     func disableAutomatic() { watching = false; if rideId == nil && !localAlert { stopLocal() } }
     func stopLocal() {
+        RideLiveActivity.end();RideTouchLock.shared.relock()
         CountdownAudio.shared.stop(key:"caller")
         timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
         recognition = RideRecognition()

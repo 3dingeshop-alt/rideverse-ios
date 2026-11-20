@@ -116,7 +116,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if let recipient=data["recipientUid"] as? String,recipient != Auth.auth().currentUser?.uid {completionHandler([]);return}
         Task { @MainActor in
             if data["type"] as? String == "safety_cancelled",let id=data["incidentId"] as? String {ReceivedSafetyRouter.shared.stop(id);completionHandler([]);return}
-            if data["type"] as? String == "safety_countdown",let id=data["incidentId"] as? String,let until=Double(data["dispatchAt"] as? String ?? "0") {ReceivedSafetyRouter.shared.ring(id,until:until)}
+            if data["type"] as? String == "safety_countdown",let id=data["incidentId"] as? String,let until=Double((data["alarmUntil"] ?? data["dispatchAt"]) as? String ?? "0") {
+                ReceivedSafetyRouter.shared.ring(id,until:until)
+                completionHandler([.banner,.badge,.list]);return // Our loop already plays the sound.
+            }
             completionHandler([.banner,.badge,.sound,.list])
         }
     }

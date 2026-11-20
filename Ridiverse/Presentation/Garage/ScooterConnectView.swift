@@ -1,96 +1,116 @@
 import SwiftUI
 
-/// BETA – Roller verbinden: sucht nahe Bluetooth-Geräte und zeigt nach dem Verbinden deren
-/// tatsächliche Dienste/Werte. Es wird NIE etwas an den Roller geschrieben. Spiegelt
-/// ScooterConnectScreen.kt (Android) – siehe dort den Hintergrund zum unsicheren Protokoll.
-struct ScooterConnectView: View {
-    @StateObject private var model = ScooterGattInspector()
-    /// Standard: nur Geräte, deren Name nach Roller klingt. Mit dem Schalter erscheinen alle Bluetooth-Geräte.
-    @State private var showAllDevices = false
-
-    private static let scooterNameHints = ["scooter", "miscooter", "mi electric", "xiaomi", "ninebot", "nbscooter", "segway", "niu", "kugoo",
-                                           "m365", "essential", "e-scooter", "escooter", "kickscooter", "e-roller", "eroller"]
-
-    /// Grobe Namenserkennung – ein Hinweis, kein Beweis (es gibt kein offizielles Protokoll). Spiegel zu Android `looksLikeScooter`.
-    private var visibleDevices: [(name: String?, id: UUID, rssi: Int)] {
-        showAllDevices ? model.devices : model.devices.filter { device in
-            let lower = (device.name ?? "").lowercased().trimmingCharacters(in: .whitespaces)
-            return !lower.isEmpty && Self.scooterNameHints.contains { lower.contains($0) }
-        }
-    }
-
-    var body: some View {
+struct ScooterConnectView:View {
+    @StateObject private var model=ScooterGattInspector()
+    var body:some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: RVSpacing.m) {
-                RVGroup {
-                    Text(featureText(
-                        "Experimentell: Für Xiaomi- und Ninebot-Roller gibt es kein offiziell veröffentlichtes Bluetooth-Protokoll. Diese Seite verbindet sich nur zum Testen mit deinem eigenen Roller und zeigt seine technischen Daten – es wird nichts gesendet oder verändert.",
-                        "Experimental: Xiaomi and Ninebot scooters have no officially published Bluetooth protocol. This page connects to your own scooter for testing only and shows its technical data – nothing is sent or changed."
-                    ))
-                    .font(.footnote).foregroundColor(AppColor.textSecondary)
-                    .padding(RVSpacing.m)
-                }
-
-                switch model.stage {
-                case .idle:
-                    RidiversePrimaryButton(title: LocalizedStringKey(featureText("Suche starten", "Start search"))) { model.startScan() }
-                case .scanning:
-                    RVSectionHeader(title: featureText("Gefundene Geräte", "Devices found"))
-                    Toggle(featureText("Alle Bluetooth-Geräte anzeigen", "Show all Bluetooth devices"), isOn: $showAllDevices)
-                        .font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
-                    if visibleDevices.isEmpty {
-                        HStack(spacing: 10) { ProgressView().tint(AppColor.accent); Text(featureText("Suche läuft …", "Searching …")).foregroundColor(AppColor.textSecondary) }
-                            .padding(RVSpacing.m)
-                    } else {
-                        RVGroup {
-                            ForEach(Array(visibleDevices.enumerated()), id: \.element.id) { index, device in
-                                if index > 0 { RVDivider() }
-                                Button { model.connect(to: device.id) } label: {
-                                    HStack {
-                                        Text(device.name?.isEmpty == false ? device.name! : device.id.uuidString).foregroundColor(AppColor.textPrimary)
-                                        Spacer()
-                                        Text("\(device.rssi) dBm").font(.caption).foregroundColor(AppColor.textSecondary)
-                                    }
-                                    .padding(RVSpacing.m)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    Button(featureText("Suche beenden", "Stop search")) { model.stopScan() }.foregroundColor(AppColor.textSecondary)
-                case .connecting:
-                    HStack(spacing: 10) { ProgressView().tint(AppColor.accent); Text(featureText("Verbinde …", "Connecting …")).foregroundColor(AppColor.textSecondary) }
-                        .padding(RVSpacing.m)
-                case .connected:
-                    RVSectionHeader(title: featureText("Gefundene Dienste", "Services found"))
-                    if model.characteristics.isEmpty {
-                        Text(featureText("Keine Dienste gefunden.", "No services found.")).foregroundColor(AppColor.textSecondary).padding(RVSpacing.m)
-                    } else {
-                        RVGroup {
-                            ForEach(Array(model.characteristics.enumerated()), id: \.element.id) { index, c in
-                                if index > 0 { RVDivider() }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.characteristicUUID).font(.footnote).foregroundColor(AppColor.textPrimary)
-                                    let caps = [c.canRead ? "R" : nil, c.canWrite ? "W" : nil, c.canNotify ? "N" : nil].compactMap { $0 }.joined(separator: "·")
-                                    let value = model.lastValues[c.characteristicUUID]
-                                    Text(featureText("Fähigkeiten: ", "Capabilities: ") + (caps.isEmpty ? "–" : caps) + (value.map { " · " + featureText("Letzter Wert: ", "Last value: ") + $0 } ?? ""))
-                                        .font(.caption).foregroundColor(AppColor.textSecondary)
-                                }
-                                .padding(RVSpacing.m)
-                            }
-                        }
-                    }
-                    Button(featureText("Trennen", "Disconnect")) { model.disconnect() }.foregroundColor(AppColor.textSecondary)
-                case .error:
-                    Text(model.errorMessage ?? featureText("Unbekannter Fehler.", "Unknown error.")).foregroundColor(.red).padding(RVSpacing.m)
-                    RidiversePrimaryButton(title: LocalizedStringKey(featureText("Erneut versuchen", "Try again"))) { model.startScan() }
-                }
-            }
-            .padding(.vertical, RVSpacing.m)
+            VStack(alignment:.leading,spacing:RVSpacing.m) {
+                Text(featureText("Verbinde ein kompatibles Fahrzeug oder einen Fahrradsensor. Standardisierte Geräte-, Akku-, Leistungs- und Trainingswerte werden automatisch zugeordnet. Geschützte Herstellerfunktionen benötigen eine freigegebene Schnittstelle.","Connect a compatible vehicle or cycling sensor. Standard device, battery, power and training data are mapped automatically. Protected manufacturer functions require an approved interface."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.m)
+                stageContent
+            }.padding(.vertical,RVSpacing.m)
         }
         .background(RVBackdrop())
-        .navigationTitle(featureText("Roller verbinden (Beta)", "Connect scooter (Beta)"))
+        .navigationTitle(featureText("Fahrzeug verbinden (Beta)","Connect vehicle (Beta)"))
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear { model.disconnect() }
+        .onDisappear{model.disconnect()}
+    }
+    @ViewBuilder private var stageContent:some View {
+        switch model.stage {
+        case .idle:
+            Button(featureText("Suche starten","Start search")){model.startScan()}.buttonStyle(.borderedProminent)
+        case .scanning:
+            VehicleScanResults(model:model)
+        case .connecting:
+            HStack{ProgressView();Text(featureText("Verbinde …","Connecting …"))}.padding(RVSpacing.m)
+        case .connected:
+            ConnectedVehiclePanel(model:model)
+        case .error:
+            Text(model.errorMessage ?? featureText("Verbindung fehlgeschlagen.","Connection failed.")).foregroundColor(AppColor.error).padding(RVSpacing.m)
+            Button(featureText("Erneut versuchen","Try again")){model.startScan()}.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+private struct VehicleScanResults:View {
+    @ObservedObject var model:ScooterGattInspector
+    var body:some View {
+        VStack(alignment:.leading,spacing:RVSpacing.m) {
+            RVSectionHeader(title:featureText("Bluetooth-Geräte in deiner Nähe","Nearby Bluetooth devices"))
+            if model.devices.isEmpty {ProgressView().tint(AppColor.accent).padding(RVSpacing.m)}
+            ForEach(model.devices,id:\.id){device in
+                Button{model.connect(to:device.id)}label:{
+                    HStack {
+                        Text(device.name ?? featureText("Unbenanntes Gerät","Unnamed device"))
+                        Spacer()
+                        Text("\(device.rssi) dBm").font(.caption).foregroundColor(AppColor.textSecondary)
+                    }.padding(RVSpacing.m)
+                }.buttonStyle(.plain)
+                RVDivider()
+            }
+            Button(featureText("Suche beenden","Stop search")){model.stopScan()}
+        }
+    }
+}
+
+private struct ConnectedVehiclePanel:View {
+    @ObservedObject var model:ScooterGattInspector
+    @State private var details=false
+    private var values:[VehicleValueDecoder.Value] {
+        model.characteristics.compactMap { c in
+            VehicleValueDecoder.decode(c.serviceUUID,c.characteristicUUID,model.lastValues[c.characteristicUUID])
+        }
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:RVSpacing.m) {
+            RVSectionHeader(title:featureText("Dein Fahrzeug","Your vehicle"))
+            VehicleDecodedValues(values:values)
+            Button(featureText("Technische Details","Technical details")){details.toggle()}
+            if details {VehicleTechnicalValues(characteristics:Array(model.characteristics.prefix(64)),lastValues:model.lastValues)}
+            Button(featureText("Trennen","Disconnect")){model.disconnect()}
+        }
+    }
+}
+
+private struct VehicleDecodedValues:View {
+    let values:[VehicleValueDecoder.Value]
+    var body:some View {
+        RVGroup {
+            VStack(alignment:.leading,spacing:RVSpacing.m) {
+                if values.isEmpty {
+                    Text(featureText("Dieses Fahrzeug nutzt eine noch nicht unterstützte Herstellerschnittstelle. Es werden keine Werte oder Steuerbefehle geraten.","This vehicle uses an unsupported manufacturer interface. Values and control commands are never guessed.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                }
+                ForEach(values.indices,id:\.self){index in
+                    VehicleDecodedRow(value:values[index])
+                }
+            }.padding(RVSpacing.m)
+        }
+    }
+}
+
+private struct VehicleDecodedRow:View {
+    let value:VehicleValueDecoder.Value
+    var body:some View {
+        HStack {
+            Text(featureText(value.de,value.en))
+            Spacer()
+            Text(value.value ?? featureText("Noch nicht verfügbar","Not available yet")).foregroundColor(AppColor.textSecondary)
+        }.font(.subheadline)
+    }
+}
+
+private struct VehicleTechnicalValues:View {
+    let characteristics:[ScooterCharacteristicInfo]
+    let lastValues:[String:String]
+    var body:some View {
+        VStack(alignment:.leading,spacing:RVSpacing.m) {
+            ForEach(characteristics){c in
+                VStack(alignment:.leading,spacing:RVSpacing.xs) {
+                    Text(c.characteristicUUID).font(.footnote)
+                    Text(lastValues[c.characteristicUUID] ?? "–").font(.caption).foregroundColor(AppColor.textSecondary)
+                }.padding(RVSpacing.m)
+                RVDivider()
+            }
+        }
     }
 }

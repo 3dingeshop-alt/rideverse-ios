@@ -1,35 +1,54 @@
 import SwiftUI
 
-/// Start-Animation: Nachtfahrt einer Simson S51 (Vektor-Illustration, keine Bild-Assets) mit der
-/// Wortmarke darüber – dieselbe Szene und Zeitachse wie auf Android. Die Zeit läuft linear; Tempo,
-/// Einfahrt und Ausfahrt gestaltet `SplashTimeline`. Erst nach Ende der Fahrt wird `onFinished`
-/// aufgerufen und die App geht weiter.
+@MainActor final class StartupReadiness: ObservableObject {
+    static let shared=StartupReadiness()
+    @Published var ready=false
+}
+
+/// Kurze, tonlose und vollständig native Startmarke – identisch zur Android-Version.
 struct SplashView: View {
-    let onFinished: () -> Void
+    let contentReady:Bool
+    let onFinished:()->Void
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @State private var logoVisible=false
+    @State private var versionVisible=false
+    @State private var minimumElapsed=false
+    @State private var didFinish=false
 
-    @State private var startDate = Date()
-    @State private var renderer = SplashRenderer()
-
-    var body: some View {
-        let tagline = VehicleCategory.categoriesSummary
-        return TimelineView(.animation) { timeline in
-            let elapsed = timeline.date.timeIntervalSince(startDate)
-            let progress = CGFloat(min(max(elapsed / SplashTimeline.durationSeconds, 0), 1))
-            Canvas { context, size in
-                renderer.draw(context, size: size, progress: progress, tagline: tagline)
+    var body:some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing:10) {
+                Image("SplashMark").resizable().scaledToFit().frame(width:118,height:118)
+                    .opacity(logoVisible ? 1:0).scaleEffect(logoVisible ? 1:0.82)
+                Text("V13").font(.system(size:15,weight:.semibold,design:.rounded)).kerning(2.2)
+                    .foregroundStyle(.white).opacity(versionVisible ? 1:0).scaleEffect(versionVisible ? 1:0.88)
             }
-            .ignoresSafeArea()
+            VStack(spacing:2) {
+                Spacer()
+                Text("from").font(.system(size:12)).kerning(1.1).foregroundStyle(Color(white:0.47))
+                Text("Celly Studio").font(.system(size:14,weight:.medium)).foregroundStyle(Color(white:0.9))
+            }.padding(.bottom,34)
         }
-        .background(SplashPalette.background.ignoresSafeArea())
-        // Markenmoment: Splash bleibt in beiden Modi dunkel.
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement()
-        .accessibilityLabel("Rideverse")
-        .onAppear { startDate = Date() }
+        .environment(\.colorScheme,.dark)
         .task {
-            let total = SplashTimeline.durationSeconds + SplashTimeline.holdAfterRideSeconds
-            try? await Task.sleep(nanoseconds: UInt64(total * 1_000_000_000))
-            onFinished()
+            if reducedMotion {logoVisible=true;versionVisible=true}
+            else {
+                withAnimation(.easeOut(duration:0.28)){logoVisible=true}
+                try? await Task.sleep(nanoseconds:170_000_000)
+                withAnimation(.easeOut(duration:0.18)){versionVisible=true}
+            }
+            try? await Task.sleep(nanoseconds:800_000_000)
+            minimumElapsed=true
+            finishIfReady()
+            if !contentReady {
+                try? await Task.sleep(nanoseconds:5_500_000_000)
+                finish()
+            }
         }
+        .onChange(of:contentReady){_ in finishIfReady()}
     }
+
+    private func finishIfReady(){if minimumElapsed && contentReady {finish()}}
+    private func finish(){guard !didFinish else{return};didFinish=true;onFinished()}
 }

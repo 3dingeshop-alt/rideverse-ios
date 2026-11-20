@@ -104,7 +104,8 @@ final class AuthViewModel: ObservableObject {
         guard repository.currentUserId != nil, userListener == nil else { return }
         userListener = repository.observeCurrentUser { [weak self] user in
             Task { @MainActor in
-                if let user { self?.currentUser = user }
+                self?.currentUser = user
+                if user == nil {self?.userListener?.remove();self?.userListener=nil}
             }
         }
     }

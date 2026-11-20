@@ -13,7 +13,8 @@ struct SosHoldButton: View {
     let onTapToConfirm: () -> Void
     @State private var progress: Double = 0
     @State private var holdTask: Task<Void, Never>?
-    @State private var pressStart: Date?
+    @State private var pressStart: TimeInterval?
+    @State private var triggeredForPress = false
     @State private var breathing = false
     private let holdSeconds = 3.0
 
@@ -40,9 +41,9 @@ struct SosHoldButton: View {
             .frame(width: 196, height: 196)
             .onAppear { withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { breathing = true } }
             .contentShape(Circle())
-            .gesture(
+            .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if enabled && pressStart == nil { beginHold() } }
+                    .onChanged { _ in if enabled && pressStart == nil && !triggeredForPress { beginHold() } }
                     .onEnded { _ in endHold() }
             )
             .accessibilityElement(children: .ignore)
@@ -53,17 +54,18 @@ struct SosHoldButton: View {
                 .font(.footnote).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+        .onDisappear { holdTask?.cancel(); holdTask = nil; pressStart = nil; progress = 0; triggeredForPress = false }
     }
 
     private func beginHold() {
-        pressStart = Date()
+        pressStart = ProcessInfo.processInfo.systemUptime
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         holdTask = Task { @MainActor in
             while !Task.isCancelled, let start = pressStart {
-                progress = min(1, Date().timeIntervalSince(start) / holdSeconds)
+                progress = min(1, (ProcessInfo.processInfo.systemUptime - start) / holdSeconds)
                 if progress >= 1 {
                     UINotificationFeedbackGenerator().notificationOccurred(.warning)
-                    pressStart = nil; progress = 0
+                    triggeredForPress = true; pressStart = nil; progress = 0
                     onTrigger()
                     return
                 }
@@ -74,8 +76,8 @@ struct SosHoldButton: View {
 
     private func endHold() {
         holdTask?.cancel(); holdTask = nil
-        if let start = pressStart, Date().timeIntervalSince(start) < 0.4 { onTapToConfirm() }
-        pressStart = nil; progress = 0
+        if !triggeredForPress, let start = pressStart, ProcessInfo.processInfo.systemUptime - start < 0.4 { onTapToConfirm() }
+        pressStart = nil; progress = 0; triggeredForPress = false
     }
 }
 
@@ -113,6 +115,7 @@ struct SosCountdownOverlay: View {
                         .frame(width: 220, height: 220)
                     }
                     Text(featureText("Sekunden", "seconds")).font(.headline).foregroundColor(.white.opacity(0.8))
+                    if ride.repeatWarning { Text(featureText("Mehrere SOS-Auslösungen in zehn Minuten. Bitte Fehlalarme abbrechen. Deine Hilfsfunktion bleibt verfügbar.", "Multiple SOS activations in ten minutes. Cancel false alarms. Your safety feature remains available.")).font(.footnote).foregroundColor(.white).multilineTextAlignment(.center) }
                     // Ehrlicher Übermittlungsstand: „registriert“ erst, wenn der Server den Alarm bestätigt hat.
                     switch ride.delivery {
                     case "CONFIRMED": Text(featureText("Beim Server registriert – Kontakte werden nach dem Countdown benachrichtigt.", "Registered on the server – contacts are notified after the countdown.")).font(.subheadline).foregroundColor(Color(red: 0.72, green: 0.96, blue: 0.75)).multilineTextAlignment(.center)

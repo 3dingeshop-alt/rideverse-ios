@@ -17,6 +17,13 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     /// Fahrzeuge/Beiträge mit dieser Kategorie können ältere App-Versionen nicht laden – siehe
     /// VehicleCategory.kt (Android) für die gleiche, bewusste Einschränkung.
     case other = "OTHER"
+    case car = "CAR"
+    /// Older apps see OTHER; current apps use the compatible detail field.
+    var wireValue: String { self == .car ? "OTHER" : rawValue }
+    static func decode(_ data: [String: Any]) -> VehicleCategory {
+        if let detail=data["vehicleCategoryDetail"] as? String, let category=VehicleCategory(rawValue:detail) { return category }
+        return VehicleCategory(rawValue:data["vehicleCategory"] as? String ?? "") ?? .eScooter
+    }
 
     var id: String { rawValue }
 
@@ -28,6 +35,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
         case .eMotorcycle: return String(localized: "vehicle_category_e_motorcycle")
         case .simson: return String(localized: "vehicle_category_simson")
         case .other: return String(localized: "vehicle_category_other")
+        case .car: return featureText("Auto", "Car")
         }
     }
 

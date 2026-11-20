@@ -96,6 +96,8 @@ final class AuthRepository {
             throw AuthRepositoryError.profileNotFound
         }
         if user.isBanned {
+            await SuspensionNotice.shared.show(user)
+            await IOSOnlinePresence.shared.stopForSignOut()
             try? auth.signOut()
             throw AuthRepositoryError.accountBanned
         }
@@ -108,6 +110,8 @@ final class AuthRepository {
             return nil
         }
         if user.isBanned {
+            await SuspensionNotice.shared.show(user)
+            await IOSOnlinePresence.shared.stopForSignOut()
             try? auth.signOut()
             throw AuthRepositoryError.accountBanned
         }
@@ -150,6 +154,7 @@ final class AuthRepository {
     }
 
     @MainActor func logout() async {
+        await IOSOnlinePresence.shared.stopForSignOut()
         await PushDeviceRegistration.shared.unregister()
         try? auth.signOut()
     }
@@ -180,6 +185,8 @@ final class AuthRepository {
         guard let uid = currentUserId else { return nil }
         let user = try await fetchUser(uid: uid, healAdminRole: true)
         if user?.isBanned == true {
+            if let user { await SuspensionNotice.shared.show(user) }
+            await IOSOnlinePresence.shared.stopForSignOut()
             try? auth.signOut()
             return nil
         }
@@ -194,7 +201,16 @@ final class AuthRepository {
         }
         return db.collection("users").document(uid).addSnapshotListener { snapshot, error in
             guard error == nil, let data = snapshot?.data() else { return }
-            onChange(User(uid: uid, data: data))
+            let user = User(uid: uid, data: data)
+            Task { @MainActor [weak self] in
+                guard let self, self.currentUserId == uid else { return }
+                if user.isBanned {
+                    SuspensionNotice.shared.show(user)
+                    await IOSOnlinePresence.shared.stopForSignOut()
+                    try? self.auth.signOut()
+                    onChange(nil)
+                } else { onChange(user) }
+            }
         }
     }
 
@@ -208,7 +224,7 @@ final class AuthRepository {
 
     func updateVehicleCategories(uid: String, categories: [VehicleCategory]) async throws {
         try await db.collection("users").document(uid)
-            .updateData(["vehicleCategories": categories.map { $0.rawValue }])
+            .updateData(["vehicleCategories": Array(Set(categories.map { $0.wireValue })), "vehicleCategoryDetails": categories.map { $0.rawValue }])
     }
 
     func updatePrivacySettings(uid: String, followListVisibility: String, chatRequestsPrivacy: String) async throws {
@@ -354,6 +370,7 @@ final class AuthRepository {
             _ = try await functions.httpsCallable("deleteAccount").call([:])
             UserDefaults.standard.removeObject(forKey:"repair-history-"+uid)
             UserDefaults.standard.dictionaryRepresentation().keys.filter {$0.hasPrefix("interest_\(uid)_")}.forEach {UserDefaults.standard.removeObject(forKey:$0)}
+            await IOSOnlinePresence.shared.stopForSignOut()
             try auth.signOut()
         } catch let error as NSError {
             if error.domain == FunctionsErrorDomain && error.code == FunctionsErrorCode.failedPrecondition.rawValue {

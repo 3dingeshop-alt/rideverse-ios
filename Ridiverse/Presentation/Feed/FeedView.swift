@@ -76,7 +76,7 @@ struct FeedView: View {
             }
         }
         .task {
-            if let user {await vm.load(user:user);if contentLinks.request>0 {await openContentLink()}}
+            if let user {await vm.load(user:user);if vm.videos.isEmpty {StartupReadiness.shared.ready=true};if contentLinks.request>0 {await openContentLink()}}
         }
         .onAppear {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}
         .onChange(of:isActive){active in if active {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}}
@@ -92,7 +92,7 @@ struct FeedView: View {
         // Mittel-„+“ der Tab-Leiste: Anfrage verbrauchen und den Erstellen-Dialog öffnen (auch beim ersten Aufbau des Feeds).
         .onChange(of: createRequest.pending) { pending in if pending { createRequest.pending = false; showCreate = true } }
         .onAppear { if createRequest.pending { createRequest.pending = false; showCreate = true } }
-        .sheet(isPresented: $showCreate) {
+        .fullScreenCover(isPresented: $showCreate) {
             if let user {
                 CreatePostSheet(vm: vm, defaultCategory: user.vehicleCategories.first ?? .eScooter)
             }
@@ -196,6 +196,7 @@ struct FeedView: View {
                 } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(headerInk.opacity(0.1),in:Capsule())}
                 Spacer()
                 Text(vm.viewAllowanceLabel).font(.caption2).foregroundColor(AppColor.textSecondary)
+                Button {showCreate=true} label:{Image(systemName:"plus").font(.title3).frame(minWidth:44,minHeight:44)}.accessibilityLabel(featureText("Beitrag erstellen · Video, Bild oder Text","Create post · video, image or text"))
                 if vm.activity.total>0 {
                     Menu {
                         Text(vm.activity.label)

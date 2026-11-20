@@ -26,7 +26,7 @@ struct MobilityStation:Identifiable {
     override init() {super.init();location.delegate=self;location.desiredAccuracy=kCLLocationAccuracyHundredMeters}
     func configure() async {
         guard let uid=Auth.auth().currentUser?.uid,let vehicles=try? await GarageRepository().getScooters(ownerUid:uid),let selected=vehicles.first(where:{$0.isSelected}) ?? vehicles.first else {return}
-        electric = !["MOPED","SIMSON"].contains(selected.vehicleCategory.rawValue)
+        electric = !["MOPED","SIMSON","CAR"].contains(selected.vehicleCategory.rawValue)
         vehicle=selected.brand+" "+selected.model
     }
     func load() {

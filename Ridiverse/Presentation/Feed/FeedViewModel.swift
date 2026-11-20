@@ -693,8 +693,9 @@ final class FeedViewModel: ObservableObject {
     }
 
     func reportContent(_ item: FeedItem) async {
+        guard let reason = await ReportReasonPrompt.ask() else { return }
         do {
-            try await feedRepo.reportContent(item: item, reason: "Unangemessener Inhalt")
+            try await feedRepo.reportContent(item: item, reason: reason)
             ReportVisibility.shared.mark((item.isVideo ? "shorts/" : "posts/") + item.id)
             toast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch {
@@ -704,8 +705,9 @@ final class FeedViewModel: ObservableObject {
 
     func reportComment(_ comment: Comment) async {
         guard let item = commentsItem, comment.authorUid != currentUserUid else { return }
+        guard let reason = await ReportReasonPrompt.ask() else { return }
         do {
-            try await feedRepo.reportComment(item: item, commentId: comment.id, reason: "Unangemessener Kommentar")
+            try await feedRepo.reportComment(item: item, commentId: comment.id, reason: reason)
             ReportVisibility.shared.mark((item.isVideo ? "shorts/" : "posts/") + item.id + "/comments/" + comment.id)
             toast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch { errorToast = "Meldung fehlgeschlagen: \(error.localizedDescription)" }

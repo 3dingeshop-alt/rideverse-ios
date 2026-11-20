@@ -98,6 +98,8 @@ struct AdminView: View {
     @StateObject private var vm = AdminViewModel()
     @State private var query = ""
     @State private var moderatorTarget: User?
+    @State private var banTarget: User?
+    @State private var reportToBan: AdminContentReport?
 
     /// Nur der Admin darf Konten sperren; Moderatoren bearbeiten ausschließlich Meldungen.
     private var isAdmin: Bool { auth.currentUser?.role == .admin }
@@ -137,6 +139,14 @@ struct AdminView: View {
         .navigationTitle(reportsOnly ? "Gemeldete Inhalte" : "Moderation")
         .navigationBarTitleDisplayMode(.inline)
         .toast($vm.toast)
+        .alert(featureText("Konto wirklich sperren?","Really suspend this account?"),isPresented:Binding(get:{reportToBan != nil},set:{if !$0 {reportToBan=nil}}),presenting:reportToBan) { report in
+            Button(featureText("Sperren","Suspend"),role:.destructive){reportToBan=nil;Task{await vm.resolve(report,action:"ban")}}
+            Button(featureText("Abbrechen","Cancel"),role:.cancel){reportToBan=nil}
+        } message: { report in Text(report.excerpt) }
+        .confirmationDialog(featureText("Kontosperre ändern?","Change account suspension?"),isPresented:Binding(get:{banTarget != nil},set:{if !$0 {banTarget=nil}}),titleVisibility:.visible,presenting:banTarget) { target in
+            Button(target.isBanned ? featureText("Entsperren","Unsuspend") : featureText("Sperren","Suspend"),role:target.isBanned ? nil : .destructive){banTarget=nil;Task{await vm.toggleBanned(target)}}
+            Button(featureText("Abbrechen","Cancel"),role:.cancel){banTarget=nil}
+        } message: { target in Text("@"+target.username) }
         .task { if reportsOnly { await vm.loadReports() } else { await vm.search("") } }
         .refreshable { if reportsOnly { await vm.loadReports() } }
         .onChange(of: query) { newValue in
@@ -185,7 +195,7 @@ struct AdminView: View {
 
     private func reportButton(_ title: LocalizedStringKey, action: String, report: AdminContentReport, destructive: Bool = false) -> some View {
         RidiverseSecondaryButton(title: title, isDestructive: destructive) {
-            Task { await vm.resolve(report, action: action) }
+            if action == "ban" {reportToBan=report} else {Task { await vm.resolve(report, action: action) }}
         }
     }
 
@@ -202,6 +212,7 @@ struct AdminView: View {
             CommunityBadgeRow(badges:user.profileBadges)
             NavigationLink {CommunityToolsView(mode:"badges",targetUid:user.uid)} label:{Label(featureText("Community-Abzeichen vergeben","Award community badges"),systemImage:"rosette")}.tint(AppColor.accent)
             Text(user.email).font(.caption).foregroundColor(AppColor.textSecondary)
+            if user.role != .admin { NavigationLink { SuspensionEditorView(uid:user.uid) } label: { Label(featureText("Sperre mit Grund und Dauer", "Suspend with reason and duration"),systemImage:"clock.badge.exclamationmark") } }
             if user.role == .admin {
                 RidiverseChip(title: "Admin", isSelected: true)
             } else {
@@ -215,7 +226,7 @@ struct AdminView: View {
                     Task { await vm.toggleVerified(user) }
                 }
                 RidiverseSecondaryButton(title: user.isBanned ? "Entsperren" : "Sperren", isDestructive: !user.isBanned) {
-                    Task { await vm.toggleBanned(user) }
+                    banTarget = user
                 }
             }
         }

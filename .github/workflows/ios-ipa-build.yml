@@ -29,11 +29,21 @@ jobs:
       - name: XcodeGen installieren
         run: brew install xcodegen
 
+      - name: Xcode mit iOS-26-SDK verwenden
+        run: |
+          XCODE_APP=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then sudo xcode-select -s "$XCODE_APP/Contents/Developer"; fi
+          xcodebuild -version
+
       - name: Xcode-Projekt erzeugen
         run: xcodegen generate
 
       - name: Sturzerkennung mit gemeinsamen Sensorszenarien prüfen
         run: |
+          swiftc -parse-as-library Ridiverse/Core/Presence/OnlineSessionState.swift Tests/OnlinePresenceChecks.swift -o "$RUNNER_TEMP/online-presence-checks"
+          "$RUNNER_TEMP/online-presence-checks"
+          swiftc -parse-as-library Ridiverse/Core/Scooter/VehicleValueDecoder.swift Tests/VehicleValueChecks.swift -o "$RUNNER_TEMP/vehicle-values"
+          "$RUNNER_TEMP/vehicle-values"
           swiftc Ridiverse/Core/FeedDiversity.swift Tests/FeedDiversityChecks.swift -o "$RUNNER_TEMP/feed-diversity-checks"
           "$RUNNER_TEMP/feed-diversity-checks"
           swiftc -parse-as-library Ridiverse/Models/CommentSticker.swift Ridiverse/Data/Repositories/StickerHTTPClient.swift Tests/StickerHTTPChecks.swift -o "$RUNNER_TEMP/sticker-http-checks"
