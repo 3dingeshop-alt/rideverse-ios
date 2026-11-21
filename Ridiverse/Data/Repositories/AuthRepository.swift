@@ -311,6 +311,11 @@ final class AuthRepository {
         return clean
     }
 
+    /// Merkt im Konto, dass das Einführungsfenster zum Adventskalender bestätigt wurde.
+    func markAdventIntroSeen(uid: String) async throws {
+        try await db.collection("users").document(uid).updateData(["adventIntroSeenAt": Date().timeIntervalSince1970 * 1000])
+    }
+
     func updateAvatar(uid: String, jpegData: Data) async throws -> String {
         let ref = storage.reference().child("users/\(uid)/avatar.jpg")
         let metadata = StorageMetadata()

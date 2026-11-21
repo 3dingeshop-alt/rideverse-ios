@@ -19,6 +19,7 @@ struct RideverseTabBar: View {
             Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
             Item(tab: .repair, title: "Reparatur", icon: "gearshape"),
             Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
+        ] + (AdventDays.seasonActive() ? [Item(tab: .advent, title: "Advent", icon: "snowflake")] : []) + [
             Item(tab: .profile, title: "Profil", icon: "person.circle"),
         ]
     }
@@ -87,7 +88,7 @@ struct RideverseTabBar: View {
                             .frame(width: 52, height: 28)
                             .opacity(selected ? 1 : 0)
                             .scaleEffect(x: selected ? 1 : 0.6, y: 1)
-                        Image(systemName: selected ? icon + ".fill" : icon)
+                        Image(systemName: selected && UIImage(systemName: icon + ".fill") != nil ? icon + ".fill" : icon)
                             .font(.system(size: 20, weight: .medium))
                             .scaleEffect(selected ? 1.08 : 1)
                         if showDot {

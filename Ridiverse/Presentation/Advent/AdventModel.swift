@@ -22,12 +22,47 @@ enum AdventDays {
         return .earlier
     }
 
+    /// Der Kalender erscheint 7 Tage vor dem 1. Advent (29.11.2026) in der Tab-Leiste und bleibt bis kurz nach Weihnachten.
+    static func seasonActive(_ today: Date = Date(), calendar: Calendar = .current) -> Bool {
+        let start = calendar.startOfDay(for: today)
+        guard let from = calendar.date(from: DateComponents(year: year, month: 11, day: 22)),
+              let to = calendar.date(from: DateComponents(year: year, month: 12, day: 26)) else { return false }
+        return start >= from && start <= to
+    }
+
     static func isOpenable(_ state: DoorState) -> Bool { state != .locked }
 }
 
 /// Inhalte der 24 Türen: je ein kurzer Weihnachtsgruß mit einem Tipp für die kalte Jahreszeit (nur DE/EN).
 /// Spiegel zu Android `AdventTexts`. Keine Gewinn- oder Losbezüge – die Spielregeln stehen noch nicht fest.
 enum AdventTexts {
+    static let shortTitles: [(de: String, en: String)] = [
+        ("Warm anfahren", "Warm up"),
+        ("Nasses Laub", "Wet leaves"),
+        ("Reifendruck", "Tyre pressure"),
+        ("Sichtbar sein", "Be visible"),
+        ("Akku & Kälte", "Battery & cold"),
+        ("Nikolaus", "St. Nicholas"),
+        ("Glatteis", "Black ice"),
+        ("Griffige Handschuhe", "Grippy gloves"),
+        ("Schichten", "Layers"),
+        ("Bremsen prüfen", "Check brakes"),
+        ("Antrieb pflegen", "Drive care"),
+        ("Akku laden", "Charging"),
+        ("Licht an", "Lights on"),
+        ("Sicherheit", "Safety setup"),
+        ("Schnee", "Snow"),
+        ("Tee & Planen", "Tea & plans"),
+        ("Winterlager", "Winter storage"),
+        ("Winterreifen", "Winter tyres"),
+        ("Gemeinsam fahren", "Ride together"),
+        ("Warnweste", "Hi-vis vest"),
+        ("Kürzester Tag", "Shortest day"),
+        ("Rutschige Stellen", "Slippery spots"),
+        ("Heiligabend", "Christmas Eve"),
+        ("Frohe Weihnachten", "Merry Christmas"),
+    ]
+
     static let all: [(de: String, en: String)] = [
         ("Der Advent beginnt! Wärm dich auf, bevor du losfährst – kalte Finger bremsen schlechter.", "Advent has begun! Warm up before you ride – cold fingers brake worse."),
         ("Nasses Laub ist glatt: Fang das Bremsen früher an als im Sommer.", "Wet leaves are slippery: start braking earlier than in summer."),

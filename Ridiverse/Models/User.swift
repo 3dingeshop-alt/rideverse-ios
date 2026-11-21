@@ -29,6 +29,8 @@ struct User: Identifiable, Equatable {
     var bannerUrl: String?
     /// Kurzbeschreibung („Bio“), bis 150 Zeichen; schreibt der Nutzer selbst in sein users-Dokument.
     var bio: String = ""
+    /// Zeitpunkt, an dem das Einführungsfenster zum Adventskalender bestätigt wurde (kontoweit, auch auf anderen Geräten).
+    var adventIntroSeenAt: Double?
     var isBanned: Bool
     var banReason: String = ""
     var banExpiresAtEpochMillis: Int64 = 0
@@ -118,6 +120,7 @@ struct User: Identifiable, Equatable {
         self.avatarUrl = data["avatarUrl"] as? String
         self.bannerUrl = data["bannerUrl"] as? String
         self.bio = data["bio"] as? String ?? ""
+        self.adventIntroSeenAt = (data["adventIntroSeenAt"] as? NSNumber)?.doubleValue
         self.isBanned = data["isBanned"] as? Bool ?? false
         self.isModerator = data["isModerator"] as? Bool ?? false
         self.fcmToken = data["fcmToken"] as? String

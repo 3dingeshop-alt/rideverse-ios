@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Weihnachtliche Töne des Adventskalenders (nur dort verwendet). Spiegel zu Android `RvAdvent*`.
-private enum AdventColor {
+enum AdventColor {
     static let pineDeep = Color(hex: 0x0A2A22)
     static let pine = Color(hex: 0x14503A)
     static let red = Color(hex: 0xB3202A)
@@ -10,13 +10,19 @@ private enum AdventColor {
     static let snow = Color(hex: 0xF3F6FA)
 }
 
+/// WhatsApp-Kanal von RideVerse: Hier wird in der Adventswoche über die Verlosung abgestimmt.
+let adventWhatsAppURL = URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!
+
 /// Adventskalender (V2): 24 Türen vom 1. bis 24. Dezember, weihnachtliche Optik mit Schneefall, Musik in Schleife und
-/// einem kurzen Klang beim Öffnen. Jede Tür zeigt einen Gruß mit Winter-Tipp; verpasste Türen lassen sich nachholen.
-/// Zugang vorerst nur für den Admin (Vorschau); Lose, Werbung und Verlosung sind noch nicht gebaut. Spiegel zu Android `AdventScreen`.
+/// einem kurzen Klang beim Öffnen. Jede Tür zeigt einen Gruß mit Winter-Tipp; geöffnete Türen zeigen den Kurztitel.
+/// Verpasste Türen lassen sich nachholen. Der Admin schaltet mit langem Druck auf den Titel eine Vorschau (alle Türen
+/// offen, nichts wird gespeichert) ein und aus. Lose, Werbung und Verlosung kommen mit dem Server-Teil.
+/// Spiegel zu Android `AdventScreen`.
 struct AdventView: View {
     @EnvironmentObject private var auth: AuthViewModel
     @StateObject private var model = AdventModel()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @State private var dialogDay: Int?
     @State private var hint: String?
 
@@ -36,11 +42,11 @@ struct AdventView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16).padding(.bottom, 96)
+                .padding(.horizontal, 16).padding(.bottom, 120)
             }
             if let hint {
                 VStack { Spacer(); Text(hint).font(.subheadline).foregroundColor(AdventColor.snow)
-                    .padding(.horizontal, 18).padding(.vertical, 10).background(Color.black.opacity(0.55), in: Capsule()).padding(.bottom, 28) }
+                    .padding(.horizontal, 18).padding(.vertical, 10).background(Color.black.opacity(0.55), in: Capsule()).padding(.bottom, 100) }
                     .transition(.opacity)
             }
         }
@@ -65,26 +71,39 @@ struct AdventView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "snowflake").font(.system(size: 28)).foregroundColor(AdventColor.gold)
                 Text(featureText("Adventskalender", "Advent calendar")).font(.system(size: 32, weight: .bold)).foregroundColor(AdventColor.snow)
             }
+            // Nur der Admin: langer Druck auf den Titel schaltet die Vorschau (alle Türen offen, nichts gespeichert).
+            .onLongPressGesture(minimumDuration: 0.8) {
+                guard auth.currentUser?.role == .admin else { return }
+                model.preview.toggle()
+                flash(model.preview ? featureText("Vorschau an – nichts wird gespeichert.", "Preview on – nothing is saved.") : featureText("Vorschau aus.", "Preview off."))
+            }
             Text(featureText("24 Türen bis Weihnachten – jeden Tag ein Gruß und ein Tipp für die kalte Jahreszeit.", "24 doors until Christmas – a greeting and a winter tip every day."))
                 .font(.subheadline).foregroundColor(AdventColor.snow.opacity(0.8))
-            if auth.currentUser?.role == .admin {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(featureText("Vorschau – nur dein Konto sieht den Kalender", "Preview – only your account sees the calendar")).font(.footnote.weight(.semibold)).foregroundColor(AdventColor.snow)
-                        Text(featureText("Alle Türen öffnen, ohne etwas zu speichern", "Open all doors without saving anything")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.7))
-                    }
-                    Spacer()
-                    Toggle("", isOn: $model.preview).labelsHidden().tint(AdventColor.gold)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .padding(.top, 6)
+            if model.preview {
+                Text(featureText("Vorschau aktiv", "Preview active")).font(.caption.weight(.semibold)).foregroundColor(AdventColor.pineDeep)
+                    .padding(.horizontal, 10).padding(.vertical, 3).background(AdventColor.gold, in: Capsule())
             }
+            Button { openURL(adventWhatsAppURL) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 22)).foregroundColor(AdventColor.gold)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(featureText("Abstimmung im WhatsApp-Kanal", "Vote in the WhatsApp channel")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
+                        Text(featureText("In der Adventswoche stimmst du dort ab, was verlost wird.", "During Advent week you vote there on what gets raffled."))
+                            .font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 4)
+                    Text(featureText("Zum Kanal", "Open")).font(.footnote.weight(.semibold)).foregroundColor(AdventColor.gold)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AdventColor.gold.opacity(0.45), lineWidth: 1))
+            }
+            .buttonStyle(RVPressStyle(scale: 0.98))
         }
         .padding(.top, 4).padding(.bottom, 6)
     }
@@ -93,14 +112,18 @@ struct AdventView: View {
         if scenePhase == .active && !model.muted { model.sound.startLoop() } else { model.sound.pauseLoop() }
     }
 
+    private func flash(_ text: String) {
+        withAnimation { hint = text }
+        Task { try? await Task.sleep(nanoseconds: 2_600_000_000); withAnimation { hint = nil } }
+    }
+
     private func tap(_ day: Int) {
         if model.canOpen(day) {
             if model.open(day) && !model.muted { model.sound.playDing() }
             dialogDay = day
         } else {
             let date = AdventDays.doorDate(day).formatted(.dateTime.day().month(.wide))
-            withAnimation { hint = featureText("Tür \(day) öffnet am \(date).", "Door \(day) opens on \(date).") }
-            Task { try? await Task.sleep(nanoseconds: 2_600_000_000); withAnimation { hint = nil } }
+            flash(featureText("Tür \(day) öffnet am \(date).", "Door \(day) opens on \(date)."))
         }
     }
 }
@@ -122,10 +145,14 @@ private struct DoorView: View {
                                  : LinearGradient(colors: [AdventColor.red, AdventColor.redDeep], startPoint: .top, endPoint: .bottom))
                 border
                 if opened {
-                    VStack(spacing: 2) {
-                        Image(systemName: "star.fill").font(.system(size: 22)).foregroundColor(AdventColor.gold)
-                        Text("\(day)").font(.footnote.weight(.semibold)).foregroundColor(AdventColor.snow.opacity(0.85))
+                    // Geöffnet: Türnummer und der Kurztitel des Tipps.
+                    VStack(spacing: 3) {
+                        Text("\(day)").font(.footnote.weight(.bold)).foregroundColor(AdventColor.gold)
+                        Text(day >= 1 && day <= AdventTexts.shortTitles.count ? featureText(AdventTexts.shortTitles[day - 1].de, AdventTexts.shortTitles[day - 1].en) : "")
+                            .font(.system(size: 10, weight: .medium)).foregroundColor(AdventColor.snow)
+                            .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
                     }
+                    .padding(.horizontal, 4)
                 } else {
                     VStack(spacing: 4) {
                         Text("\(day)").font(.system(size: 21, weight: .semibold)).foregroundColor(state == .locked ? AdventColor.gold.opacity(0.6) : AdventColor.gold)
@@ -155,10 +182,12 @@ private struct DoorDialog: View {
 
     var body: some View {
         let text = day >= 1 && day <= AdventTexts.all.count ? AdventTexts.all[day - 1] : (de: "", en: "")
+        let short = day >= 1 && day <= AdventTexts.shortTitles.count ? AdventTexts.shortTitles[day - 1] : (de: "", en: "")
         VStack(spacing: 14) {
-            Image(systemName: "star.fill").font(.system(size: 40)).foregroundColor(AdventColor.gold)
+            Image(systemName: "snowflake").font(.system(size: 40)).foregroundColor(AdventColor.gold)
             Text(featureText("Tür \(day)", "Door \(day)")).font(.system(size: 26, weight: .bold)).foregroundColor(AdventColor.gold)
-            Text(featureText(text.de, text.en)).font(.body).foregroundColor(AdventColor.snow).multilineTextAlignment(.center)
+            Text(featureText(short.de, short.en)).font(.title3.weight(.semibold)).foregroundColor(AdventColor.snow).multilineTextAlignment(.center)
+            Text(featureText(text.de, text.en)).font(.body).foregroundColor(AdventColor.snow.opacity(0.92)).multilineTextAlignment(.center)
             Button(action: close) {
                 Text(featureText("Danke, schön!", "Thanks, lovely!")).font(.headline).foregroundColor(AdventColor.pineDeep)
                     .frame(maxWidth: .infinity).padding(.vertical, 13).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -171,24 +200,82 @@ private struct DoorDialog: View {
     }
 }
 
-/// Sanfter Schneefall hinter dem Kalender (reine Zeichnung, keine Interaktion).
+/// Einführungsfenster zum Adventskalender: einmal je Konto (kontoweit gespeichert, gilt auch auf anderen Geräten).
+/// Spiegel zu Android `AdventIntro`.
+struct AdventIntroView: View {
+    let onConfirm: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Image(systemName: "snowflake").font(.system(size: 52)).foregroundColor(AdventColor.gold)
+                Text(featureText("Der Adventskalender ist da!", "The Advent calendar is here!")).font(.system(size: 26, weight: .bold)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center)
+                ScrollView {
+                    VStack(spacing: 10) {
+                        Text(featureText("24 Türen bis Weihnachten: Jeden Tag wartet ein Gruß mit einem Tipp für die kalte Jahreszeit auf dich. Verpasste Türen kannst du nachholen.",
+                                         "24 doors until Christmas: every day a greeting with a tip for the cold season is waiting for you. You can catch up on missed doors."))
+                            .font(.body).foregroundColor(AdventColor.snow)
+                        Text(featureText("Du findest den Kalender unten in der Menüleiste. In der Adventswoche stimmst du im WhatsApp-Kanal ab, was verlost wird.",
+                                         "You'll find the calendar in the bottom bar. During Advent week you vote in the WhatsApp channel on what gets raffled."))
+                            .font(.subheadline).foregroundColor(AdventColor.snow.opacity(0.85))
+                    }
+                    .multilineTextAlignment(.center)
+                }
+                .frame(maxHeight: 260)
+                Button(action: onConfirm) {
+                    Text(featureText("Verstanden", "Got it")).font(.headline).foregroundColor(AdventColor.pineDeep)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(RVPressStyle(scale: 0.97))
+                Button { openURL(adventWhatsAppURL) } label: {
+                    Text(featureText("Zum WhatsApp-Kanal", "Open the WhatsApp channel")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.gold)
+                }
+            }
+            .padding(24)
+            .background(LinearGradient(colors: [AdventColor.pine, AdventColor.pineDeep], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).stroke(AdventColor.gold, lineWidth: 1.5))
+            .padding(.horizontal, 24)
+        }
+    }
+}
+
+/// Schneefall in drei Ebenen (fern, mittel, nah): ferne Flocken sind klein, blass und langsam, nahe groß, weich und etwas
+/// schneller; alle schwingen sanft hin und her. Reine Zeichnung ohne Interaktion.
 private struct SnowfallView: View {
-    private struct Flake { let x: Double, phase: Double, speed: Double, radius: Double, alpha: Double }
-    private let flakes: [Flake] = (0..<48).map { i in
+    private struct Flake { let x: Double, phase: Double, cycles: Double, swayCycles: Double, sway: Double, radius: Double, alpha: Double, layer: Int }
+    private let flakes: [Flake] = (0..<90).map { i in
         var g = SeededGenerator(seed: UInt64(i) &* 7919 &+ 13)
-        return Flake(x: Double.random(in: 0...1, using: &g), phase: Double.random(in: 0...1, using: &g), speed: 0.6 + Double.random(in: 0...0.9, using: &g),
-                     radius: 1.5 + Double.random(in: 0...3, using: &g), alpha: 0.25 + Double.random(in: 0...0.5, using: &g))
+        let layer = i < 40 ? 0 : (i < 70 ? 1 : 2)
+        func r() -> Double { Double.random(in: 0...1, using: &g) }
+        let radius: Double, alpha: Double, cycles: Double
+        switch layer {
+        case 0: radius = 1.1 + r() * 0.9; alpha = 0.25 + r() * 0.2; cycles = Double(2 + Int(r() * 1.99))
+        case 1: radius = 2 + r() * 1.5; alpha = 0.4 + r() * 0.25; cycles = Double(3 + Int(r() * 1.99))
+        default: radius = 3.5 + r() * 3; alpha = 0.5 + r() * 0.3; cycles = Double(4 + Int(r() * 1.99))
+        }
+        return Flake(x: r(), phase: r(), cycles: cycles, swayCycles: Double(Int((2 + r() * 3) * 6)), sway: 6 + r() * 22, radius: radius, alpha: alpha, layer: layer)
     }
 
     var body: some View {
         TimelineView(.animation) { timeline in
             Canvas { context, size in
-                let t = timeline.date.timeIntervalSinceReferenceDate / 16
+                let t = timeline.date.timeIntervalSinceReferenceDate / 60
                 let progress = t - floor(t)
                 for f in flakes {
-                    let y = ((progress * f.speed + f.phase).truncatingRemainder(dividingBy: 1)) * size.height
-                    let x = f.x * size.width + sin((progress * f.speed + f.phase) * .pi * 4) * 14
-                    context.fill(Path(ellipseIn: CGRect(x: x - f.radius, y: y - f.radius, width: f.radius * 2, height: f.radius * 2)), with: .color(AdventColor.snow.opacity(f.alpha)))
+                    let r = f.radius
+                    let y = ((progress * f.cycles + f.phase).truncatingRemainder(dividingBy: 1)) * (size.height + 2 * r) - r
+                    let x = f.x * size.width + sin((progress * f.swayCycles + f.phase) * .pi * 2) * f.sway * (0.5 + Double(f.layer) * 0.4)
+                    if f.layer == 2 {
+                        // Nahe Flocken: weicher Kern mit Hof statt harter Kante.
+                        let rect = CGRect(x: x - r * 1.9, y: y - r * 1.9, width: r * 3.8, height: r * 3.8)
+                        context.fill(Path(ellipseIn: rect), with: .radialGradient(
+                            Gradient(colors: [AdventColor.snow.opacity(f.alpha), AdventColor.snow.opacity(f.alpha * 0.35), .clear]),
+                            center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 1.9))
+                    } else {
+                        context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(AdventColor.snow.opacity(f.alpha)))
+                    }
                 }
             }
         }

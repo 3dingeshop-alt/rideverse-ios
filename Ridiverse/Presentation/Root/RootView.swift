@@ -6,6 +6,7 @@ enum AppTab: Hashable {
     case repair
     case safety
     case feedback
+    case advent
     case profile
 }
 
@@ -25,6 +26,9 @@ struct RootView: View {
     @State private var selectedTab: AppTab = .feed
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
+    @State private var adventIntroDismissed=false
+    /// Einführungsfenster zum Adventskalender: einmal je Konto (auch geräteübergreifend), erst nach dem Tutorial.
+    private var adventIntroVisible:Bool { !adventIntroDismissed && AdventDays.seasonActive() && auth.currentUser != nil && auth.currentUser?.adventIntroSeenAt == nil && !tutorialNeeded && splashFinished && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     private var tutorialVisible:Bool { tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     @ObservedObject private var suspension = SuspensionNotice.shared
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
@@ -64,6 +68,12 @@ struct RootView: View {
                 ExperienceTutorial {
                     if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-58-"+uid)}
                     tutorialNeeded=false
+                }.zIndex(5)
+            }
+            if adventIntroVisible {
+                AdventIntroView {
+                    adventIntroDismissed = true
+                    Task { await auth.markAdventIntroSeen() }
                 }.zIndex(5)
             }
             // Pflicht-Update (Verteilung per Website): sperrt die App, bis die neue Version installiert ist.
@@ -168,6 +178,11 @@ struct RootView: View {
                 .tabItem { Label("Feedback", systemImage: "text.bubble") }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.feedback)
+            // Ab 7 Tagen vor dem 1. Advent erscheint der Adventskalender als Tab vor dem Profil.
+            NavigationStack { AdventView() }
+                .tabItem { Label("Advent", systemImage: "snowflake") }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(AppTab.advent)
             ProfileView()
                 .tabItem { Label("Profil", systemImage: "person.circle") }
                 .toolbar(.hidden, for: .tabBar)

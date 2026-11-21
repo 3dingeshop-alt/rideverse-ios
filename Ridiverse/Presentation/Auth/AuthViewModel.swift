@@ -307,6 +307,12 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
+    func markAdventIntroSeen() async {
+        guard let uid = currentUser?.uid else { return }
+        currentUser?.adventIntroSeenAt = Date().timeIntervalSince1970 * 1000
+        try? await repository.markAdventIntroSeen(uid: uid)
+    }
+
     func updateBio(_ bio: String) async {
         guard let uid = currentUser?.uid else { return }
         do { currentUser?.bio = try await repository.updateBio(uid: uid, bio: bio) }
