@@ -85,6 +85,16 @@ struct ProfileMenuView: View {
                         }.buttonStyle(.plain)
                     }
 
+                    // Adventskalender: vorerst nur für den Admin sichtbar (Vorschau), bis Regeln und Freigabe feststehen.
+                    if user.role == .admin {
+                        RVSectionHeader(title: featureText("Adventskalender (Vorschau)", "Advent calendar (preview)"))
+                        RVGroup {
+                            NavigationLink { AdventView() } label: {
+                                RVListRow(icon: "snowflake", title: featureText("Adventskalender", "Advent calendar"), subtitle: featureText("24 Türen bis Weihnachten – nur für dein Konto sichtbar", "24 doors until Christmas – only visible to your account"))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+
                     if user.canModerateReports {
                         RVSectionHeader(title: featureText("Verwaltung", "Administration"))
                         RVGroup {

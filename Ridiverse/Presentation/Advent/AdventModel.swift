@@ -1,0 +1,126 @@
+import Foundation
+import AVFoundation
+import SwiftUI
+
+/// Zustand einer Tür relativ zum heutigen Datum. Spiegel zu Android `DoorState`.
+enum DoorState { case locked, today, earlier }
+
+/// Datumslogik des Adventskalenders: 24 Türen, Tür N öffnet am N. Dezember 2026 (Mitternacht, Gerätezeit).
+enum AdventDays {
+    static let year = 2026
+    static let doors = 24
+
+    static func doorDate(_ day: Int, calendar: Calendar = .current) -> Date {
+        let clamped = min(max(day, 1), doors)
+        return calendar.date(from: DateComponents(year: year, month: 12, day: clamped)) ?? Date()
+    }
+
+    static func state(_ day: Int, today: Date = Date(), calendar: Calendar = .current) -> DoorState {
+        let start = calendar.startOfDay(for: today), door = calendar.startOfDay(for: doorDate(day, calendar: calendar))
+        if start < door { return .locked }
+        if start == door { return .today }
+        return .earlier
+    }
+
+    static func isOpenable(_ state: DoorState) -> Bool { state != .locked }
+}
+
+/// Inhalte der 24 Türen: je ein kurzer Weihnachtsgruß mit einem Tipp für die kalte Jahreszeit (nur DE/EN).
+/// Spiegel zu Android `AdventTexts`. Keine Gewinn- oder Losbezüge – die Spielregeln stehen noch nicht fest.
+enum AdventTexts {
+    static let all: [(de: String, en: String)] = [
+        ("Der Advent beginnt! Wärm dich auf, bevor du losfährst – kalte Finger bremsen schlechter.", "Advent has begun! Warm up before you ride – cold fingers brake worse."),
+        ("Nasses Laub ist glatt: Fang das Bremsen früher an als im Sommer.", "Wet leaves are slippery: start braking earlier than in summer."),
+        ("Reifendruck prüfen – bei Kälte sinkt er schneller, als du denkst.", "Check your tyre pressure – it drops faster in the cold than you think."),
+        ("Sei sichtbar: Licht und Reflektoren sind im Dezember dein bester Schutz.", "Be visible: lights and reflectors are your best protection in December."),
+        ("Akkus mögen keine Kälte. Lass deinen nicht draußen auskühlen.", "Batteries dislike the cold. Don't let yours chill outside."),
+        ("Heute ist Nikolaus – Stiefel raus, und das Fahrzeug darf auch mal glänzen.", "It's St. Nicholas Day – put your boots out, and give your ride a polish."),
+        ("Brücken und Schattenstellen frieren zuerst. Hier lieber langsam rollen.", "Bridges and shaded spots freeze first. Roll slowly there."),
+        ("Handschuhe mit Grip statt glatter Wolle – du brauchst Gefühl am Hebel.", "Gloves with grip instead of smooth wool – you need feel at the lever."),
+        ("Mehrere dünne Schichten wärmen besser als ein dicker Pullover.", "Several thin layers keep you warmer than one thick sweater."),
+        ("Salz und Nässe greifen die Bremsen an: Beläge und Scheiben öfter prüfen.", "Salt and wet roads attack your brakes: check pads and discs more often."),
+        ("Nach nassen Fahrten Kette und Antrieb kurz trocknen und pflegen.", "After wet rides, dry and care for the chain and drive."),
+        ("Akku nach der Fahrt warm lagern und erst drinnen laden.", "Store the battery warm after the ride and charge it indoors."),
+        ("Dunkle Nachmittage: Licht an, auch wenn du dich sicher fühlst.", "Dark afternoons: lights on, even when you feel safe."),
+        ("Handy laden und den Sicherheitsbereich einrichten – bevor du auf Wintertour gehst.", "Charge your phone and set up the safety area – before you head out on a winter ride."),
+        ("Bei Schnee: weniger Tempo, mehr Abstand, sanfte Lenkbewegungen.", "In snow: less speed, more distance, gentle steering."),
+        ("Gönn dir einen Tee und plane schon mal die erste Frühlingstour.", "Treat yourself to a tea and start planning the first spring ride."),
+        ("Über den Winter am besten mit halb vollem Akku lagern.", "For winter storage, a half-charged battery is best."),
+        ("Winterreifen lohnen sich auch bei Zweirädern, wenn es sie für dein Fahrzeug gibt.", "Winter tyres pay off on two wheels too, if they exist for your vehicle."),
+        ("Fahrt zusammen statt allein: Teile deine Lieblingsstrecke mit Freunden.", "Ride together instead of alone: share your favourite route with friends."),
+        ("Sichtbarkeit schlägt Stil – eine Warnweste passt zu jedem Outfit.", "Visibility beats style – a hi-vis vest goes with every outfit."),
+        ("Der kürzeste Tag des Jahres: Plane deine Fahrten, solange es hell ist.", "The shortest day of the year: plan your rides while it's light."),
+        ("Gullydeckel und Markierungen sind nass rutschig – nicht in Kurven überfahren.", "Manhole covers and road markings are slippery when wet – don't cross them in corners."),
+        ("Morgen ist Heiligabend. Fahr entspannt – die Geschenke laufen nicht weg.", "Tomorrow is Christmas Eve. Ride relaxed – the presents aren't going anywhere."),
+        ("Frohe Weihnachten von deinem RideVerse-Team! Komm sicher an.", "Merry Christmas from your RideVerse team! Arrive safely."),
+    ]
+}
+
+/// Töne: Musik in Schleife, solange das Kalendermenü offen ist, plus kurzer Klang beim Öffnen einer Tür. Spiegel zu Android `AdventSound`.
+final class AdventSound {
+    private var loop: AVAudioPlayer?
+    private var ding: AVAudioPlayer?
+
+    private func player(_ name: String, _ ext: String) -> AVAudioPlayer? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: ext) else { return nil }
+        return try? AVAudioPlayer(contentsOf: url)
+    }
+
+    func startLoop() {
+        // Hintergrundmusik soll fremde Musik nicht stoppen und dem Stumm-Schalter folgen.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if loop == nil {
+            loop = player("advent_loop", "m4a")
+            loop?.numberOfLoops = -1
+            loop?.volume = 0.35
+            loop?.prepareToPlay()
+        }
+        if loop?.isPlaying == false { loop?.play() }
+    }
+
+    func pauseLoop() { loop?.pause() }
+
+    func playDing() {
+        ding = player("advent_ding", "wav")
+        ding?.volume = 0.9
+        ding?.play()
+    }
+
+    func stop() { loop?.stop(); loop = nil; ding?.stop(); ding = nil }
+}
+
+/// Zustand: welche Türen dieses Konto geöffnet hat, Ton an/aus, Vorschau (nur Admin). Nur auf dem Gerät gespeichert.
+@MainActor
+final class AdventModel: ObservableObject {
+    @Published private(set) var opened: Set<Int> = []
+    @Published var muted: Bool { didSet { UserDefaults.standard.set(muted, forKey: "advent_muted") } }
+    @Published var preview = false { didSet { if !preview { opened = persisted } } }
+    let sound = AdventSound()
+    private var uid = ""
+    private var persisted: Set<Int> = []
+
+    init() { muted = UserDefaults.standard.bool(forKey: "advent_muted") }
+
+    func bind(uid: String) {
+        guard self.uid != uid else { return }
+        self.uid = uid
+        let stored = UserDefaults.standard.array(forKey: "advent_\(AdventDays.year)_opened_\(uid)") as? [Int] ?? []
+        persisted = Set(stored.filter { (1...AdventDays.doors).contains($0) })
+        opened = persisted
+    }
+
+    func canOpen(_ day: Int) -> Bool { preview || AdventDays.isOpenable(AdventDays.state(day)) }
+
+    /// Öffnet die Tür; true, wenn sie dadurch neu geöffnet wurde. Im Vorschau-Modus wird nichts gespeichert.
+    func open(_ day: Int) -> Bool {
+        guard canOpen(day) else { return false }
+        let isNew = !opened.contains(day)
+        opened.insert(day)
+        if !preview {
+            persisted.insert(day)
+            UserDefaults.standard.set(Array(persisted).sorted(), forKey: "advent_\(AdventDays.year)_opened_\(uid)")
+        }
+        return isNew
+    }
+}
