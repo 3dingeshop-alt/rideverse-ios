@@ -38,7 +38,7 @@ struct AdventView: View {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(1...AdventDays.doors, id: \.self) { day in
                             let state = AdventDays.state(day)
-                            DoorView(day: day, state: model.preview && state == .locked ? .earlier : state, opened: model.opened.contains(day)) { tap(day) }
+                            DoorView(day: day, state: model.preview && state == .locked ? .earlier : state, opened: model.opened.contains(day), hasTicket: model.state?.tickets.contains(day) == true) { tap(day) }
                         }
                     }
                 }
@@ -60,10 +60,18 @@ struct AdventView: View {
             }
         }
         .sheet(item: Binding(get: { dialogDay.map { DoorID(day: $0) } }, set: { dialogDay = $0?.day })) { item in
-            DoorDialog(day: item.day) { dialogDay = nil }
-                .presentationDetents([.medium])
+            let state = model.state
+            DoorDialog(
+                day: item.day, saying: model.sayings[item.day], hasTicket: state?.tickets.contains(item.day) == true,
+                canEarn: state?.eligible == true && state?.tickets.contains(item.day) != true && item.day <= (state?.openUpTo ?? 0),
+                busy: model.busy, eligibleReason: state?.reason,
+                watch: { if let user = auth.currentUser { Task { await model.watchAd(day: item.day, user: user) } } },
+                close: { dialogDay = nil }
+            )
+            .presentationDetents([.large])
         }
-        .task { if let uid = auth.currentUser?.uid { model.bind(uid: uid) } }
+        .task { if let uid = auth.currentUser?.uid { model.bind(uid: uid) }; await model.refresh() }
+        .onChange(of: model.message) { text in if let text { flash(text); model.message = nil } }
         .onAppear { updateSound() }
         .onDisappear { model.sound.stop() }
         .onChange(of: model.muted) { _ in updateSound() }
@@ -88,6 +96,7 @@ struct AdventView: View {
                 Text(featureText("Vorschau aktiv", "Preview active")).font(.caption.weight(.semibold)).foregroundColor(AdventColor.pineDeep)
                     .padding(.horizontal, 10).padding(.vertical, 3).background(AdventColor.gold, in: Capsule())
             }
+            PotCard(count: model.state?.tickets.count ?? 0, eligible: model.state?.eligible, reason: model.state?.reason)
             Button { openURL(adventWhatsAppURL) } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 22)).foregroundColor(AdventColor.gold)
@@ -120,6 +129,7 @@ struct AdventView: View {
     private func tap(_ day: Int) {
         if model.canOpen(day) {
             if model.open(day) && !model.muted { model.sound.playDing() }
+            model.loadSaying(day)
             dialogDay = day
         } else {
             let date = AdventDays.doorDate(day).formatted(.dateTime.day().month(.wide))
@@ -134,6 +144,7 @@ private struct DoorView: View {
     let day: Int
     let state: DoorState
     let opened: Bool
+    let hasTicket: Bool
     let action: () -> Void
     @State private var pulse = false
 
@@ -147,7 +158,10 @@ private struct DoorView: View {
                 if opened {
                     // Geöffnet: Türnummer und der Kurztitel des Tipps.
                     VStack(spacing: 3) {
-                        Text("\(day)").font(.footnote.weight(.bold)).foregroundColor(AdventColor.gold)
+                        HStack(spacing: 3) {
+                            Text("\(day)").font(.footnote.weight(.bold)).foregroundColor(AdventColor.gold)
+                            if hasTicket { Image(systemName: "ticket.fill").font(.system(size: 11)).foregroundColor(AdventColor.gold) }
+                        }
                         Text(day >= 1 && day <= AdventTexts.shortTitles.count ? featureText(AdventTexts.shortTitles[day - 1].de, AdventTexts.shortTitles[day - 1].en) : "")
                             .font(.system(size: 10, weight: .medium)).foregroundColor(AdventColor.snow)
                             .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
@@ -178,25 +192,78 @@ private struct DoorView: View {
 
 private struct DoorDialog: View {
     let day: Int
+    let saying: (de: String, en: String)?
+    let hasTicket: Bool
+    let canEarn: Bool
+    let busy: Bool
+    let eligibleReason: String?
+    let watch: () -> Void
     let close: () -> Void
 
     var body: some View {
         let text = day >= 1 && day <= AdventTexts.all.count ? AdventTexts.all[day - 1] : (de: "", en: "")
         let short = day >= 1 && day <= AdventTexts.shortTitles.count ? AdventTexts.shortTitles[day - 1] : (de: "", en: "")
-        VStack(spacing: 14) {
-            Image(systemName: "snowflake").font(.system(size: 40)).foregroundColor(AdventColor.gold)
-            Text(featureText("Tür \(day)", "Door \(day)")).font(.system(size: 26, weight: .bold)).foregroundColor(AdventColor.gold)
-            Text(featureText(short.de, short.en)).font(.title3.weight(.semibold)).foregroundColor(AdventColor.snow).multilineTextAlignment(.center)
-            Text(featureText(text.de, text.en)).font(.body).foregroundColor(AdventColor.snow.opacity(0.92)).multilineTextAlignment(.center)
-            Button(action: close) {
-                Text(featureText("Danke, schön!", "Thanks, lovely!")).font(.headline).foregroundColor(AdventColor.pineDeep)
-                    .frame(maxWidth: .infinity).padding(.vertical, 13).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        ScrollView {
+            VStack(spacing: 14) {
+                Image(systemName: "snowflake").font(.system(size: 40)).foregroundColor(AdventColor.gold)
+                Text(featureText("Tür \(day)", "Door \(day)")).font(.system(size: 26, weight: .bold)).foregroundColor(AdventColor.gold)
+                Text(featureText(short.de, short.en)).font(.title3.weight(.semibold)).foregroundColor(AdventColor.snow).multilineTextAlignment(.center)
+                Text(featureText(text.de, text.en)).font(.body).foregroundColor(AdventColor.snow.opacity(0.92)).multilineTextAlignment(.center)
+                // KI-Spruch des Tages (einmal je Tür vom Server erzeugt); fehlt er, bleibt es beim festen Tipp.
+                if let saying { Text(featureText(saying.de, saying.en)).font(.subheadline.weight(.medium)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center) }
+                if hasTicket {
+                    Label(featureText("Dein Los liegt im Topf", "Your ticket is in the pot"), systemImage: "ticket.fill").font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
+                } else if canEarn {
+                    Button(action: watch) {
+                        Text(busy ? featureText("Einen Moment …", "One moment …") : featureText("Werbung ansehen – Los für Tür \(day)", "Watch an ad – ticket for door \(day)"))
+                            .font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.gold)
+                            .frame(maxWidth: .infinity).padding(.vertical, 13)
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(AdventColor.gold, lineWidth: 1.5))
+                    }
+                    .buttonStyle(RVPressStyle(scale: 0.97)).disabled(busy)
+                } else if eligibleReason == "GUARDIAN" {
+                    Text(featureText("Für ein Los brauchst du die Zustimmung deiner Eltern (SOS-Bereich).", "For a ticket you need your parents' consent (SOS area).")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.center)
+                } else if eligibleReason == "AGE" {
+                    Text(featureText("Lose gibt es ab 14 Jahren.", "Tickets are available from age 14.")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.center)
+                }
+                Button(action: close) {
+                    Text(featureText("Danke, schön!", "Thanks, lovely!")).font(.headline).foregroundColor(AdventColor.pineDeep)
+                        .frame(maxWidth: .infinity).padding(.vertical, 13).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(RVPressStyle(scale: 0.97))
             }
-            .buttonStyle(RVPressStyle(scale: 0.97))
+            .padding(24)
         }
-        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinearGradient(colors: [AdventColor.pine, AdventColor.pineDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+    }
+}
+
+/// Lostopf: Zahl der Lose dieses Kontos und – falls nötig – warum noch keine Teilnahme möglich ist.
+private struct PotCard: View {
+    let count: Int
+    let eligible: Bool?
+    let reason: String?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "gift.fill").font(.system(size: 22)).foregroundColor(AdventColor.gold)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(featureText("Dein Lostopf", "Your prize pot")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
+                Text(caption).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 4)
+            Text("\(count)").font(.title2.weight(.semibold)).foregroundColor(AdventColor.gold)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AdventColor.gold.opacity(0.45), lineWidth: 1))
+    }
+
+    private var caption: String {
+        if eligible == false && reason == "GUARDIAN" { return featureText("Für die Teilnahme brauchst du die Zustimmung deiner Eltern (SOS-Bereich).", "Taking part needs your parents' consent (SOS area).") }
+        if eligible == false { return featureText("Lose gibt es ab 14 Jahren.", "Tickets are available from age 14.") }
+        return featureText("Öffne eine Tür und sieh eine kurze Werbung an – dafür gibt es ein Los pro Tür.", "Open a door and watch a short ad – you get one ticket per door.")
     }
 }
 

@@ -132,6 +132,14 @@ final class AdventModel: ObservableObject {
     @Published var muted: Bool { didSet { UserDefaults.standard.set(muted, forKey: "advent_muted") } }
     @Published var preview = false { didSet { if !preview { opened = persisted } } }
     let sound = AdventSound()
+    /// Lostopf-Stand vom Server (nil, solange er noch nicht geladen ist).
+    @Published private(set) var state: AdventState?
+    @Published private(set) var busy = false
+    @Published var message: String?
+    /// KI-Sprüche je Tür (Deutsch, Englisch), sobald vom Server geladen.
+    @Published private(set) var sayings: [Int: (de: String, en: String)] = [:]
+    private let repository = AdventRepository.shared
+    private let presenter = RewardedAdPresenter()
     private var uid = ""
     private var persisted: Set<Int> = []
 
@@ -143,6 +151,54 @@ final class AdventModel: ObservableObject {
         let stored = UserDefaults.standard.array(forKey: "advent_\(AdventDays.year)_opened_\(uid)") as? [Int] ?? []
         persisted = Set(stored.filter { (1...AdventDays.doors).contains($0) })
         opened = persisted
+    }
+
+    func refresh() async {
+        if let fresh = try? await repository.state() { state = fresh }
+    }
+
+    func loadSaying(_ day: Int) {
+        guard sayings[day] == nil else { return }
+        Task { if let value = try? await repository.saying(day: day) { sayings[day] = value } }
+    }
+
+    /// Werbung ansehen → ein Los für diese Tür: Server reserviert eine Kennung, die Werbung läuft mit dieser Kennung, Google meldet
+    /// das Ansehen an den Server, der Server schreibt das Los gut. Danach fragt die App kurz nach.
+    func watchAd(day: Int, user: User) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let nonce = try await repository.reserve(day: day)
+            guard await AdService.shared.prepare(for: user) else {
+                message = featureText("Gerade ist keine Werbung verfügbar. Bitte später erneut versuchen.", "No ad is available right now. Please try again later.")
+                return
+            }
+            switch await presenter.present(unitID: AdConfig.rewardedAdventID, userID: user.uid, customData: nonce) {
+            case .rewarded:
+                var credited = false
+                for _ in 0..<8 where !credited {
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    if let fresh = try? await repository.state() { state = fresh; credited = fresh.tickets.contains(day) }
+                }
+                message = credited ? featureText("Los im Topf! Viel Glück.", "Ticket is in the pot! Good luck.") : featureText("Dein Los wird gleich gutgeschrieben.", "Your ticket will be credited shortly.")
+            case .cancelled:
+                message = featureText("Werbung nicht bis zum Ende angesehen – kein Los.", "Ad not watched to the end – no ticket.")
+            case .unavailable:
+                message = featureText("Gerade ist keine Werbung verfügbar. Bitte später erneut versuchen.", "No ad is available right now. Please try again later.")
+            }
+        } catch let error as AdventError {
+            switch error.reason {
+            case "HAS_TICKET": message = featureText("Für diese Tür liegt schon ein Los im Topf.", "There is already a ticket for this door.")
+            case "NOT_OPEN": message = featureText("Diese Tür ist noch nicht offen.", "This door isn't open yet.")
+            case "DAILY": message = featureText("Für heute reicht es. Morgen geht es weiter.", "That's enough for today. Continue tomorrow.")
+            case "AGE": message = featureText("Die Teilnahme ist erst ab 14 Jahren möglich.", "Taking part is possible from age 14.")
+            case "GUARDIAN": message = featureText("Für die Teilnahme fehlt die Zustimmung deiner Eltern.", "Your parents' consent is missing for taking part.")
+            default: message = featureText("Das hat gerade nicht geklappt. Bitte später erneut versuchen.", "That didn't work. Please try again later.")
+            }
+        } catch {
+            message = featureText("Das hat gerade nicht geklappt. Bitte später erneut versuchen.", "That didn't work. Please try again later.")
+        }
     }
 
     func canOpen(_ day: Int) -> Bool { preview || AdventDays.isOpenable(AdventDays.state(day)) }

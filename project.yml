@@ -79,6 +79,7 @@ targets:
         GADApplicationIdentifier: $(ADMOB_APP_ID)
         RVAdRewardedUploadID: $(ADMOB_REWARDED_UPLOAD_ID)
         RVAdRewardedFeedID: $(ADMOB_REWARDED_FEED_ID)
+        RVAdRewardedAdventID: $(ADMOB_REWARDED_ADVENT_ID)
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
         UISupportedInterfaceOrientations:
@@ -115,7 +116,10 @@ targets:
         # AdMob (iOS-App „APP“ in AdMob, angelegt 13.11.2026): „Hochladen iOS“ (mit serverseitiger Prüfung) und „Anschau-Limit iOS“.
         # Googles Testwerte zum Ausprobieren: App-ID ca-app-pub-3940256099942544~1458002511, Rewarded ca-app-pub-3940256099942544/1712485313.
         # Leere Anzeigenblock-IDs schalten die jeweilige Werbung ab.
-        ADMOB_APP_ID: "ca-app-pub-1601769539347166~9245696559"
+        # Neue iOS-App in AdMob (21.11.2026). Upload- und Feed-Blöcke unten gehören noch zur ALTEN iOS-App und müssen durch neue Blöcke
+        # unter dieser App-ID ersetzt werden.
+        ADMOB_APP_ID: "ca-app-pub-1601769539347166~9437144849"
+        ADMOB_REWARDED_ADVENT_ID: "ca-app-pub-1601769539347166/4196214421"
         ADMOB_REWARDED_UPLOAD_ID: "ca-app-pub-1601769539347166/2146849741"
         ADMOB_REWARDED_FEED_ID: "ca-app-pub-1601769539347166/4581441391"
     dependencies:

@@ -13,8 +13,10 @@ enum AdConfig {
     }
     static var rewardedUploadID: String { value("RVAdRewardedUploadID") }
     static var rewardedFeedID: String { value("RVAdRewardedFeedID") }
+    static var rewardedAdventID: String { value("RVAdRewardedAdventID") }
     static var uploadAdsEnabled: Bool { isValid(rewardedUploadID) }
     static var feedAdsEnabled: Bool { isValid(rewardedFeedID) }
+    static var adventAdsEnabled: Bool { isValid(rewardedAdventID) }
 }
 
 /// Einwilligung (UMP), SDK-Start und Anfrage-Einstellungen – gleiches Verhalten wie Android (nicht personalisiert, jugendgerecht).
@@ -26,7 +28,7 @@ final class AdService {
 
     /// Klärt die Einwilligung und startet das SDK. Liefert true, wenn Anzeigen angefragt werden dürfen. Plus-Nutzer sehen nie Werbung.
     func prepare(for user: User) async -> Bool {
-        guard !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled else { return false }
+        guard !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled || AdConfig.adventAdsEnabled else { return false }
         if UMPConsentInformation.sharedInstance.canRequestAds { startIfNeeded(for: user); return true }
         guard !preparing else { return false }
         preparing = true
