@@ -28,7 +28,7 @@ struct RootView: View {
     @State private var tutorialNeeded=false
     @State private var adventIntroDismissed=false
     /// Einführungsfenster zum Adventskalender: einmal je Konto (auch geräteübergreifend), erst nach dem Tutorial.
-    private var adventIntroVisible:Bool { !adventIntroDismissed && AdventDays.seasonActive() && auth.currentUser != nil && auth.currentUser?.adventIntroSeenAt == nil && !tutorialNeeded && splashFinished && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
+    private var adventIntroVisible:Bool { !adventIntroDismissed && auth.currentUser != nil && auth.currentUser?.adventIntroV2SeenAt == nil && !tutorialNeeded && splashFinished && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     private var tutorialVisible:Bool { tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     @ObservedObject private var suspension = SuspensionNotice.shared
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
@@ -73,6 +73,7 @@ struct RootView: View {
             if adventIntroVisible {
                 AdventIntroView {
                     adventIntroDismissed = true
+                    AdventReminders.requestPermissionIfNeeded()
                     Task { await auth.markAdventIntroSeen() }
                 }.zIndex(5)
             }
@@ -86,7 +87,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
-            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh() } }
+            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh(); await AdventSeason.shared.refresh() } }
             else { rainLock.relock();SafetyInbox.shared.stop() }
         }
         .rideverseAppearance()
@@ -112,6 +113,8 @@ struct RootView: View {
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
             if auth.currentUser != nil { await updateNotice.check() }
         }
+        // Kalenderstand (offene Türen, Erinnerungen) beim Start, nach dem Login und beim Zurückkehren in die App laden.
+        .task(id: auth.currentUser?.uid) { if auth.currentUser != nil { await AdventSeason.shared.refresh() } }
         .onOpenURL { url in
             if url.scheme=="rideverse",url.host=="ride" {selectedTab = .safety;return}
             guard url.host == "cellystudio.de", url.path.hasPrefix("/rideverse/share/") else { return }

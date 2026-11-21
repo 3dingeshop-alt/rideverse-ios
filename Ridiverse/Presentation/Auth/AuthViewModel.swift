@@ -309,7 +309,7 @@ final class AuthViewModel: ObservableObject {
 
     func markAdventIntroSeen() async {
         guard let uid = currentUser?.uid else { return }
-        currentUser?.adventIntroSeenAt = Date().timeIntervalSince1970 * 1000
+        currentUser?.adventIntroV2SeenAt = Date().timeIntervalSince1970 * 1000
         try? await repository.markAdventIntroSeen(uid: uid)
     }
 

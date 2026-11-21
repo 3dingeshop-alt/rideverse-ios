@@ -1,42 +1,57 @@
 import Foundation
 import AVFoundation
 import SwiftUI
+import UserNotifications
 
-/// Zustand einer Tür relativ zum heutigen Datum. Spiegel zu Android `DoorState`.
+/// Zustand einer Tür relativ zum heutigen Kalendertag. Spiegel zu Android `DoorState`.
 enum DoorState { case locked, today, earlier }
 
-/// Datumslogik des Adventskalenders: 24 Türen, Tür N öffnet am N. Dezember 2026 (Mitternacht, Gerätezeit).
+/// Datumslogik des Adventskalenders: 33 Türen vom 22.11.2026 (eine Woche vor dem 1. Advent) bis Heiligabend (Tür 33).
+/// Maßgeblich ist der Serverstand (`AdventState.openUpTo`, deutsche Zeit, mit Testversatz); ohne Serverstand wird das Gerätedatum genutzt.
 enum AdventDays {
     static let year = 2026
-    static let doors = 24
+    static let doors = 33
+    /// Erste Tür = 22. November.
+    static let startMonth = 11, startDay = 22
+
+    /// Tür, hinter der ein Preis verlost wird: die vier Advents-Sonntage und Heiligabend.
+    static let prizeDoors: [String: Int] = ["advent1": 8, "advent2": 15, "advent3": 22, "advent4": 29, "xmas1": 33, "xmas2": 33]
 
     static func doorDate(_ day: Int, calendar: Calendar = .current) -> Date {
         let clamped = min(max(day, 1), doors)
-        return calendar.date(from: DateComponents(year: year, month: 12, day: clamped)) ?? Date()
+        let start = calendar.date(from: DateComponents(year: year, month: startMonth, day: startDay)) ?? Date()
+        return calendar.date(byAdding: .day, value: clamped - 1, to: start) ?? start
     }
 
-    static func state(_ day: Int, today: Date = Date(), calendar: Calendar = .current) -> DoorState {
-        let start = calendar.startOfDay(for: today), door = calendar.startOfDay(for: doorDate(day, calendar: calendar))
-        if start < door { return .locked }
-        if start == door { return .today }
+    /// Höchste Tür, die laut Gerätedatum offen ist (0 = noch keine).
+    static func localOpenUpTo(_ today: Date = Date(), calendar: Calendar = .current) -> Int {
+        let start = calendar.startOfDay(for: doorDate(1, calendar: calendar))
+        let days = calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: today)).day ?? 0
+        return max(0, min(doors, days + 1))
+    }
+
+    static func state(_ day: Int, openUpTo: Int) -> DoorState {
+        if day > openUpTo { return .locked }
+        if day == openUpTo { return .today }
         return .earlier
-    }
-
-    /// Der Kalender erscheint 7 Tage vor dem 1. Advent (29.11.2026) in der Tab-Leiste und bleibt bis kurz nach Weihnachten.
-    static func seasonActive(_ today: Date = Date(), calendar: Calendar = .current) -> Bool {
-        let start = calendar.startOfDay(for: today)
-        guard let from = calendar.date(from: DateComponents(year: year, month: 11, day: 22)),
-              let to = calendar.date(from: DateComponents(year: year, month: 12, day: 26)) else { return false }
-        return start >= from && start <= to
     }
 
     static func isOpenable(_ state: DoorState) -> Bool { state != .locked }
 }
 
-/// Inhalte der 24 Türen: je ein kurzer Weihnachtsgruß mit einem Tipp für die kalte Jahreszeit (nur DE/EN).
-/// Spiegel zu Android `AdventTexts`. Keine Gewinn- oder Losbezüge – die Spielregeln stehen noch nicht fest.
+/// Inhalte der 33 Türen: je ein kurzer Weihnachtsgruß mit einem Tipp für die kalte Jahreszeit (nur DE/EN).
+/// Spiegel zu Android `AdventTexts`. Keine Gewinn- oder Losbezüge in den Tipps.
 enum AdventTexts {
     static let shortTitles: [(de: String, en: String)] = [
+        ("Winterfest", "Winter-ready"),
+        ("Technik-Check", "Tech check"),
+        ("Reichweite", "Range"),
+        ("Warm bleiben", "Stay warm"),
+        ("Reflektoren", "Reflectors"),
+        ("Dämmerung", "Dusk"),
+        ("Entspannt fahren", "Ride relaxed"),
+        ("1. Advent", "1st Advent"),
+        ("Morgenreif", "Morning frost"),
         ("Warm anfahren", "Warm up"),
         ("Nasses Laub", "Wet leaves"),
         ("Reifendruck", "Tyre pressure"),
@@ -64,6 +79,15 @@ enum AdventTexts {
     ]
 
     static let all: [(de: String, en: String)] = [
+        ("Die Adventszeit rückt näher – der perfekte Moment, dein Fahrzeug winterfest zu machen.", "Advent is getting closer – the perfect moment to make your ride winter-ready."),
+        ("Prüfe Bremsen, Licht und Reifen, bevor es richtig kalt wird.", "Check brakes, lights and tyres before it gets properly cold."),
+        ("Lade den Akku noch einmal voll durch und prüfe die Reichweite bei Kälte.", "Charge the battery fully once more and check the range in the cold."),
+        ("Warme Kleidung ist Sicherheit: Wer friert, reagiert langsamer.", "Warm clothing is safety: if you're freezing, you react more slowly."),
+        ("Reflektierende Streifen an Jacke und Fahrzeug machen dich im Dunkeln sichtbar.", "Reflective strips on your jacket and vehicle make you visible in the dark."),
+        ("Kurze Tage, lange Schatten: Fahr in der Dämmerung besonders aufmerksam.", "Short days, long shadows: ride extra alert at dusk."),
+        ("Morgen beginnt der 1. Advent – nimm dir Zeit für eine entspannte Runde.", "Tomorrow is the 1st Advent – take time for a relaxed ride."),
+        ("Heute ist der 1. Advent! Zünde die erste Kerze an – und fahr sicher.", "Today is the 1st Advent! Light the first candle – and ride safe."),
+        ("Rutschige Straße am Morgen: Auch bei Sonne kann noch Reif liegen.", "Slippery roads in the morning: frost can linger even when it's sunny."),
         ("Der Advent beginnt! Wärm dich auf, bevor du losfährst – kalte Finger bremsen schlechter.", "Advent has begun! Warm up before you ride – cold fingers brake worse."),
         ("Nasses Laub ist glatt: Fang das Bremsen früher an als im Sommer.", "Wet leaves are slippery: start braking earlier than in summer."),
         ("Reifendruck prüfen – bei Kälte sinkt er schneller, als du denkst.", "Check your tyre pressure – it drops faster in the cold than you think."),
@@ -125,7 +149,71 @@ final class AdventSound {
     func stop() { loop?.stop(); loop = nil; ding?.stop(); ding = nil }
 }
 
-/// Zustand: welche Türen dieses Konto geöffnet hat, Ton an/aus, Vorschau (nur Admin). Nur auf dem Gerät gespeichert.
+/// Erinnerungen (lokal, keine Server-Pushes): täglich gegen 12 und gegen 20 Uhr – aber nur, solange das Los für die heutige Tür
+/// noch nicht eingelöst ist. Es werden jeweils die nächsten 7 Tage geplant (iOS erlaubt höchstens 64 geplante Meldungen) und bei jedem
+/// neuen Serverstand neu berechnet, sodass ein eingelöstes Los die Erinnerung des Tages sofort entfernt. Klang = `advent_ding.wav`.
+enum AdventReminders {
+    private static let prefix = "advent-"
+    static let hours = [12, 20]
+
+    /// Fragt einmalig nach der Erlaubnis für Meldungen (falls noch nicht entschieden).
+    static func requestPermissionIfNeeded() {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            if settings.authorizationStatus == .notDetermined { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+        }
+    }
+
+    static func reschedule(state: AdventState, now: Date = Date(), calendar: Calendar = .current) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let old = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
+            center.removePendingNotificationRequests(withIdentifiers: old)
+            guard state.eligible, state.openUpTo >= 1 else { return }
+            center.getNotificationSettings { settings in
+                guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+                for offset in 0..<7 {
+                    let door = state.openUpTo + offset
+                    guard door <= AdventDays.doors, !state.tickets.contains(door), let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)) else { continue }
+                    for hour in hours {
+                        guard let fire = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day), fire > now else { continue }
+                        let content = UNMutableNotificationContent()
+                        content.title = featureText("Adventskalender", "Advent calendar")
+                        content.body = featureText("Tür \(door) wartet auf dich – sieh eine kurze Werbung und lege dein Los in den Topf.", "Door \(door) is waiting – watch a short ad and put your ticket in the pot.")
+                        content.sound = UNNotificationSound(named: UNNotificationSoundName("advent_ding.wav"))
+                        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+                        center.add(UNNotificationRequest(identifier: "\(prefix)\(door)-\(hour)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Serverstand des Kalenders für die ganze App (Tab-Leiste, Erinnerungen): welche Türen offen sind und ob der Kalender schon läuft.
+@MainActor
+final class AdventSeason: ObservableObject {
+    static let shared = AdventSeason()
+    @Published private(set) var state: AdventState?
+    private let repository = AdventRepository.shared
+
+    /// Höchste offene Tür: Serverstand (inkl. Testversatz), sonst Gerätedatum.
+    var openUpTo: Int { state?.openUpTo ?? AdventDays.localOpenUpTo() }
+    /// Der Kalender erscheint als Tab, sobald die erste Tür offen ist.
+    var active: Bool { openUpTo >= 1 }
+
+    func refresh() async {
+        guard let fresh = try? await repository.state() else { return }
+        apply(fresh)
+    }
+
+    func apply(_ fresh: AdventState) {
+        state = fresh
+        AdventReminders.reschedule(state: fresh)
+    }
+}
+
+/// Zustand: welche Türen dieses Konto geöffnet hat, Ton an/aus, Vorschau (nur Admin), Lostopf. Geöffnete Türen nur auf dem Gerät gespeichert.
 @MainActor
 final class AdventModel: ObservableObject {
     @Published private(set) var opened: Set<Int> = []
@@ -145,6 +233,13 @@ final class AdventModel: ObservableObject {
 
     init() { muted = UserDefaults.standard.bool(forKey: "advent_muted") }
 
+    /// Höchste offene Tür: Serverstand, sonst Gerätedatum.
+    var openUpTo: Int { state?.openUpTo ?? AdventSeason.shared.openUpTo }
+    func doorState(_ day: Int) -> DoorState {
+        let state = AdventDays.state(day, openUpTo: openUpTo)
+        return preview && state == .locked ? .earlier : state
+    }
+
     func bind(uid: String) {
         guard self.uid != uid else { return }
         self.uid = uid
@@ -154,7 +249,9 @@ final class AdventModel: ObservableObject {
     }
 
     func refresh() async {
-        if let fresh = try? await repository.state() { state = fresh }
+        guard let fresh = try? await repository.state() else { return }
+        state = fresh
+        AdventSeason.shared.apply(fresh)
     }
 
     func loadSaying(_ day: Int) {
@@ -162,15 +259,16 @@ final class AdventModel: ObservableObject {
         Task { if let value = try? await repository.saying(day: day) { sayings[day] = value } }
     }
 
-    /// Werbung ansehen → ein Los für diese Tür: Server reserviert eine Kennung, die Werbung läuft mit dieser Kennung, Google meldet
-    /// das Ansehen an den Server, der Server schreibt das Los gut. Danach fragt die App kurz nach.
+    /// Werbung ansehen → ein Los für diese Tür (für ALLE Konten, auch Plus: die Werbung ist die Erlaubnis zur Teilnahme):
+    /// Server reserviert eine Kennung, die Werbung läuft mit dieser Kennung, Google meldet das Ansehen an den Server, der Server
+    /// schreibt das Los gut. Danach fragt die App kurz nach.
     func watchAd(day: Int, user: User) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
         do {
             let nonce = try await repository.reserve(day: day)
-            guard await AdService.shared.prepare(for: user) else {
+            guard await AdService.shared.prepare(for: user, allowPlus: true) else {
                 message = featureText("Gerade ist keine Werbung verfügbar. Bitte später erneut versuchen.", "No ad is available right now. Please try again later.")
                 return
             }
@@ -179,7 +277,7 @@ final class AdventModel: ObservableObject {
                 var credited = false
                 for _ in 0..<8 where !credited {
                     try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    if let fresh = try? await repository.state() { state = fresh; credited = fresh.tickets.contains(day) }
+                    if let fresh = try? await repository.state() { state = fresh; AdventSeason.shared.apply(fresh); credited = fresh.tickets.contains(day) }
                 }
                 message = credited ? featureText("Los im Topf! Viel Glück.", "Ticket is in the pot! Good luck.") : featureText("Dein Los wird gleich gutgeschrieben.", "Your ticket will be credited shortly.")
             case .cancelled:
@@ -201,7 +299,7 @@ final class AdventModel: ObservableObject {
         }
     }
 
-    func canOpen(_ day: Int) -> Bool { preview || AdventDays.isOpenable(AdventDays.state(day)) }
+    func canOpen(_ day: Int) -> Bool { preview || AdventDays.isOpenable(AdventDays.state(day, openUpTo: openUpTo)) }
 
     /// Öffnet die Tür; true, wenn sie dadurch neu geöffnet wurde. Im Vorschau-Modus wird nichts gespeichert.
     func open(_ day: Int) -> Bool {

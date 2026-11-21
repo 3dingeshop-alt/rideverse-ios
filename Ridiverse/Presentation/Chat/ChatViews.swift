@@ -152,6 +152,8 @@ private struct ConversationRow: View {
     let myUid: String
 
     private var unread: Bool { conversation.isAccepted && conversation.isUnread(for: myUid) }
+    /// Gewinner-Chat des Adventskalenders: komplett rot.
+    private var marked: Bool { conversation.highlightFor == myUid }
 
     private var preview: String {
         if conversation.isPending && conversation.requestedBy == myUid { return "Anfrage gesendet – wartet auf Antwort" }
@@ -167,16 +169,16 @@ private struct ConversationRow: View {
                 AuthorAvatar(avatarUrl: other.avatarUrl, username: other.username, size: 50)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        UsernameLabel(username: other.username, isVerified: other.isVerified, font: .headline, prefix: "",uid:other.uid)
+                        UsernameLabel(username: other.username, isVerified: other.isVerified, font: .headline, color: marked ? .white : AppColor.textPrimary, prefix: "",uid:other.uid)
                         Spacer(minLength: 8)
                         Text(chatTimeLabel(conversation.sortKey))
                             .font(.subheadline)
-                            .foregroundColor(AppColor.textSecondary)
+                            .foregroundColor(marked ? .white.opacity(0.85) : AppColor.textSecondary)
                     }
                     HStack(alignment: .top) {
                         Text(preview)
                             .font(unread ? .subheadline.weight(.semibold) : .subheadline)
-                            .foregroundColor(unread ? AppColor.textPrimary : AppColor.textSecondary)
+                            .foregroundColor(marked ? .white : (unread ? AppColor.textPrimary : AppColor.textSecondary))
                             .lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if unread {
@@ -187,6 +189,7 @@ private struct ConversationRow: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+            .background(marked ? AppColor.signal : Color.clear)
             .contentShape(Rectangle())
             Rectangle().fill(AppColor.separator).frame(height: 0.5).padding(.leading, 78)
         }

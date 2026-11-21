@@ -27,8 +27,9 @@ final class AdService {
     private var preparing = false
 
     /// Klärt die Einwilligung und startet das SDK. Liefert true, wenn Anzeigen angefragt werden dürfen. Plus-Nutzer sehen nie Werbung.
-    func prepare(for user: User) async -> Bool {
-        guard !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled || AdConfig.adventAdsEnabled else { return false }
+    /// `allowPlus`: nur für den Adventskalender – dort ist die Werbung die Erlaubnis zur Teilnahme, auch für Plus-Konten.
+    func prepare(for user: User, allowPlus: Bool = false) async -> Bool {
+        guard allowPlus || !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled || AdConfig.adventAdsEnabled else { return false }
         if UMPConsentInformation.sharedInstance.canRequestAds { startIfNeeded(for: user); return true }
         guard !preparing else { return false }
         preparing = true

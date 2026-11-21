@@ -34,9 +34,12 @@ struct Conversation: Identifiable, Equatable {
     var updatedAtEpochMillis: Int64
     var readAt: [String: Int64]
     var isSystemConversation: Bool
+    /// Gewinner-Chat des Adventskalenders: In der Liste dieses Kontos (Admin) komplett rot markiert.
+    var highlightFor: String?
 
     init(id: String, data: [String: Any]) {
         self.id = id
+        highlightFor = data.str("highlightFor")
         isSystemConversation = data.bool("isSystemConversation")
         participants = data.strings("participants")
         status = data.str("status") ?? Conversation.statusPending

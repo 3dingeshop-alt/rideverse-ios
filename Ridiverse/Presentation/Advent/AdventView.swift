@@ -13,10 +13,11 @@ enum AdventColor {
 /// WhatsApp-Kanal von RideVerse: Hier wird in der Adventswoche über die Verlosung abgestimmt.
 let adventWhatsAppURL = URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!
 
-/// Adventskalender (V2): 24 Türen vom 1. bis 24. Dezember, weihnachtliche Optik mit Schneefall, Musik in Schleife und
-/// einem kurzen Klang beim Öffnen. Jede Tür zeigt einen Gruß mit Winter-Tipp; geöffnete Türen zeigen den Kurztitel.
-/// Verpasste Türen lassen sich nachholen. Der Admin schaltet mit langem Druck auf den Titel eine Vorschau (alle Türen
-/// offen, nichts wird gespeichert) ein und aus. Lose, Werbung und Verlosung kommen mit dem Server-Teil.
+/// Adventskalender (V2): 33 Türen vom 22.11. (eine Woche vor dem 1. Advent) bis Heiligabend, weihnachtliche Optik mit Schneefall,
+/// Musik in Schleife und einem kurzen Klang beim Öffnen. Jede Tür zeigt einen Gruß mit Winter-Tipp; geöffnete Türen zeigen den
+/// Kurztitel. Verpasste Türen lassen sich nachholen. Für ein Los je Tür sieht jedes Konto (auch Plus) eine kurze Werbung.
+/// Hinter den Advents-Sonntagen und Heiligabend liegen Preise (Foto und Titel, vom Admin gepflegt). Der Admin schaltet mit langem
+/// Druck auf den Titel eine Vorschau (alle Türen offen, nichts wird gespeichert) ein und aus und verwaltet Preise und Ziehung.
 /// Spiegel zu Android `AdventScreen`.
 struct AdventView: View {
     @EnvironmentObject private var auth: AuthViewModel
@@ -25,8 +26,10 @@ struct AdventView: View {
     @Environment(\.openURL) private var openURL
     @State private var dialogDay: Int?
     @State private var hint: String?
+    @State private var showPrizeAdmin = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+    private var prizeDoorSet: Set<Int> { Set(AdventDays.prizeDoors.values) }
 
     var body: some View {
         ZStack {
@@ -37,8 +40,8 @@ struct AdventView: View {
                     header
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(1...AdventDays.doors, id: \.self) { day in
-                            let state = AdventDays.state(day)
-                            DoorView(day: day, state: model.preview && state == .locked ? .earlier : state, opened: model.opened.contains(day), hasTicket: model.state?.tickets.contains(day) == true) { tap(day) }
+                            DoorView(day: day, state: model.doorState(day), opened: model.opened.contains(day),
+                                     hasTicket: model.state?.tickets.contains(day) == true, hasPrize: prizeDoorSet.contains(day)) { tap(day) }
                         }
                     }
                 }
@@ -63,14 +66,19 @@ struct AdventView: View {
             let state = model.state
             DoorDialog(
                 day: item.day, saying: model.sayings[item.day], hasTicket: state?.tickets.contains(item.day) == true,
-                canEarn: state?.eligible == true && state?.tickets.contains(item.day) != true && item.day <= (state?.openUpTo ?? 0),
+                canEarn: state?.eligible == true && state?.tickets.contains(item.day) != true && item.day <= model.openUpTo,
                 busy: model.busy, eligibleReason: state?.reason,
                 watch: { if let user = auth.currentUser { Task { await model.watchAd(day: item.day, user: user) } } },
                 close: { dialogDay = nil }
             )
             .presentationDetents([.large])
         }
-        .task { if let uid = auth.currentUser?.uid { model.bind(uid: uid) }; await model.refresh() }
+        .sheet(isPresented: $showPrizeAdmin, onDismiss: { Task { await model.refresh() } }) { AdventPrizeAdminView() }
+        .task {
+            if let uid = auth.currentUser?.uid { model.bind(uid: uid) }
+            AdventReminders.requestPermissionIfNeeded()
+            await model.refresh()
+        }
         .onChange(of: model.message) { text in if let text { flash(text); model.message = nil } }
         .onAppear { updateSound() }
         .onDisappear { model.sound.stop() }
@@ -90,13 +98,24 @@ struct AdventView: View {
                 model.preview.toggle()
                 flash(model.preview ? featureText("Vorschau an – nichts wird gespeichert.", "Preview on – nothing is saved.") : featureText("Vorschau aus.", "Preview off."))
             }
-            Text(featureText("24 Türen bis Weihnachten – jeden Tag ein Gruß und ein Tipp für die kalte Jahreszeit.", "24 doors until Christmas – a greeting and a winter tip every day."))
+            Text(featureText("33 Türen bis Weihnachten – jeden Tag ein Gruß und ein Tipp für die kalte Jahreszeit.", "33 doors until Christmas – a greeting and a winter tip every day."))
                 .font(.subheadline).foregroundColor(AdventColor.snow.opacity(0.8))
             if model.preview {
                 Text(featureText("Vorschau aktiv", "Preview active")).font(.caption.weight(.semibold)).foregroundColor(AdventColor.pineDeep)
                     .padding(.horizontal, 10).padding(.vertical, 3).background(AdventColor.gold, in: Capsule())
             }
             PotCard(count: model.state?.tickets.count ?? 0, eligible: model.state?.eligible, reason: model.state?.reason)
+            if let prizes = model.state?.prizes, !prizes.isEmpty {
+                PrizeShelf(prizes: prizes, wonKeys: model.state?.wonKeys ?? [], openUpTo: model.openUpTo)
+            }
+            if auth.currentUser?.role == .admin {
+                Button { showPrizeAdmin = true } label: {
+                    Label(featureText("Preise & Ziehung verwalten", "Manage prizes & draw"), systemImage: "gift")
+                        .font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.pineDeep)
+                        .frame(maxWidth: .infinity).padding(.vertical, 11).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(RVPressStyle(scale: 0.97))
+            }
             Button { openURL(adventWhatsAppURL) } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 22)).foregroundColor(AdventColor.gold)
@@ -145,6 +164,7 @@ private struct DoorView: View {
     let state: DoorState
     let opened: Bool
     let hasTicket: Bool
+    let hasPrize: Bool
     let action: () -> Void
     @State private var pulse = false
 
@@ -156,7 +176,7 @@ private struct DoorView: View {
                                  : LinearGradient(colors: [AdventColor.red, AdventColor.redDeep], startPoint: .top, endPoint: .bottom))
                 border
                 if opened {
-                    // Geöffnet: Türnummer und der Kurztitel des Tipps.
+                    // Geöffnet: Türnummer (mit Ticket-Symbol, wenn ein Los im Topf liegt) und der Kurztitel des Tipps.
                     VStack(spacing: 3) {
                         HStack(spacing: 3) {
                             Text("\(day)").font(.footnote.weight(.bold)).foregroundColor(AdventColor.gold)
@@ -172,6 +192,10 @@ private struct DoorView: View {
                         Text("\(day)").font(.system(size: 21, weight: .semibold)).foregroundColor(state == .locked ? AdventColor.gold.opacity(0.6) : AdventColor.gold)
                         if state == .locked { Image(systemName: "lock.fill").font(.system(size: 12)).foregroundColor(AdventColor.gold.opacity(0.5)) }
                     }
+                }
+                // Hinter dieser Tür liegt ein Preis (Advents-Sonntag oder Heiligabend).
+                if hasPrize {
+                    VStack { HStack { Spacer(); Image(systemName: "gift.fill").font(.system(size: 11)).foregroundColor(AdventColor.gold).padding(6) }; Spacer() }
                 }
             }
             .aspectRatio(0.85, contentMode: .fit)
@@ -267,43 +291,102 @@ private struct PotCard: View {
     }
 }
 
-/// Einführungsfenster zum Adventskalender: einmal je Konto (kontoweit gespeichert, gilt auch auf anderen Geräten).
-/// Spiegel zu Android `AdventIntro`.
+/// Preise hinter den Advents-Sonntagen und Heiligabend: Foto, Titel und Tür; „Gewonnen“ bei eigenen Gewinnen.
+private struct PrizeShelf: View {
+    let prizes: [AdventPrize]
+    let wonKeys: [String]
+    let openUpTo: Int
+
+    private func label(_ prize: AdventPrize) -> String {
+        switch prize.key {
+        case "advent1": return featureText("1. Advent", "1st Advent")
+        case "advent2": return featureText("2. Advent", "2nd Advent")
+        case "advent3": return featureText("3. Advent", "3rd Advent")
+        case "advent4": return featureText("4. Advent", "4th Advent")
+        default: return featureText("Heiligabend", "Christmas Eve")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(featureText("Das wird verlost", "What's being raffled")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(prizes) { prize in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Color.clear.frame(width: 150, height: 100)
+                                .overlay {
+                                    CachedAsyncImage(url: prize.imageUrl.flatMap(URL.init(string:))) { phase in
+                                        if let image = phase.image { image.resizable().scaledToFill() } else { AdventColor.pineDeep.overlay(Image(systemName: "gift.fill").foregroundColor(AdventColor.gold)) }
+                                    }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            Text(label(prize)).font(.caption.weight(.semibold)).foregroundColor(AdventColor.gold)
+                            Text(prize.title).font(.footnote).foregroundColor(AdventColor.snow).lineLimit(2).frame(width: 150, alignment: .leading)
+                            if wonKeys.contains(prize.key) { Text(featureText("Gewonnen!", "You won!")).font(.caption.weight(.bold)).foregroundColor(AdventColor.pineDeep).padding(.horizontal, 8).padding(.vertical, 2).background(AdventColor.gold, in: Capsule()) }
+                        }
+                        .padding(8)
+                        .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AdventColor.gold.opacity(0.35), lineWidth: 1))
+                        .opacity(prize.door <= openUpTo ? 1 : 0.8)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Einführungsfenster zum Adventskalender: einmal je Konto (kontoweit gespeichert, gilt auch auf anderen Geräten), groß, für alle
+/// Nutzer der neuen Version. „Schließen“ bestätigt es. Spiegel zu Android `AdventIntro`.
 struct AdventIntroView: View {
     let onConfirm: () -> Void
     @Environment(\.openURL) private var openURL
 
+    private func point(_ icon: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: icon).font(.system(size: 24)).foregroundColor(AdventColor.gold).frame(width: 34)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline).foregroundColor(AdventColor.snow)
+                Text(text).font(.subheadline).foregroundColor(AdventColor.snow.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
     var body: some View {
         ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
-            VStack(spacing: 14) {
-                Image(systemName: "snowflake").font(.system(size: 52)).foregroundColor(AdventColor.gold)
-                Text(featureText("Der Adventskalender ist da!", "The Advent calendar is here!")).font(.system(size: 26, weight: .bold)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center)
+            Color.black.opacity(0.7).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Image(systemName: "snowflake").font(.system(size: 56)).foregroundColor(AdventColor.gold)
+                Text(featureText("Der Adventskalender ist da!", "The Advent calendar is here!")).font(.system(size: 28, weight: .bold)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center)
                 ScrollView {
-                    VStack(spacing: 10) {
-                        Text(featureText("24 Türen bis Weihnachten: Jeden Tag wartet ein Gruß mit einem Tipp für die kalte Jahreszeit auf dich. Verpasste Türen kannst du nachholen.",
-                                         "24 doors until Christmas: every day a greeting with a tip for the cold season is waiting for you. You can catch up on missed doors."))
-                            .font(.body).foregroundColor(AdventColor.snow)
-                        Text(featureText("Du findest den Kalender unten in der Menüleiste. In der Adventswoche stimmst du im WhatsApp-Kanal ab, was verlost wird.",
-                                         "You'll find the calendar in the bottom bar. During Advent week you vote in the WhatsApp channel on what gets raffled."))
-                            .font(.subheadline).foregroundColor(AdventColor.snow.opacity(0.85))
+                    VStack(alignment: .leading, spacing: 18) {
+                        point("door.left.hand.open", featureText("33 Türen bis Weihnachten", "33 doors until Christmas"),
+                              featureText("Ab dem 22. November wartet jeden Tag ein Gruß mit einem Tipp für die kalte Jahreszeit auf dich. Verpasste Türen kannst du nachholen.", "From 22 November a greeting with a tip for the cold season waits for you every day. You can catch up on missed doors."))
+                        point("ticket", featureText("Werbung = dein Los", "Ad = your ticket"),
+                              featureText("Sieh pro Tür eine kurze Werbung an – das ist deine Erlaubnis zur Teilnahme und legt ein Los in den Lostopf. Das gilt für alle, auch mit Plus.", "Watch a short ad per door – that's your permission to take part and puts a ticket in the pot. This applies to everyone, including Plus."))
+                        point("gift", featureText("Verlosung", "Raffle"),
+                              featureText("An den vier Advents-Sonntagen und an Heiligabend werden Preise verlost. Wer gewinnt, wird benachrichtigt.", "Prizes are raffled on the four Advent Sundays and on Christmas Eve. Winners are notified."))
+                        point("bubble.left.and.bubble.right", featureText("Abstimmung im WhatsApp-Kanal", "Vote in the WhatsApp channel"),
+                              featureText("In der Adventswoche stimmst du im WhatsApp-Kanal ab, was verlost wird.", "During Advent week you vote in the WhatsApp channel on what gets raffled."))
+                        point("bell", featureText("Erinnerung", "Reminder"),
+                              featureText("Gegen 12 und gegen 20 Uhr erinnern wir dich, solange du das Los des Tages noch nicht eingelöst hast.", "Around 12 and 8 pm we remind you as long as you haven't claimed today's ticket."))
                     }
-                    .multilineTextAlignment(.center)
                 }
-                .frame(maxHeight: 260)
+                Button { openURL(adventWhatsAppURL) } label: {
+                    Label(featureText("Zum WhatsApp-Kanal", "Open the WhatsApp channel"), systemImage: "arrow.up.right.square").font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.gold)
+                }
                 Button(action: onConfirm) {
-                    Text(featureText("Verstanden", "Got it")).font(.headline).foregroundColor(AdventColor.pineDeep)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Text(featureText("Schließen", "Close")).font(.headline).foregroundColor(AdventColor.pineDeep)
+                        .frame(maxWidth: .infinity).padding(.vertical, 15).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(RVPressStyle(scale: 0.97))
-                Button { openURL(adventWhatsAppURL) } label: {
-                    Text(featureText("Zum WhatsApp-Kanal", "Open the WhatsApp channel")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.gold)
-                }
             }
             .padding(24)
+            .frame(maxHeight: .infinity)
             .background(LinearGradient(colors: [AdventColor.pine, AdventColor.pineDeep], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 32, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).stroke(AdventColor.gold, lineWidth: 1.5))
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 16).padding(.vertical, 48)
         }
     }
 }

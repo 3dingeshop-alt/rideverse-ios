@@ -1,8 +1,20 @@
 import Foundation
 import FirebaseFunctions
 
+/// Ein Preis hinter einer Tür (Advents-Sonntage, Heiligabend): Titel und Foto, vom Admin gepflegt.
+struct AdventPrize: Identifiable, Equatable {
+    let key: String
+    let door: Int
+    let title: String
+    let imageUrl: String?
+    var id: String { key }
+}
+
 /// Lostopf-Stand des Kontos (Server `getAdventState`).
 struct AdventState: Equatable {
+    var prizes: [AdventPrize] = []
+    /// Preise, die dieses Konto gewonnen hat (Platz, Titel).
+    var wonKeys: [String] = []
     var tickets: Set<Int> = []
     var eligible = false
     /// `AGE` (unter 14) oder `GUARDIAN` (Zustimmung der Eltern fehlt); nil = berechtigt.
@@ -31,7 +43,25 @@ final class AdventRepository {
     func state() async throws -> AdventState {
         let result = try await call("getAdventState")
         let tickets = (result["tickets"] as? [NSNumber] ?? []).map { $0.intValue }
-        return AdventState(tickets: Set(tickets), eligible: result["eligible"] as? Bool ?? false, reason: result["reason"] as? String, openUpTo: (result["openUpTo"] as? NSNumber)?.intValue ?? 0)
+        let prizes = (result["prizes"] as? [[String: Any]] ?? []).compactMap { row -> AdventPrize? in
+            guard let key = row["key"] as? String else { return nil }
+            return AdventPrize(key: key, door: (row["door"] as? NSNumber)?.intValue ?? 0, title: row["title"] as? String ?? "", imageUrl: row["imageUrl"] as? String)
+        }
+        let won = (result["won"] as? [[String: Any]] ?? []).compactMap { $0["key"] as? String }
+        return AdventState(prizes: prizes, wonKeys: won, tickets: Set(tickets), eligible: result["eligible"] as? Bool ?? false, reason: result["reason"] as? String, openUpTo: (result["openUpTo"] as? NSNumber)?.intValue ?? 0)
+    }
+
+    /// Admin: Preis eines Platzes setzen (Titel, optional JPEG-Foto).
+    func setPrize(key: String, title: String, jpeg: Data?) async throws {
+        var data: [String: Any] = ["key": key, "title": title]
+        if let jpeg { data["imageBase64"] = jpeg.base64EncodedString() }
+        _ = try await call("setAdventPrize", data)
+    }
+
+    /// Admin: Gewinner für einen Platz ziehen. Liefert den Namen des Gewinners und ob die Push-Nachricht gesendet wurde.
+    func draw(key: String) async throws -> (winner: String, notified: Bool, participants: Int) {
+        let result = try await call("drawAdventWinner", ["key": key])
+        return (result["winnerName"] as? String ?? "", result["notified"] as? Bool ?? false, (result["participants"] as? NSNumber)?.intValue ?? 0)
     }
 
     /// Liefert die einmalige Kennung, die der Werbung als Zusatzdaten (SSV) mitgegeben wird.
