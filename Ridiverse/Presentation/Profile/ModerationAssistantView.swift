@@ -39,6 +39,8 @@ struct SystemAccountProfile: View {
             }
             if official {
                 SystemAccountNotice()
+                Text(featureText("Freigeben veröffentlicht den Inhalt. Zurückhalten lässt ihn unsichtbar und offen. Kein Verstoß schließt nur den Fall.", "Release publishes the content. Hold keeps it hidden and open. No violation only closes the case."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
                 if own { NavigationLink { SystemConsoleView() } label: {
                     Label(featureText("KI-Verwaltung öffnen", "Open AI administration"), systemImage: "checkmark.shield").padding()
                 } }
@@ -119,14 +121,24 @@ private struct ModerationCaseView: View {
             }
             if let uid = row["ownerUid"] as? String, !uid.isEmpty { NavigationLink(featureText("Profil ansehen", "View profile")) { UserProfileView(uid: uid) } }
             if let assessment = row["assessment"] as? [String:Any] { Text(assessment["reason"] as? String ?? "") }
+            if let recommendation=row["reviewerRecommendation"] as? String {
+                Text(featureText("Prüfer-Empfehlung: ", "Reviewer recommendation: ") + (recommendation=="APPROVE" ? featureText("freigeben","release"):featureText("ablehnen","reject"))).foregroundColor(AppColor.accent)
+            }
             Toggle(featureText("KI-Einschätzung war zutreffend", "AI assessment was correct"), isOn: $correct)
             TextField(featureText("Deine Korrektur / Begründung", "Your correction / reason"), text: $note, axis: .vertical)
             if ["REVIEW","QUEUED","HELD"].contains(row["status"] as? String ?? "") {
-                HStack {
-                    Button(featureText("Freigeben", "Approve")) { decide("approve") }
-                    Button(featureText("Zurückhalten", "Hold")) { decide("hold") }
-                    Button(featureText("Abschließen", "Close")) { decide("dismiss") }
-                }.disabled(model.busy)
+                if row["canFinalDecide"] as? Bool == true {
+                    VStack(alignment:.leading) {
+                        Button(featureText("Inhalt freigeben", "Release content")) { decide("approve") }
+                        Button(featureText("Unsichtbar zurückhalten", "Keep hidden")) { decide("hold") }
+                        Button(featureText("Kein Verstoß · Fall schließen", "No violation · Close case")) { decide("dismiss") }
+                    }.disabled(model.busy)
+                } else {
+                    HStack {
+                        Button(featureText("Freigabe empfehlen", "Recommend release")) { decide("recommendApprove") }
+                        Button(featureText("Ablehnung empfehlen", "Recommend rejection")) { decide("recommendReject") }
+                    }.disabled(model.busy)
+                }
             }
         }.padding(RVSpacing.m).background(AppColor.surface, in: RoundedRectangle(cornerRadius: RVRadius.m))
     }
