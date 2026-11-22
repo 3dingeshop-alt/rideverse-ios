@@ -34,6 +34,7 @@ struct RootView: View {
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @ObservedObject private var receivedSafety=ReceivedSafetyRouter.shared
     @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
+    @ObservedObject private var adventNotifications = AdventNotificationRouter.shared
     @ObservedObject private var rideSafety = RideSafetyMonitor.shared
 
     var body: some View {
@@ -104,6 +105,7 @@ struct RootView: View {
         .onChange(of:rideSafety.countdownEndsAt){date in if date != nil {splashFinished=true}}
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in splashFinished=true;selectedTab = .safety }
+        .onChange(of: adventNotifications.request) { _ in splashFinished=true;selectedTab = .advent }
         .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
             if auth.currentUser==nil{RideLiveActivity.end()}

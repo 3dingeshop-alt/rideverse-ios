@@ -134,9 +134,10 @@ struct VideoEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button(featureText("Abbrechen", "Cancel")) { onCancel() }.disabled(exporting)
+                Button(featureText("Abbrechen", "Cancel")) { onCancel() }.font(.body).frame(minWidth: 44, minHeight: 44).disabled(exporting)
                 Spacer()
                 Button(featureText("Fertig", "Done")) { Task { await export() } }
+                    .frame(minWidth: 44, minHeight: 44)
                     .font(.headline).foregroundColor(exporting || duration <= 0 || end - start < 1 ? AppColor.textSecondary : AppColor.accent)
                     .disabled(exporting || duration <= 0 || end - start < 1)
             }
@@ -154,21 +155,23 @@ struct VideoEditorView: View {
                 }
                 Text(featureText("Tempo", "Speed")).font(.footnote.weight(.semibold))
                 Button(featureText("Sound hinzufügen", "Add sound")) { player.pause();showSounds=true }
+                    .font(.body.weight(.semibold)).frame(minHeight: 44)
                 if soundURL != nil {
                     Text(soundTitle).font(.caption)
                     Text(featureText("Der gewählte Sound ersetzt den Originalton.", "The selected sound replaces the original audio.")).font(.caption)
                     Button(featureText("Sound entfernen", "Remove sound")) { soundURL=nil;soundTitle="" }
+                        .font(.body.weight(.semibold)).frame(minHeight: 44)
                 }
                 HStack(spacing: RVSpacing.s) {
                     ForEach([(0.5, "0,5×"), (1.0, "1×"), (1.5, "1,5×"), (2.0, "2×")], id: \.0) { value, label in
-                        RidiverseChip(title: label, isSelected: speed == value) { if !exporting { speed = value } }
+                        RidiverseChip(title: label, isSelected: speed == value, onDark: false, large: true) { if !exporting { speed = value } }
                     }
                 }
                 Text(featureText("Filter", "Filter")).font(.footnote.weight(.semibold))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: RVSpacing.s) {
                         ForEach(VideoFilter.allCases) { item in
-                            RidiverseChip(title: item.title, isSelected: filter == item) { if !exporting { filter = item } }
+                            RidiverseChip(title: item.title, isSelected: filter == item, onDark: false, large: true) { if !exporting { filter = item } }
                         }
                     }
                 }
@@ -180,6 +183,8 @@ struct VideoEditorView: View {
         }
         .foregroundColor(.white)
         .background(Color.black.ignoresSafeArea())
+        // Der Editor ist immer schwarz: Theme-Farben (Chips, Texte) müssen in jedem Systemmodus die dunkle Variante nutzen.
+        .environment(\.colorScheme, .dark)
         .task {
             let asset = AVURLAsset(url: url)
             let seconds = (try? await asset.load(.duration).seconds) ?? 0

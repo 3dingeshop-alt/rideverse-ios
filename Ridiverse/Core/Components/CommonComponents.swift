@@ -103,15 +103,17 @@ struct RidiverseChip: View {
     let title: String
     var isSelected: Bool = false
     var onDark: Bool = true
+    /// Größere Variante mit mindestens 44 pt Tippfläche (z. B. im Video-Editor), damit man nichts Falsches trifft.
+    var large: Bool = false
     var action: (() -> Void)? = nil
 
     var body: some View {
         Text(title)
-            .font(.footnote.weight(.semibold))
+            .font((large ? Font.subheadline : Font.footnote).weight(.semibold))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, RVSpacing.m)
-            .padding(.vertical, 7)
+            .padding(.horizontal, large ? RVSpacing.l : RVSpacing.m)
+            .padding(.vertical, large ? 12 : 7)
             .foregroundColor(isSelected ? AppColor.onBrand : AppColor.textPrimary)
             .background(isSelected ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(onDark ? Color.black.opacity(0.45) : AppColor.surfaceElevated))
             .clipShape(Capsule())

@@ -42,7 +42,7 @@ struct SplashView: View {
             minimumElapsed=true
             finishIfReady()
             if !contentReady {
-                try? await Task.sleep(nanoseconds:5_500_000_000)
+                try? await Task.sleep(nanoseconds:1_500_000_000)
                 finish()
             }
         }

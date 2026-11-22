@@ -62,11 +62,17 @@ struct CachedAsyncImage<Content: View>: View {
         content(phase)
             .task(id: url) {
                 guard let url else { phase = .empty; return }
-                if let image = await RVImageCache.image(for: url) {
-                    phase = .success(Image(uiImage: image))
-                } else if !Task.isCancelled {
-                    phase = .failure(URLError(.cannotDecodeContentData))
+                // Ein Ladeversuch kann beim ersten Aufbau der Ansicht scheitern (Netz noch nicht bereit, Ansicht wird neu aufgebaut).
+                // Deshalb bis zu zwei weitere Versuche, bevor „Fehler“ angezeigt wird. Gescheiterte Versuche werden nicht gespeichert.
+                for attempt in 0..<3 {
+                    if let image = await RVImageCache.image(for: url) {
+                        phase = .success(Image(uiImage: image))
+                        return
+                    }
+                    if Task.isCancelled { return }
+                    if attempt < 2 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
                 }
+                if !Task.isCancelled { phase = .failure(URLError(.cannotDecodeContentData)) }
             }
     }
 }

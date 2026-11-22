@@ -76,12 +76,9 @@ final class HazardsModel: NSObject, ObservableObject, CLLocationManagerDelegate 
     /// Position und Geschwindigkeit: GPS-Geschwindigkeit oder aus zwei Messungen (~3 s) berechnet.
     private func positionWithSpeed() async -> (CLLocation, Double)? {
         guard let first = await fix() else { return nil }
-        if first.speed >= 0 { return (first, first.speed) }
-        try? await Task.sleep(nanoseconds: 3_000_000_000)
-        guard let second = await fix() else { return (first, -1) }
-        if second.speed >= 0 { return (second, second.speed) }
-        let seconds = second.timestamp.timeIntervalSince(first.timestamp)
-        return (second, seconds > 0.5 ? second.distance(from: first) / seconds : -1)
+        // Kein Warten mehr auf ein zweites GPS-Signal: Ohne Geschwindigkeitswert gilt das Gerät als stehend.
+        // Ist eine Geschwindigkeit bekannt, bleibt die Sperre während der Fahrt bestehen (der Server prüft sie ebenfalls).
+        return (first, first.speed >= 0 ? first.speed : 0)
     }
 
     private func payload(_ location: CLLocation) -> [String: Any] {

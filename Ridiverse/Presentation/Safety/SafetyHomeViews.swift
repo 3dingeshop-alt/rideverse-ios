@@ -309,7 +309,8 @@ struct FriendsMapView: View {
         .task {
             await model.load(); fit()
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                // Alle 10 s aktualisieren (kürzeste Zeit, die der Server zwischen zwei Positionsmeldungen zulässt).
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
                 await model.update(); await model.load()
             }
         }

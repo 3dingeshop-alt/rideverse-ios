@@ -90,10 +90,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // MARK: - UNUserNotificationCenterDelegate
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        if response.notification.request.identifier == "rideverse-safety-alert" {
+        let data=response.notification.request.content.userInfo
+        if data["destination"] as? String == "advent" || data["type"] as? String == "advent_calendar" || response.notification.request.identifier.hasPrefix("advent-") {
+            Task { @MainActor in AdventNotificationRouter.shared.open(); completionHandler() }
+        } else if response.notification.request.identifier == "rideverse-safety-alert" {
             Task { @MainActor in SafetyNotificationRouter.shared.open(); completionHandler() }
         } else {
-            let data=response.notification.request.content.userInfo
             guard data["recipientUid"] as? String == Auth.auth().currentUser?.uid else {completionHandler();return}
             Task { @MainActor in
                 if let id=data["incidentId"] as? String {ReceivedSafetyRouter.shared.open(id)}
@@ -123,6 +125,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             completionHandler([.banner,.badge,.sound,.list])
         }
     }
+}
+
+/// Hält einen Advent-Hinweis bis die Tabansicht bereit ist. Dabei wird nur der Kalender geöffnet;
+/// ein Türchen kann ausschließlich durch die ausdrückliche Aktion der Person geöffnet werden.
+@MainActor final class AdventNotificationRouter: ObservableObject {
+    static let shared = AdventNotificationRouter()
+    @Published private(set) var request = 0
+    func open() { request &+= 1 }
 }
 
 extension Notification.Name {

@@ -2988,6 +2988,301 @@
   ]
  },
  {
+  "name": "thrown phone: very hard impact, stop reported nine seconds late is a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 8,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 4,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 106,
+    "speed": 3,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109.5,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 109,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 110,
+    "expected": true
+   },
+   {
+    "kind": "check",
+    "at": 111,
+    "expected": false
+   }
+  ]
+ },
+ {
+  "name": "moderate impact with the stop reported nine seconds late is not a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 4,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 106,
+    "speed": 3,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109.5,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 110,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 115,
+    "expected": false
+   }
+  ]
+ },
+ {
   "name": "constant zero sensor output is not fresh gravity at rest",
   "events": [
    {

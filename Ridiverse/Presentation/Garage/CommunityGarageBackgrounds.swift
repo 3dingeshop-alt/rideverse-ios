@@ -10,6 +10,7 @@ import FirebaseAuth
     @Published var busy=false
     @Published var message: String?
     @Published var canReview=false
+    @Published var canDelete=false
     private var owner: String?
     private var loadedAt=Date.distantPast
     private let api=Functions.functions(region:"europe-west3")
@@ -24,7 +25,7 @@ import FirebaseAuth
     }
     func load() async {
         guard !busy else{return};busy=true;defer{busy=false}
-        do { let result=try await call("getGarageBackgrounds");items=result.featureRows("items");canReview=result.featureBool("canReview");selectedURL=result["selectedUrl"] as? String }catch{message=error.localizedDescription}
+        do { let result=try await call("getGarageBackgrounds");items=result.featureRows("items");canReview=result.featureBool("canReview");canDelete=result.featureBool("canDelete");selectedURL=result["selectedUrl"] as? String }catch{message=error.localizedDescription}
     }
     func select(_ id:String?) async {
         guard !busy else{return};busy=true;defer{busy=false}
@@ -49,6 +50,12 @@ import FirebaseAuth
             message=result.featureString("status")=="PUBLIC" ? featureText("Dein Hintergrund ist verfügbar.","Your background is available.") : featureText("Dein Bild wartet auf eine menschliche Prüfung.","Your image is awaiting human review.")
         }catch{message=error.localizedDescription}
     }
+    /// Löscht einen Hintergrund (Admin oder die hochladende Person; der Server prüft das). Identisch zu Android `GarageBackgroundRepository.delete`.
+    func delete(_ id:String) async {
+        guard !busy else{return};busy=true
+        do{_ = try await call("deleteGarageBackground",["id":id]);message=featureText("Hintergrund gelöscht.","Background deleted.")}catch{message=error.localizedDescription}
+        busy=false;await load()
+    }
     func review(_ id:String,approve:Bool) async {
         guard !busy else{return};busy=true
         do{_ = try await call("reviewGarageBackground",["id":id,"approve":approve])}catch{message=error.localizedDescription}
@@ -64,6 +71,7 @@ struct CommunityGarageBackgroundsView: View {
     @State private var item:PhotosPickerItem?
     @State private var bytes:Data?
     @State private var consent=false
+    @State private var pendingDelete:String?
     var body:some View {
         NavigationStack {
             ScrollView {
@@ -92,6 +100,9 @@ struct CommunityGarageBackgroundsView: View {
                                         }.disabled(model.busy)
                                     }
                                 }
+                                if model.canDelete || row["own"] as? Bool == true {
+                                    Button(featureText("Löschen","Delete"),role:.destructive){pendingDelete=row.featureString("id")}.font(.body.weight(.semibold)).frame(minHeight:44).disabled(model.busy)
+                                }
                                 Divider()
                             }
                         }
@@ -102,6 +113,9 @@ struct CommunityGarageBackgroundsView: View {
             }.background(AppColor.background).foregroundColor(AppColor.textPrimary)
                 .navigationTitle(featureText("Garagenhintergründe","Garage backgrounds"))
                 .toolbar{ToolbarItem(placement:.confirmationAction){Button(featureText("Fertig","Done")){dismiss()}}}
+        }.confirmationDialog(featureText("Hintergrund löschen?","Delete background?"),isPresented:Binding(get:{pendingDelete != nil},set:{if !$0{pendingDelete=nil}}),titleVisibility:.visible){
+            Button(featureText("Endgültig löschen","Delete permanently"),role:.destructive){if let id=pendingDelete{Task{await model.delete(id)}};pendingDelete=nil}
+            Button(featureText("Abbrechen","Cancel"),role:.cancel){pendingDelete=nil}
         }.task{if !uploadMode{await model.load()}}
             .onChange(of:item){value in Task{bytes=try? await value?.loadTransferable(type:Data.self)}}
     }

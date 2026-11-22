@@ -181,6 +181,7 @@ enum AdventReminders {
                         content.title = featureText("Adventskalender", "Advent calendar")
                         content.body = featureText("Tür \(door) wartet auf dich – sieh eine kurze Werbung und lege dein Los in den Topf.", "Door \(door) is waiting – watch a short ad and put your ticket in the pot.")
                         content.sound = UNNotificationSound(named: UNNotificationSoundName("advent_ding.wav"))
+                        content.userInfo = ["destination": "advent"]
                         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
                         center.add(UNNotificationRequest(identifier: "\(prefix)\(door)-\(hour)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
                     }

@@ -43,6 +43,9 @@ struct RideRecognition {
     static let travelSeconds = 20.0
     /// Abrupter Stopp: spätestens so lange nach dem Aufprall muss die Geschwindigkeit unter `stopSpeed` liegen.
     static let stopWindow = 6.0
+    /// Nach einem sehr harten Aufprall (≥ `hardImpactG`, z. B. Handy vom Fahrzeug geschleudert) darf der Stopp später gemeldet werden:
+    /// Die GPS-Geschwindigkeit hinkt dann oft mehrere Sekunden hinterher, obwohl das Gerät längst liegt.
+    static let hardStopWindow = 12.0
     /// Gleitendes Fenster: Aufprall, Stopp und Ruhe müssen innerhalb dieser Zeit zusammenkommen.
     static let window = 60.0
 
@@ -130,10 +133,11 @@ struct RideRecognition {
         lastSpeed = speed; lastSpeedAt = at
         if let impact, at >= impact {
             let sinceImpact = at - impact
-            if sinceImpact <= Self.stopWindow, speed < Self.stopSpeed {
+            let stopWindow = impactPeak >= Self.hardImpactG ? Self.hardStopWindow : Self.stopWindow
+            if sinceImpact <= stopWindow, speed < Self.stopSpeed {
                 // Abrupter Stopp: kurz nach dem Aufprall steht das Fahrzeug.
                 stoppedAfterImpact = true
-            } else if sinceImpact > Self.stopWindow, !stoppedAfterImpact || speed > Self.travelSpeed {
+            } else if sinceImpact > stopWindow, !stoppedAfterImpact || speed > Self.travelSpeed {
                 // Kein Stopp im Zeitfenster (Schlagloch, normales Ausrollen) oder danach wieder Fahrt: kein Sturz.
                 clearCandidate()
             }
