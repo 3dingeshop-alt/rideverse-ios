@@ -33,7 +33,8 @@ struct AdventView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [AdventColor.pineDeep, AdventColor.pine, AdventColor.pineDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            // Oben weihnachtliches Tannengrün, nach unten weich in die App-Farbe übergehend – kein harter Schnitt zur Menüleiste.
+            LinearGradient(colors: [AdventColor.pineDeep, AdventColor.pine, AppColor.background], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             SnowfallView().ignoresSafeArea().allowsHitTesting(false)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -47,6 +48,12 @@ struct AdventView: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 120)
             }
+            // Sanfte Überblendung am unteren Rand: Inhalt läuft in Tannengrün-Marken-Farbe aus, bevor die Menüleiste beginnt.
+            VStack {
+                Spacer()
+                LinearGradient(colors: [.clear, AppColor.pulse.opacity(0.14), AppColor.background], startPoint: .top, endPoint: .bottom).frame(height: 140)
+            }
+            .ignoresSafeArea().allowsHitTesting(false)
             if let hint {
                 VStack { Spacer(); Text(hint).font(.subheadline).foregroundColor(AdventColor.snow)
                     .padding(.horizontal, 18).padding(.vertical, 10).background(Color.black.opacity(0.55), in: Capsule()).padding(.bottom, 100) }
