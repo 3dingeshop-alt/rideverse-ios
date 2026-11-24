@@ -96,3 +96,5 @@ jobs:
         with:
           name: build-log
           path: build.log
+
+# Neuregistrierung im Repository 3dingeshop-alt (24.11.2026)
