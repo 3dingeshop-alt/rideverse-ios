@@ -45,6 +45,10 @@ struct ProfileMenuView: View {
                         NavigationLink { PlusStatusView(user: user) } label: {
                             RVListRow(icon: "sparkles", title: "Rideverse Plus", subtitle: user.isPlus ? featureText("Aktiv", "Active") : featureText("Vorteile ansehen", "See benefits"))
                         }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { InviteFriendsView() } label: {
+                            RVListRow(icon: "person.badge.plus", title: featureText("Freunde einladen", "Invite friends"), subtitle: featureText("Ihr beide bekommt 24 Stunden Plus", "You both get 24 hours of Plus"))
+                        }.buttonStyle(.plain)
                     }
 
                     RVSectionHeader(title: featureText("Privatsphäre", "Privacy"))

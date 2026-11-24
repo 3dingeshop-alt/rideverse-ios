@@ -227,6 +227,8 @@ final class AdventModel: ObservableObject {
     @Published var message: String?
     /// KI-Sprüche je Tür (Deutsch, Englisch), sobald vom Server geladen.
     @Published private(set) var sayings: [Int: (de: String, en: String)] = [:]
+    /// Art des Spruchs je Tür (`tip`, `fact`, `mission`).
+    @Published private(set) var kinds: [Int: String] = [:]
     private let repository = AdventRepository.shared
     private let presenter = RewardedAdPresenter()
     private var uid = ""
@@ -257,7 +259,7 @@ final class AdventModel: ObservableObject {
 
     func loadSaying(_ day: Int) {
         guard sayings[day] == nil else { return }
-        Task { if let value = try? await repository.saying(day: day) { sayings[day] = value } }
+        Task { if let value = try? await repository.saying(day: day) { sayings[day] = (value.de, value.en); kinds[day] = value.kind } }
     }
 
     /// Werbung ansehen → ein Los für diese Tür (für ALLE Konten, auch Plus: die Werbung ist die Erlaubnis zur Teilnahme):

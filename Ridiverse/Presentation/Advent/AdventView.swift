@@ -42,7 +42,8 @@ struct AdventView: View {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(1...AdventDays.doors, id: \.self) { day in
                             DoorView(day: day, state: model.doorState(day), opened: model.opened.contains(day),
-                                     hasTicket: model.state?.tickets.contains(day) == true, hasPrize: prizeDoorSet.contains(day)) { tap(day) }
+                                     hasTicket: model.state?.tickets.contains(day) == true, hasPrize: prizeDoorSet.contains(day),
+                                     isBonus: model.state?.bonusDoors.contains(day) == true) { tap(day) }
                         }
                     }
                 }
@@ -72,7 +73,8 @@ struct AdventView: View {
         .sheet(item: Binding(get: { dialogDay.map { DoorID(day: $0) } }, set: { dialogDay = $0?.day })) { item in
             let state = model.state
             DoorDialog(
-                day: item.day, saying: model.sayings[item.day], hasTicket: state?.tickets.contains(item.day) == true,
+                day: item.day, saying: model.sayings[item.day], kind: model.kinds[item.day], isBonus: state?.bonusDoors.contains(item.day) == true,
+                hasTicket: state?.tickets.contains(item.day) == true,
                 canEarn: state?.eligible == true && state?.tickets.contains(item.day) != true && item.day <= model.openUpTo,
                 busy: model.busy, eligibleReason: state?.reason,
                 watch: { if let user = auth.currentUser { Task { await model.watchAd(day: item.day, user: user) } } },
@@ -111,7 +113,8 @@ struct AdventView: View {
                 Text(featureText("Vorschau aktiv", "Preview active")).font(.caption.weight(.semibold)).foregroundColor(AdventColor.pineDeep)
                     .padding(.horizontal, 10).padding(.vertical, 3).background(AdventColor.gold, in: Capsule())
             }
-            PotCard(count: model.state?.tickets.count ?? 0, eligible: model.state?.eligible, reason: model.state?.reason)
+            PotCard(state: model.state, eligible: model.state?.eligible, reason: model.state?.reason)
+            InviteCard()
             if let prizes = model.state?.prizes, !prizes.isEmpty {
                 PrizeShelf(prizes: prizes, wonKeys: model.state?.wonKeys ?? [], openUpTo: model.openUpTo)
             }
@@ -172,6 +175,7 @@ private struct DoorView: View {
     let opened: Bool
     let hasTicket: Bool
     let hasPrize: Bool
+    let isBonus: Bool
     let action: () -> Void
     @State private var pulse = false
 
@@ -204,6 +208,10 @@ private struct DoorView: View {
                 if hasPrize {
                     VStack { HStack { Spacer(); Image(systemName: "gift.fill").font(.system(size: 11)).foregroundColor(AdventColor.gold).padding(6) }; Spacer() }
                 }
+                // Bonus-Tür: eine Werbung bringt zwei Lose.
+                if isBonus {
+                    VStack { HStack { Text("×2").font(.system(size: 11, weight: .bold)).foregroundColor(AdventColor.gold).padding(.leading, 6).padding(.top, 5); Spacer() }; Spacer() }
+                }
             }
             .aspectRatio(0.85, contentMode: .fit)
             .animation(.easeInOut(duration: 0.3), value: opened)
@@ -224,6 +232,8 @@ private struct DoorView: View {
 private struct DoorDialog: View {
     let day: Int
     let saying: (de: String, en: String)?
+    let kind: String?
+    let isBonus: Bool
     let hasTicket: Bool
     let canEarn: Bool
     let busy: Bool
@@ -241,7 +251,14 @@ private struct DoorDialog: View {
                 Text(featureText(short.de, short.en)).font(.title3.weight(.semibold)).foregroundColor(AdventColor.snow).multilineTextAlignment(.center)
                 Text(featureText(text.de, text.en)).font(.body).foregroundColor(AdventColor.snow.opacity(0.92)).multilineTextAlignment(.center)
                 // KI-Spruch des Tages (einmal je Tür vom Server erzeugt); fehlt er, bleibt es beim festen Tipp.
-                if let saying { Text(featureText(saying.de, saying.en)).font(.subheadline.weight(.medium)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center) }
+                if let saying {
+                    Text(kindLabel(kind)).font(.caption.weight(.semibold)).foregroundColor(AdventColor.snow.opacity(0.7))
+                    Text(featureText(saying.de, saying.en)).font(.subheadline.weight(.medium)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center)
+                }
+                if isBonus {
+                    Text(featureText("Bonus-Tür: Für diese Werbung bekommst du zwei Lose.", "Bonus door: this ad gives you two tickets."))
+                        .font(.caption.weight(.semibold)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center)
+                }
                 if hasTicket {
                     Label(featureText("Dein Los liegt im Topf", "Your ticket is in the pot"), systemImage: "ticket.fill").font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
                 } else if canEarn {
@@ -270,21 +287,77 @@ private struct DoorDialog: View {
     }
 }
 
-/// Lostopf: Zahl der Lose dieses Kontos und – falls nötig – warum noch keine Teilnahme möglich ist.
+/// Art des täglichen Spruchs (Server liefert `tip`, `fact`, `mission`).
+private func kindLabel(_ kind: String?) -> String {
+    switch kind {
+    case "fact": return featureText("Wusstest du schon?", "Did you know?")
+    case "mission": return featureText("Mini-Mission für heute", "Mini mission for today")
+    default: return featureText("Wintertipp", "Winter tip")
+    }
+}
+
+private func adventPrizeLabel(_ key: String) -> String {
+    switch key {
+    case "advent1": return featureText("1. Advent", "1st Advent")
+    case "advent2": return featureText("2. Advent", "2nd Advent")
+    case "advent3": return featureText("3. Advent", "3rd Advent")
+    case "advent4": return featureText("4. Advent", "4th Advent")
+    default: return featureText("Heiligabend", "Christmas Eve")
+    }
+}
+
+/// Zeile „Nächste Ziehung“ mit Countdown bis zur Tür des nächsten Preises, auf Basis der Serveruhr (nicht der Geräteuhr).
+private struct NextDrawLine: View {
+    let next: AdventNextDraw
+    let clockOffset: TimeInterval
+
+    private func countdown(_ now: Date) -> String {
+        guard let opensAt = next.opensAt else { return featureText("Die Ziehung steht an", "The draw is due") }
+        let seconds = Int(opensAt.timeIntervalSince(now.addingTimeInterval(clockOffset)))
+        if seconds <= 0 { return featureText("Die Ziehung steht an", "The draw is due") }
+        let days = seconds / 86_400
+        let clock = String(format: "%02d:%02d:%02d", (seconds % 86_400) / 3_600, (seconds % 3_600) / 60, seconds % 60)
+        return days > 0 ? featureText("\(days) Tg. \(clock)", "\(days) d \(clock)") : clock
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let title = next.title.isEmpty ? featureText("Preis folgt", "prize to follow") : next.title
+            Text(featureText("Nächste Ziehung: ", "Next draw: ") + adventPrizeLabel(next.key) + " – " + title + " · " + countdown(context.date))
+                .font(.caption.weight(.semibold)).foregroundColor(AdventColor.gold)
+        }
+    }
+}
+
+/// Lostopf: Lose dieses Kontos, Gesamttopf, nächste Ziehung mit Countdown, Serie – und falls nötig, warum noch keine Teilnahme möglich ist.
 private struct PotCard: View {
-    let count: Int
+    let state: AdventState?
     let eligible: Bool?
     let reason: String?
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "gift.fill").font(.system(size: 22)).foregroundColor(AdventColor.gold)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(featureText("Dein Lostopf", "Your prize pot")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
-                Text(caption).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Image(systemName: "gift.fill").font(.system(size: 22)).foregroundColor(AdventColor.gold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(featureText("Dein Lostopf", "Your prize pot")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
+                    Text(caption).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 4)
+                Text("\(state?.totalTickets ?? 0)").font(.title2.weight(.semibold)).foregroundColor(AdventColor.gold)
             }
-            Spacer(minLength: 4)
-            Text("\(count)").font(.title2.weight(.semibold)).foregroundColor(AdventColor.gold)
+            if let pot = state?.pot {
+                Text(featureText("Im Topf: \(pot.tickets) Lose von \(pot.participants) Teilnehmern", "In the pot: \(pot.tickets) tickets from \(pot.participants) players"))
+                    .font(.caption).foregroundColor(AdventColor.snow.opacity(0.85))
+            }
+            if let state, let next = state.nextDraw { NextDrawLine(next: next, clockOffset: state.clockOffset) }
+            if let streak = state?.streak, streak.every > 0 {
+                let toGo = streak.every - (streak.length % streak.every)
+                Text(streak.length == 0
+                     ? featureText("Serie: Öffne jede Tür an ihrem Tag – nach \(streak.every) Türen in Folge gibt es ein Zusatz-Los.", "Streak: open every door on its day – after \(streak.every) in a row you get a bonus ticket.")
+                     : featureText("Serie: \(streak.length) Türen in Folge – noch \(toGo) bis zum Zusatz-Los.", "Streak: \(streak.length) doors in a row – \(toGo) to go for a bonus ticket."))
+                    .font(.caption).foregroundColor(AdventColor.snow.opacity(0.85))
+            }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -295,6 +368,26 @@ private struct PotCard: View {
         if eligible == false && reason == "GUARDIAN" { return featureText("Für die Teilnahme brauchst du die Zustimmung deiner Eltern (SOS-Bereich).", "Taking part needs your parents' consent (SOS area).") }
         if eligible == false { return featureText("Lose gibt es ab 14 Jahren.", "Tickets are available from age 14.") }
         return featureText("Öffne eine Tür und sieh eine kurze Werbung an – dafür gibt es ein Los pro Tür.", "Open a door and watch a short ad – you get one ticket per door.")
+    }
+}
+
+/// Einstieg ins Einladen: beide Seiten bekommen 24 Stunden Plus.
+private struct InviteCard: View {
+    var body: some View {
+        NavigationLink { InviteFriendsView() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "person.badge.plus").font(.system(size: 22)).foregroundColor(AdventColor.gold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(featureText("Freunde einladen", "Invite friends")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
+                    Text(featureText("Ihr beide bekommt 24 Stunden Plus.", "You both get 24 hours of Plus.")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75))
+                }
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AdventColor.gold.opacity(0.45), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 }
 

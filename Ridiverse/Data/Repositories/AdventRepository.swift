@@ -10,6 +10,18 @@ struct AdventPrize: Identifiable, Equatable {
     var id: String { key }
 }
 
+/// Gesamter Topf: alle Lose und Teilnehmer (vom Server alle 2 Minuten neu gezählt).
+struct AdventPot: Equatable { let tickets: Int; let participants: Int }
+
+/// Nächster noch nicht gezogener Preis-Platz. `opensAt` = Zeitpunkt (Serveruhr), zu dem seine Tür öffnet; nil = Tür ist offen, Ziehung steht an.
+struct AdventNextDraw: Equatable { let key: String; let door: Int; let title: String; let opensAt: Date? }
+
+/// Serie: Türen in Folge, jeweils am eigenen Tag geholt; jede `every`. Tür bringt ein Zusatz-Los.
+struct AdventStreak: Equatable { let length: Int; let every: Int }
+
+/// KI-Spruch einer Tür mit seiner Art (`tip`, `fact`, `mission`).
+struct AdventSaying { let de: String; let en: String; let kind: String }
+
 /// Lostopf-Stand des Kontos (Server `getAdventState`).
 struct AdventState: Equatable {
     var prizes: [AdventPrize] = []
@@ -20,6 +32,15 @@ struct AdventState: Equatable {
     /// `AGE` (unter 14) oder `GUARDIAN` (Zustimmung der Eltern fehlt); nil = berechtigt.
     var reason: String?
     var openUpTo = 0
+    /// Alle Lose dieses Kontos inklusive Bonus-Losen (Bonus-Tür, Serie).
+    var totalTickets = 0
+    var pot: AdventPot?
+    var nextDraw: AdventNextDraw?
+    var streak: AdventStreak?
+    /// Türen, hinter denen eine Werbung zwei Lose bringt.
+    var bonusDoors: Set<Int> = []
+    /// Serveruhr minus Geräteuhr (Sekunden) beim Abruf, damit der Countdown nicht von der Geräteuhr abhängt.
+    var clockOffset: TimeInterval = 0
 }
 
 /// Fehler der Lostopf-Funktionen mit dem vom Server genannten Grund (z. B. NOT_OPEN, HAS_TICKET, DAILY, AGE, GUARDIAN).
@@ -48,7 +69,21 @@ final class AdventRepository {
             return AdventPrize(key: key, door: (row["door"] as? NSNumber)?.intValue ?? 0, title: row["title"] as? String ?? "", imageUrl: row["imageUrl"] as? String)
         }
         let won = (result["won"] as? [[String: Any]] ?? []).compactMap { $0["key"] as? String }
-        return AdventState(prizes: prizes, wonKeys: won, tickets: Set(tickets), eligible: result["eligible"] as? Bool ?? false, reason: result["reason"] as? String, openUpTo: (result["openUpTo"] as? NSNumber)?.intValue ?? 0)
+        var state = AdventState(prizes: prizes, wonKeys: won, tickets: Set(tickets), eligible: result["eligible"] as? Bool ?? false, reason: result["reason"] as? String, openUpTo: (result["openUpTo"] as? NSNumber)?.intValue ?? 0)
+        state.totalTickets = (result["totalTickets"] as? NSNumber)?.intValue ?? tickets.count
+        if let pot = result["pot"] as? [String: Any] {
+            state.pot = AdventPot(tickets: (pot["tickets"] as? NSNumber)?.intValue ?? 0, participants: (pot["participants"] as? NSNumber)?.intValue ?? 0)
+        }
+        if let next = result["nextDraw"] as? [String: Any], let key = next["key"] as? String {
+            let opens = (next["opensAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+            state.nextDraw = AdventNextDraw(key: key, door: (next["door"] as? NSNumber)?.intValue ?? 0, title: next["title"] as? String ?? "", opensAt: opens)
+        }
+        if let streak = result["streak"] as? [String: Any] {
+            state.streak = AdventStreak(length: (streak["length"] as? NSNumber)?.intValue ?? 0, every: (streak["every"] as? NSNumber)?.intValue ?? 5)
+        }
+        state.bonusDoors = Set((result["bonusDoors"] as? [NSNumber] ?? []).map { $0.intValue })
+        if let serverNow = (result["serverNow"] as? NSNumber)?.doubleValue { state.clockOffset = serverNow / 1000 - Date().timeIntervalSince1970 }
+        return state
     }
 
     /// Admin: Preis eines Platzes setzen (Titel, optional JPEG-Foto).
@@ -70,10 +105,10 @@ final class AdventRepository {
         return nonce
     }
 
-    /// KI-Spruch der Tür (Deutsch, Englisch) – nil, wenn die KI nicht verfügbar ist.
-    func saying(day: Int) async throws -> (de: String, en: String)? {
+    /// KI-Spruch der Tür (Deutsch, Englisch, Art) – nil, wenn die KI nicht verfügbar ist.
+    func saying(day: Int) async throws -> AdventSaying? {
         let result = try await call("adventSaying", ["day": day])
         guard let de = result["de"] as? String, let en = result["en"] as? String, !de.isEmpty, !en.isEmpty else { return nil }
-        return (de, en)
+        return AdventSaying(de: de, en: en, kind: result["kind"] as? String ?? "tip")
     }
 }
