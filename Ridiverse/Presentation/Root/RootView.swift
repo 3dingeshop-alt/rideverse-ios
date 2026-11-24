@@ -18,6 +18,8 @@ struct RootView: View {
     private var rainLocked:Bool {rainLock.enabled && !rainLock.unlocked && rideMonitor.rideActive}
     @EnvironmentObject var auth: AuthViewModel
     @Environment(\.openURL) private var openURL
+    @State private var pendingInviteCode: String?
+    @State private var inviteSheet: InviteSheetItem?
     @StateObject private var updateNotice = UpdateNoticeViewModel()
     @StateObject private var legalConsent = LegalConsentViewModel()
     @Environment(\.scenePhase) private var scenePhase
@@ -123,8 +125,22 @@ struct RootView: View {
             if url.scheme=="rideverse",url.host=="ride" {selectedTab = .safety;return}
             guard url.host == "cellystudio.de", url.path.hasPrefix("/rideverse/share/") else { return }
             let parts=url.pathComponents
+            // Einladungs-Link: Code merken, „Freunde einladen“ öffnet sich, sobald ein Konto angemeldet ist.
+            if parts.count==5, parts[3]=="invite" {
+                let code=parts[4].uppercased()
+                if (6...12).contains(code.count), code.allSatisfy({ $0.isLetter || $0.isNumber }) { pendingInviteCode=code }
+                return
+            }
             if parts.count==5 {contentLinks.open(kind:parts[3],id:parts[4])}
             selectedTab = .feed
+        }
+        .onChange(of: pendingInviteCode) { _ in openPendingInvite() }
+        .onChange(of: auth.currentUser?.uid) { _ in openPendingInvite() }
+        .sheet(item: $inviteSheet) { item in
+            NavigationStack {
+                InviteFriendsView(prefill: item.code)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { inviteSheet = nil } } }
+            }
         }
         .alert(
             "Neue Version verfügbar",
@@ -143,6 +159,15 @@ struct RootView: View {
         } message: { notice in
             Text(notice.message)
         }
+    }
+
+    private struct InviteSheetItem: Identifiable { let code: String; var id: String { code } }
+
+    /// Öffnet „Freunde einladen“ mit dem Code aus einem Einladungs-Link, sobald ein Konto angemeldet ist.
+    private func openPendingInvite() {
+        guard let code = pendingInviteCode, auth.currentUser != nil else { return }
+        pendingInviteCode = nil
+        inviteSheet = InviteSheetItem(code: code)
     }
 
     /// Inhalt und V2-Tab-Leiste untereinander (nicht überlagert), damit Beschreibung, Aufrufe und Bedienelemente am unteren

@@ -51,13 +51,20 @@ final class InviteModel: ObservableObject {
 /// „Freunde einladen“: eigener Code teilen, Code eines Freundes einlösen. Beide Seiten bekommen 24 Stunden Plus; pro Konto und Tag
 /// höchstens drei Einladungen. Prüfungen und Vergabe macht der Server. Spiegel zu Android `InviteFriendsScreen`.
 struct InviteFriendsView: View {
+    /// Code aus einem Einladungs-Link (`https://cellystudio.de/rideverse/share/invite/<CODE>`); wird vorab eingetragen, eingelöst wird erst auf Tipp.
+    var prefill: String? = nil
     @StateObject private var model = InviteModel()
     @State private var input = ""
     private var shareText: String {
         let code = model.info?.code ?? ""
+        let link = "https://cellystudio.de/rideverse/share/invite/\(code)"
         return featureText(
-            "Komm zu RideVerse! Mit meinem Code \(code) bekommen wir beide 24 Stunden Plus. Gib ihn unter Profil ☰ → Freunde einladen ein.",
-            "Join RideVerse! With my code \(code) we both get 24 hours of Plus. Enter it under Profile ☰ → Invite friends.")
+            "Komm zu RideVerse! Mit meinem Link bekommen wir beide 24 Stunden Plus:
+\(link)
+Oder gib den Code \(code) unter Profil ☰ → Freunde einladen ein.",
+            "Join RideVerse! With my link we both get 24 hours of Plus:
+\(link)
+Or enter the code \(code) under Profile ☰ → Invite friends.")
     }
 
     var body: some View {
@@ -89,8 +96,8 @@ struct InviteFriendsView: View {
                         }
                     }
                     .padding(.horizontal, RVSpacing.l)
+                    RVSectionHeader(title: featureText("Code von einem Freund?", "Got a friend's code?"))
                     if info.canRedeem {
-                        RVSectionHeader(title: featureText("Code von einem Freund?", "Got a friend's code?"))
                         VStack(spacing: RVSpacing.s) {
                             RidiverseTextField(label: LocalizedStringKey(featureText("Einladungscode", "Invite code")), text: $input, capitalization: .characters)
                                 .onChange(of: input) { value in
@@ -102,6 +109,11 @@ struct InviteFriendsView: View {
                             }
                         }
                         .padding(.horizontal, RVSpacing.l)
+                    } else {
+                        // Das Feld bleibt sichtbar, damit klar ist, warum man hier nichts eingeben kann.
+                        Text(info.redeemed ? featureText("Du hast schon einen Einladungscode eingelöst.", "You have already redeemed an invite code.")
+                                           : featureText("Einladungscodes können nur neue Konten einlösen (in den ersten 14 Tagen).", "Invite codes can only be redeemed by new accounts (within the first 14 days)."))
+                            .font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
                     }
                 } else {
                     Text(model.loadFailed ? featureText("Der Code konnte nicht geladen werden.", "The code couldn't be loaded.") : featureText("Einen Moment …", "One moment …"))
@@ -120,6 +132,9 @@ struct InviteFriendsView: View {
         .background(AppColor.background.ignoresSafeArea())
         .navigationTitle(featureText("Freunde einladen", "Invite friends"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await model.load() }
+        .task {
+            if let prefill, input.isEmpty { input = String(prefill.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(12)) }
+            await model.load()
+        }
     }
 }

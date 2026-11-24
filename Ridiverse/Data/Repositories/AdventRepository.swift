@@ -19,8 +19,16 @@ struct AdventNextDraw: Equatable { let key: String; let door: Int; let title: St
 /// Serie: Türen in Folge, jeweils am eigenen Tag geholt; jede `every`. Tür bringt ein Zusatz-Los.
 struct AdventStreak: Equatable { let length: Int; let every: Int }
 
-/// KI-Spruch einer Tür mit seiner Art (`tip`, `fact`, `mission`).
-struct AdventSaying { let de: String; let en: String; let kind: String }
+/// Quizfrage einer Quiz-Tür: Frage, Antworten, Nummer der richtigen und Erklärung (jeweils Deutsch, Englisch). Bringt keine Lose.
+struct AdventQuiz {
+    let question: (de: String, en: String)
+    let options: [(de: String, en: String)]
+    let correct: Int
+    let explain: (de: String, en: String)
+}
+
+/// Spruch einer Tür mit seiner Art (`tip`, `fact`, `mission`, `quiz`); bei `quiz` zusätzlich die Frage.
+struct AdventSaying { let de: String; let en: String; let kind: String; var quiz: AdventQuiz? = nil }
 
 /// Lostopf-Stand des Kontos (Server `getAdventState`).
 struct AdventState: Equatable {
@@ -86,6 +94,18 @@ final class AdventRepository {
         return state
     }
 
+    private static func pair(_ value: Any?) -> (de: String, en: String)? {
+        guard let map = value as? [String: Any], let de = map["de"] as? String, let en = map["en"] as? String else { return nil }
+        return (de, en)
+    }
+
+    private static func quiz(_ map: [String: Any]?) -> AdventQuiz? {
+        guard let map, let question = pair(map["question"]), let explain = pair(map["explain"]), let correct = (map["correct"] as? NSNumber)?.intValue else { return nil }
+        let options = (map["options"] as? [Any] ?? []).compactMap { pair($0) }
+        guard options.count >= 2, options.indices.contains(correct) else { return nil }
+        return AdventQuiz(question: question, options: options, correct: correct, explain: explain)
+    }
+
     /// Admin: Preis eines Platzes setzen (Titel, optional JPEG-Foto).
     func setPrize(key: String, title: String, jpeg: Data?) async throws {
         var data: [String: Any] = ["key": key, "title": title]
@@ -109,6 +129,6 @@ final class AdventRepository {
     func saying(day: Int) async throws -> AdventSaying? {
         let result = try await call("adventSaying", ["day": day])
         guard let de = result["de"] as? String, let en = result["en"] as? String, !de.isEmpty, !en.isEmpty else { return nil }
-        return AdventSaying(de: de, en: en, kind: result["kind"] as? String ?? "tip")
+        return AdventSaying(de: de, en: en, kind: result["kind"] as? String ?? "tip", quiz: Self.quiz(result["quiz"] as? [String: Any]))
     }
 }

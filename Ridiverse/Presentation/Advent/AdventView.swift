@@ -73,7 +73,7 @@ struct AdventView: View {
         .sheet(item: Binding(get: { dialogDay.map { DoorID(day: $0) } }, set: { dialogDay = $0?.day })) { item in
             let state = model.state
             DoorDialog(
-                day: item.day, saying: model.sayings[item.day], kind: model.kinds[item.day], isBonus: state?.bonusDoors.contains(item.day) == true,
+                day: item.day, saying: model.sayings[item.day], kind: model.kinds[item.day], quiz: model.quizzes[item.day], isBonus: state?.bonusDoors.contains(item.day) == true,
                 hasTicket: state?.tickets.contains(item.day) == true,
                 canEarn: state?.eligible == true && state?.tickets.contains(item.day) != true && item.day <= model.openUpTo,
                 busy: model.busy, eligibleReason: state?.reason,
@@ -229,10 +229,44 @@ private struct DoorView: View {
     }
 }
 
+/// Quizfrage mit Antworten: Antippen zeigt, ob sie stimmt, plus kurze Erklärung. Bringt keine Lose, die Auswahl wird nicht gespeichert.
+private struct QuizBlock: View {
+    let quiz: AdventQuiz
+    @State private var chosen: Int?
+
+    private func border(_ index: Int) -> Color {
+        guard let chosen else { return AdventColor.snow.opacity(0.5) }
+        if index == quiz.correct { return AdventColor.gold }
+        if index == chosen { return AdventColor.red }
+        return AdventColor.snow.opacity(0.2)
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(kindLabel("quiz")).font(.caption.weight(.semibold)).foregroundColor(AdventColor.snow.opacity(0.7))
+            Text(featureText(quiz.question.de, quiz.question.en)).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center)
+            ForEach(Array(quiz.options.enumerated()), id: \.offset) { index, option in
+                Button { if chosen == nil { chosen = index } } label: {
+                    Text(featureText(option.de, option.en)).font(.footnote).foregroundColor(AdventColor.snow).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity).padding(.horizontal, 12).padding(.vertical, 11)
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(border(index), lineWidth: chosen != nil && (index == quiz.correct || index == chosen) ? 2 : 1))
+                }
+                .buttonStyle(.plain).disabled(chosen != nil)
+            }
+            if let chosen {
+                Text(chosen == quiz.correct ? featureText("Richtig!", "Correct!") : featureText("Leider falsch.", "Not quite."))
+                    .font(.subheadline.weight(.bold)).foregroundColor(chosen == quiz.correct ? AdventColor.gold : AdventColor.snow)
+                Text(featureText(quiz.explain.de, quiz.explain.en)).font(.caption).foregroundColor(AdventColor.snow.opacity(0.85)).multilineTextAlignment(.center)
+            }
+        }
+    }
+}
+
 private struct DoorDialog: View {
     let day: Int
     let saying: (de: String, en: String)?
     let kind: String?
+    let quiz: AdventQuiz?
     let isBonus: Bool
     let hasTicket: Bool
     let canEarn: Bool
@@ -251,7 +285,9 @@ private struct DoorDialog: View {
                 Text(featureText(short.de, short.en)).font(.title3.weight(.semibold)).foregroundColor(AdventColor.snow).multilineTextAlignment(.center)
                 Text(featureText(text.de, text.en)).font(.body).foregroundColor(AdventColor.snow.opacity(0.92)).multilineTextAlignment(.center)
                 // KI-Spruch des Tages (einmal je Tür vom Server erzeugt); fehlt er, bleibt es beim festen Tipp.
-                if let saying {
+                if let quiz {
+                    QuizBlock(quiz: quiz)
+                } else if let saying {
                     Text(kindLabel(kind)).font(.caption.weight(.semibold)).foregroundColor(AdventColor.snow.opacity(0.7))
                     Text(featureText(saying.de, saying.en)).font(.subheadline.weight(.medium)).foregroundColor(AdventColor.gold).multilineTextAlignment(.center)
                 }
@@ -292,6 +328,7 @@ private func kindLabel(_ kind: String?) -> String {
     switch kind {
     case "fact": return featureText("Wusstest du schon?", "Did you know?")
     case "mission": return featureText("Mini-Mission für heute", "Mini mission for today")
+    case "quiz": return featureText("Quiz des Tages", "Quiz of the day")
     default: return featureText("Wintertipp", "Winter tip")
     }
 }
