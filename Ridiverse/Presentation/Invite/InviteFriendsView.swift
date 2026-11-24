@@ -59,12 +59,8 @@ struct InviteFriendsView: View {
         let code = model.info?.code ?? ""
         let link = "https://cellystudio.de/rideverse/share/invite/\(code)"
         return featureText(
-            "Komm zu RideVerse! Mit meinem Link bekommen wir beide 24 Stunden Plus:
-\(link)
-Oder gib den Code \(code) unter Profil ☰ → Freunde einladen ein.",
-            "Join RideVerse! With my link we both get 24 hours of Plus:
-\(link)
-Or enter the code \(code) under Profile ☰ → Invite friends.")
+            "Komm zu RideVerse! Mit meinem Link bekommen wir beide 24 Stunden Plus:\n\(link)\nOder gib den Code \(code) unter Profil ☰ → Freunde einladen ein.",
+            "Join RideVerse! With my link we both get 24 hours of Plus:\n\(link)\nOr enter the code \(code) under Profile ☰ → Invite friends.")
     }
 
     var body: some View {
