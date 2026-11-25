@@ -171,7 +171,7 @@ private struct ZweitaktWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 8 : 5) {
             WidgetHeader(title: "Zweitaktkalender", tint: WP.orange)
             if entry.events.isEmpty {
                 Spacer(minLength: 0)
@@ -188,13 +188,14 @@ private struct ZweitaktWidgetView: View {
                 Text(first.name).font(.system(size: 11)).foregroundColor(WP.mute).lineLimit(2)
                 Spacer(minLength: 0)
             } else {
-                ForEach(entry.events) { event in
-                    HStack(spacing: 10) {
-                        ZweitaktDateTile(event: event, size: 40)
-                        VStack(alignment: .leading, spacing: 1) {
+                // Mittlere Größe hat nur ~125 pt Platz unter der Kopfzeile: drei kompakte Zeilen statt dreier großer Kacheln.
+                ForEach(entry.events.prefix(3)) { event in
+                    HStack(spacing: 8) {
+                        ZweitaktDateTile(event: event, size: 30)
+                        VStack(alignment: .leading, spacing: 0) {
                             Text(event.ort.isEmpty ? event.name : event.ort.uppercased())
-                                .font(.system(size: 14, weight: .heavy)).foregroundColor(.white).lineLimit(1)
-                            Text(event.name).font(.system(size: 11)).foregroundColor(WP.mute).lineLimit(1)
+                                .font(.system(size: 13, weight: .heavy)).foregroundColor(.white).lineLimit(1)
+                            Text(event.name).font(.system(size: 10)).foregroundColor(WP.mute).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
@@ -236,17 +237,22 @@ private struct MixWidgetView: View {
                 Text("\(oil(5, 50)) ml Öl auf 5 l Benzin").font(.system(size: 12, weight: .semibold)).foregroundColor(WP.mute)
                 Spacer(minLength: 0)
             } else {
+                // Mittlere Größe: drei schmale Spalten, je Mischung zwei Zeilen (5 l und 10 l) – passt ohne Abschneiden.
                 HStack(spacing: 8) {
                     ForEach([25, 33, 50], id: \.self) { ratio in
-                        VStack(spacing: 4) {
-                            Text("1:\(ratio)").font(.system(size: 20, weight: .heavy)).foregroundColor(WP.lime)
-                            Text("\(oil(5, ratio)) ml").font(.system(size: 15, weight: .bold)).foregroundColor(.white)
-                            Text("auf 5 l").font(.system(size: 10)).foregroundColor(WP.mute)
-                            Text("\(oil(10, ratio)) ml").font(.system(size: 15, weight: .bold)).foregroundColor(.white)
-                            Text("auf 10 l").font(.system(size: 10)).foregroundColor(WP.mute)
+                        VStack(spacing: 3) {
+                            Text("1:\(ratio)").font(.system(size: 18, weight: .heavy)).foregroundColor(WP.lime)
+                            HStack(spacing: 4) {
+                                Text("\(oil(5, ratio)) ml").font(.system(size: 13, weight: .bold)).foregroundColor(.white)
+                                Text("· 5 l").font(.system(size: 10)).foregroundColor(WP.mute)
+                            }
+                            HStack(spacing: 4) {
+                                Text("\(oil(10, ratio)) ml").font(.system(size: 13, weight: .bold)).foregroundColor(.white)
+                                Text("· 10 l").font(.system(size: 10)).foregroundColor(WP.mute)
+                            }
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 8)
-                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }
             }

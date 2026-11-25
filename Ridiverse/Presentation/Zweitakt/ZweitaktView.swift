@@ -70,6 +70,15 @@ struct ZweitaktView: View {
                         .background(store.region == nil ? AnyShapeStyle(AppColor.surfaceElevated) : AnyShapeStyle(AppColor.pulse), in: Capsule())
                     }
                 }
+                // Kalender abonnieren: der Feed passt sich der gewählten Region und Art an und aktualisiert sich selbst.
+                if let subscribe = ZweitaktFetcher.subscribeURL(region: store.region, type: store.filter) {
+                    Link(destination: subscribe) {
+                        Label("Kalender abonnieren", systemImage: "calendar.badge.plus")
+                            .font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(AppColor.accentSoft, in: Capsule())
+                    }
+                }
                 if store.availableTypes.count > 1 {
                     chip("Alle Arten", selected: store.filter == nil) { store.filter = nil }
                     ForEach(store.availableTypes, id: \.self) { type in
@@ -294,6 +303,14 @@ struct ZweitaktDetailView: View {
                     .padding(.horizontal, -RVSpacing.l)
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)
+                    }
+                    if let calendar = ZweitaktFetcher.addToCalendarURL(eventId: event.id) {
+                        Link(destination: calendar) {
+                            Label("Zum Kalender hinzufügen", systemImage: "calendar.badge.plus")
+                                .font(.headline).foregroundColor(AppColor.accent)
+                                .frame(maxWidth: .infinity).padding(.vertical, 14)
+                                .background(AppColor.accentSoft, in: Capsule())
+                        }
                     }
                     if let url = routeURL {
                         Link(destination: url) {

@@ -70,6 +70,27 @@ enum ZweitaktFetcher {
     /// Quelle des Partners; nur Ersatz, solange unser Zwischenspeicher nicht erreichbar ist.
     static let partnerEndpoint = URL(string: "https://zweitaktkalender.pages.dev/api/events")!
     static let pageURL = URL(string: "https://zweitaktkalender.pages.dev")!
+    /// Kalender-Abo (iCalendar) aus unserer Cloud Function: https für einzelne Termine, webcal für das Abo.
+    static let calendarEndpoint = "https://europe-west3-scootverse-d7c90.cloudfunctions.net/zweitaktCalendar"
+
+    /// Abo-Adresse (webcal://), optional nach Bundesland und Art gefiltert – der Kalender aktualisiert sich selbst.
+    static func subscribeURL(region: String?, type: String?) -> URL? {
+        var components = URLComponents(string: calendarEndpoint)
+        var items: [URLQueryItem] = []
+        if let region { items.append(URLQueryItem(name: "region", value: region)) }
+        if let type { items.append(URLQueryItem(name: "typ", value: type)) }
+        components?.queryItems = items.isEmpty ? nil : items
+        components?.scheme = "webcal"
+        return components?.url
+    }
+
+    /// Einzelner Termin als Datei zum Hinzufügen zum Kalender (https, öffnet im Browser die Kalender-Vorschau).
+    static func addToCalendarURL(eventId: String) -> URL? {
+        var components = URLComponents(string: calendarEndpoint)
+        components?.queryItems = [URLQueryItem(name: "id", value: eventId)]
+        return components?.url
+    }
+
     /// Formular des Partners zum Melden neuer Termine.
     static let reportURL = URL(string: "https://zweitaktkalender.pages.dev/melden")!
 
