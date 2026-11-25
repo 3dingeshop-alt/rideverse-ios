@@ -30,11 +30,18 @@ struct RVBannerPlaceholder: View {
             AppColor.brandGradient.opacity(0.22)
             if showsHint {
                 Label(featureText("Banner hinzufügen", "Add banner"), systemImage: "plus")
-                    .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                    .font(.footnote.weight(.medium)).foregroundColor(AppColor.textSecondary)
             }
         }
         .frame(height: height)
         .frame(maxWidth: .infinity)
         .clipped()
+    }
+}
+
+extension View {
+    /// Weicher, „verschwommener“ Übergang am unteren Rand des Banners in den Hintergrund.
+    func rvBannerFade() -> some View {
+        mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
     }
 }

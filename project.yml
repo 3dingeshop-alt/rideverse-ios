@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.13.5"
-    CURRENT_PROJECT_VERSION: "87"
+    CURRENT_PROJECT_VERSION: "88"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -85,7 +85,7 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
-        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort für eine bewusst gestartete Fahrt, die Karte und eine ausdrücklich aktivierte private Standortfreigabe."
+        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort für eine bewusst gestartete Fahrt, die Karte, eine ausdrücklich aktivierte private Standortfreigabe und um dir im Zweitaktkalender Termine in deiner Nähe vorzuschlagen."
         NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdrücklichen Freigabe nutzt RideVerse den Standort im Hintergrund für Fahrterkennung und aktive private Sicherheitsmeldungen."
         NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren während aktivierter Fahrten zur Fahrterkennung und zur Erkennung möglicher Stürze."
         NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem möglichen Sturz einen hörbaren Systemalarm anzeigen."

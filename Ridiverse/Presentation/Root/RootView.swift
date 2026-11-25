@@ -127,7 +127,7 @@ struct RootView: View {
             if url.scheme=="rideverse" {
                 switch url.host {
                 case "ride", "sos": selectedTab = .safety; return          // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
-                case "zweitakt": selectedTab = .zweitakt; return
+                case "zweitakt": if showsZweitakt { selectedTab = .zweitakt }; return
                 case "repair": selectedTab = .repair; return
                 case "advent": ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile; return
                 case "invite": inviteSheet = InviteSheetItem(code: ""); return
@@ -181,23 +181,26 @@ struct RootView: View {
         inviteSheet = InviteSheetItem(code: code)
     }
 
-    /// Die V2-Tab-Leiste schwebt als unterer Sicherheitsbereich über dem Inhalt: normale Bildschirme bleiben darüber,
-    /// der Video-Feed (`ShortsPagerView`) läuft per `ignoresSafeArea` darunter weiter und hält seine Bedienelemente selbst frei.
-    /// Bei sichtbarer Tastatur blendet sich die Leiste aus, damit Eingabefelder frei bleiben.
+    /// Die V2-Tab-Leiste schwebt über dem Inhalt. Ihre Höhe wird gemessen und jeder Bildschirm bekommt ausdrücklich so viel
+    /// Platz unten (`page`), damit Knöpfe, Listenenden und „+“ nie darunter verschwinden. Nur der Video-Feed läuft darunter
+    /// weiter (`ShortsPagerView`) und hält seine Bedienelemente selbst frei. Bei sichtbarer Tastatur oder in Bereichen mit
+    /// `TabBarHider` (Menü, Chat, KI) ist die Leiste weg und die Höhe 0.
     private var mainTabs: some View {
-        tabContent
-            .environment(\.rvTabBarHeight, tabBarHeight)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !keyboardVisible && !tabBarVisibility.hidden {
-                    RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+        ZStack(alignment: .bottom) {
+            tabContent
+            if !keyboardVisible && !tabBarVisibility.hidden {
+                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive, showsZweitakt: showsZweitakt)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .onPreferenceChange(RVTabBarHeightPreference.self) { tabBarHeight = $0 }
+        }
+        .onPreferenceChange(RVTabBarHeightPreference.self) { tabBarHeight = $0 }
         .animation(RVMotion.settle, value: keyboardVisible)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
     }
+
+    /// Der Zweitaktkalender (Simson-Termine) erscheint nur für Nutzer, die Simson als Fahrzeug gewählt haben.
+    private var showsZweitakt: Bool { auth.currentUser?.vehicleCategories.contains(.simson) == true }
 
     /// Eigener Seitenwechsel statt `TabView`: Eine `TabView` mit mehr als fünf Seiten faltet den Rest in einen „Mehr“-Tab
     /// (mit Pfeil zurück und Liste Feedback/Zweitakt/Profil). Die Seiten werden beim ersten Besuch angelegt und bleiben
@@ -208,6 +211,9 @@ struct RootView: View {
     private func page<Content: View>(_ tab: AppTab, @ViewBuilder _ content: () -> Content) -> some View {
         if visitedTabs.contains(tab) {
             content()
+                // Feed: eigener Umgang mit der Leiste; alle anderen Bildschirme enden über ihr.
+                .padding(.bottom, tab == .feed ? 0 : tabBarHeight)
+                .environment(\.rvTabBarHeight, tab == .feed ? tabBarHeight : 0)
                 .opacity(selectedTab == tab ? 1 : 0)
                 .allowsHitTesting(selectedTab == tab)
                 .accessibilityHidden(selectedTab != tab)
@@ -225,6 +231,8 @@ struct RootView: View {
             page(.profile) { ProfileView() }
         }
         .onChange(of: selectedTab) { tab in visitedTabs.insert(tab) }
+        // Ohne Simson gibt es keinen Zweitakt-Bereich: auf den Feed zurück, falls er gerade offen war.
+        .onChange(of: showsZweitakt) { shows in if !shows && selectedTab == .zweitakt { selectedTab = .feed } }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
         .tint(AppColor.accent)

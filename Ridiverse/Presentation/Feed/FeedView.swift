@@ -19,6 +19,8 @@ struct FeedView: View {
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @StateObject private var vm = FeedViewModel()
     @StateObject private var stories = StoryStore()
+    /// Höhe der Tab-Leiste (nur der Feed läuft darunter weiter; Beitragsliste und Unterseiten enden darüber).
+    @Environment(\.rvTabBarHeight) private var tabBarHeight
 
     /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
     var onOpenOwnProfile: () -> Void = {}
@@ -73,6 +75,7 @@ struct FeedView: View {
             )) {
                 if let uid = openUid {
                     UserProfileView(uid: uid)
+                        .padding(.bottom, tabBarHeight)
                 }
             }
         }
@@ -170,6 +173,7 @@ struct FeedView: View {
                     EmptyStateView(message: "Noch keine Beiträge im Feed. Poste z.B. ein Bild oder einen Text – etwa für ein Treffen.", systemImage: "text.bubble")
                 } else {
                     PostListView(items: vm.posts, user: user, vm: vm, topInset: 0, onAuthorTap: openAuthor)
+                        .padding(.bottom, tabBarHeight)
                 }
             }
         }

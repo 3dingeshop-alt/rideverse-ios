@@ -53,6 +53,13 @@ struct ProfileMenuView: View {
                         }.buttonStyle(.plain)
                     }
 
+                    RVSectionHeader(title: "Benachrichtigungen")
+                    RVGroup {
+                        NavigationLink { NotificationSettingsView() } label: {
+                            RVListRow(icon: "bell", title: "Benachrichtigungen", subtitle: "Wähle, welche Meldungen du bekommst")
+                        }.buttonStyle(.plain)
+                    }
+
                     RVSectionHeader(title: featureText("Privatsphäre", "Privacy"))
                     RVGroup {
                         NavigationLink { PrivacySettingsView(user: user) } label: {

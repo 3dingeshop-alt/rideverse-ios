@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 /// Zweitaktkalender-Tab (Partner): Simson-Treffen und Ausfahrten als Terminliste. Spiegel zu Android `ZweitaktScreen.kt`.
 /// Vorgabe des Partners: In diesem Bereich und auf dem Weg dorthin gibt es keine bezahlbaren Optionen, keine In-App-Zahlung
@@ -30,7 +31,7 @@ struct ZweitaktView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ZweitaktEvent.self) { ZweitaktDetailView(event: $0) }
         }
-        .task { await store.load() }
+        .task { await store.load(); store.requestLocation() }
     }
 
     private var headerCard: some View {
@@ -52,10 +53,12 @@ struct ZweitaktView: View {
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
-                if store.availableRegions.count > 1 {
+                if !store.events.isEmpty {
                     Menu {
-                        Button("Alle Regionen") { store.region = nil }
-                        ForEach(store.availableRegions, id: \.self) { region in Button(region) { store.region = region } }
+                        Button("Alle Regionen") { store.chooseRegion(nil) }
+                        ForEach(ZweitaktStore.allRegions, id: \.self) { region in
+                            Button("\(region) (\(store.count(in: region)))") { store.chooseRegion(region) }
+                        }
                     } label: {
                         HStack(spacing: 5) {
                             Text(store.region ?? "Alle Regionen")
@@ -127,7 +130,7 @@ struct ZweitaktView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.ort.isEmpty ? event.name : event.ort.uppercased())
                     .font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
-                Text(event.name).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
+                Text(event.name + (store.distanceText(event).map { " · " + $0 } ?? "")).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
@@ -167,12 +170,20 @@ struct ZweitaktView: View {
     @Published private(set) var error: String?
     @Published var filter: String? { didSet { resetPaging() } }
     @Published var region: String? { didSet { resetPaging() } }
+    @Published private(set) var location: CLLocation?
+    /// Alle 16 Bundesländer (Schreibweise wie beim Partner).
+    static let allRegions = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen", "Mecklenburg-Vorpommern",
+                             "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz", "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen"]
+    private let locator = ZweitaktLocator()
+    /// Hat die Person die Region selbst gewählt, wird sie nicht mehr automatisch gesetzt.
+    private var userChoseRegion = false
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
 
     private static let cacheKey = "zweitakt.feed.v1"
 
     init() {
+        locator.onLocation = { [weak self] location in Task { @MainActor in self?.apply(location) } }
         if let data = UserDefaults.standard.data(forKey: Self.cacheKey), let feed = try? JSONDecoder().decode(ZweitaktFeed.self, from: data) {
             events = Self.upcoming(feed.events)
         }
@@ -183,7 +194,29 @@ struct ZweitaktView: View {
     }
     var pagedEvents: [ZweitaktEvent] { Array(visibleEvents.prefix(limit)) }
     var hiddenCount: Int { max(0, visibleEvents.count - limit) }
-    var availableRegions: [String] { Array(Set(events.map { $0.bundesland }.filter { !$0.isEmpty })).sorted() }
+    func count(in region: String) -> Int { events.filter { $0.bundesland == region }.count }
+    func chooseRegion(_ value: String?) { userChoseRegion = true; region = value }
+
+    func requestLocation() { locator.start() }
+
+    /// Standort erhalten: Region des nächsten Termins vorwählen (nur einmal und nur, wenn noch nichts gewählt wurde).
+    private func apply(_ newLocation: CLLocation) {
+        location = newLocation
+        guard !userChoseRegion, region == nil,
+              let nearest = events.filter({ $0.lat != nil && $0.lng != nil && !$0.bundesland.isEmpty })
+                .min(by: { distance($0, from: newLocation) < distance($1, from: newLocation) }) else { return }
+        region = nearest.bundesland
+    }
+
+    private func distance(_ event: ZweitaktEvent, from location: CLLocation) -> CLLocationDistance {
+        guard let lat = event.lat, let lng = event.lng else { return .greatestFiniteMagnitude }
+        return CLLocation(latitude: lat, longitude: lng).distance(from: location)
+    }
+
+    func distanceText(_ event: ZweitaktEvent) -> String? {
+        guard let location, event.lat != nil, event.lng != nil else { return nil }
+        return "\(Int((distance(event, from: location) / 1000).rounded())) km"
+    }
     func showMore() { limit += Self.pageSize }
     private func resetPaging() { limit = Self.pageSize }
     var availableTypes: [String] { ["treffen", "ausfahrt", "cross", "festival"].filter { type in events.contains { $0.typ == type } } }
@@ -206,7 +239,8 @@ struct ZweitaktView: View {
             error = nil
             if let data = try? JSONEncoder().encode(feed) { UserDefaults.standard.set(data, forKey: Self.cacheKey) }
             if let filter, !availableTypes.contains(filter) { self.filter = nil }
-            if let region, !availableRegions.contains(region) { self.region = nil }
+            // Standort kam eventuell vor den Terminen an: Region jetzt vorwählen.
+            if let location, !userChoseRegion, region == nil { apply(location) }
         } catch {
             if events.isEmpty { self.error = "Die Termine konnten nicht geladen werden. Prüfe deine Verbindung." }
         }

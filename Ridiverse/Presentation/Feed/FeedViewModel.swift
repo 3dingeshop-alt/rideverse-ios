@@ -5,7 +5,7 @@ import FirebaseFirestore
 import FirebaseFunctions
 import Combine
 
-/// Neue AktivitÃ¤t auf den eigenen Inhalten seit dem letzten Antippen der Benachrichtigungsleiste.
+/// Neue Aktivität auf den eigenen Inhalten seit dem letzten Antippen der Benachrichtigungsleiste.
 struct ActivitySummary: Equatable {
     var newLikes = 0
     var newComments = 0
@@ -19,7 +19,7 @@ struct ActivitySummary: Equatable {
         if newLikes > 0 { parts.append(newLikes == 1 ? "1 neuer Like" : "\(newLikes) neue Likes") }
         if newComments > 0 { parts.append(newComments == 1 ? "1 neuer Kommentar" : "\(newComments) neue Kommentare") }
         if newFollowers > 0 { parts.append(newFollowers == 1 ? "1 neuer Follower" : "\(newFollowers) neue Follower") }
-        return parts.joined(separator: " Â· ")
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -31,10 +31,10 @@ enum UploadState: Equatable {
 }
 
 /// Spiegelt FeedViewModel.kt: gemischter Feed (Shorts + Posts), Filter, Liken, Folgen, Blockieren,
-/// LÃ¶schen, Kommentare, Upload und die lokale Benachrichtigungsleiste.
+/// Löschen, Kommentare, Upload und die lokale Benachrichtigungsleiste.
 @MainActor
 final class FeedViewModel: ObservableObject {
-    /// Anschau-Limit ist seit V2 fÃ¼r alle entfernt (Werbung lÃ¤uft zwischendurch im Feed). Code bleibt fÃ¼r ein mÃ¶gliches Wiedereinschalten.
+    /// Anschau-Limit ist seit V2 für alle entfernt (Werbung läuft zwischendurch im Feed). Code bleibt für ein mögliches Wiedereinschalten.
     private static let viewLimitEnabled = false
     private static let viewLimitCountKey = "shorts_view_limit_count"
     private static let viewLimitWindowStartKey = "shorts_view_limit_window_start"
@@ -78,7 +78,7 @@ final class FeedViewModel: ObservableObject {
     private let social = SocialRepository()
     private var viewedIds = Set<String>()
     private var interestRecorded = Set<String>()
-    /// Stabilisiert die Empfehlungsreihenfolge wÃ¤hrend einer Feed-Sitzung, damit
+    /// Stabilisiert die Empfehlungsreihenfolge während einer Feed-Sitzung, damit
     /// aktualisierte Aufrufzahlen das gerade laufende Video nicht verschieben.
     private var rankedVideoIds: [String] = []
     private var rankedPostIds: [String] = []
@@ -89,8 +89,8 @@ final class FeedViewModel: ObservableObject {
     private var processingTasks: [String: Task<Void, Never>] = [:]
     private var likesInFlight = Set<String>()
     private let likeOutbox = LikeOutbox()
-    /// Vom Nutzer gewÃ¼nschter, vom Server noch nicht bestÃ¤tigter Like-Zustand, damit das Herz sofort umspringt.
-    /// ZÃ¤hler und `likedUids` kommen weiterhin nur vom Server.
+    /// Vom Nutzer gewünschter, vom Server noch nicht bestätigter Like-Zustand, damit das Herz sofort umspringt.
+    /// Zähler und `likedUids` kommen weiterhin nur vom Server.
     @Published private(set) var likeOverlay: [String: Bool] = [:]
     private static let likeRetryDelays: [UInt64] = [3, 15, 60]
     private var likeObservation: AnyCancellable?
@@ -165,7 +165,7 @@ final class FeedViewModel: ObservableObject {
             let freshness = exp(-log(2.0) * ageHours / 72.0)
             let views: Int64
             if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
-            // GeglÃ¤ttete Interaktionsrate: neue Videos mit wenigen Aufrufen werden nicht Ã¼ber- oder unterschÃ¤tzt.
+            // Geglättete Interaktionsrate: neue Videos mit wenigen Aufrufen werden nicht über- oder unterschätzt.
             let interactions: Double = Double(item.likeCount) + Double(item.commentCount) * 2.0 + 1.0
             let smoothedRate: Double = interactions / (Double(views) + 20.0)
             let engagement: Double = min(1.0, max(0.0, smoothedRate * 4.0))
@@ -188,9 +188,9 @@ final class FeedViewModel: ObservableObject {
         }).map { $0.0 }
     }
 
-    /// BeitrÃ¤ge nutzen dieselben Signale wie Videos (AktualitÃ¤t, Interaktion, Kategorie, Autor, Folgen) â€“ ohne â€žgesehenâ€œ, weil es
-    /// dafÃ¼r keine Messung gibt. Die Reihenfolge bleibt innerhalb einer Sitzung stabil (neue EintrÃ¤ge hÃ¤ngen hinten an), eigene
-    /// frische BeitrÃ¤ge stehen immer oben, damit â€žNeuer Beitragâ€œ sichtbar bleibt.
+    /// Beiträge nutzen dieselben Signale wie Videos (Aktualität, Interaktion, Kategorie, Autor, Folgen) – ohne „gesehen“, weil es
+    /// dafür keine Messung gibt. Die Reihenfolge bleibt innerhalb einer Sitzung stabil (neue Einträge hängen hinten an), eigene
+    /// frische Beiträge stehen immer oben, damit „Neuer Beitrag“ sichtbar bleibt.
     var posts: [FeedItem] {
         let candidates = items.filter { item in
             if case .post = item { return isVisible(item) }
@@ -282,7 +282,7 @@ final class FeedViewModel: ObservableObject {
         let key="interest_\(uid)_\(item.vehicleCategory.rawValue)"
         UserDefaults.standard.set(max(-100,min(100,UserDefaults.standard.double(forKey:key)+(more ? 12 : -12))),forKey:key)
         nudge("author_\(item.authorUid)", more ? 8 : -15)
-        toast=featureText("Gespeichert. Wir berÃ¼cksichtigen das beim nÃ¤chsten Laden.","Saved. This will affect your next feed refresh.")
+        toast=featureText("Gespeichert. Wir berücksichtigen das beim nächsten Laden.","Saved. This will affect your next feed refresh.")
         // Never reorder the current session because of this action.
     }
     func recordWatchInterest(_ id:String) {
@@ -298,7 +298,7 @@ final class FeedViewModel: ObservableObject {
         currentUserRole = user.role
         isPlusUser = user.isPlus
         flushPendingLikes(uid: user.uid)
-        // Einwilligung (UMP) frÃ¼h klÃ¤ren, damit Anzeigen bereitstehen; ohne eingetragene Anzeigen-IDs und fÃ¼r Plus passiert nichts.
+        // Einwilligung (UMP) früh klären, damit Anzeigen bereitstehen; ohne eingetragene Anzeigen-IDs und für Plus passiert nichts.
         if !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled { Task { _ = await AdService.shared.prepare(for: user) } }
         if isPlusUser {
             viewLimitReached = false
@@ -320,8 +320,8 @@ final class FeedViewModel: ObservableObject {
         var loaded:[FeedItem]=[]
         videosLoadError=nil;postsLoadError=nil
         videosEnded=false;postsEnded=false
-        do {let page=try await feedRepo.getVideos();loaded += page;videoCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{videosEnded=true}}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prÃ¼fen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
-        do {let page=try await feedRepo.getPosts();loaded += page;postCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{postsEnded=true}}catch {postsLoadError=featureText("BeitrÃ¤ge konnten nicht geladen werden. Verbindung prÃ¼fen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
+        do {let page=try await feedRepo.getVideos();loaded += page;videoCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{videosEnded=true}}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
+        do {let page=try await feedRepo.getPosts();loaded += page;postCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{postsEnded=true}}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
         items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
         rankedVideoIds.removeAll();rankedPostIds.removeAll();_ = videos
         if let ownVideos=try? await feedRepo.getShortsByAuthor(uid:user.uid){ownVideos.filter{$0.processingStatus=="processing"}.forEach{monitorProcessing(shortId:$0.id)}}
@@ -329,7 +329,7 @@ final class FeedViewModel: ObservableObject {
         refreshActivity(user: user)
     }
 
-    // Nachladen: je Inhaltstyp ein eigener Zeitstempel-Cursor (Ã¤ltester geladener Eintrag des Hauptfeeds), damit nichts Ã¼bersprungen wird.
+    // Nachladen: je Inhaltstyp ein eigener Zeitstempel-Cursor (ältester geladener Eintrag des Hauptfeeds), damit nichts übersprungen wird.
     private static let pageSize = 30
     private var videoCursor: Int64?
     private var postCursor: Int64?
@@ -408,7 +408,7 @@ final class FeedViewModel: ObservableObject {
         let start=UserDefaults.standard.object(forKey:viewStartKey) as? Date
         let elapsed=start.map{Date().timeIntervalSince($0)} ?? Self.viewLimitWindowSeconds
         let count=elapsed>=0 && elapsed<Self.viewLimitWindowSeconds ? UserDefaults.standard.integer(forKey:viewCountKey):0
-        // Nenner bleibt das Basis-Limit (z. B. 30); die Werbe-PrÃ¤mie erhÃ¶ht nur die noch freigegebenen Videos, nie die Obergrenze.
+        // Nenner bleibt das Basis-Limit (z. B. 30); die Werbe-Prämie erhöht nur die noch freigegebenen Videos, nie die Obergrenze.
         let remaining=min(freeViewsPer30Minutes,max(0,effectiveViewLimit()-count))
         return "\(remaining) / \(freeViewsPer30Minutes) "+featureText("Videos","videos")
     }
@@ -443,7 +443,7 @@ final class FeedViewModel: ObservableObject {
         scheduleViewLimitRefresh()
     }
 
-    /// Basis-Limit plus Werbe-PrÃ¤mie â€“ nur innerhalb des laufenden 30-Minuten-Fensters; danach wieder nur das Basis-Limit.
+    /// Basis-Limit plus Werbe-Prämie – nur innerhalb des laufenden 30-Minuten-Fensters; danach wieder nur das Basis-Limit.
     private func effectiveViewLimit() -> Int {
         let defaults = UserDefaults.standard
         guard let start = defaults.object(forKey: viewStartKey) as? Date,
@@ -451,7 +451,7 @@ final class FeedViewModel: ObservableObject {
         return freeViewsPer30Minutes + defaults.integer(forKey: viewBonusKey)
     }
 
-    /// Werbung ansehen â†’ 5 weitere Videos im laufenden Fenster. Die Obergrenze (Basis-Limit) und der nÃ¤chste Countdown bleiben unberÃ¼hrt.
+    /// Werbung ansehen → 5 weitere Videos im laufenden Fenster. Die Obergrenze (Basis-Limit) und der nächste Countdown bleiben unberührt.
     func watchAdForMoreViews(user: User) async {
         guard !isPlusUser, AdConfig.feedAdsEnabled, await AdService.shared.prepare(for: user) else {
             errorToast = featureText("Die Werbung konnte gerade nicht geladen werden. Bitte versuche es gleich noch einmal.", "The ad could not be loaded right now. Please try again shortly.")
@@ -495,7 +495,7 @@ final class FeedViewModel: ObservableObject {
         let nextCount = windowExpired ? 1 : defaults.integer(forKey: viewCountKey) + 1
         if windowExpired { defaults.set(now, forKey: viewStartKey); defaults.removeObject(forKey: viewBonusKey) }
         defaults.set(nextCount, forKey: viewCountKey)
-        // Alle 10 Videos ein freiwilliges Belohnungs-Angebot. Ob gerade eine Werbung bereitsteht, prÃ¼ft watchAdForMoreViews.
+        // Alle 10 Videos ein freiwilliges Belohnungs-Angebot. Ob gerade eine Werbung bereitsteht, prüft watchAdForMoreViews.
         if nextCount > 0, nextCount % 10 == 0, AdConfig.feedAdsEnabled { rewardNudgeDue = true }
         refreshViewLimitState()
     }
@@ -537,7 +537,7 @@ final class FeedViewModel: ObservableObject {
             activity = ActivitySummary()
             return
         }
-        // Gesunkene Summen (z.B. Beitrag gelÃ¶scht) senken die Basis mit.
+        // Gesunkene Summen (z.B. Beitrag gelöscht) senken die Basis mit.
         let baseL = min(seenL, likes)
         let baseC = min(seenC, comments)
         let baseF = min(seenF, followers)
@@ -565,7 +565,7 @@ final class FeedViewModel: ObservableObject {
 
     private func likeKey(_ item: FeedItem) -> String { LikeOutbox.key(item.isVideo ? "shorts" : "posts", item.id) }
 
-    /// Anzeige des Herzens: zuerst der noch unbestÃ¤tigte Wunsch, sonst der Serverstand.
+    /// Anzeige des Herzens: zuerst der noch unbestätigte Wunsch, sonst der Serverstand.
     func isLiked(_ item: FeedItem, uid: String) -> Bool { likeOverlay[likeKey(item)] ?? item.isLiked(by: uid) }
 
     func toggleLike(_ item: FeedItem, user: User) async {
@@ -593,8 +593,8 @@ final class FeedViewModel: ObservableObject {
         return [.permissionDenied, .notFound, .invalidArgument, .unauthenticated, .failedPrecondition].contains(code)
     }
 
-    /// Sendet den Wunsch an `setFeedLike` (idempotent). Tippt der Nutzer wÃ¤hrenddessen erneut, wird danach der neueste
-    /// Wunsch gesendet. Bei fehlendem Netz bleibt der Wunsch gespeichert; lehnt der Server endgÃ¼ltig ab, springt das Herz zurÃ¼ck.
+    /// Sendet den Wunsch an `setFeedLike` (idempotent). Tippt der Nutzer währenddessen erneut, wird danach der neueste
+    /// Wunsch gesendet. Bei fehlendem Netz bleibt der Wunsch gespeichert; lehnt der Server endgültig ab, springt das Herz zurück.
     /// Verhalten identisch zu Android `FeedViewModel.sendLike`.
     private func sendLike(uid: String, first: LikeIntent) async {
         guard likesInFlight.insert(first.key).inserted else { return }
@@ -630,7 +630,7 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Folgen / Blockieren / LÃ¶schen
+    // MARK: - Folgen / Blockieren / Löschen
 
     func toggleFollow(authorUid: String, user: User) async {
         guard authorUid != user.uid else { return }
@@ -654,7 +654,7 @@ final class FeedViewModel: ObservableObject {
         blockedUids.insert(uid)
         do {
             try await social.blockUser(blockedUid: uid)
-            toast = "Nutzer blockiert. Seine BeitrÃ¤ge werden nicht mehr angezeigt."
+            toast = "Nutzer blockiert. Seine Beiträge werden nicht mehr angezeigt."
         } catch {
             blockedUids.remove(uid)
             errorToast = "Blockieren fehlgeschlagen: \(error.localizedDescription)"
@@ -667,7 +667,7 @@ final class FeedViewModel: ObservableObject {
         do {
             try await feedRepo.deleteItem(item)
         } catch {
-            errorToast = "LÃ¶schen fehlgeschlagen: \(error.localizedDescription)"
+            errorToast = "Löschen fehlgeschlagen: \(error.localizedDescription)"
             items = (try? await feedRepo.getFeed()) ?? items
         }
     }
@@ -686,7 +686,7 @@ final class FeedViewModel: ObservableObject {
                 updated = .post(post)
             }
             replace(updated)
-            toast = hidden ? "Beitrag fÃ¼r andere Nutzer gesperrt." : "Beitrag wieder freigegeben."
+            toast = hidden ? "Beitrag für andere Nutzer gesperrt." : "Beitrag wieder freigegeben."
         } catch {
             errorToast = "Moderation fehlgeschlagen: \(error.localizedDescription)"
         }
@@ -744,7 +744,7 @@ final class FeedViewModel: ObservableObject {
             try await feedRepo.deleteComment(item: item, commentId: comment.id)
             bumpCommentCount(itemId: item.id, delta: -1)
         } catch {
-            errorToast = "Kommentar konnte nicht gelÃ¶scht werden."
+            errorToast = "Kommentar konnte nicht gelöscht werden."
             comments = (try? await feedRepo.getComments(item: item)) ?? comments
         }
     }
@@ -770,11 +770,11 @@ final class FeedViewModel: ObservableObject {
     func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User) async {
         lastUploadWasVideo = true
         let shortId = UUID().uuidString
-        // Werbung mit PrÃ¤mie vor dem Upload (nicht Plus, nur mit eingetragener Anzeigen-ID). Sie blockiert nie: LÃ¤dt keine Anzeige,
-        // geht der Upload ohne BestÃ¤tigung weiter â€“ ob eine nÃ¶tig ist, entscheidet allein der Server (privateConfig/ads).
+        // Werbung mit Prämie vor dem Upload (nicht Plus, nur mit eingetragener Anzeigen-ID). Sie blockiert nie: Lädt keine Anzeige,
+        // geht der Upload ohne Bestätigung weiter – ob eine nötig ist, entscheidet allein der Server (privateConfig/ads).
         var adRewardNonce: String?
         if !user.isPlus, AdConfig.uploadAdsEnabled {
-            uploadState = .working(featureText("Werbung wird geladen â€¦", "Loading ad â€¦"))
+            uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
             if await AdService.shared.prepare(for: user) {
                 let nonce = UUID().uuidString
                 switch await uploadAd.present(unitID: AdConfig.rewardedUploadID, userID: user.uid, customData: nonce) {
@@ -790,7 +790,7 @@ final class FeedViewModel: ObservableObject {
         var draft = ShortVideo(id: shortId, authorUid: user.uid, caption: caption,
             createdAtEpochMillis: .nowMillis, processingStatus: "preparing")
         VideoUploadStatus.shared.update(draft)
-        uploadState = .working("Video wird vorbereitet â€¦")
+        uploadState = .working("Video wird vorbereitet …")
         var preparedURL: URL?
         do {
             let duration = try await VideoPreparation.durationSeconds(of: fileURL)
@@ -800,7 +800,7 @@ final class FeedViewModel: ObservableObject {
             }
             let prepared = await VideoPreparation.compressToMP4(fileURL, highQuality: true)
             preparedURL = prepared
-            uploadState = .working("Video wird hochgeladen â€¦")
+            uploadState = .working("Video wird hochgeladen …")
             draft.processingStatus = "uploading"
             VideoUploadStatus.shared.update(draft)
             let short = try await feedRepo.uploadShort(
@@ -854,7 +854,7 @@ final class FeedViewModel: ObservableObject {
                     }
                     if status?.failed == true { return }
                 } catch {
-                    // VorÃ¼bergehender Netz- oder Bunny-Fehler: beim nÃ¤chsten Intervall erneut versuchen.
+                    // Vorübergehender Netz- oder Bunny-Fehler: beim nächsten Intervall erneut versuchen.
                 }
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
             }
@@ -863,7 +863,7 @@ final class FeedViewModel: ObservableObject {
 
     func createPost(category: VehicleCategory, type: PostType, text: String, imageJpegData: Data?, user: User) async {
         lastUploadWasVideo = false
-        uploadState = .working("Beitrag wird verÃ¶ffentlicht â€¦")
+        uploadState = .working("Beitrag wird veröffentlicht …")
         do {
             let post = try await feedRepo.createPost(
                 author: user,

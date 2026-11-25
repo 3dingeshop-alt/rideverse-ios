@@ -1,7 +1,7 @@
 import SwiftUI
 import FirebaseFirestore
 
-/// Rundes Profilbild mit Initiale als Fallback. Wird dort verwendet, wo ein Tipp aufs Profil fÃ¼hrt.
+/// Rundes Profilbild mit Initiale als Fallback. Wird dort verwendet, wo ein Tipp aufs Profil führt.
 struct AuthorAvatar: View {
     let avatarUrl: String?
     let username: String
