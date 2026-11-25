@@ -1,5 +1,21 @@
 import SwiftUI
 
+/// Höhe der schwebenden Tab-Leiste (0, solange sie ausgeblendet ist, z. B. bei sichtbarer Tastatur).
+struct RVTabBarHeightPreference: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct RVTabBarHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+
+extension EnvironmentValues {
+    /// Von `RootView` gesetzt; `ShortsPagerView` liest sie, um Name, Beschreibung und Menü über der Leiste zu halten.
+    var rvTabBarHeight: CGFloat {
+        get { self[RVTabBarHeightKey.self] }
+        set { self[RVTabBarHeightKey.self] = newValue }
+    }
+}
+
 /// V2-Tab-Leiste: schwebende, abgerundete Glasfläche mit Randlinie. Der ausgewählte Tab bekommt eine weiche
 /// Akzent-Pille, ein gefülltes Symbol und federt beim Wechsel. Spiegel zu Android `RideverseTabBar.kt`.
 /// Die native Tab-Leiste wird in `RootView` ausgeblendet; Auswahl und Zustand der Tabs bleiben bei `TabView`.
@@ -53,6 +69,8 @@ struct RideverseTabBar: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 4)
+        // Höhe der Leiste melden: der Video-Feed läuft unter ihr weiter und hält seine Bedienelemente darüber frei.
+        .background(GeometryReader { Color.clear.preference(key: RVTabBarHeightPreference.self, value: $0.size.height) })
     }
 
     private struct CreateButton: View {

@@ -195,23 +195,17 @@ struct FeedView: View {
                     Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
                     ForEach(VehicleCategory.allCases) {category in Button(category.localizedLabel) {vm.selectCategory(category)}}
                 } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(headerInk.opacity(0.1),in:Capsule())}
-                Spacer()
-                Text(vm.viewAllowanceLabel).font(.caption2).foregroundColor(AppColor.textSecondary)
-                Button {showCreate=true} label:{Image(systemName:"plus").font(.title3).frame(minWidth:44,minHeight:44)}.accessibilityLabel(featureText("Beitrag erstellen · Video, Bild oder Text","Create post · video, image or text"))
-                if vm.activity.total>0 {
-                    Menu {
-                        Text(vm.activity.label)
-                        Button(featureText("Als gelesen markieren","Mark as read")) {if let user {vm.markActivitySeen(user:user)}}
-                    } label: {Label(String(vm.activity.total),systemImage:"bell.badge").font(.caption.weight(.semibold)).padding(8)}
-                }
+                // Neues Design: Erstellen läuft nur noch über das große „+“ der Tab-Leiste; Glocke und Plus-Hinweis entfallen.
+                // Die Storys anderer stehen als kleine Kreise neben der Fahrzeug-Auswahl (ohne eigene Zeile).
+                if let user { StoryRail(uid: user.uid, isShowing: $showStory, store: stories).id(user.uid).frame(maxWidth:.infinity,alignment:.leading) }
+                else { Spacer() }
             }.foregroundColor(headerInk)
                 // Rechts bleibt Platz für „Deine Story“, die über der Kopfleiste schwebt.
                 .padding(.trailing,72)
                 .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
-            if let user { StoryRail(uid: user.uid, isShowing: $showStory, store: stories).id(user.uid) }
             // Im Beitrags-Reiter liegt die Liste direkt unter der Kopfleiste: Platz für den Story-Knopf lassen.
-            if tab == .feed { Color.clear.frame(height:28) }
+            if tab == .feed { Color.clear.frame(height:12) }
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
         // „Deine Story“ sitzt oben rechts unter dem Senden-Knopf (Fahrzeug-Auswahl links bleibt unverändert).

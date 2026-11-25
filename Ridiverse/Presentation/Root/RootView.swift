@@ -38,6 +38,7 @@ struct RootView: View {
     @ObservedObject private var safetyNotifications = SafetyNotificationRouter.shared
     @ObservedObject private var adventNotifications = AdventNotificationRouter.shared
     @ObservedObject private var rideSafety = RideSafetyMonitor.shared
+    @State private var tabBarHeight: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -175,12 +176,14 @@ struct RootView: View {
     /// Bei sichtbarer Tastatur blendet sich die Leiste aus, damit Eingabefelder frei bleiben.
     private var mainTabs: some View {
         tabContent
+            .environment(\.rvTabBarHeight, tabBarHeight)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !keyboardVisible {
                     RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .onPreferenceChange(RVTabBarHeightPreference.self) { tabBarHeight = $0 }
         .animation(RVMotion.settle, value: keyboardVisible)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }

@@ -39,6 +39,13 @@ struct ShortsPagerView: View {
 
     @State private var activeId: String?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rvTabBarHeight) private var tabBarHeight
+
+    /// Das Video läuft bis zum Bildschirmrand: unten Home-Indikator plus schwebende Tab-Leiste freihalten.
+    private var homeIndicatorInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }.first(where: { $0.isKeyWindow })?.safeAreaInsets.bottom ?? 0
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -52,7 +59,7 @@ struct ShortsPagerView: View {
                                 vm: vm,
                                 isFeedActive: isFeedActive,
                                 isActive: activeId == item.id,
-                                bottomInset: geo.safeAreaInsets.bottom,
+                                bottomInset: tabBarHeight + homeIndicatorInset,
                                 onAuthorTap: onAuthorTap
                             ) }
                             .frame(width: geo.size.width, height: geo.size.height)
@@ -251,10 +258,10 @@ private struct ShortPage: View {
                     AvatarFollowBadge(following: vm.followingUids.contains(item.authorUid)) {
                         Task { await vm.toggleFollow(authorUid: item.authorUid, user: user) }
                     }
-                    .offset(y: 14)
+                    .offset(y: 18)
                 }
             }
-            .padding(.bottom, isOwn ? 0 : 8)
+            .padding(.bottom, isOwn ? 0 : 14)
 
             RailButton(
                 systemImage: "heart.fill",
@@ -348,13 +355,35 @@ struct FollowPill: View {
 
 // MARK: - Video-Player
 
-final class PlayerContainerView: UIView {
+/// Eine Ebene, die nur einen AVPlayerLayer trägt.
+final class PlayerLayerView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
-    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    var avLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
+/// Video im Originalformat (scharf, `resizeAspect`) vor einem LIVE verschwommenen Hintergrund: derselbe Player läuft
+/// ein zweites Mal füllend (`resizeAspectFill`) unter einem Unschärfe-Effekt und passt sich dem Bild fortlaufend an.
+/// So gibt es oben, unten und unter der Tab-Leiste keine schwarzen Ränder.
+final class PlayerContainerView: UIView {
+    let backdropView = PlayerLayerView()
+    private let blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let dimView = UIView()
+    private let mainView = PlayerLayerView()
+    /// Der scharfe Vordergrund-Layer (Seitenverhältnis bleibt erhalten).
+    var playerLayer: AVPlayerLayer { mainView.avLayer }
+    /// Der Hintergrund-Layer (füllt die Fläche, wird verwischt).
+    var backdropLayer: AVPlayerLayer { backdropView.avLayer }
     let spinner = UIActivityIndicatorView(style: .large)
     let errorLabel = UILabel()
     override init(frame: CGRect) {
         super.init(frame: frame)
+        backdropLayer.videoGravity = .resizeAspectFill
+        dimView.backgroundColor = UIColor.black.withAlphaComponent(0.35)
+        for layerView in [backdropView, blurView, dimView, mainView] as [UIView] {
+            layerView.frame = bounds
+            layerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(layerView)
+        }
         spinner.color = .white
         errorLabel.textColor = .white
         errorLabel.textAlignment = .center
@@ -441,6 +470,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
         coordinator.statusObserver = nil
         coordinator.displayObserver = nil
         uiView.playerLayer.player = nil
+        uiView.backdropLayer.player = nil
         if let pauseObserver = coordinator.pauseObserver {
             NotificationCenter.default.removeObserver(pauseObserver)
             coordinator.pauseObserver = nil
@@ -470,6 +500,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
         coordinator.player = player
         coordinator.currentURL = url
         view.playerLayer.player = player
+        view.backdropLayer.player = player
         view.errorLabel.text = nil
         view.spinner.startAnimating()
         coordinator.statusObserver = item.observe(\.status, options: [.initial, .new]) { [weak view] item, _ in

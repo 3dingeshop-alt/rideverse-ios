@@ -72,7 +72,8 @@ struct OwnStoryButton: View {
     }
 }
 
-/// Zeigt nur noch die Storys anderer; die eigene Kachel ist [OwnStoryButton]. Die Zeile verschwindet, wenn es keine gibt.
+/// Zeigt die Storys anderer als kleine Kreise in einer Zeile neben der Fahrzeug-Auswahl; die eigene Kachel ist [OwnStoryButton].
+/// Ohne Storys nimmt die Ansicht keinen Platz ein.
 struct StoryRail: View {
     let uid: String
     @Binding var isShowing: Bool
@@ -83,19 +84,18 @@ struct StoryRail: View {
             if active.isEmpty { Color.clear.frame(height: 0) }
             else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 8) {
                         ForEach(active) { story in
                             Button { store.selected = story } label: {
-                                VStack(spacing: 3) {
-                                    CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
-                                        if let image = phase.image { image.resizable().scaledToFill() }
-                                        else { Circle().fill(Color.gray.opacity(0.25)) }
-                                    }.frame(width: 42, height: 42).clipShape(Circle())
-                                    Text(story.name).font(.caption2).lineLimit(1)
-                                }.frame(width: 62)
+                                CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
+                                    if let image = phase.image { image.resizable().scaledToFill() }
+                                    else { Circle().fill(Color.gray.opacity(0.25)) }
+                                }.frame(width: 34, height: 34).clipShape(Circle())
+                                    .overlay(Circle().stroke(AppColor.accent, lineWidth: 1.5))
                             }.buttonStyle(.plain)
+                            .accessibilityLabel(Text(story.name))
                         }
-                    }.padding(.vertical, 4)
+                    }.padding(.vertical, 2).padding(.horizontal, 2)
                 }
             }
         }
