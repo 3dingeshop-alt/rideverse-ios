@@ -1,7 +1,7 @@
 import CoreLocation
 
-/// Einmalige, grobe Standortabfrage für den Zweitaktkalender: Der Standort bleibt auf dem Gerät und dient nur dazu,
-/// die Region mit dem nächsten Termin vorzuwählen und Entfernungen anzuzeigen. Ohne Zustimmung bleibt „Alle Regionen“.
+/// Einmalige Standortabfrage für den Zweitaktkalender: Sie dient nur dazu, dein Bundesland vorzuwählen und Entfernungen
+/// anzuzeigen. Für das Bundesland wird der Standort einmal von Apples Ortsauflösung in einen Ortsnamen übersetzt. Ohne Zustimmung bleibt „Alle Regionen“.
 /// Spiegel zu Android `ZweitaktLocation.kt`.
 final class ZweitaktLocator: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
@@ -10,7 +10,7 @@ final class ZweitaktLocator: NSObject, CLLocationManagerDelegate {
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
 
     func start() {

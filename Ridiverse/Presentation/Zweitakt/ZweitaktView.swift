@@ -177,6 +177,7 @@ struct ZweitaktView: View {
     private let locator = ZweitaktLocator()
     /// Hat die Person die Region selbst gewählt, wird sie nicht mehr automatisch gesetzt.
     private var userChoseRegion = false
+    private var resolvingRegion = false
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
 
@@ -199,13 +200,30 @@ struct ZweitaktView: View {
 
     func requestLocation() { locator.start() }
 
-    /// Standort erhalten: Region des nächsten Termins vorwählen (nur einmal und nur, wenn noch nichts gewählt wurde).
+    /// Standort erhalten: das Bundesland, in dem die Person wirklich ist, per Ortsauflösung bestimmen und vorwählen (nur einmal
+    /// und nur, wenn noch nichts gewählt wurde). Früher wurde die Region des nächsten Termins genommen – das lag falsch,
+    /// sobald es im eigenen Bundesland keinen Termin gibt. Lässt sich das Bundesland nicht bestimmen, bleibt „Alle Regionen“.
     private func apply(_ newLocation: CLLocation) {
         location = newLocation
-        guard !userChoseRegion, region == nil,
-              let nearest = events.filter({ $0.lat != nil && $0.lng != nil && !$0.bundesland.isEmpty })
-                .min(by: { distance($0, from: newLocation) < distance($1, from: newLocation) }) else { return }
-        region = nearest.bundesland
+        guard !userChoseRegion, region == nil, !resolvingRegion else { return }
+        resolvingRegion = true
+        CLGeocoder().reverseGeocodeLocation(newLocation, preferredLocale: Locale(identifier: "de_DE")) { [weak self] placemarks, _ in
+            let area = placemarks?.first?.administrativeArea ?? ""
+            Task { @MainActor in
+                guard let self else { return }
+                self.resolvingRegion = false
+                if !self.userChoseRegion, self.region == nil, let match = Self.matchRegion(area) { self.region = match }
+            }
+        }
+    }
+
+    /// Ordnet den Namen der Ortsauflösung einem der 16 Bundesländer zu (ohne Groß-/Kleinschreibung und Umlaute; „Sachsen“ ≠ „Sachsen-Anhalt“).
+    static func matchRegion(_ area: String) -> String? {
+        func fold(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "de_DE")) }
+        let key = fold(area)
+        guard !key.isEmpty else { return nil }
+        if let exact = allRegions.first(where: { fold($0) == key }) { return exact }
+        return allRegions.filter { key.contains(fold($0)) }.max { $0.count < $1.count }
     }
 
     private func distance(_ event: ZweitaktEvent, from location: CLLocation) -> CLLocationDistance {
