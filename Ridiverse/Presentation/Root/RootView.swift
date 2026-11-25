@@ -6,7 +6,7 @@ enum AppTab: Hashable {
     case repair
     case safety
     case feedback
-    case advent
+    case zweitakt
     case profile
 }
 
@@ -39,6 +39,7 @@ struct RootView: View {
     @ObservedObject private var adventNotifications = AdventNotificationRouter.shared
     @ObservedObject private var rideSafety = RideSafetyMonitor.shared
     @State private var tabBarHeight: CGFloat = 0
+    @ObservedObject private var tabBarVisibility = TabBarVisibility.shared
 
     var body: some View {
         ZStack {
@@ -110,7 +111,8 @@ struct RootView: View {
         .onChange(of:rideSafety.countdownEndsAt){date in if date != nil {splashFinished=true}}
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in splashFinished=true;selectedTab = .safety }
-        .onChange(of: adventNotifications.request) { _ in splashFinished=true;selectedTab = .advent }
+        // Der Advent-Tab ist dem Zweitaktkalender gewichen: Advent-Pushes öffnen den Kalender im eigenen Profil.
+        .onChange(of: adventNotifications.request) { _ in splashFinished=true;ProfileRouter.shared.pendingAdvent=true;selectedTab = .profile }
         .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
             if auth.currentUser==nil{RideLiveActivity.end()}
@@ -123,7 +125,16 @@ struct RootView: View {
         // Kalenderstand (offene Türen, Erinnerungen) beim Start, nach dem Login und beim Zurückkehren in die App laden.
         .task(id: auth.currentUser?.uid) { if auth.currentUser != nil { await AdventSeason.shared.refresh() } }
         .onOpenURL { url in
-            if url.scheme=="rideverse",url.host=="ride" {selectedTab = .safety;return}
+            if url.scheme=="rideverse" {
+                switch url.host {
+                case "ride", "sos": selectedTab = .safety; return          // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
+                case "zweitakt": selectedTab = .zweitakt; return
+                case "repair": selectedTab = .repair; return
+                case "advent": ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile; return
+                case "invite": inviteSheet = InviteSheetItem(code: ""); return
+                default: break
+                }
+            }
             guard url.host == "cellystudio.de", url.path.hasPrefix("/rideverse/share/") else { return }
             let parts=url.pathComponents
             // Einladungs-Link: Code merken, „Freunde einladen“ öffnet sich, sobald ein Konto angemeldet ist.
@@ -139,7 +150,7 @@ struct RootView: View {
         .onChange(of: auth.currentUser?.uid) { _ in openPendingInvite() }
         .sheet(item: $inviteSheet) { item in
             NavigationStack {
-                InviteFriendsView(prefill: item.code)
+                InviteFriendsView(prefill: item.code.isEmpty ? nil : item.code)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { inviteSheet = nil } } }
             }
         }
@@ -178,7 +189,7 @@ struct RootView: View {
         tabContent
             .environment(\.rvTabBarHeight, tabBarHeight)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !keyboardVisible {
+                if !keyboardVisible && !tabBarVisibility.hidden {
                     RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -214,11 +225,11 @@ struct RootView: View {
                 .tabItem { Label("Feedback", systemImage: "text.bubble") }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.feedback)
-            // Ab 7 Tagen vor dem 1. Advent erscheint der Adventskalender als Tab vor dem Profil.
-            NavigationStack { AdventView() }
-                .tabItem { Label("Advent", systemImage: "snowflake") }
+            // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard).
+            ZweitaktView()
+                .tabItem { Label("Zweitakt", systemImage: "calendar") }
                 .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.advent)
+                .tag(AppTab.zweitakt)
             ProfileView()
                 .tabItem { Label("Profil", systemImage: "person.circle") }
                 .toolbar(.hidden, for: .tabBar)

@@ -47,7 +47,9 @@ struct FeedSearchView: View {
         .padding(.horizontal, RVSpacing.l)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .rvGlassSheet()
+        // Durchscheinend wie früher: Sheet-Hintergrund klar, nur ein zarter Glasschleier über dem Feed.
+        .background(.ultraThinMaterial.opacity(0.55))
+        .modifier(ClearSheetBackground())
         .rideverseAppearance()
         .task(id: query) {
             guard query.trimmingCharacters(in: .whitespaces).count >= 2 else { rows = []; return }
@@ -86,6 +88,11 @@ struct FeedSearchView: View {
             let item: FeedItem = collection == "shorts" ? .video(ShortVideo(id: doc.documentID, data: data)) : .post(Post(id: doc.documentID, data: data))
             onItem(item); dismiss()
         } catch { message = error.localizedDescription }
+    }
+}
+private struct ClearSheetBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) { content.presentationBackground(.clear).presentationCornerRadius(RVRadius.xl) } else { content }
     }
 }
 private extension Dictionary where Key == String, Value == Any { var searchIdentity: String { featureString("collection") + ":" + featureString("id") } }

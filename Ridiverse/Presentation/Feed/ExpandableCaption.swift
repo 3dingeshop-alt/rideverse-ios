@@ -57,7 +57,5 @@ struct ExpandableCaption: View {
         content
             .font(.subheadline)
             .foregroundColor(.white)
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }

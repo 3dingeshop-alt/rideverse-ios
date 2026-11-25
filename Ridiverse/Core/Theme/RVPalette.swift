@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// V2-Farbwelten: Nightfall (Standard), Sommer, Herbst, Winter. Gleiche Werte wie Android `RvPalettes`.
+/// V2-Farbwelten: Nightfall (Standard), Sommer, Herbst, Winter, Zweitakt (Orange des Zweitaktkalenders). Gleiche Werte wie Android `RvPalettes`.
 /// Die Auswahl gilt gerätelokal (`@AppStorage`) und bestimmt Markenfarbe, Verlauf, Akzenttext, die Tönung der
 /// Flächen und das Leuchten im Hintergrund. Der Hintergrund selbst bleibt in allen Welten gleich (passt zur Startanimation).
 enum RVPalette: String, CaseIterable, Identifiable {
-    case nightfall, summer, autumn, winter
+    case nightfall, summer, autumn, winter, zweitakt
 
     static let storageKey = "rideverse.palette"
     var id: String { rawValue }
@@ -20,6 +20,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return featureText("Sommer", "Summer")
         case .autumn: return featureText("Herbst", "Autumn")
         case .winter: return "Winter"
+        case .zweitakt: return "Zweitakt"
         }
     }
 
@@ -29,6 +30,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0xFF8A3D
         case .autumn: return 0xD9622B
         case .winter: return 0x56AEF2
+        case .zweitakt: return 0xFF4A1C
         }
     }
     var brandDeep: UInt32 {
@@ -37,6 +39,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0xE86A1A
         case .autumn: return 0xB84A18
         case .winter: return 0x2F8AD4
+        case .zweitakt: return 0xE03A10
         }
     }
     var brandEnd: UInt32 {
@@ -45,6 +48,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0xFFC247
         case .autumn: return 0xE8A33D
         case .winter: return 0xA9DCFF
+        case .zweitakt: return 0xFF7A3D
         }
     }
     var secondary: UInt32 {
@@ -53,6 +57,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0x2FD4C8
         case .autumn: return 0x9BBF6A
         case .winter: return 0xC9E6FF
+        case .zweitakt: return 0xFFB347
         }
     }
     /// Text/Symbole auf Markenflächen (Kontrast ≥ 4,5 : 1).
@@ -62,6 +67,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0x2A1200
         case .autumn: return 0x2A1000
         case .winter: return 0x04202F
+        case .zweitakt: return 0x1A0A00
         }
     }
     var accentDark: UInt32 {
@@ -70,6 +76,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0xFFB27A
         case .autumn: return 0xF2A56A
         case .winter: return 0x9AD4FF
+        case .zweitakt: return 0xFF7A4D
         }
     }
     var accentLight: UInt32 {
@@ -78,6 +85,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0xB24A00
         case .autumn: return 0x9A4414
         case .winter: return 0x1C6AA8
+        case .zweitakt: return 0xB8330C
         }
     }
     var surfaceDark: UInt32 {
@@ -86,6 +94,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0x0F171B
         case .autumn: return 0x17120F
         case .winter: return 0x0F151C
+        case .zweitakt: return 0x151311
         }
     }
     var surfaceElevatedDark: UInt32 {
@@ -94,6 +103,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0x17242B
         case .autumn: return 0x211A15
         case .winter: return 0x17202B
+        case .zweitakt: return 0x1F1B18
         }
     }
     var surfaceRaisedDark: UInt32 {
@@ -102,6 +112,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return 0x203139
         case .autumn: return 0x2C231C
         case .winter: return 0x212C3A
+        case .zweitakt: return 0x29241F
         }
     }
     /// Vorschaufarben für die Auswahl.
@@ -111,6 +122,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .summer: return [0xFF8A3D, 0xFFC247, 0x2FD4C8]
         case .autumn: return [0xD9622B, 0xE8A33D, 0x9BBF6A]
         case .winter: return [0x56AEF2, 0xA9DCFF, 0x0F151C]
+        case .zweitakt: return [0xFF4A1C, 0xFF7A3D, 0x151311]
         }
     }
 }
@@ -143,7 +155,7 @@ struct RVGlassModifier: ViewModifier {
     }
 }
 
-/// Auswahl der Farbwelt: vier Kacheln mit je drei Farbpunkten; die gewählte bekommt einen Rand in der Markenfarbe.
+/// Auswahl der Farbwelt: fünf Kacheln mit je drei Farbpunkten; die gewählte bekommt einen Rand in der Markenfarbe.
 struct RVPalettePicker: View {
     @AppStorage(RVPalette.storageKey) private var raw = RVPalette.nightfall.rawValue
 

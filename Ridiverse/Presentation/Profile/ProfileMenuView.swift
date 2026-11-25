@@ -9,6 +9,8 @@ struct ProfileMenuView: View {
     @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.system.rawValue
     @State private var confirmDelete = false
     @State private var confirmLogout = false
+    /// Solange das Menü offen ist, bleibt die Tab-Leiste ausgeblendet (auch auf den Unterseiten).
+    @StateObject private var hidesTabBar = TabBarHider()
 
     var body: some View {
         ScrollView {
@@ -145,7 +147,8 @@ struct ProfileMenuView: View {
         .background(RVBackdrop())
         .navigationTitle(featureText("Menü", "Menu"))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(featureText("Wirklich ausloggen?", "Log out now?"), isPresented: $confirmLogout, titleVisibility: .visible) {
+        // Alert (mittig) statt Aktionsblatt: das Blatt erschien ganz oben am Bildschirmrand.
+        .alert(featureText("Wirklich ausloggen?", "Log out now?"), isPresented: $confirmLogout) {
             Button(featureText("Ausloggen", "Log out"), role: .destructive) { auth.logout() }
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
         }

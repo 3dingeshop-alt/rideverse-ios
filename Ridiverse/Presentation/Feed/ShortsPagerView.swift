@@ -234,8 +234,6 @@ private struct ShortPage: View {
                     onAuthorTap(item.authorUid)
                 } label: {
                     UsernameLabel(username: item.authorUsername, isVerified: item.authorIsVerified, font: .headline.weight(.bold), color: .white,uid: item.authorUid, showHandle: false)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
             }
             if case .video(let short) = item, !short.caption.isEmpty {
@@ -258,10 +256,10 @@ private struct ShortPage: View {
                     AvatarFollowBadge(following: vm.followingUids.contains(item.authorUid)) {
                         Task { await vm.toggleFollow(authorUid: item.authorUid, user: user) }
                     }
-                    .offset(y: 18)
+                    .offset(y: 14)
                 }
             }
-            .padding(.bottom, isOwn ? 0 : 14)
+            .padding(.bottom, isOwn ? 0 : 10)
 
             RailButton(
                 systemImage: "heart.fill",

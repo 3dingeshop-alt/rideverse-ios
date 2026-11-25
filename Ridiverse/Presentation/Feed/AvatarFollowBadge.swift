@@ -26,19 +26,19 @@ struct AvatarFollowBadge: View {
                         Circle().fill(AppColor.heart)
                         Circle().stroke(Color.white, lineWidth: 1.5)
                         Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .opacity(following ? 0 : 1)
                         // Die Drehung um 180° stellt den Haken auf den Kopf – er wird darum mitgedreht.
                         Image(systemName: "checkmark")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.system(size: 12, weight: .bold))
                             .rotationEffect(.degrees(180))
                             .opacity(following ? 1 : 0)
                     }
                     .foregroundColor(.white)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 24, height: 24)
                     .rotationEffect(.degrees(following ? 180 : 0))
                     // Größere Tippfläche als das sichtbare Symbol.
-                    .frame(width: 40, height: 40)
+                    .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

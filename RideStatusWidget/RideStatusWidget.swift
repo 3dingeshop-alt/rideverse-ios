@@ -2,7 +2,7 @@ import ActivityKit
 import WidgetKit
 import SwiftUI
 
-@main struct RideStatusWidget:Widget {
+struct RideStatusWidget:Widget {
     var body:some WidgetConfiguration {
         ActivityConfiguration(for:RideActivityAttributes.self){context in
             VStack(alignment:.leading){

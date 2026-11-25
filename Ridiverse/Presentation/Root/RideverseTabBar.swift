@@ -6,6 +6,21 @@ struct RVTabBarHeightPreference: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
+/// Zählt, wie viele Bildschirme die Tab-Leiste gerade ausblenden wollen (z. B. das Profilmenü mit seinen Unterseiten).
+@MainActor final class TabBarVisibility: ObservableObject {
+    static let shared = TabBarVisibility()
+    @Published private(set) var hiders = 0
+    var hidden: Bool { hiders > 0 }
+    func add() { hiders += 1 }
+    func remove() { hiders = max(0, hiders - 1) }
+}
+
+/// Als `@StateObject` in einem Bildschirm halten: blendet die Tab-Leiste aus, solange der Bildschirm im Navigationsstapel lebt.
+@MainActor final class TabBarHider: ObservableObject {
+    init() { TabBarVisibility.shared.add() }
+    deinit { Task { @MainActor in TabBarVisibility.shared.remove() } }
+}
+
 private struct RVTabBarHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
 
 extension EnvironmentValues {
@@ -22,7 +37,6 @@ extension EnvironmentValues {
 struct RideverseTabBar: View {
     @Binding var selection: AppTab
     let rideActive: Bool
-    @ObservedObject private var season = AdventSeason.shared
 
     private struct Item {
         let tab: AppTab
@@ -36,7 +50,8 @@ struct RideverseTabBar: View {
             Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
             Item(tab: .repair, title: "Reparatur", icon: "gearshape"),
             Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
-        ] + (season.active ? [Item(tab: .advent, title: "Advent", icon: "snowflake")] : []) + [
+        // Der Zweitaktkalender (Partner) hat den Advent-Tab abgelöst; der Adventskalender liegt im eigenen Profil.
+        ] + [Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")] + [
             Item(tab: .profile, title: "Profil", icon: "person.circle"),
         ]
     }
@@ -107,9 +122,16 @@ struct RideverseTabBar: View {
                             .frame(width: 52, height: 28)
                             .opacity(selected ? 1 : 0)
                             .scaleEffect(x: selected ? 1 : 0.6, y: 1)
-                        Image(systemName: selected && UIImage(systemName: icon + ".fill") != nil ? icon + ".fill" : icon)
-                            .font(.system(size: 20, weight: .medium))
-                            .scaleEffect(selected ? 1.08 : 1)
+                        if icon.hasPrefix("asset:") {
+                            // Eigenes Symbol aus dem Asset-Katalog (Schablone, wird wie die SF-Symbole eingefärbt).
+                            Image(String(icon.dropFirst(6))).renderingMode(.template).resizable().scaledToFit()
+                                .frame(width: 24, height: 24)
+                                .scaleEffect(selected ? 1.08 : 1)
+                        } else {
+                            Image(systemName: selected && UIImage(systemName: icon + ".fill") != nil ? icon + ".fill" : icon)
+                                .font(.system(size: 20, weight: .medium))
+                                .scaleEffect(selected ? 1.08 : 1)
+                        }
                         if showDot {
                             Circle()
                                 .fill(AppColor.pulse)

@@ -18,8 +18,17 @@ struct ProfileView: View {
     @State private var bioDraft = ""
     @State private var cropImage: UIImage?
     @State private var usernameDraft = ""
+    @State private var showAdvent = false
+    @ObservedObject private var router = ProfileRouter.shared
 
     private let feedRepo = FeedRepository()
+
+    /// Push/Widget „Adventskalender“: Karte öffnen, sobald das Profil sichtbar ist.
+    private func consumeAdventRequest() {
+        guard router.pendingAdvent else { return }
+        router.pendingAdvent = false
+        showAdvent = true
+    }
 
     var body: some View {
         NavigationStack {
@@ -32,6 +41,7 @@ struct ProfileView: View {
                             topBar(user)
                             if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
                                 header(user)
+                                AdventProfileCard { showAdvent = true }
                                 SystemAccountProfile(uid: user.uid, own: true)
                                 ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
                             }
@@ -52,6 +62,9 @@ struct ProfileView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showAdvent) { AdventView() }
+            .onAppear { consumeAdventRequest() }
+            .onChange(of: router.pendingAdvent) { _ in consumeAdventRequest() }
         }
         .toast($auth.toastMessage, isError: true)
         .onChange(of: avatarItem) { item in
