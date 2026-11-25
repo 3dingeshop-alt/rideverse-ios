@@ -109,6 +109,8 @@ final class AiChatViewModel: ObservableObject {
 /// KI-Assistent (Claude Haiku über den Server): Fragen zu Fahrzeug und Technik, Bilddiagnose (Plus), Verlauf.
 /// Gleiche Aufteilung wie Android `AiChatScreen`. Kontingente, Plus-Recht und Chat-Grenze prüft der Server.
 struct AiChatView: View {
+    /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
+    @StateObject private var hidesTabBar = TabBarHider()
     @EnvironmentObject var auth: AuthViewModel
     @StateObject private var vm = AiChatViewModel()
     @State private var draft = ""

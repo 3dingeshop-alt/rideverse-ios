@@ -21,7 +21,7 @@ struct SplashView: View {
             VStack(spacing:10) {
                 Image("SplashMark").resizable().scaledToFit().frame(width:118,height:118)
                     .opacity(logoVisible ? 1:0).scaleEffect(logoVisible ? 1:0.82)
-                Text("V13.1").font(.system(size:15,weight:.semibold,design:.rounded)).kerning(2.2)
+                Text("V13.5").font(.system(size:15,weight:.semibold,design:.rounded)).kerning(2.2)
                     .foregroundStyle(.white).opacity(versionVisible ? 1:0).scaleEffect(versionVisible ? 1:0.88)
             }
             VStack(spacing:2) {

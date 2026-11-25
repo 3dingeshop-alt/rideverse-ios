@@ -5,7 +5,6 @@ enum AppTab: Hashable {
     case garage
     case repair
     case safety
-    case feedback
     case zweitakt
     case profile
 }
@@ -200,42 +199,32 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
     }
 
-    private var tabContent: some View {
-        TabView(selection: $selectedTab) {
-            FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible && !rainLocked)
-                .tabItem { Label("Feed", systemImage: "play.rectangle") }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.feed)
-            GarageView()
-                .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver") }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.garage)
-            RepairView()
-                .tabItem { Label("Reparatur", systemImage: "gearshape") }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.repair)
-            SafetyView()
-                .id(safetyNotifications.request)
-                .tabItem { Label(featureText("Fahrt", "Ride"), systemImage: "cross.case") }
-                // Sichtbarer Fahrtstatus: Kennzeichnung am SOS-Tab, solange eine Fahrt läuft.
-                .badge(rideMonitor.rideActive ? Text("•") : nil)
-                .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.safety)
-            FeedbackView()
-                .tabItem { Label("Feedback", systemImage: "text.bubble") }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.feedback)
-            // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard).
-            ZweitaktView()
-                .tabItem { Label("Zweitakt", systemImage: "calendar") }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.zweitakt)
-            ProfileView()
-                .tabItem { Label("Profil", systemImage: "person.circle") }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(AppTab.profile)
+    /// Eigener Seitenwechsel statt `TabView`: Eine `TabView` mit mehr als fünf Seiten faltet den Rest in einen „Mehr“-Tab
+    /// (mit Pfeil zurück und Liste Feedback/Zweitakt/Profil). Die Seiten werden beim ersten Besuch angelegt und bleiben
+    /// danach im Hintergrund erhalten (Zustand, Scrollposition), unsichtbare Seiten nehmen keine Eingaben an.
+    @State private var visitedTabs: Set<AppTab> = [.feed]
+
+    @ViewBuilder
+    private func page<Content: View>(_ tab: AppTab, @ViewBuilder _ content: () -> Content) -> some View {
+        if visitedTabs.contains(tab) {
+            content()
+                .opacity(selectedTab == tab ? 1 : 0)
+                .allowsHitTesting(selectedTab == tab)
+                .accessibilityHidden(selectedTab != tab)
         }
-        .toolbar(.hidden, for: .tabBar)
+    }
+
+    private var tabContent: some View {
+        ZStack {
+            page(.feed) { FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible && !rainLocked) }
+            page(.garage) { GarageView() }
+            page(.repair) { RepairView() }
+            page(.safety) { SafetyView().id(safetyNotifications.request) }
+            // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard), Feedback im ☰-Menü.
+            page(.zweitakt) { ZweitaktView() }
+            page(.profile) { ProfileView() }
+        }
+        .onChange(of: selectedTab) { tab in visitedTabs.insert(tab) }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
         .tint(AppColor.accent)

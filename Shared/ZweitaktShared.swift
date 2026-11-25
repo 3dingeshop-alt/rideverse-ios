@@ -70,6 +70,8 @@ enum ZweitaktFetcher {
     /// Quelle des Partners; nur Ersatz, solange unser Zwischenspeicher nicht erreichbar ist.
     static let partnerEndpoint = URL(string: "https://zweitaktkalender.pages.dev/api/events")!
     static let pageURL = URL(string: "https://zweitaktkalender.pages.dev")!
+    /// Formular des Partners zum Melden neuer Termine.
+    static let reportURL = URL(string: "https://zweitaktkalender.pages.dev/melden")!
 
     static func load() async throws -> ZweitaktFeed {
         do {

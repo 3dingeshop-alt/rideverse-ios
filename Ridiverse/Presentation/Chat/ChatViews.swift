@@ -36,6 +36,8 @@ struct ChatEntryButton: View {
 
 /// Übersicht: Chats und Chat-Anfragen.
 struct ChatListView: View {
+    /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
+    @StateObject private var hidesTabBar = TabBarHider()
     @StateObject private var vm = ChatListViewModel()
     @State private var tab: Tab = .chats
 
@@ -251,6 +253,8 @@ private struct RequestCard: View {
 
 /// Ein Chatverlauf in Echtzeit. Neue Kontakte: die erste Nachricht wird als Chat-Anfrage gesendet.
 struct ChatView: View {
+    /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
+    @StateObject private var hidesTabBar = TabBarHider()
     @State private var deletingMessage:ChatMessage?
     @StateObject private var vm: ChatThreadViewModel
     @State private var draft = ""

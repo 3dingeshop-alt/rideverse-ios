@@ -79,6 +79,8 @@ struct GroupInviteCard: View {
 /// Neue Gruppe: Name + Auswahl bereits angenommener 1:1-Kontakte (Pendant zu NewGroupScreen in
 /// GroupChatScreens.kt). Jede ausgewählte Person wird eingeladen und muss selbst zustimmen.
 struct NewGroupView: View {
+    /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
+    @StateObject private var hidesTabBar = TabBarHider()
     @StateObject private var vm = GroupCreateViewModel()
     @State private var name = ""
     @State private var createdGroupId: String?
@@ -155,6 +157,8 @@ struct NewGroupView: View {
 /// Ein Gruppenchat in Echtzeit – gleiche Nachrichtenbausteine wie ChatView (Pendant zu
 /// GroupChatScreen in GroupChatScreens.kt).
 struct GroupChatView: View {
+    /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
+    @StateObject private var hidesTabBar = TabBarHider()
     @StateObject private var vm: GroupChatViewModel
     @State private var draft = ""
     @State private var deletingMessage: ChatMessage?

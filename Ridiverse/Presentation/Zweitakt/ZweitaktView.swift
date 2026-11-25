@@ -13,13 +13,13 @@ struct ZweitaktView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: RVSpacing.m) {
                         headerCard
-                        if store.availableTypes.count > 1 { filterChips }
+                        poweredByRow
+                        filterBar
                         Text("NÄCHSTE TERMINE")
                             .font(.footnote.weight(.heavy)).tracking(1.2)
                             .foregroundColor(AppColor.accent)
                             .padding(.top, RVSpacing.xs)
                         content
-                        sourceCard
                     }
                     .padding(.horizontal, RVSpacing.l)
                     .padding(.top, RVSpacing.l)
@@ -35,11 +35,8 @@ struct ZweitaktView: View {
 
     private var headerCard: some View {
         HStack(spacing: RVSpacing.l) {
-            Text("2T")
-                .font(.system(size: 30, weight: .heavy, design: .rounded))
-                .foregroundColor(AppColor.onBrand)
-                .frame(width: 68, height: 68)
-                .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+            Image("ZweitaktIcon").resizable().scaledToFit().frame(width: 68, height: 68)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Zweitaktkalender").font(.title2.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
                 Text("Simson-Treffen in deiner Nähe").font(.subheadline).foregroundColor(AppColor.textSecondary)
@@ -51,12 +48,30 @@ struct ZweitaktView: View {
         .overlay(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous).stroke(AppColor.pulse, lineWidth: 1.5))
     }
 
-    private var filterChips: some View {
+    /// Region (Bundesland) als Auswahlmenü, Art als Chips – dazu zeigt die Liste zunächst nur die nächsten Termine.
+    private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
-                chip("Alle", selected: store.filter == nil) { store.filter = nil }
-                ForEach(store.availableTypes, id: \.self) { type in
-                    chip(ZweitaktStore.title(for: type), selected: store.filter == type) { store.filter = type }
+                if store.availableRegions.count > 1 {
+                    Menu {
+                        Button("Alle Regionen") { store.region = nil }
+                        ForEach(store.availableRegions, id: \.self) { region in Button(region) { store.region = region } }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(store.region ?? "Alle Regionen")
+                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(store.region == nil ? AppColor.textPrimary : AppColor.onBrand)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(store.region == nil ? AnyShapeStyle(AppColor.surfaceElevated) : AnyShapeStyle(AppColor.pulse), in: Capsule())
+                    }
+                }
+                if store.availableTypes.count > 1 {
+                    chip("Alle Arten", selected: store.filter == nil) { store.filter = nil }
+                    ForEach(store.availableTypes, id: \.self) { type in
+                        chip(ZweitaktStore.title(for: type), selected: store.filter == type) { store.filter = type }
+                    }
                 }
             }
         }
@@ -86,8 +101,15 @@ struct ZweitaktView: View {
                 .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
         } else {
             LazyVStack(spacing: RVSpacing.s) {
-                ForEach(store.visibleEvents) { event in
+                ForEach(store.pagedEvents) { event in
                     NavigationLink(value: event) { row(event) }.buttonStyle(RVPressStyle(scale: 0.98))
+                }
+                if store.hiddenCount > 0 {
+                    Button { store.showMore() } label: {
+                        Text("Weitere Termine anzeigen (\(store.hiddenCount))")
+                            .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    }
                 }
             }
         }
@@ -116,23 +138,25 @@ struct ZweitaktView: View {
         .contentShape(Rectangle())
     }
 
-    /// Quellenangabe mit Link zum Partner.
-    private var sourceCard: some View {
+    /// Quellenangabe („Powered by“) und „Event melden“ direkt unter dem Kopf, damit beides ohne Scrollen antippbar ist.
+    private var poweredByRow: some View {
         HStack(spacing: RVSpacing.m) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Termine von Zweitaktkalender").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                Text("zweitaktkalender.pages.dev").font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
+            Link(destination: ZweitaktFetcher.pageURL) {
+                HStack(spacing: 4) {
+                    Text("Powered by").foregroundColor(AppColor.textSecondary)
+                    Text("Zweitaktkalender").foregroundColor(AppColor.accent).fontWeight(.bold)
+                    Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).foregroundColor(AppColor.accent)
+                }
+                .font(.footnote)
             }
             Spacer(minLength: 0)
-            Link(destination: ZweitaktFetcher.pageURL) {
-                Text("Zur Seite").font(.subheadline.weight(.bold)).foregroundColor(AppColor.onBrand)
-                    .padding(.horizontal, 16).padding(.vertical, 10).background(AppColor.pulse, in: Capsule())
+            Link(destination: ZweitaktFetcher.reportURL) {
+                Label("Event melden", systemImage: "plus")
+                    .font(.footnote.weight(.bold)).foregroundColor(AppColor.onBrand)
+                    .padding(.horizontal, 14).padding(.vertical, 8).background(AppColor.pulse, in: Capsule())
             }
         }
-        .padding(RVSpacing.l)
-        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.glassBorder, lineWidth: 0.5))
-        .padding(.top, RVSpacing.s)
+        .padding(.horizontal, RVSpacing.xs)
     }
 }
 
@@ -141,7 +165,10 @@ struct ZweitaktView: View {
     @Published private(set) var events: [ZweitaktEvent] = []
     @Published private(set) var isLoading = false
     @Published private(set) var error: String?
-    @Published var filter: String?
+    @Published var filter: String? { didSet { resetPaging() } }
+    @Published var region: String? { didSet { resetPaging() } }
+    @Published private(set) var limit = ZweitaktStore.pageSize
+    private static let pageSize = 15
 
     private static let cacheKey = "zweitakt.feed.v1"
 
@@ -151,7 +178,14 @@ struct ZweitaktView: View {
         }
     }
 
-    var visibleEvents: [ZweitaktEvent] { filter.map { type in events.filter { $0.typ == type } } ?? events }
+    var visibleEvents: [ZweitaktEvent] {
+        events.filter { (filter == nil || $0.typ == filter) && (region == nil || $0.bundesland == region) }
+    }
+    var pagedEvents: [ZweitaktEvent] { Array(visibleEvents.prefix(limit)) }
+    var hiddenCount: Int { max(0, visibleEvents.count - limit) }
+    var availableRegions: [String] { Array(Set(events.map { $0.bundesland }.filter { !$0.isEmpty })).sorted() }
+    func showMore() { limit += Self.pageSize }
+    private func resetPaging() { limit = Self.pageSize }
     var availableTypes: [String] { ["treffen", "ausfahrt", "cross", "festival"].filter { type in events.contains { $0.typ == type } } }
 
     static func title(for type: String) -> String {
@@ -172,6 +206,7 @@ struct ZweitaktView: View {
             error = nil
             if let data = try? JSONEncoder().encode(feed) { UserDefaults.standard.set(data, forKey: Self.cacheKey) }
             if let filter, !availableTypes.contains(filter) { self.filter = nil }
+            if let region, !availableRegions.contains(region) { self.region = nil }
         } catch {
             if events.isEmpty { self.error = "Die Termine konnten nicht geladen werden. Prüfe deine Verbindung." }
         }
