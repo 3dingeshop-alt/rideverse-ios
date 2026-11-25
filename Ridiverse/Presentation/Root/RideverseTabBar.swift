@@ -100,10 +100,7 @@ struct RideverseTabBar: View {
                                 .offset(x: 14, y: -9)
                         }
                     }
-                    Text(LocalizedStringKey(title))
-                        .font(.system(size: 10, weight: selected ? .semibold : .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    // Nur Symbole, keine Beschriftung (neues Design); der Name bleibt als Bedienhilfe erhalten.
                 }
                 .foregroundColor(selected ? AppColor.accent : AppColor.textSecondary)
                 .frame(maxWidth: .infinity)

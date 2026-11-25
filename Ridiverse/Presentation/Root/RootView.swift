@@ -170,16 +170,17 @@ struct RootView: View {
         inviteSheet = InviteSheetItem(code: code)
     }
 
-    /// Inhalt und V2-Tab-Leiste untereinander (nicht überlagert), damit Beschreibung, Aufrufe und Bedienelemente am unteren
-    /// Rand nie unter der Leiste liegen. Bei sichtbarer Tastatur blendet sich die Leiste aus, damit Eingabefelder frei bleiben.
+    /// Die V2-Tab-Leiste schwebt als unterer Sicherheitsbereich über dem Inhalt: normale Bildschirme bleiben darüber,
+    /// der Video-Feed (`ShortsPagerView`) läuft per `ignoresSafeArea` darunter weiter und hält seine Bedienelemente selbst frei.
+    /// Bei sichtbarer Tastatur blendet sich die Leiste aus, damit Eingabefelder frei bleiben.
     private var mainTabs: some View {
-        VStack(spacing: 0) {
-            tabContent
-            if !keyboardVisible {
-                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+        tabContent
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !keyboardVisible {
+                    RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
-        }
         .animation(RVMotion.settle, value: keyboardVisible)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }

@@ -50,35 +50,54 @@ import FirebaseAuth
     private enum StoryError: Error { case invalidImage }
 }
 
+/// „Deine Story“: kleine Glas-Kachel oben rechts im Feed (Spiegel zu Android `OwnStoryButton`).
+/// Teilt sich den [StoryStore] mit [StoryRail], der dem Feed gehört.
+struct OwnStoryButton: View {
+    @ObservedObject var store: StoryStore
+    @State private var image: PhotosPickerItem?
+    var body: some View {
+        PhotosPicker(selection: $image, matching: .images) {
+            VStack(spacing: 2) {
+                ZStack {
+                    if store.busy { ProgressView().tint(.white) } else { Image(systemName: "plus").font(.title2) }
+                }.frame(height: 32)
+                Text("Deine Story").font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundColor(.white)
+            .frame(width: 62).padding(.vertical, 6)
+            .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .disabled(store.busy)
+        .onChange(of: image) { item in if let item { Task { await store.publish(item); image = nil } } }
+    }
+}
+
+/// Zeigt nur noch die Storys anderer; die eigene Kachel ist [OwnStoryButton]. Die Zeile verschwindet, wenn es keine gibt.
 struct StoryRail: View {
     let uid: String
     @Binding var isShowing: Bool
-    @StateObject private var store = StoryStore()
-    @State private var image: PhotosPickerItem?
+    @ObservedObject var store: StoryStore
+    private var active: [RideStory] { store.stories.filter { $0.expires > Date().timeIntervalSince1970 * 1000 } }
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                PhotosPicker(selection: $image, matching: .images) {
-                    VStack(spacing: 3) {
-                        ZStack {
-                            Circle().fill(Color.gray.opacity(0.25))
-                            if store.busy { ProgressView() } else { Image(systemName: "plus").font(.title3) }
-                        }.frame(width: 42, height: 42)
-                        Text(featureText("Deine Story", "Your story")).font(.caption2).lineLimit(1)
-                    }.frame(width: 62)
-                }.disabled(store.busy)
-                ForEach(store.stories.filter { $0.expires > Date().timeIntervalSince1970 * 1000 }) { story in
-                    Button { store.selected = story } label: {
-                        VStack(spacing: 3) {
-                            CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
-                                if let image = phase.image { image.resizable().scaledToFill() }
-                                else { Circle().fill(Color.gray.opacity(0.25)) }
-                            }.frame(width: 42, height: 42).clipShape(Circle())
-                            Text(story.name).font(.caption2).lineLimit(1)
-                        }.frame(width: 62)
-                    }.buttonStyle(.plain)
+        Group {
+            if active.isEmpty { Color.clear.frame(height: 0) }
+            else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(active) { story in
+                            Button { store.selected = story } label: {
+                                VStack(spacing: 3) {
+                                    CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
+                                        if let image = phase.image { image.resizable().scaledToFill() }
+                                        else { Circle().fill(Color.gray.opacity(0.25)) }
+                                    }.frame(width: 42, height: 42).clipShape(Circle())
+                                    Text(story.name).font(.caption2).lineLimit(1)
+                                }.frame(width: 62)
+                            }.buttonStyle(.plain)
+                        }
+                    }.padding(.vertical, 4)
                 }
-            }.padding(.vertical, 4)
+            }
         }
         .task(id: uid) {
             store.stories = []; store.selected = nil
@@ -87,7 +106,6 @@ struct StoryRail: View {
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { break }
             }
         }
-        .onChange(of: image) { item in if let item { Task { await store.publish(item); image = nil } } }
         .onChange(of: store.selected?.id) { _ in isShowing = store.selected != nil }
         .onDisappear { isShowing = false }
         .fullScreenCover(item: $store.selected, onDismiss: { isShowing = false }) { story in

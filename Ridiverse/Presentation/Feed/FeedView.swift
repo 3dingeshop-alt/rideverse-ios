@@ -18,6 +18,7 @@ struct FeedView: View {
     @EnvironmentObject var auth: AuthViewModel
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @StateObject private var vm = FeedViewModel()
+    @StateObject private var stories = StoryStore()
 
     /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
     var onOpenOwnProfile: () -> Void = {}
@@ -204,11 +205,19 @@ struct FeedView: View {
                     } label: {Label(String(vm.activity.total),systemImage:"bell.badge").font(.caption.weight(.semibold)).padding(8)}
                 }
             }.foregroundColor(headerInk)
+                // Rechts bleibt Platz für „Deine Story“, die über der Kopfleiste schwebt.
+                .padding(.trailing,72)
                 .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
-            if let user { StoryRail(uid: user.uid, isShowing: $showStory).id(user.uid) }
+            if let user { StoryRail(uid: user.uid, isShowing: $showStory, store: stories).id(user.uid) }
+            // Im Beitrags-Reiter liegt die Liste direkt unter der Kopfleiste: Platz für den Story-Knopf lassen.
+            if tab == .feed { Color.clear.frame(height:28) }
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
+        // „Deine Story“ sitzt oben rechts unter dem Senden-Knopf (Fahrzeug-Auswahl links bleibt unverändert).
+        .overlay(alignment:.topTrailing) {
+            if user != nil { OwnStoryButton(store: stories).padding(.top,50).padding(.trailing,12) }
+        }
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
     }

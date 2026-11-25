@@ -52,6 +52,7 @@ struct ShortsPagerView: View {
                                 vm: vm,
                                 isFeedActive: isFeedActive,
                                 isActive: activeId == item.id,
+                                bottomInset: geo.safeAreaInsets.bottom,
                                 onAuthorTap: onAuthorTap
                             ) }
                             .frame(width: geo.size.width, height: geo.size.height)
@@ -87,7 +88,8 @@ struct ShortsPagerView: View {
                 }
             }
         }
-        .ignoresSafeArea(edges: .top)
+        // Das Video läuft unter der schwebenden Tab-Leiste weiter (kein schwarzer Streifen); `bottomInset` hält Bedienelemente frei.
+        .ignoresSafeArea(edges: [.top, .bottom])
         .onAppear { if activeId == nil { activeId = items.first?.id } }
         .onChange(of: items.count) { _ in
             if activeId == nil { activeId = items.first?.id }
@@ -117,6 +119,8 @@ private struct ShortPage: View {
     @ObservedObject var vm: FeedViewModel
     let isFeedActive: Bool
     let isActive: Bool
+    /// Unterer Sicherheitsbereich (Tab-Leiste + Home-Indikator), über den das Video hinausläuft.
+    let bottomInset: CGFloat
     let onAuthorTap: (String) -> Void
 
     @State private var paused = false
@@ -185,9 +189,9 @@ private struct ShortPage: View {
 
             infoColumn
                 .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
-                .padding(.leading, 16).padding(.trailing, 84).padding(.bottom, 24)
+                .padding(.leading, 16).padding(.trailing, 84).padding(.bottom, 24 + bottomInset)
                 .frame(maxHeight: .infinity, alignment: .bottomLeading)
-            actionRail.padding(.trailing, 10).padding(.bottom, 24)
+            actionRail.padding(.trailing, 10).padding(.bottom, 24 + bottomInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
         .contentShape(Rectangle())
@@ -217,34 +221,18 @@ private struct ShortPage: View {
 
     private var infoColumn: some View {
         VStack(alignment: .leading, spacing: 6) {
+            // Name als Chip (ohne @-ID und ohne „Folge ich“-Pille – Folgen läuft über das Plus am Profilbild).
             HStack(spacing: 10) {
                 Button {
                     onAuthorTap(item.authorUid)
                 } label: {
-                    UsernameLabel(username: item.authorUsername, isVerified: item.authorIsVerified, font: .headline.weight(.bold), color: .white,uid: item.authorUid, showHandle: true)
-                }
-                if !isOwn {
-                    FollowPill(following: vm.followingUids.contains(item.authorUid)) {
-                        Task { await vm.toggleFollow(authorUid: item.authorUid, user: user) }
-                    }
+                    UsernameLabel(username: item.authorUsername, isVerified: item.authorIsVerified, font: .headline.weight(.bold), color: .white,uid: item.authorUid, showHandle: false)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
             }
-            if case .video(let short) = item {
-                if !short.caption.isEmpty {
-                    Text(short.caption)
-                        .font(.subheadline)
-                        .foregroundColor(.white)
-                        .lineLimit(3)
-                }
-                if short.viewCount > 0 {
-                    Label {
-                        Text(String(format: NSLocalizedString("feed_view_count", comment: "Video view count"), short.viewCount))
-                    } icon: {
-                        Image(systemName: "eye")
-                    }
-                        .font(.caption)
-                        .foregroundColor(.white.opacity(0.7))
-                }
+            if case .video(let short) = item, !short.caption.isEmpty {
+                ExpandableCaption(text: short.caption)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -252,12 +240,21 @@ private struct ShortPage: View {
 
     private var actionRail: some View {
         VStack(spacing: 14) {
-            Button {
-                onAuthorTap(item.authorUid)
-            } label: {
-                AuthorAvatar(avatarUrl: item.authorAvatarUrl, username: item.authorUsername, size: 46)
-                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+            ZStack(alignment: .bottom) {
+                Button {
+                    onAuthorTap(item.authorUid)
+                } label: {
+                    AuthorAvatar(avatarUrl: item.authorAvatarUrl, username: item.authorUsername, size: 46)
+                        .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                }
+                if !isOwn {
+                    AvatarFollowBadge(following: vm.followingUids.contains(item.authorUid)) {
+                        Task { await vm.toggleFollow(authorUid: item.authorUid, user: user) }
+                    }
+                    .offset(y: 14)
+                }
             }
+            .padding(.bottom, isOwn ? 0 : 8)
 
             RailButton(
                 systemImage: "heart.fill",
