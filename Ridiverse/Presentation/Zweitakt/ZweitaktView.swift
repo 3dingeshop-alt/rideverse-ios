@@ -16,22 +16,19 @@ struct ZweitaktView: View {
                         headerCard
                         poweredByRow
                         filterBar
-                        Text("NÄCHSTE TERMINE")
-                            .font(.footnote.weight(.heavy)).tracking(1.2)
-                            .foregroundColor(AppColor.accent)
-                            .padding(.top, RVSpacing.xs)
+                        statusHeader
                         content
                     }
                     .padding(.horizontal, RVSpacing.l)
                     .padding(.top, RVSpacing.l)
                     .padding(.bottom, RVSpacing.xxl)
                 }
-                .refreshable { await store.load() }
+                .refreshable { await store.refresh(manual: true) }
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ZweitaktEvent.self) { ZweitaktDetailView(event: $0) }
         }
-        .task { await store.load(); store.requestLocation() }
+        .task { await store.onOpen() }
     }
 
     private var headerCard: some View {
@@ -49,44 +46,82 @@ struct ZweitaktView: View {
         .overlay(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous).stroke(AppColor.pulse, lineWidth: 1.5))
     }
 
-    /// Region (Bundesland) als Auswahlmenü, Art als Chips – dazu zeigt die Liste zunächst nur die nächsten Termine.
+    /// Region (feste 100 km) als Auswahlmenü – „Mein Standort“ oder eines der 16 Bundesländer –, Kalender-Abo und Art-Chips.
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
-                if !store.events.isEmpty {
-                    Menu {
-                        Button("Alle Regionen") { store.chooseRegion(nil) }
-                        ForEach(ZweitaktStore.allRegions, id: \.self) { region in
-                            Button("\(region) (\(store.count(in: region)))") { store.chooseRegion(region) }
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(store.region ?? "Alle Regionen")
-                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundColor(store.region == nil ? AppColor.textPrimary : AppColor.onBrand)
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(store.region == nil ? AnyShapeStyle(AppColor.surfaceElevated) : AnyShapeStyle(AppColor.pulse), in: Capsule())
+                Menu {
+                    Button(featureText("Mein Standort", "My location")) { store.useMyLocation() }
+                    ForEach(ZweitaktGeo.regions, id: \.self) { region in
+                        Button(region) { store.chooseRegion(region) }
                     }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(regionTitle)
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(store.center == nil ? AppColor.onBrand : AppColor.textPrimary)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(store.center == nil ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.surfaceElevated), in: Capsule())
                 }
-                // Kalender abonnieren: der Feed passt sich der gewählten Region und Art an und aktualisiert sich selbst.
-                if let subscribe = ZweitaktFetcher.subscribeURL(region: store.region, type: store.filter) {
+                // Kalender abonnieren: der Feed liefert dieselben 100 km um die gewählte Zelle und aktualisiert sich selbst.
+                if let subscribe = ZweitaktFetcher.subscribeURL(center: store.center, type: store.filter) {
                     Link(destination: subscribe) {
-                        Label("Kalender abonnieren", systemImage: "calendar.badge.plus")
+                        Label(featureText("Kalender abonnieren", "Subscribe to calendar"), systemImage: "calendar.badge.plus")
                             .font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .background(AppColor.accentSoft, in: Capsule())
                     }
                 }
                 if store.availableTypes.count > 1 {
-                    chip("Alle Arten", selected: store.filter == nil) { store.filter = nil }
+                    chip(featureText("Alle Arten", "All types"), selected: store.filter == nil) { store.filter = nil }
                     ForEach(store.availableTypes, id: \.self) { type in
                         chip(ZweitaktStore.title(for: type), selected: store.filter == type) { store.filter = type }
                     }
                 }
             }
         }
+    }
+
+    private var regionTitle: String {
+        guard let center = store.center else { return featureText("Region wählen", "Choose region") }
+        if let name = center.regionName { return "\(ZweitaktGeo.radiusKm) km · \(name)" }
+        return featureText("\(ZweitaktGeo.radiusKm) km um dich", "\(ZweitaktGeo.radiusKm) km around you")
+    }
+
+    private var placeName: String { store.center?.regionName ?? featureText("deinen Standort", "your location") }
+
+    /// „NÄCHSTE TERMINE · 100 KM“ und darunter der Stand des gespeicherten Abrufs (auch offline sichtbar).
+    @ViewBuilder
+    private var statusHeader: some View {
+        if store.center != nil {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(featureText("NÄCHSTE TERMINE · \(ZweitaktGeo.radiusKm) KM", "UPCOMING · \(ZweitaktGeo.radiusKm) KM"))
+                    .font(.footnote.weight(.heavy)).tracking(1.2)
+                    .foregroundColor(AppColor.accent)
+                if let fetchedAt = store.fetchedAt {
+                    let note = store.refreshFailed ? featureText(" · Aktualisierung nicht möglich, gespeicherte Termine", " · could not refresh, showing saved events") : ""
+                    Text("\(placeName) · \(Self.standText(fetchedAt))\(note)")
+                        .font(.footnote).foregroundColor(AppColor.textSecondary)
+                }
+            }
+            .padding(.top, RVSpacing.xs)
+        }
+    }
+
+    private static func standText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE")
+        let today = Calendar.current.isDateInToday(date)
+        formatter.dateFormat = today ? "HH:mm" : "dd.MM. HH:mm"
+        let time = formatter.string(from: date)
+        return today ? featureText("Stand heute, \(time)", "Updated today, \(time)") : featureText("Stand \(time)", "Updated \(time)")
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text).font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -101,16 +136,20 @@ struct ZweitaktView: View {
 
     @ViewBuilder
     private var content: some View {
-        if store.isLoading && store.events.isEmpty {
+        if store.center == nil {
+            hint(featureText("Wähle deine Region oder erlaube den Standort. Dann zeigen wir dir Termine im Umkreis von \(ZweitaktGeo.radiusKm) km.",
+                             "Choose your region or allow your location. We will then show events within \(ZweitaktGeo.radiusKm) km."))
+        } else if !store.hasSnapshot && store.isLoading {
             ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxxl)
-        } else if let error = store.error, store.events.isEmpty {
+        } else if !store.hasSnapshot {
             VStack(spacing: RVSpacing.m) {
-                Text(error).font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
-                Button("Erneut versuchen") { Task { await store.load() } }.foregroundColor(AppColor.accent)
+                Text(featureText("Die Termine konnten nicht geladen werden. Prüfe deine Verbindung.", "The events could not be loaded. Check your connection."))
+                    .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
+                Button(featureText("Erneut versuchen", "Try again")) { Task { await store.refresh(manual: true) } }.foregroundColor(AppColor.accent)
             }.frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
         } else if store.visibleEvents.isEmpty {
-            Text("Keine Termine gefunden.").font(.subheadline).foregroundColor(AppColor.textSecondary)
-                .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
+            hint(featureText("Keine Termine in \(ZweitaktGeo.radiusKm) km um \(placeName). Wähle eine andere Region oder schau später wieder vorbei.",
+                             "No events within \(ZweitaktGeo.radiusKm) km of \(placeName). Choose another region or check back later."))
         } else {
             LazyVStack(spacing: RVSpacing.s) {
                 ForEach(store.pagedEvents) { event in
@@ -118,7 +157,7 @@ struct ZweitaktView: View {
                 }
                 if store.hiddenCount > 0 {
                     Button { store.showMore() } label: {
-                        Text("Weitere Termine anzeigen (\(store.hiddenCount))")
+                        Text(featureText("Weitere Termine anzeigen (\(store.hiddenCount))", "Show more events (\(store.hiddenCount))"))
                             .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
                             .frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
@@ -139,7 +178,7 @@ struct ZweitaktView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.ort.isEmpty ? event.name : event.ort.uppercased())
                     .font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
-                Text(event.name + (store.distanceText(event).map { " · " + $0 } ?? "")).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
+                Text(event.name + (store.distanceKm(event).map { " · ca. \($0) km" } ?? "")).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
@@ -172,80 +211,57 @@ struct ZweitaktView: View {
     }
 }
 
-/// Lädt die Termine (letzter Stand sofort aus dem Speicher des Geräts, dann frisch) und filtert nach Art.
+/// Lädt die Termine im festen Umkreis von 100 km um die gewählte Region oder den groben Standort. Zeigt zuerst den gespeicherten
+/// Stand (UserDefaults, je Zelle mit Zeitstempel) und lädt nur nach, wenn er abgelaufen ist (3 Stunden) oder per Ziehen zum
+/// Aktualisieren (höchstens alle 2 Minuten). Spiegel zu Android `ZweitaktViewModel`.
 @MainActor final class ZweitaktStore: ObservableObject {
     @Published private(set) var events: [ZweitaktEvent] = []
+    @Published private(set) var fetchedAt: Date?
     @Published private(set) var isLoading = false
-    @Published private(set) var error: String?
+    /// Die letzte Aktualisierung ist fehlgeschlagen (ohne gespeicherten Stand: Fehlerzustand, sonst Hinweis „Stand …“).
+    @Published private(set) var refreshFailed = false
+    @Published private(set) var center: ZweitaktCenter?
     @Published var filter: String? { didSet { resetPaging() } }
-    @Published var region: String? { didSet { resetPaging() } }
-    @Published private(set) var location: CLLocation?
-    /// Alle 16 Bundesländer (Schreibweise wie beim Partner).
-    static let allRegions = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen", "Mecklenburg-Vorpommern",
-                             "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz", "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen"]
-    private let locator = ZweitaktLocator()
-    /// Hat die Person die Region selbst gewählt, wird sie nicht mehr automatisch gesetzt.
-    private var userChoseRegion = false
-    private var resolvingRegion = false
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
 
-    private static let cacheKey = "zweitakt.feed.v1"
+    private let locator = ZweitaktLocator()
+    private var loadingKey: String?
+    private var forceLocation = false
+    private var locationRequested = false
+
+    private struct CacheEntry: Codable {
+        var fetchedAt: Date
+        var events: [ZweitaktEvent]
+    }
+    private static let centerKey = "zweitakt.center.v1"
+    private static let entryPrefix = "zweitakt.feed.v2."
+    private static let orderKey = "zweitakt.feed.v2.order"
+    private static let maxEntries = 6
 
     init() {
         locator.onLocation = { [weak self] location in Task { @MainActor in self?.apply(location) } }
-        if let data = UserDefaults.standard.data(forKey: Self.cacheKey), let feed = try? JSONDecoder().decode(ZweitaktFeed.self, from: data) {
-            events = Self.upcoming(feed.events)
-        }
+        UserDefaults.standard.removeObject(forKey: "zweitakt.feed.v1") // alter Speicher ohne Zeitstempel
+        center = Self.savedCenter()
+        if let center { restore(center) }
     }
 
+    var hasSnapshot: Bool { fetchedAt != nil }
+
+    /// Nächster Termin zuerst; bei gleichem Zeitpunkt der näher gelegene.
     var visibleEvents: [ZweitaktEvent] {
-        events.filter { (filter == nil || $0.typ == filter) && (region == nil || $0.bundesland == region) }
+        let list = events.filter { filter == nil || $0.typ == filter }
+        return list.sorted { a, b in
+            let keyA = a.startDate + (a.startTime ?? "99:99"), keyB = b.startDate + (b.startTime ?? "99:99")
+            if keyA != keyB { return keyA < keyB }
+            return (distanceKm(a) ?? Int.max) < (distanceKm(b) ?? Int.max)
+        }
     }
     var pagedEvents: [ZweitaktEvent] { Array(visibleEvents.prefix(limit)) }
     var hiddenCount: Int { max(0, visibleEvents.count - limit) }
-    func count(in region: String) -> Int { events.filter { $0.bundesland == region }.count }
-    func chooseRegion(_ value: String?) { userChoseRegion = true; region = value }
-
-    func requestLocation() { locator.start() }
-
-    /// Standort erhalten: das Bundesland, in dem die Person wirklich ist, per Ortsauflösung bestimmen und vorwählen (nur einmal
-    /// und nur, wenn noch nichts gewählt wurde). Früher wurde die Region des nächsten Termins genommen – das lag falsch,
-    /// sobald es im eigenen Bundesland keinen Termin gibt. Lässt sich das Bundesland nicht bestimmen, bleibt „Alle Regionen“.
-    private func apply(_ newLocation: CLLocation) {
-        location = newLocation
-        guard !userChoseRegion, region == nil, !resolvingRegion else { return }
-        resolvingRegion = true
-        CLGeocoder().reverseGeocodeLocation(newLocation, preferredLocale: Locale(identifier: "de_DE")) { [weak self] placemarks, _ in
-            let area = placemarks?.first?.administrativeArea ?? ""
-            Task { @MainActor in
-                guard let self else { return }
-                self.resolvingRegion = false
-                if !self.userChoseRegion, self.region == nil, let match = Self.matchRegion(area) { self.region = match }
-            }
-        }
-    }
-
-    /// Ordnet den Namen der Ortsauflösung einem der 16 Bundesländer zu (ohne Groß-/Kleinschreibung und Umlaute; „Sachsen“ ≠ „Sachsen-Anhalt“).
-    static func matchRegion(_ area: String) -> String? {
-        func fold(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "de_DE")) }
-        let key = fold(area)
-        guard !key.isEmpty else { return nil }
-        if let exact = allRegions.first(where: { fold($0) == key }) { return exact }
-        return allRegions.filter { key.contains(fold($0)) }.max { $0.count < $1.count }
-    }
-
-    private func distance(_ event: ZweitaktEvent, from location: CLLocation) -> CLLocationDistance {
-        guard let lat = event.lat, let lng = event.lng else { return .greatestFiniteMagnitude }
-        return CLLocation(latitude: lat, longitude: lng).distance(from: location)
-    }
-
-    func distanceText(_ event: ZweitaktEvent) -> String? {
-        guard let location, event.lat != nil, event.lng != nil else { return nil }
-        return "\(Int((distance(event, from: location) / 1000).rounded())) km"
-    }
     func showMore() { limit += Self.pageSize }
     private func resetPaging() { limit = Self.pageSize }
+    /// Arten-Filter nur, wenn es im Umkreis mehr als eine Art gibt.
     var availableTypes: [String] { ["treffen", "ausfahrt", "cross", "festival"].filter { type in events.contains { $0.typ == type } } }
 
     static func title(for type: String) -> String {
@@ -257,20 +273,89 @@ struct ZweitaktView: View {
         }
     }
 
-    func load() async {
-        guard !isLoading else { return }
-        isLoading = true; defer { isLoading = false }
+    /// Entfernung von der Zellenmitte (ca.); nur für Termine mit eigenen Koordinaten.
+    func distanceKm(_ event: ZweitaktEvent) -> Int? {
+        guard let center else { return nil }
+        return ZweitaktGeo.distanceKm(event, from: center)
+    }
+
+    // MARK: Auswahl
+
+    /// Beim Öffnen des Tabs: gespeicherten Stand zeigen, nur bei Ablauf nachladen. Eine selbst gewählte Region bleibt bestehen;
+    /// nur Standort-Nutzer (oder noch keine Auswahl) bekommen – einmal je Start – eine frische, gerundete Zelle.
+    func onOpen() async {
+        if center?.regionName == nil, !locationRequested { locationRequested = true; locator.start() }
+        await refresh(manual: false)
+    }
+
+    func useMyLocation() { forceLocation = true; locator.start() }
+
+    func chooseRegion(_ name: String) { setCenter(ZweitaktGeo.regionCenter(name)) }
+
+    private func apply(_ location: CLLocation) {
+        guard center?.regionName == nil || forceLocation else { return }
+        forceLocation = false
+        setCenter(ZweitaktGeo.center(lat: location.coordinate.latitude, lng: location.coordinate.longitude))
+    }
+
+    private func setCenter(_ next: ZweitaktCenter?) {
+        guard let next, next != center else { return }
+        center = next
+        UserDefaults.standard.set("\(next.lat)|\(next.lng)|\(next.regionName ?? "")", forKey: Self.centerKey)
+        restore(next)
+        refreshFailed = false; filter = nil; resetPaging()
+        Task { await refresh(manual: false) }
+    }
+
+    // MARK: Laden
+
+    /// Automatisch nur bei abgelaufenem Stand, manuell (Ziehen zum Aktualisieren/„Erneut versuchen“) mit Mindestabstand.
+    func refresh(manual: Bool) async {
+        guard let target = center, loadingKey != target.key else { return }
+        if manual { guard ZweitaktCachePolicy.canRefreshManually(fetchedAt) else { return } }
+        else if ZweitaktCachePolicy.isFresh(fetchedAt) { return }
+        loadingKey = target.key; isLoading = true
+        defer { if loadingKey == target.key { loadingKey = nil; isLoading = false } }
         do {
-            let feed = try await ZweitaktFetcher.load()
-            events = Self.upcoming(feed.events)
-            error = nil
-            if let data = try? JSONEncoder().encode(feed) { UserDefaults.standard.set(data, forKey: Self.cacheKey) }
+            let feed = try await ZweitaktFetcher.load(center: target)
+            let list = Self.upcoming(feed.events)
+            let now = Date()
+            save(CacheEntry(fetchedAt: now, events: list), for: target)
+            guard center?.key == target.key else { return }
+            events = list; fetchedAt = now; refreshFailed = false
             if let filter, !availableTypes.contains(filter) { self.filter = nil }
-            // Standort kam eventuell vor den Terminen an: Region jetzt vorwählen.
-            if let location, !userChoseRegion, region == nil { apply(location) }
         } catch {
-            if events.isEmpty { self.error = "Die Termine konnten nicht geladen werden. Prüfe deine Verbindung." }
+            if center?.key == target.key { refreshFailed = true }
         }
+    }
+
+    // MARK: Speicher
+
+    private static func savedCenter() -> ZweitaktCenter? {
+        let parts = (UserDefaults.standard.string(forKey: centerKey) ?? "").components(separatedBy: "|")
+        guard parts.count >= 2, let lat = Double(parts[0]), let lng = Double(parts[1]) else { return nil }
+        return ZweitaktGeo.center(lat: lat, lng: lng, regionName: parts.count > 2 && !parts[2].isEmpty ? parts[2] : nil)
+    }
+
+    /// Gespeicherten Stand der Zelle anzeigen (sofort, auch ohne Netz); ohne Eintrag bleibt die Liste leer.
+    private func restore(_ target: ZweitaktCenter) {
+        if let data = UserDefaults.standard.data(forKey: Self.entryPrefix + target.key),
+           let entry = try? JSONDecoder().decode(CacheEntry.self, from: data) {
+            events = Self.upcoming(entry.events); fetchedAt = entry.fetchedAt
+        } else {
+            events = []; fetchedAt = nil
+        }
+    }
+
+    /// Je Zelle ein Eintrag; die letzten sechs bleiben, ältere werden gelöscht.
+    private func save(_ entry: CacheEntry, for target: ZweitaktCenter) {
+        let defaults = UserDefaults.standard
+        let key = Self.entryPrefix + target.key
+        guard let data = try? JSONEncoder().encode(entry) else { return }
+        defaults.set(data, forKey: key)
+        let order = (defaults.stringArray(forKey: Self.orderKey) ?? []).filter { $0 != key } + [key]
+        for old in order.dropLast(Self.maxEntries) { defaults.removeObject(forKey: old) }
+        defaults.set(Array(order.suffix(Self.maxEntries)), forKey: Self.orderKey)
     }
 
     /// Bereits gespeicherte Termine können inzwischen vorbei sein.

@@ -1,4 +1,4 @@
-name: Ridiverse
+﻿name: Ridiverse
 options:
   bundleIdPrefix: com.scootverse
   deploymentTarget:
@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.13.5"
-    CURRENT_PROJECT_VERSION: "90"
+    CURRENT_PROJECT_VERSION: "91"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -74,7 +74,7 @@ targets:
               - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm
         UILaunchScreen:
           UIColorName: LaunchBackground
-        # AdMob: App-ID (Standard = Googles Test-App-ID) und Anzeigenblöcke werden über Build-Einstellungen gesetzt (unten).
+        # AdMob: App-ID (Standard = Googles Test-App-ID) und AnzeigenblÃ¶cke werden Ã¼ber Build-Einstellungen gesetzt (unten).
         # Leere Anzeigenblock-IDs schalten die jeweilige Werbung ab.
         GADApplicationIdentifier: $(ADMOB_APP_ID)
         RVAdRewardedUploadID: $(ADMOB_REWARDED_UPLOAD_ID)
@@ -85,13 +85,13 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
-        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort für eine bewusst gestartete Fahrt, die Karte, eine ausdrücklich aktivierte private Standortfreigabe und um dir im Zweitaktkalender Termine in deiner Nähe vorzuschlagen."
-        NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdrücklichen Freigabe nutzt RideVerse den Standort im Hintergrund für Fahrterkennung und aktive private Sicherheitsmeldungen."
-        NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren während aktivierter Fahrten zur Fahrterkennung und zur Erkennung möglicher Stürze."
-        NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem möglichen Sturz einen hörbaren Systemalarm anzeigen."
-        NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschlüsselte SOS-Pakete ohne Empfang mit RideVerse-Geräten in der Nähe auszutauschen."
+        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort fÃ¼r eine bewusst gestartete Fahrt, die Karte, eine ausdrÃ¼cklich aktivierte private Standortfreigabe und um dir im Zweitaktkalender Termine in deiner NÃ¤he vorzuschlagen."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdrÃ¼cklichen Freigabe nutzt RideVerse den Standort im Hintergrund fÃ¼r Fahrterkennung und aktive private Sicherheitsmeldungen."
+        NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren wÃ¤hrend aktivierter Fahrten zur Fahrterkennung und zur Erkennung mÃ¶glicher StÃ¼rze."
+        NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem mÃ¶glichen Sturz einen hÃ¶rbaren Systemalarm anzeigen."
+        NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschlÃ¼sselte SOS-Pakete ohne Empfang mit RideVerse-GerÃ¤ten in der NÃ¤he auszutauschen."
         NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
-        NSCameraUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse das Kamerablitzlicht als sichtbaren SOS-Alarm. Es werden dafür keine Bilder aufgenommen."
+        NSCameraUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse das Kamerablitzlicht als sichtbaren SOS-Alarm. Es werden dafÃ¼r keine Bilder aufgenommen."
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - remote-notification
@@ -113,10 +113,10 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
-        # AdMob (iOS-App „APP“ in AdMob, angelegt 13.11.2026): „Hochladen iOS“ (mit serverseitiger Prüfung) und „Anschau-Limit iOS“.
+        # AdMob (iOS-App â€žAPPâ€œ in AdMob, angelegt 13.11.2026): â€žHochladen iOSâ€œ (mit serverseitiger PrÃ¼fung) und â€žAnschau-Limit iOSâ€œ.
         # Googles Testwerte zum Ausprobieren: App-ID ca-app-pub-3940256099942544~1458002511, Rewarded ca-app-pub-3940256099942544/1712485313.
         # Leere Anzeigenblock-IDs schalten die jeweilige Werbung ab.
-        # Neue iOS-App in AdMob (21.11.2026). Upload- und Feed-Blöcke unten gehören noch zur ALTEN iOS-App und müssen durch neue Blöcke
+        # Neue iOS-App in AdMob (21.11.2026). Upload- und Feed-BlÃ¶cke unten gehÃ¶ren noch zur ALTEN iOS-App und mÃ¼ssen durch neue BlÃ¶cke
         # unter dieser App-ID ersetzt werden.
         ADMOB_APP_ID: "ca-app-pub-1601769539347166~9437144849"
         ADMOB_REWARDED_ADVENT_ID: "ca-app-pub-1601769539347166/4196214421"

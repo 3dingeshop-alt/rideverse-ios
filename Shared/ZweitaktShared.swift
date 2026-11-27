@@ -59,6 +59,84 @@ struct ZweitaktEvent: Codable, Identifiable, Hashable {
     var statusTitle: String { status == "bestaetigt" ? "Bestätigt" : "Erwartet" }
 }
 
+/// Grobe Region-Zelle für den Zweitaktkalender: ein auf 0,1 Grad (ca. 7 x 11 km) gerundeter Mittelpunkt. Es gibt nie genauere
+/// Koordinaten – weder im Gerätespeicher noch in Abfragen. Spiegel zu Android `ZweitaktGeo.kt` und `functions/zweitakt-geo.js`.
+/// `regionName` ist gesetzt, wenn die Person ein Bundesland gewählt hat, sonst stammt die Zelle vom Standort des Geräts.
+struct ZweitaktCenter: Equatable {
+    let lat: Double
+    let lng: Double
+    var regionName: String?
+    var key: String { String(format: "%.1f,%.1f", lat, lng) }
+}
+
+/// Fester Umkreis von 100 km um die Zelle; keine Auswahl anderer Radien.
+enum ZweitaktGeo {
+    static let radiusKm = 100
+    /// Mittelpunkte der 16 Bundesländer (Landeshauptstädte, bereits auf dem 0,1-Grad-Raster).
+    static let regionCenters: [(name: String, lat: Double, lng: Double)] = [
+        ("Baden-Württemberg", 48.8, 9.2), ("Bayern", 48.1, 11.6), ("Berlin", 52.5, 13.4), ("Brandenburg", 52.4, 13.1),
+        ("Bremen", 53.1, 8.8), ("Hamburg", 53.6, 10.0), ("Hessen", 50.1, 8.2), ("Mecklenburg-Vorpommern", 53.6, 11.4),
+        ("Niedersachsen", 52.4, 9.7), ("Nordrhein-Westfalen", 51.2, 6.8), ("Rheinland-Pfalz", 50.0, 8.3), ("Saarland", 49.2, 7.0),
+        ("Sachsen", 51.1, 13.7), ("Sachsen-Anhalt", 52.1, 11.6), ("Schleswig-Holstein", 54.3, 10.1), ("Thüringen", 51.0, 11.0),
+    ]
+    static var regions: [String] { regionCenters.map { $0.name } }
+
+    private static func snap(_ value: Double) -> Double { floor(value * 10 + 0.5) / 10 }
+
+    /// Koordinaten -> gerundete Zelle; ungültig oder außerhalb von Europa -> nil.
+    static func center(lat: Double, lng: Double, regionName: String? = nil) -> ZweitaktCenter? {
+        guard lat.isFinite, lng.isFinite, (34.0...72.0).contains(lat), (-25.0...45.0).contains(lng) else { return nil }
+        return ZweitaktCenter(lat: snap(lat), lng: snap(lng), regionName: regionName)
+    }
+
+    static func regionCenter(_ name: String) -> ZweitaktCenter? {
+        guard let item = regionCenters.first(where: { $0.name == name }) else { return nil }
+        return center(lat: item.lat, lng: item.lng, regionName: name)
+    }
+
+    /// Entfernung in km (Haversine).
+    static func distanceKm(_ lat1: Double, _ lng1: Double, _ lat2: Double, _ lng2: Double) -> Double {
+        let rad = Double.pi / 180
+        let dLat = (lat2 - lat1) * rad
+        let dLng = (lng2 - lng1) * rad
+        let h = sin(dLat / 2) * sin(dLat / 2) + cos(lat1 * rad) * cos(lat2 * rad) * sin(dLng / 2) * sin(dLng / 2)
+        return 2 * 6371 * asin(min(1, h.squareRoot()))
+    }
+
+    /// Entfernung eines Termins mit eigenen Koordinaten zur Zelle in ganzen km; ohne Koordinaten nil.
+    static func distanceKm(_ event: ZweitaktEvent, from center: ZweitaktCenter) -> Int? {
+        guard let lat = event.lat, let lng = event.lng else { return nil }
+        return Int(distanceKm(center.lat, center.lng, lat, lng).rounded())
+    }
+
+    /// Termine im Umkreis von 100 km. Ohne eigene Koordinaten gilt der Mittelpunkt des Bundeslandes; ohne bekanntes Bundesland entfällt der Termin.
+    static func within(_ list: [ZweitaktEvent], of center: ZweitaktCenter) -> [ZweitaktEvent] {
+        list.filter { event in
+            var point: (Double, Double)?
+            if let lat = event.lat, let lng = event.lng { point = (lat, lng) }
+            else if let region = regionCenters.first(where: { $0.name == event.bundesland }) { point = (region.lat, region.lng) }
+            guard let point else { return false }
+            return distanceKm(center.lat, center.lng, point.0, point.1) <= Double(radiusKm)
+        }
+    }
+}
+
+/// Gültigkeit des lokalen Zwischenspeichers (3 Stunden, wie auf dem Server) und Mindestabstand für manuelles Aktualisieren (2 Minuten).
+enum ZweitaktCachePolicy {
+    static let ttl: TimeInterval = 3 * 3600
+    static let minManualRefresh: TimeInterval = 120
+    static func isFresh(_ fetchedAt: Date?, now: Date = Date()) -> Bool {
+        guard let fetchedAt else { return false }
+        let age = now.timeIntervalSince(fetchedAt)
+        return age >= 0 && age < ttl
+    }
+    static func canRefreshManually(_ fetchedAt: Date?, now: Date = Date()) -> Bool {
+        guard let fetchedAt else { return true }
+        let age = now.timeIntervalSince(fetchedAt)
+        return age < 0 || age >= minManualRefresh
+    }
+}
+
 struct ZweitaktFeed: Codable {
     var events: [ZweitaktEvent]
     var stand: String
@@ -73,15 +151,26 @@ enum ZweitaktFetcher {
     /// Kalender-Abo (iCalendar) aus unserer Cloud Function: https für einzelne Termine, webcal für das Abo.
     static let calendarEndpoint = "https://europe-west3-scootverse-d7c90.cloudfunctions.net/zweitaktCalendar"
 
-    /// Abo-Adresse (webcal://), optional nach Bundesland und Art gefiltert – der Kalender aktualisiert sich selbst.
-    static func subscribeURL(region: String?, type: String?) -> URL? {
+    /// Abo-Adresse (webcal://): 100 km um die gerundete Zelle, optional nach Art gefiltert – der Kalender aktualisiert sich selbst.
+    static func subscribeURL(center: ZweitaktCenter?, type: String?) -> URL? {
+        guard let center else { return nil }
         var components = URLComponents(string: calendarEndpoint)
-        var items: [URLQueryItem] = []
-        if let region { items.append(URLQueryItem(name: "region", value: region)) }
+        var items = locationItems(center)
         if let type { items.append(URLQueryItem(name: "typ", value: type)) }
-        components?.queryItems = items.isEmpty ? nil : items
+        components?.queryItems = items
         components?.scheme = "webcal"
         return components?.url
+    }
+
+    private static func locationItems(_ center: ZweitaktCenter) -> [URLQueryItem] {
+        [URLQueryItem(name: "lat", value: String(format: "%.1f", center.lat)), URLQueryItem(name: "lng", value: String(format: "%.1f", center.lng))]
+    }
+
+    /// Abruf-Adresse: mit Zelle nur die Termine im Umkreis (gemeinsamer Zwischenspeicher je Zelle), ohne Zelle alle.
+    static func eventsURL(center: ZweitaktCenter?) -> URL {
+        guard let center, var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else { return endpoint }
+        components.queryItems = locationItems(center)
+        return components.url ?? endpoint
     }
 
     /// Einzelner Termin als Datei zum Hinzufügen zum Kalender (https, öffnet im Browser die Kalender-Vorschau).
@@ -94,14 +183,17 @@ enum ZweitaktFetcher {
     /// Formular des Partners zum Melden neuer Termine.
     static let reportURL = URL(string: "https://zweitaktkalender.pages.dev/melden")!
 
-    static func load() async throws -> ZweitaktFeed {
+    /// Termine laden; mit Zelle nur der Umkreis von 100 km (die App prüft ihn zusätzlich selbst – ältere Serverstände liefern alle Termine).
+    static func load(center: ZweitaktCenter? = nil) async throws -> ZweitaktFeed {
+        var feed: ZweitaktFeed
         do {
-            let data = try await fetch(endpoint)
-            let feed = try JSONDecoder().decode(ZweitaktFeed.self, from: data)
-            return feed
+            let data = try await fetch(eventsURL(center: center))
+            feed = try JSONDecoder().decode(ZweitaktFeed.self, from: data)
         } catch {
-            return try await loadFromPartner()
+            feed = try await loadFromPartner()
         }
+        if let center { feed.events = ZweitaktGeo.within(feed.events, of: center) }
+        return feed
     }
 
     private static func fetch(_ url: URL) async throws -> Data {
