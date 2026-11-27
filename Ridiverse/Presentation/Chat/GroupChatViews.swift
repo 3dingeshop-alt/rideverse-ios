@@ -12,18 +12,20 @@ struct GroupRow: View {
         return group.lastMessageText
     }
 
+    private var avatarSize: CGFloat { 50 }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: RVSpacing.m) {
                 ZStack {
                     Circle().fill(AppColor.brandGradient)
                     Image(systemName: "person.3.fill").foregroundColor(AppColor.onBrand)
                 }
-                .frame(width: 50, height: 50)
+                .frame(width: avatarSize, height: avatarSize)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Text(group.name).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
-                        Spacer(minLength: 8)
+                        Spacer(minLength: RVSpacing.s)
                         Text(chatTimeLabel(group.sortKey)).font(.subheadline).foregroundColor(AppColor.textSecondary)
                     }
                     HStack(alignment: .top) {
@@ -32,13 +34,13 @@ struct GroupRow: View {
                             .foregroundColor(unread ? AppColor.textPrimary : AppColor.textSecondary)
                             .lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if unread { Circle().fill(AppColor.accent).frame(width: 10, height: 10).padding(.top, 4) }
+                        if unread { Circle().fill(AppColor.accent).frame(width: RVSpacing.s + 2, height: RVSpacing.s + 2).padding(.top, RVSpacing.xs) }
                     }
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
+            .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
             .contentShape(Rectangle())
-            Rectangle().fill(AppColor.separator).frame(height: 0.5).padding(.leading, 78)
+            RVDivider(inset: RVSpacing.l + avatarSize + RVSpacing.m)
         }
     }
 }
@@ -49,9 +51,9 @@ struct GroupInviteCard: View {
     @ObservedObject var vm: ChatListViewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: RVSpacing.m) {
             NavigationLink { GroupChatView(groupId: group.id) } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: RVSpacing.m) {
                     ZStack {
                         Circle().fill(AppColor.brandGradient)
                         Image(systemName: "person.3.fill").foregroundColor(AppColor.onBrand)
@@ -66,12 +68,12 @@ struct GroupInviteCard: View {
                 }
             }
             .buttonStyle(.plain)
-            HStack(spacing: 10) {
+            HStack(spacing: RVSpacing.m) {
                 RidiverseSecondaryButton(title: "Ablehnen", isDestructive: true) { Task { await vm.declineGroup(group) } }
                 RidiversePrimaryButton(title: "Annehmen") { Task { await vm.acceptGroup(group) } }
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
         .overlay(alignment: .bottom) { Rectangle().fill(AppColor.separator).frame(height: 0.5) }
     }
 }
@@ -92,11 +94,11 @@ struct NewGroupView: View {
             VStack(spacing: 0) {
                 TextField(featureText("Gruppenname", "Group name"), text: $name)
                     .font(.subheadline)
-                    .padding(.horizontal, RVSpacing.m + 2).padding(.vertical, 9)
+                    .padding(.horizontal, RVSpacing.m + 2).padding(.vertical, RVSpacing.s + 1)
                     .background(AppColor.surfaceElevated)
                     .foregroundColor(AppColor.textPrimary)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(16)
+                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                    .padding(RVSpacing.l)
                     .onChange(of: name) { value in
                         if value.count > ChatGroup.maxNameLength { name = String(value.prefix(ChatGroup.maxNameLength)) }
                     }
@@ -106,43 +108,24 @@ struct NewGroupView: View {
                         systemImage: "person.badge.plus"
                     )
                 } else {
-                    Text(featureText("Mitglieder auswählen", "Select members"))
-                        .font(.footnote).foregroundColor(AppColor.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16).padding(.vertical, 6)
+                    selectionHeader
+                    if vm.selectionIsFull { limitHint }
                     ScrollView {
                         LazyVStack(spacing: 0) {
-                            ForEach(vm.contacts, id: \.uid) { contact in
-                                let checked = vm.selected.contains(contact.uid)
-                                Button { vm.toggle(contact.uid) } label: {
-                                    HStack(spacing: 12) {
-                                        AuthorAvatar(avatarUrl: contact.avatarUrl, username: contact.username, size: 44)
-                                        UsernameLabel(username: contact.username, isVerified: contact.isVerified, uid: contact.uid)
-                                        Spacer()
-                                        ZStack {
-                                            Circle().fill(checked ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
-                                            if checked { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundColor(AppColor.onBrand) }
-                                        }
-                                        .frame(width: 24, height: 24)
-                                    }
-                                    .padding(.horizontal, 16).padding(.vertical, 10)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                Rectangle().fill(AppColor.separator).frame(height: 0.5).padding(.leading, 72)
-                            }
+                            ForEach(vm.contacts, id: \.uid) { contact in contactRow(contact) }
                         }
                     }
                 }
-                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Gruppe erstellen", "Create group")), isLoading: vm.busy, isEnabled: !vm.contacts.isEmpty) {
+                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Gruppe erstellen", "Create group")), isLoading: vm.busy, isEnabled: !vm.contacts.isEmpty && !vm.selected.isEmpty) {
                     Task { await vm.create(name: name) }
                 }
-                .padding(16)
+                .padding(RVSpacing.l)
             }
         }
         .navigationTitle(featureText("Neue Gruppe", "New group"))
         .navigationBarTitleDisplayMode(.inline)
         .toast($vm.error, isError: true)
+        .sheet(isPresented: $vm.showUpsell) { PlusUpsellSheet(reason: .groupLimit(limit: vm.upsellLimit), gates: vm.gates) }
         .onAppear { vm.start() }
         .onDisappear { vm.stop() }
         .onChange(of: vm.createdGroupId) { id in createdGroupId = id }
@@ -150,6 +133,58 @@ struct NewGroupView: View {
             NavigationLink(isActive: Binding(get: { createdGroupId != nil }, set: { if !$0 { createdGroupId = nil } })) {
                 if let id = createdGroupId { GroupChatView(groupId: id) }
             } label: { EmptyView() }
+        }
+    }
+
+    /// „Mitglieder auswählen“ mit Zähler (z. B. 3 / 7), sobald das Limit des Kontos bekannt ist.
+    private var selectionHeader: some View {
+        HStack {
+            Text(featureText("Mitglieder auswählen", "Select members"))
+            Spacer()
+            if vm.gates?.ownGroupLimit != nil { Text("\(vm.selected.count) / \(vm.maxInvites)") }
+        }
+        .font(.footnote).foregroundColor(AppColor.textSecondary)
+        .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.xs + 2)
+    }
+
+    /// Hinweis, wenn die Auswahl das Limit erreicht hat; ohne Plus mit Weg zur Plus-Erklärung.
+    private var limitHint: some View {
+        HStack(spacing: RVSpacing.s) {
+            Text(featureText("Mehr Personen passen für dich nicht in eine Gruppe.", "You can't add more people to a group."))
+                .font(.footnote).foregroundColor(AppColor.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if vm.gates?.isPlus == false {
+                Button { vm.showPlusInfo() } label: { PlusBadge() }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(featureText("Mehr zu Plus", "About Plus"))
+            }
+        }
+        .padding(.horizontal, RVSpacing.l).padding(.bottom, RVSpacing.s)
+    }
+
+    private func contactRow(_ contact: ChatParticipant) -> some View {
+        let checked = vm.selected.contains(contact.uid)
+        let blocked = !checked && vm.selectionIsFull
+        return VStack(spacing: 0) {
+            Button { vm.toggle(contact.uid) } label: {
+                HStack(spacing: RVSpacing.m) {
+                    AuthorAvatar(avatarUrl: contact.avatarUrl, username: contact.username, size: 44)
+                    UsernameLabel(username: contact.username, isVerified: contact.isVerified, uid: contact.uid)
+                    Spacer()
+                    ZStack {
+                        Circle().fill(checked ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
+                        if checked { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundColor(AppColor.onBrand) }
+                    }
+                    .frame(width: 24, height: 24)
+                }
+                .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s + 2)
+                .contentShape(Rectangle())
+                .opacity(blocked ? 0.5 : 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(blocked)
+            .accessibilityAddTraits(checked ? .isSelected : [])
+            RVDivider(inset: RVSpacing.l + 44 + RVSpacing.m)
         }
     }
 }
@@ -160,17 +195,26 @@ struct GroupChatView: View {
     /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
     @StateObject private var hidesTabBar = TabBarHider()
     @StateObject private var vm: GroupChatViewModel
+    @StateObject private var voice: GroupVoiceViewModel
     @State private var draft = ""
     @State private var deletingMessage: ChatMessage?
-    @State private var showLeaveConfirm = false
+    @State private var showInfo = false
+    @State private var gates: PlusGates?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
-    init(groupId: String) { _vm = StateObject(wrappedValue: GroupChatViewModel(groupId: groupId)) }
+    init(groupId: String) {
+        _vm = StateObject(wrappedValue: GroupChatViewModel(groupId: groupId))
+        _voice = StateObject(wrappedValue: GroupVoiceViewModel(groupId: groupId))
+    }
+
+    private var isMember: Bool { vm.group?.isMember(vm.myUid) == true }
 
     var body: some View {
         ZStack {
             RVBackdrop()
             VStack(spacing: 0) {
+                if isMember { GroupVoicePanel(voice: voice, isCreator: vm.isCreator, gates: gates) }
                 messageArea
                 bottomBar
             }
@@ -178,18 +222,59 @@ struct GroupChatView: View {
         .navigationTitle(vm.group?.name ?? featureText("Chat", "Chat"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) { titleView }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button { showLeaveConfirm = true } label: { Image(systemName: "rectangle.portrait.and.arrow.right").foregroundColor(AppColor.accent) }
+                Button { showInfo = true } label: { Image(systemName: "info.circle").foregroundColor(AppColor.accent) }
+                    .accessibilityLabel(featureText("Gruppeninfo", "Group info"))
             }
         }
-        .confirmationDialog(featureText("Gruppe wirklich verlassen?", "Leave this group?"), isPresented: $showLeaveConfirm, titleVisibility: .visible) {
-            Button(featureText("Gruppe verlassen", "Leave group"), role: .destructive) { Task { await vm.leaveGroup() } }
+        .sheet(isPresented: $showInfo) {
+            if let group = vm.group {
+                GroupInfoView(group: group, myUid: vm.myUid, gates: gates) { Task { await vm.leaveGroup() } }
+            }
         }
         .toast($vm.errorToast, isError: true)
         .toast($vm.reportToast)
+        .toast($voice.toast, isError: true)
         .task { await vm.start() }
-        .onDisappear { vm.stop() }
-        .onChange(of: vm.left) { left in if left { dismiss() } }
+        .task(id: isMember) {
+            guard isMember else { return }
+            await voice.load()
+            gates = try? await PlusGatesRepository.shared.gates()
+        }
+        .onDisappear {
+            vm.stop()
+            Task { await voice.leave() }
+        }
+        // Keine Dauerhintergrundnutzung: im Hintergrund wird der Voice Chat beendet (Mikrofon und Audio-Session freigeben).
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { Task { await voice.leave() } }
+        }
+        .onChange(of: voice.session.droppedUnexpectedly) { dropped in
+            if dropped { voice.noteConnectionDropped() }
+        }
+        .onChange(of: vm.left) { left in
+            if left {
+                Task { await voice.leave() }
+                dismiss()
+            }
+        }
+    }
+
+    /// Kopfzeile wie bei WhatsApp: Gruppenname mit Mitgliederzahl, Tippen öffnet die Gruppeninfo.
+    private var titleView: some View {
+        Button { showInfo = true } label: {
+            VStack(spacing: 0) {
+                Text(vm.group?.name ?? featureText("Chat", "Chat"))
+                    .font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                if let count = vm.group?.members.count {
+                    Text(featureText("\(count) Mitglieder", "\(count) members"))
+                        .font(.caption).foregroundColor(AppColor.textSecondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(vm.group == nil)
     }
 
     @ViewBuilder

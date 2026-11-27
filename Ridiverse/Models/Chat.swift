@@ -143,7 +143,7 @@ struct ChatMessage: Identifiable, Equatable {
 /// data/model/ChatGroup.kt (Android).
 struct ChatGroup: Identifiable, Equatable {
     static let maxNameLength = 60
-    static let maxInvites = 19
+    static let maxInvites = 49
 
     var id: String
     var name: String

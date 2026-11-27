@@ -52,6 +52,7 @@ struct ZweitaktView: View {
             HStack(spacing: RVSpacing.s) {
                 Menu {
                     Button(featureText("Mein Standort", "My location")) { store.useMyLocation() }
+                    Button(featureText("Alle (ganz Deutschland)", "All (all of Germany)")) { store.chooseAll() }
                     ForEach(ZweitaktGeo.regions, id: \.self) { region in
                         Button(region) { store.chooseRegion(region) }
                     }
@@ -86,18 +87,23 @@ struct ZweitaktView: View {
 
     private var regionTitle: String {
         guard let center = store.center else { return featureText("Region wählen", "Choose region") }
+        if center.isAll { return featureText("Alle (ganz Deutschland)", "All (all of Germany)") }
         if let name = center.regionName { return "\(ZweitaktGeo.radiusKm) km · \(name)" }
         return featureText("\(ZweitaktGeo.radiusKm) km um dich", "\(ZweitaktGeo.radiusKm) km around you")
     }
 
-    private var placeName: String { store.center?.regionName ?? featureText("deinen Standort", "your location") }
+    private var placeName: String {
+        if store.center?.isAll == true { return featureText("ganz Deutschland", "all of Germany") }
+        return store.center?.regionName ?? featureText("deinen Standort", "your location")
+    }
 
     /// „NÄCHSTE TERMINE · 100 KM“ und darunter der Stand des gespeicherten Abrufs (auch offline sichtbar).
     @ViewBuilder
     private var statusHeader: some View {
         if store.center != nil {
             VStack(alignment: .leading, spacing: 2) {
-                Text(featureText("NÄCHSTE TERMINE · \(ZweitaktGeo.radiusKm) KM", "UPCOMING · \(ZweitaktGeo.radiusKm) KM"))
+                Text(store.center?.isAll == true ? featureText("NÄCHSTE TERMINE · GANZ DEUTSCHLAND", "UPCOMING · ALL OF GERMANY")
+                                                 : featureText("NÄCHSTE TERMINE · \(ZweitaktGeo.radiusKm) KM", "UPCOMING · \(ZweitaktGeo.radiusKm) KM"))
                     .font(.footnote.weight(.heavy)).tracking(1.2)
                     .foregroundColor(AppColor.accent)
                 if let fetchedAt = store.fetchedAt {
@@ -147,6 +153,8 @@ struct ZweitaktView: View {
                     .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                 Button(featureText("Erneut versuchen", "Try again")) { Task { await store.refresh(manual: true) } }.foregroundColor(AppColor.accent)
             }.frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
+        } else if store.visibleEvents.isEmpty && store.center?.isAll == true {
+            hint(featureText("Aktuell sind keine Termine eingetragen. Schau später wieder vorbei.", "No events are listed right now. Check back later."))
         } else if store.visibleEvents.isEmpty {
             hint(featureText("Keine Termine in \(ZweitaktGeo.radiusKm) km um \(placeName). Wähle eine andere Region oder schau später wieder vorbei.",
                              "No events within \(ZweitaktGeo.radiusKm) km of \(placeName). Choose another region or check back later."))
@@ -284,7 +292,7 @@ struct ZweitaktView: View {
     /// Beim Öffnen des Tabs: gespeicherten Stand zeigen, nur bei Ablauf nachladen. Eine selbst gewählte Region bleibt bestehen;
     /// nur Standort-Nutzer (oder noch keine Auswahl) bekommen – einmal je Start – eine frische, gerundete Zelle.
     func onOpen() async {
-        if center?.regionName == nil, !locationRequested { locationRequested = true; locator.start() }
+        if center?.regionName == nil, center?.isAll != true, !locationRequested { locationRequested = true; locator.start() }
         await refresh(manual: false)
     }
 
@@ -292,8 +300,11 @@ struct ZweitaktView: View {
 
     func chooseRegion(_ name: String) { setCenter(ZweitaktGeo.regionCenter(name)) }
 
+    /// „Alle (ganz Deutschland)“: kein Umkreis. Ein später eintreffender Standort überschreibt diese Auswahl nicht.
+    func chooseAll() { forceLocation = false; setCenter(ZweitaktCenter.all) }
+
     private func apply(_ location: CLLocation) {
-        guard center?.regionName == nil || forceLocation else { return }
+        guard (center?.regionName == nil && center?.isAll != true) || forceLocation else { return }
         forceLocation = false
         setCenter(ZweitaktGeo.center(lat: location.coordinate.latitude, lng: location.coordinate.longitude))
     }
@@ -301,7 +312,7 @@ struct ZweitaktView: View {
     private func setCenter(_ next: ZweitaktCenter?) {
         guard let next, next != center else { return }
         center = next
-        UserDefaults.standard.set("\(next.lat)|\(next.lng)|\(next.regionName ?? "")", forKey: Self.centerKey)
+        UserDefaults.standard.set(next.isAll ? "all" : "\(next.lat)|\(next.lng)|\(next.regionName ?? "")", forKey: Self.centerKey)
         restore(next)
         refreshFailed = false; filter = nil; resetPaging()
         Task { await refresh(manual: false) }
@@ -332,7 +343,9 @@ struct ZweitaktView: View {
     // MARK: Speicher
 
     private static func savedCenter() -> ZweitaktCenter? {
-        let parts = (UserDefaults.standard.string(forKey: centerKey) ?? "").components(separatedBy: "|")
+        let saved = UserDefaults.standard.string(forKey: centerKey) ?? ""
+        if saved == "all" { return .all }
+        let parts = saved.components(separatedBy: "|")
         guard parts.count >= 2, let lat = Double(parts[0]), let lng = Double(parts[1]) else { return nil }
         return ZweitaktGeo.center(lat: lat, lng: lng, regionName: parts.count > 2 && !parts[2].isEmpty ? parts[2] : nil)
     }

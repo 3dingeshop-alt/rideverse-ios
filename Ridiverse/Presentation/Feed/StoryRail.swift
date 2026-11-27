@@ -50,22 +50,38 @@ import FirebaseAuth
     private enum StoryError: Error { case invalidImage }
 }
 
+/// Meldet die Breite der „Deine Story“-Kachel an den Feed, damit die Zeile daneben mitwächst und nie darunter verschwindet.
+struct StoryTileWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// „Deine Story“: kleine Glas-Kachel oben rechts im Feed (Spiegel zu Android `OwnStoryButton`).
 /// Teilt sich den [StoryStore] mit [StoryRail], der dem Feed gehört.
+/// Die Kachel wird nie abgeschnitten: Sie wächst mit Text und Dynamic-Type-Größe bis höchstens 38 % der Bildschirmbreite
+/// (`ViewThatFits`). Passt „Deine Story“ nicht, steht „Story“; reicht auch das nicht, wird am Ende mit „…“ gekürzt.
 struct OwnStoryButton: View {
     @ObservedObject var store: StoryStore
+    /// Textfarbe: über Videos hell (Medienfarbe), in der Beitragsliste folgt sie Hell/Dunkel.
+    var ink: Color = AppColor.onMedia
     @State private var image: PhotosPickerItem?
+    private var maxTileWidth: CGFloat { UIScreen.main.bounds.width * 0.38 }
     var body: some View {
         PhotosPicker(selection: $image, matching: .images) {
             VStack(spacing: 2) {
                 ZStack {
-                    if store.busy { ProgressView().tint(.white) } else { Image(systemName: "plus").font(.title2) }
+                    if store.busy { ProgressView().tint(ink) } else { Image(systemName: "plus").font(.title2) }
                 }.frame(height: 32)
-                Text("Deine Story").font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                ViewThatFits(in: .horizontal) {
+                    Text(featureText("Deine Story", "Your story")).font(.caption2).lineLimit(1)
+                    Text(featureText("Story", "Story")).font(.caption2).lineLimit(1).truncationMode(.tail)
+                }
             }
-            .foregroundColor(.white)
-            .frame(width: 62).padding(.vertical, 6)
-            .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .foregroundColor(ink)
+            .padding(.horizontal, RVSpacing.s).padding(.vertical, 6)
+            .frame(minWidth: 62, maxWidth: maxTileWidth)
+            .background(ink.opacity(0.14), in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+            .background(GeometryReader { proxy in Color.clear.preference(key: StoryTileWidthKey.self, value: proxy.size.width) })
         }
         .disabled(store.busy)
         .onChange(of: image) { item in if let item { Task { await store.publish(item); image = nil } } }

@@ -89,7 +89,7 @@ final class ChatListViewModel: ObservableObject {
     }
 
     func acceptGroup(_ group: ChatGroup) async {
-        do { try await groupRepo.accept(id: group.id) } catch { toast = "Annehmen fehlgeschlagen: \(error.localizedDescription)" }
+        do { try await groupRepo.accept(id: group.id) } catch { toast = await GroupErrorMessages.accept(error, memberCount: group.members.count) }
     }
 
     func declineGroup(_ group: ChatGroup) async {
@@ -105,13 +105,28 @@ final class GroupCreateViewModel: ObservableObject {
     @Published var busy = false
     @Published var error: String?
     @Published var createdGroupId: String?
+    /// Plus-Gates vom Server (nur Anzeige und Vorab-Begrenzung der Auswahl; durchgesetzt wird serverseitig).
+    @Published private(set) var gates: PlusGates?
+    @Published var showUpsell = false
+    @Published private(set) var upsellLimit: Int?
 
     private let repo = ChatRepository()
     private let groupRepo = ChatGroupRepository()
     private var listener: ListenerRegistration?
     private var myUid: String { repo.myUid ?? "" }
 
+    /// Höchstzahl einzuladender Personen: Gruppengröße des Kontos minus Ersteller, nie mehr als `ChatGroup.maxInvites`.
+    /// Ist das Limit noch unbekannt, wird nicht vorab begrenzt (der Server lehnt Überschreitungen mit GROUP_LIMIT ab).
+    var maxInvites: Int {
+        guard let limit = gates?.ownGroupLimit else { return ChatGroup.maxInvites }
+        return min(ChatGroup.maxInvites, max(1, limit - 1))
+    }
+
+    /// true, wenn die Auswahl das Limit des Kontos erreicht hat (und das Limit bekannt ist).
+    var selectionIsFull: Bool { gates?.ownGroupLimit != nil && selected.count >= maxInvites }
+
     func start() {
+        loadGates(forceRefresh: false)
         guard listener == nil else { return }
         let me = myUid
         listener = repo.observeConversations(onChange: { [weak self] list in
@@ -122,15 +137,38 @@ final class GroupCreateViewModel: ObservableObject {
     func stop() { listener?.remove(); listener = nil }
 
     func toggle(_ uid: String) {
-        if selected.contains(uid) { selected.remove(uid) } else { selected.insert(uid) }
+        if selected.contains(uid) { selected.remove(uid); return }
+        guard selected.count < maxInvites else { return }
+        selected.insert(uid)
+    }
+
+    func showPlusInfo() {
+        upsellLimit = gates?.ownGroupLimit
+        showUpsell = true
     }
 
     func create(name: String) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        do { createdGroupId = try await groupRepo.createGroup(name: name, memberUids: Array(selected)) }
-        catch { self.error = error.localizedDescription }
+        do {
+            createdGroupId = try await groupRepo.createGroup(name: name, memberUids: Array(selected))
+        } catch {
+            let failure = GroupErrorMessages.create(error)
+            self.error = failure.message
+            if failure.limit != nil { loadGates(forceRefresh: true) }
+            if failure.offersPlusInfo {
+                upsellLimit = failure.limit
+                showUpsell = true
+            }
+        }
+    }
+
+    private func loadGates(forceRefresh: Bool) {
+        Task { [weak self] in
+            let loaded = try? await PlusGatesRepository.shared.gates(forceRefresh: forceRefresh)
+            if let loaded { self?.gates = loaded }
+        }
     }
 }
 
@@ -151,6 +189,7 @@ final class GroupChatViewModel: ObservableObject {
     private var messagesListener: ListenerRegistration?
 
     var myUid: String { repo.myUid ?? "" }
+    var isCreator: Bool { !myUid.isEmpty && group?.createdBy == myUid }
 
     init(groupId: String) { self.groupId = groupId }
 
@@ -190,7 +229,7 @@ final class GroupChatViewModel: ObservableObject {
     }
 
     func accept() async {
-        do { try await repo.accept(id: groupId) } catch { errorToast = "Annehmen fehlgeschlagen: \(error.localizedDescription)" }
+        do { try await repo.accept(id: groupId) } catch { errorToast = await GroupErrorMessages.accept(error, memberCount: group?.members.count ?? 0) }
     }
 
     func decline() async {

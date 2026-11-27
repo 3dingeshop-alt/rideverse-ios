@@ -62,11 +62,16 @@ struct ZweitaktEvent: Codable, Identifiable, Hashable {
 /// Grobe Region-Zelle für den Zweitaktkalender: ein auf 0,1 Grad (ca. 7 x 11 km) gerundeter Mittelpunkt. Es gibt nie genauere
 /// Koordinaten – weder im Gerätespeicher noch in Abfragen. Spiegel zu Android `ZweitaktGeo.kt` und `functions/zweitakt-geo.js`.
 /// `regionName` ist gesetzt, wenn die Person ein Bundesland gewählt hat, sonst stammt die Zelle vom Standort des Geräts.
+/// `isAll` ist die Auswahl „Alle (ganz Deutschland)“: kein Umkreis, alle kommenden Termine (Cache-Zelle `all`, Abruf mit `?all=1`).
 struct ZweitaktCenter: Equatable {
     let lat: Double
     let lng: Double
     var regionName: String?
-    var key: String { String(format: "%.1f,%.1f", lat, lng) }
+    var isAll = false
+    var key: String { isAll ? "all" : String(format: "%.1f,%.1f", lat, lng) }
+
+    /// Auswahl „Alle“; die Koordinaten sind ohne Bedeutung und werden nie gesendet.
+    static let all = ZweitaktCenter(lat: 0, lng: 0, regionName: nil, isAll: true)
 }
 
 /// Fester Umkreis von 100 km um die Zelle; keine Auswahl anderer Radien.
@@ -105,13 +110,15 @@ enum ZweitaktGeo {
 
     /// Entfernung eines Termins mit eigenen Koordinaten zur Zelle in ganzen km; ohne Koordinaten nil.
     static func distanceKm(_ event: ZweitaktEvent, from center: ZweitaktCenter) -> Int? {
+        guard !center.isAll else { return nil }
         guard let lat = event.lat, let lng = event.lng else { return nil }
         return Int(distanceKm(center.lat, center.lng, lat, lng).rounded())
     }
 
     /// Termine im Umkreis von 100 km. Ohne eigene Koordinaten gilt der Mittelpunkt des Bundeslandes; ohne bekanntes Bundesland entfällt der Termin.
     static func within(_ list: [ZweitaktEvent], of center: ZweitaktCenter) -> [ZweitaktEvent] {
-        list.filter { event in
+        if center.isAll { return list }
+        return list.filter { event in
             var point: (Double, Double)?
             if let lat = event.lat, let lng = event.lng { point = (lat, lng) }
             else if let region = regionCenters.first(where: { $0.name == event.bundesland }) { point = (region.lat, region.lng) }
@@ -162,8 +169,10 @@ enum ZweitaktFetcher {
         return components?.url
     }
 
+    /// „Alle“ sendet immer `all=1` (nie ohne Parameter, damit es nicht mit dem Altverhalten verwechselt wird; Vertrag §3).
     private static func locationItems(_ center: ZweitaktCenter) -> [URLQueryItem] {
-        [URLQueryItem(name: "lat", value: String(format: "%.1f", center.lat)), URLQueryItem(name: "lng", value: String(format: "%.1f", center.lng))]
+        if center.isAll { return [URLQueryItem(name: "all", value: "1")] }
+        return [URLQueryItem(name: "lat", value: String(format: "%.1f", center.lat)), URLQueryItem(name: "lng", value: String(format: "%.1f", center.lng))]
     }
 
     /// Abruf-Adresse: mit Zelle nur die Termine im Umkreis (gemeinsamer Zwischenspeicher je Zelle), ohne Zelle alle.

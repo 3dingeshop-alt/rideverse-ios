@@ -251,9 +251,11 @@ final class FeedRepository {
 
     /// Reserviert den Upload. Googles Bestätigung der Werbung (SSV) kann einige Sekunden nach dem Schließen der Anzeige eintreffen:
     /// Meldet der Server „AD_REWARD_PENDING“, wird kurz erneut gefragt (höchstens ca. 15 s). Wie Android.
-    private func reserveShortUpload(shortId: String, adRewardNonce: String?) async throws {
+    private func reserveShortUpload(shortId: String, adRewardNonce: String?, sponsored: Bool) async throws {
         var payload: [String: Any] = ["shortId": shortId, "platform": "ios"]
         if let adRewardNonce { payload["adRewardNonce"] = adRewardNonce }
+        // Sponsor-Video: Kontingent und Freigabe prüft allein der Server (Vertrag V2-Umbau-Vertrag-Sponsoren.md §2.3).
+        if sponsored { payload["sponsored"] = true }
         for attempt in 0..<10 {
             do {
                 _ = try await functions.httpsCallable("reserveShortUpload").call(payload)
@@ -277,6 +279,7 @@ final class FeedRepository {
         durationSeconds: Int,
         maxDurationSeconds: Int,
         adRewardNonce: String? = nil,
+        sponsored: Bool = false,
         progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> ShortVideo {
         let cleanCaption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -306,7 +309,7 @@ final class FeedRepository {
             createdAtEpochMillis: .nowMillis,
             isPlusOnlyLength: durationSeconds > ShortVideo.freeMaxDurationSeconds
         )
-        try await reserveShortUpload(shortId: shortId, adRewardNonce: adRewardNonce)
+        try await reserveShortUpload(shortId: shortId, adRewardNonce: adRewardNonce, sponsored: sponsored)
 
         var reservationFinalized = false
         do {

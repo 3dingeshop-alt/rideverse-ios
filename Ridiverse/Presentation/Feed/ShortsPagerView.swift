@@ -236,6 +236,10 @@ private struct ShortPage: View {
                     UsernameLabel(username: item.authorUsername, isVerified: item.authorIsVerified, font: .headline.weight(.bold), color: .white,uid: item.authorUid, showHandle: false)
                 }
             }
+            // Pflicht-Kennzeichnung für Werbevideos von Sponsoren (Felder setzt nur der Server).
+            if case .video(let short) = item, short.isSponsored {
+                SponsoredLabel(sponsorName: short.sponsorName, linkUrl: short.sponsorLinkUrl)
+            }
             if case .video(let short) = item, !short.caption.isEmpty {
                 ExpandableCaption(text: short.caption)
             }

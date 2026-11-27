@@ -20,6 +20,7 @@ struct ProfileView: View {
     @State private var usernameDraft = ""
     @State private var showAdvent = false
     @ObservedObject private var router = ProfileRouter.shared
+    @StateObject private var likeTotal = ProfileLikeTotal()
 
     private let feedRepo = FeedRepository()
 
@@ -47,6 +48,7 @@ struct ProfileView: View {
                             }
                         }
                     }
+                    .task(id: user.uid) { await likeTotal.load(uid: user.uid) }
                     .task(id: user.uid) {
                         let response=try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":user.uid])
                         systemAccount=(response?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
@@ -170,7 +172,7 @@ struct ProfileView: View {
             HStack(spacing: user.uid == OnlinePresenceConfiguration.ownerUID ? RVSpacing.m : RVSpacing.xxl) {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }.buttonStyle(.plain)
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }.buttonStyle(.plain)
-                stat(Int64(ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }), "Likes")
+                stat(likeTotal.display(localSum: ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }), "Likes")
                 if user.uid == OnlinePresenceConfiguration.ownerUID { OwnerOnlineStat(uid: user.uid) }
             }
             if !user.bio.isEmpty { ProfileBio(text: user.bio) }

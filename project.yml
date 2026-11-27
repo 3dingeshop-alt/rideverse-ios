@@ -23,6 +23,10 @@ packages:
   UserMessagingPlatformSDK:
     url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform
     from: 2.0.0
+  # Gruppen-Voice-Chat (WebRTC, Token vom Server). Version nicht auf macOS aufgeloest/geprueft: bei Build-Fehlern Version anpassen.
+  LiveKitSDK:
+    url: https://github.com/livekit/client-sdk-swift
+    from: 2.0.0
 targets:
   Ridiverse:
     type: application
@@ -85,13 +89,14 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
-        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort fÃ¼r eine bewusst gestartete Fahrt, die Karte, eine ausdrÃ¼cklich aktivierte private Standortfreigabe und um dir im Zweitaktkalender Termine in deiner NÃ¤he vorzuschlagen."
-        NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdrÃ¼cklichen Freigabe nutzt RideVerse den Standort im Hintergrund fÃ¼r Fahrterkennung und aktive private Sicherheitsmeldungen."
-        NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren wÃ¤hrend aktivierter Fahrten zur Fahrterkennung und zur Erkennung mÃ¶glicher StÃ¼rze."
-        NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem mÃ¶glichen Sturz einen hÃ¶rbaren Systemalarm anzeigen."
-        NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschlÃ¼sselte SOS-Pakete ohne Empfang mit RideVerse-GerÃ¤ten in der NÃ¤he auszutauschen."
+        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort f\u00FCr eine bewusst gestartete Fahrt, die Karte, eine ausdr\u00FCcklich aktivierte private Standortfreigabe und um dir im Zweitaktkalender Termine in deiner N\u00E4he vorzuschlagen."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdr\u00FCcklichen Freigabe nutzt RideVerse den Standort im Hintergrund f\u00FCr Fahrterkennung und aktive private Sicherheitsmeldungen."
+        NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren w\u00E4hrend aktivierter Fahrten zur Fahrterkennung und zur Erkennung m\u00F6glicher St\u00FCrze."
+        NSMicrophoneUsageDescription: "RideVerse nutzt dein Mikrofon nur, wenn du in einer Gruppe dem Voice Chat beitrittst, damit die anderen Mitglieder dich h\u00F6ren k\u00F6nnen."
+        NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem m\u00F6glichen Sturz einen h\u00F6rbaren Systemalarm anzeigen."
+        NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschl\u00FCsselte SOS-Pakete ohne Empfang mit RideVerse-Ger\u00E4ten in der N\u00E4he auszutauschen."
         NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
-        NSCameraUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse das Kamerablitzlicht als sichtbaren SOS-Alarm. Es werden dafÃ¼r keine Bilder aufgenommen."
+        NSCameraUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse das Kamerablitzlicht als sichtbaren SOS-Alarm. Es werden daf\u00FCr keine Bilder aufgenommen."
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - remote-notification
@@ -145,6 +150,8 @@ targets:
         product: GoogleMobileAds
       - package: UserMessagingPlatformSDK
         product: GoogleUserMessagingPlatform
+      - package: LiveKitSDK
+        product: LiveKit
   RideStatusWidget:
     type: app-extension
     platform: iOS

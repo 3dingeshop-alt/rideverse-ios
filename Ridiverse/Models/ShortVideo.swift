@@ -41,6 +41,10 @@ struct ShortVideo: Identifiable, Equatable {
     /// Vom Autor selbst angeheftet (wie TikTok/Instagram "Spotlight") – erscheint oben im eigenen Profil.
     var isSpotlight: Bool
     var processingStatus: String
+    /// Nur vom Server gesetzt (Sponsoren-Showcase): Werbevideo, im Feed als „Gesponsert“ kennzeichnen. Clients schreiben diese Felder nie.
+    var isSponsored: Bool
+    var sponsorName: String?
+    var sponsorLinkUrl: String?
 
     init(
         id: String = "",
@@ -65,7 +69,10 @@ struct ShortVideo: Identifiable, Equatable {
         isPlusOnlyLength: Bool = false,
         isHiddenByModerator: Bool = false,
         isSpotlight: Bool = false,
-        processingStatus: String = "ready"
+        processingStatus: String = "ready",
+        isSponsored: Bool = false,
+        sponsorName: String? = nil,
+        sponsorLinkUrl: String? = nil
     ) {
         self.id = id
         self.authorUid = authorUid
@@ -90,6 +97,9 @@ struct ShortVideo: Identifiable, Equatable {
         self.isHiddenByModerator = isHiddenByModerator
         self.isSpotlight = isSpotlight
         self.processingStatus = processingStatus
+        self.isSponsored = isSponsored
+        self.sponsorName = sponsorName
+        self.sponsorLinkUrl = sponsorLinkUrl
     }
 
     init(id: String, data: [String: Any]) {
@@ -116,6 +126,9 @@ struct ShortVideo: Identifiable, Equatable {
         self.isHiddenByModerator = data["isHiddenByModerator"] as? Bool ?? false
         self.isSpotlight = data["isSpotlight"] as? Bool ?? false
         self.processingStatus = data["processingStatus"] as? String ?? "ready"
+        self.isSponsored = data["isSponsored"] as? Bool ?? false
+        self.sponsorName = data["sponsorName"] as? String
+        self.sponsorLinkUrl = data["sponsorLinkUrl"] as? String
     }
 
     var asFirestoreData: [String: Any] {

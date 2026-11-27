@@ -33,6 +33,9 @@ struct FeedView: View {
     @State private var showStory = false
     @State private var showSearch = false
     @State private var showCreate = false
+    @State private var showShowcase = false
+    /// Gemessene Breite der „Deine Story“-Kachel, damit die Zeile daneben nie darunter verschwindet.
+    @State private var storyTileWidth: CGFloat = 0
     @ObservedObject private var createRequest = CreateRequest.shared
     @State private var uploadBanner: String?
 
@@ -96,24 +99,42 @@ struct FeedView: View {
         // Mittel-„+“ der Tab-Leiste: Anfrage verbrauchen und den Erstellen-Dialog öffnen (auch beim ersten Aufbau des Feeds).
         .onChange(of: createRequest.pending) { pending in if pending { createRequest.pending = false; showCreate = true } }
         .onAppear { if createRequest.pending { createRequest.pending = false; showCreate = true } }
-        .fullScreenCover(isPresented: $showCreate) {
+        // Der Erstellen-Ablauf zeigt Fortschritt und Fehler selbst; danach meldet der Feed das Ergebnis (Banner bzw. Fehler-Toast).
+        .fullScreenCover(isPresented: $showCreate, onDismiss: { consumeUploadResult() }) {
             if let user {
                 CreatePostSheet(vm: vm, defaultCategory: user.vehicleCategories.first ?? .eScooter)
             }
         }
+        .sheet(isPresented: $showShowcase) {
+            if let user {
+                ShowcaseView(currentUid: user.uid, isAdmin: user.role == .admin, onOpen: { item in
+                    vm.includeSearchItem(.video(item.asShort))
+                    tab = .shorts
+                })
+            }
+        }
         .toast($vm.toast)
         .toast($vm.errorToast, isError: true)
-        .onChange(of: vm.uploadState) { state in
-            switch state {
-            case .success:
+        .onChange(of: vm.uploadState) { _ in
+            // Solange der Erstellen-Ablauf offen ist, wertet er den Zustand selbst aus.
+            if !showCreate { consumeUploadResult() }
+        }
+    }
+
+    private func consumeUploadResult() {
+        switch vm.uploadState {
+        case .success:
+            if vm.lastUploadWasSponsored {
+                uploadBanner = featureText("Sponsor-Video hochgeladen – es wird jetzt geprüft.", "Sponsor video uploaded – it is now being reviewed.")
+            } else {
                 uploadBanner = vm.lastUploadWasVideo ? NSLocalizedString("upload_accepted", comment: "Upload completion") : "Veröffentlicht!"
-                vm.resetUploadState()
-            case .failure(let message):
-                vm.errorToast = "Fehlgeschlagen: \(message)"
-                vm.resetUploadState()
-            default:
-                break
             }
+            vm.resetUploadState()
+        case .failure(let message):
+            vm.errorToast = "Fehlgeschlagen: \(message)"
+            vm.resetUploadState()
+        default:
+            break
         }
     }
 
@@ -199,13 +220,17 @@ struct FeedView: View {
                     Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
                     ForEach(VehicleCategory.allCases) {category in Button(category.localizedLabel) {vm.selectCategory(category)}}
                 } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(headerInk.opacity(0.1),in:Capsule())}
+                // Sponsoren-Showcase: freigegebene Werbevideos, immer als „Gesponsert“ gekennzeichnet.
+                Button { showShowcase = true } label: {
+                    Image(systemName: "megaphone").font(.caption.weight(.semibold)).frame(width: 32, height: 32).background(headerInk.opacity(0.1), in: Circle())
+                }.accessibilityLabel(featureText("Showcase", "Showcase"))
                 // Neues Design: Erstellen läuft nur noch über das große „+“ der Tab-Leiste; Glocke und Plus-Hinweis entfallen.
                 // Die Storys anderer stehen als kleine Kreise neben der Fahrzeug-Auswahl (ohne eigene Zeile).
                 if let user { StoryRail(uid: user.uid, isShowing: $showStory, store: stories).id(user.uid).frame(maxWidth:.infinity,alignment:.leading) }
                 else { Spacer() }
             }.foregroundColor(headerInk)
-                // Rechts bleibt Platz für „Deine Story“, die über der Kopfleiste schwebt.
-                .padding(.trailing,72)
+                // Rechts bleibt Platz für „Deine Story“, die über der Kopfleiste schwebt (wächst mit Text und Schriftgröße).
+                .padding(.trailing,max(72,storyTileWidth + 4))
                 .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
             // Im Beitrags-Reiter liegt die Liste direkt unter der Kopfleiste: Platz für den Story-Knopf lassen.
@@ -214,10 +239,11 @@ struct FeedView: View {
         .frame(maxWidth:.infinity,alignment:.leading)
         // „Deine Story“ sitzt oben rechts unter dem Senden-Knopf (Fahrzeug-Auswahl links bleibt unverändert).
         .overlay(alignment:.topTrailing) {
-            if user != nil { OwnStoryButton(store: stories).padding(.top,50).padding(.trailing,12) }
+            if user != nil { OwnStoryButton(store: stories, ink: headerInk).padding(.top,50).padding(.trailing,12) }
         }
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
+        .onPreferenceChange(StoryTileWidthKey.self) {storyTileWidth=$0}
     }
 
     // MARK: - Upload-Rückmeldung

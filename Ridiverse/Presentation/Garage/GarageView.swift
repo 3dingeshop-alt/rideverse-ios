@@ -381,6 +381,8 @@ private struct GarageBackdrop: View {
                                     ], startPoint: .top, endPoint: .bottom))
                             }
                             .transition(.opacity)
+                        } else {
+                            Color.clear
                         }
                     }
                     .frame(width: geo.size.width, height: geo.size.height)

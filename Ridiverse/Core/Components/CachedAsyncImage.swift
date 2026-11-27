@@ -59,20 +59,25 @@ struct CachedAsyncImage<Content: View>: View {
     }
 
     var body: some View {
+        // Der Lade-Task hängt an einer eigenen, immer vorhandenen Hintergrundfläche und nicht am Inhalt: Liefert `content` im
+        // Zustand „leer“ gar keine Ansicht (z. B. `if let image = phase.image { … }` ohne else), würde SwiftUI an dieser leeren
+        // Ansicht nie `.task` starten – das Bild bliebe dauerhaft leer (Garage-Hintergrund des zuerst angezeigten Fahrzeugs).
         content(phase)
-            .task(id: url) {
-                guard let url else { phase = .empty; return }
-                // Ein Ladeversuch kann beim ersten Aufbau der Ansicht scheitern (Netz noch nicht bereit, Ansicht wird neu aufgebaut).
-                // Deshalb bis zu zwei weitere Versuche, bevor „Fehler“ angezeigt wird. Gescheiterte Versuche werden nicht gespeichert.
-                for attempt in 0..<3 {
-                    if let image = await RVImageCache.image(for: url) {
-                        phase = .success(Image(uiImage: image))
-                        return
-                    }
-                    if Task.isCancelled { return }
-                    if attempt < 2 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
-                }
-                if !Task.isCancelled { phase = .failure(URLError(.cannotDecodeContentData)) }
+            .background(Color.clear.task(id: url) { await load() })
+    }
+
+    private func load() async {
+        guard let url else { phase = .empty; return }
+        // Ein Ladeversuch kann beim ersten Aufbau der Ansicht scheitern (Netz noch nicht bereit, Ansicht wird neu aufgebaut).
+        // Deshalb bis zu zwei weitere Versuche, bevor „Fehler“ angezeigt wird. Gescheiterte Versuche werden nicht gespeichert.
+        for attempt in 0..<3 {
+            if let image = await RVImageCache.image(for: url) {
+                phase = .success(Image(uiImage: image))
+                return
             }
+            if Task.isCancelled { return }
+            if attempt < 2 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
+        }
+        if !Task.isCancelled { phase = .failure(URLError(.cannotDecodeContentData)) }
     }
 }

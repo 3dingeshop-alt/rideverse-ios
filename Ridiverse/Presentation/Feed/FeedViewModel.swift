@@ -61,6 +61,10 @@ final class FeedViewModel: ObservableObject {
     @Published var errorToast: String?
     @Published var uploadState: UploadState = .idle
     @Published var lastUploadWasVideo = false
+    /// Anteil des laufenden Video-Uploads (0…1); `nil`, solange nichts hochgeladen wird oder der Fortschritt unbekannt ist.
+    @Published var uploadProgress: Double?
+    /// Das zuletzt gestartete Video war ein Sponsor-Video (es wird vor der Veröffentlichung geprüft).
+    @Published var lastUploadWasSponsored = false
     @Published private(set) var viewLimitReached = false
     @Published private(set) var viewLimitSecondsRemaining = 0
     /// Nach je 10 Videos: freiwilliges Angebot, gegen eine kurze Werbung 5 weitere Videos freizuschalten (nur Free-Nutzer).
@@ -763,17 +767,27 @@ final class FeedViewModel: ObservableObject {
 
     // MARK: - Erstellen
 
-    func maxVideoSeconds(for user:User)->Int {
-        let configured=RemoteConfig.remoteConfig()[user.isPlus ? "plus_max_duration_sec":"free_max_duration_sec"].numberValue.intValue
-        return configured>0 ? configured:(user.isPlus ? ShortVideo.plusMaxDurationSeconds:ShortVideo.freeMaxDurationSeconds)
+    func maxVideoSeconds(for user:User,sponsored:Bool=false)->Int {
+        // Sponsor-Videos dürfen wie Plus-Videos bis zur Plus-Länge gehen (Vertrag §2.3); entschieden wird beim Server.
+        let usesPlusLength=user.isPlus||sponsored
+        let configured=RemoteConfig.remoteConfig()[usesPlusLength ? "plus_max_duration_sec":"free_max_duration_sec"].numberValue.intValue
+        return configured>0 ? configured:(usesPlusLength ? ShortVideo.plusMaxDurationSeconds:ShortVideo.freeMaxDurationSeconds)
     }
-    func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User) async {
+    /// Maximale Videolänge mit Plus (nur für den dezenten Hinweis „Plus: bis … s“; die Durchsetzung liegt beim Server).
+    var plusMaxVideoSeconds: Int {
+        let configured=RemoteConfig.remoteConfig()["plus_max_duration_sec"].numberValue.intValue
+        return configured>0 ? configured:ShortVideo.plusMaxDurationSeconds
+    }
+    func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User, sponsored: Bool = false) async {
         lastUploadWasVideo = true
+        lastUploadWasSponsored = sponsored
+        uploadProgress = nil
         let shortId = UUID().uuidString
         // Werbung mit Prämie vor dem Upload (nicht Plus, nur mit eingetragener Anzeigen-ID). Sie blockiert nie: Lädt keine Anzeige,
         // geht der Upload ohne Bestätigung weiter – ob eine nötig ist, entscheidet allein der Server (privateConfig/ads).
         var adRewardNonce: String?
-        if !user.isPlus, AdConfig.uploadAdsEnabled {
+        // Sponsor-Videos belasten weder das Tageslimit noch lösen sie die Werbe-Prämie aus (Vertrag §2.3).
+        if !user.isPlus, !sponsored, AdConfig.uploadAdsEnabled {
             uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
             if await AdService.shared.prepare(for: user) {
                 let nonce = UUID().uuidString
@@ -794,7 +808,7 @@ final class FeedViewModel: ObservableObject {
         var preparedURL: URL?
         do {
             let duration = try await VideoPreparation.durationSeconds(of: fileURL)
-            let limit = maxVideoSeconds(for:user)
+            let limit = maxVideoSeconds(for:user,sponsored:sponsored)
             if duration > limit {
                 throw FeedRepositoryError.videoTooLong(seconds: duration, limit: limit)
             }
@@ -812,20 +826,30 @@ final class FeedViewModel: ObservableObject {
                 durationSeconds: duration,
                 maxDurationSeconds: limit,
                 adRewardNonce: adRewardNonce,
+                sponsored: sponsored,
                 progress: { [weak self] progress in
-                    self?.uploadState = .working(progress >= 1
+                    guard let self else { return }
+                    // Nur bei spürbarer Änderung veröffentlichen, damit der Feed während des Uploads nicht bei jedem Schritt neu zeichnet.
+                    let value = min(1, max(0, progress))
+                    if value >= 1 || abs((self.uploadProgress ?? -1) - value) >= 0.01 { self.uploadProgress = value }
+                    let next = UploadState.working(progress >= 1
                         ? NSLocalizedString("feed_status_video_processing", comment: "Video transcoding")
                         : NSLocalizedString("feed_status_video_uploading", comment: "Video upload"))
+                    if self.uploadState != next { self.uploadState = next }
                 }
             )
             VideoUploadStatus.shared.update(short)
-            monitorProcessing(shortId: short.id)
+            monitorProcessing(shortId: short.id, sponsored: sponsored)
             ComposerDraft.clear(user.uid)
+            uploadProgress = nil
+            if sponsored { await SponsorRepository.shared.invalidateStatus() }
             uploadState = .success
         } catch {
             draft.processingStatus = "failed"
             VideoUploadStatus.shared.update(draft)
-            uploadState = .failure(error.localizedDescription)
+            uploadProgress = nil
+            if sponsored { await SponsorRepository.shared.invalidateStatus() }
+            uploadState = .failure(SponsorErrorText.upload(error) ?? error.localizedDescription)
         }
         try? FileManager.default.removeItem(at: fileURL)
         if let preparedURL, preparedURL != fileURL {
@@ -833,11 +857,14 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
-    private func monitorProcessing(shortId: String) {
+    private func monitorProcessing(shortId: String, sponsored: Bool = false) {
         guard processingTasks[shortId] == nil else { return }
+        // Sponsor-Videos warten auf die Admin-Freigabe: höchstens alle 30 s fragen (Vertrag §2.3), insgesamt ca. 10 Minuten.
+        let rounds = sponsored ? 20 : 48
+        let pause: UInt64 = sponsored ? 30_000_000_000 : 15_000_000_000
         processingTasks[shortId] = Task { [weak self] in
             defer { self?.processingTasks[shortId] = nil }
-            for _ in 0..<48 {
+            for _ in 0..<rounds {
                 guard !Task.isCancelled else { return }
                 do {
                     let status = try await self?.feedRepo.checkShortProcessingStatus(shortId: shortId)
@@ -856,7 +883,7 @@ final class FeedViewModel: ObservableObject {
                 } catch {
                     // Vorübergehender Netz- oder Bunny-Fehler: beim nächsten Intervall erneut versuchen.
                 }
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                try? await Task.sleep(nanoseconds: pause)
             }
         }
     }
@@ -882,5 +909,6 @@ final class FeedViewModel: ObservableObject {
 
     func resetUploadState() {
         uploadState = .idle
+        uploadProgress = nil
     }
 }

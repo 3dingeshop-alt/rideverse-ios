@@ -118,6 +118,10 @@ struct ProfileMenuView: View {
                                     RVListRow(icon: "lightbulb", title: featureText("Vorschläge prüfen", "Review suggestions"), subtitle: featureText("Vorschlag der Woche: Plus auf Zeit zustimmen oder ablehnen", "Suggestion of the week: approve or reject time-limited Plus"))
                                 }.buttonStyle(.plain)
                                 RVDivider()
+                                NavigationLink { SponsorAdminView() } label: {
+                                    RVListRow(icon: "megaphone", title: featureText("Sponsoren", "Sponsors"), subtitle: featureText("Sponsor-Konten anlegen und sperren", "Create and suspend sponsor accounts"))
+                                }.buttonStyle(.plain)
+                                RVDivider()
                                 NavigationLink { AdminView() } label: {
                                     RVListRow(icon: "checkmark.shield", title: featureText("Moderation", "Moderation"), subtitle: featureText("Häkchen vergeben, Nutzer sperren", "Verify and suspend accounts"))
                                 }.buttonStyle(.plain)

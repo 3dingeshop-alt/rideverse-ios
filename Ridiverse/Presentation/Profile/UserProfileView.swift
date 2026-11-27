@@ -111,6 +111,7 @@ final class UserProfileViewModel: ObservableObject {
 struct UserProfileView: View {
     @EnvironmentObject private var session: AuthViewModel
     @StateObject private var vm: UserProfileViewModel
+    @StateObject private var likeTotal = ProfileLikeTotal()
 
     init(uid: String) {
         _vm = StateObject(wrappedValue: UserProfileViewModel(uid: uid))
@@ -147,6 +148,7 @@ struct UserProfileView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .toast($vm.toast)
         .task { await vm.load() }
+        .task(id: vm.uid) { await likeTotal.load(uid: vm.uid) }
     }
 
     private func header(_ user: User) -> some View {
@@ -164,7 +166,7 @@ struct UserProfileView: View {
                     HStack(spacing:24) {
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Follower")} label:{profileStat(user.followerCount,"Follower")}.buttonStyle(.plain)
                         NavigationLink {FollowListView(ownerUid:user.uid,kind:"Gefolgt")} label:{profileStat(user.followingCount,"Gefolgt")}.buttonStyle(.plain)
-                        profileStat(Int64(vm.shorts.reduce(0){$0+$1.likeCount}+vm.posts.reduce(0){$0+$1.likeCount}),"Likes")
+                        profileStat(likeTotal.display(localSum: vm.shorts.reduce(0){$0+$1.likeCount}+vm.posts.reduce(0){$0+$1.likeCount}),"Likes")
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
                 AuthorAvatar(avatarUrl:user.avatarUrl,username:user.username,size:80)
