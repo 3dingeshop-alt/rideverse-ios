@@ -143,6 +143,7 @@ struct RVGroup<Content: View>: View {
         VStack(spacing: 0) { content }
             .rvGlass(cornerRadius: RVRadius.l)
             .padding(.horizontal, RVSpacing.l)
+            .rvAppear() // V3: einmaliges sanftes Hereingleiten
     }
 }
 

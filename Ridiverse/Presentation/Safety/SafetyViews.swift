@@ -96,11 +96,10 @@ extension Dictionary where Key == String, Value == Any {
 
 struct FeatureCard<Content: View>: View {
     let title: String
-    var beta: Bool
     let content: () -> Content
-    init(title: String, beta: Bool = false, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.beta = beta; self.content = content }
+    init(title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
     var body: some View {
-        VStack(alignment:.leading,spacing:RVSpacing.m) { HStack(spacing:RVSpacing.s) {Text(title).font(.headline).foregroundColor(AppColor.textPrimary);if beta {BetaBadge()}}; content() }
+        VStack(alignment:.leading,spacing:RVSpacing.m) { HStack(spacing:RVSpacing.s) {Text(title).font(.headline).foregroundColor(AppColor.textPrimary)}; content() }
             .frame(maxWidth:.infinity,alignment:.leading)
             .rvCard()
     }
@@ -152,7 +151,7 @@ struct SafetyView: View {
                     RVSectionHeader(title: featureText("Unterwegs", "On the road"))
                     RVGroup {
                         NavigationLink { SafetyRideView(vm: vm) } label: {
-                            RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Fahrt starten, Sturzerkennung, Sturztest", "Start a ride, fall detection, fall test"), badge: "Beta")
+                            RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Fahrt starten, Sturzerkennung, Sturztest", "Start a ride, fall detection, fall test"))
                         }.buttonStyle(.plain)
                         RVDivider()
                         NavigationLink { RideLogView() } label: {
@@ -160,11 +159,11 @@ struct SafetyView: View {
                         }.buttonStyle(.plain)
                         RVDivider()
                         NavigationLink { FriendsMapView() } label: {
-                            RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"), badge: "Beta")
+                            RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"))
                         }.buttonStyle(.plain)
                         RVDivider()
                         NavigationLink { HazardsView() } label: {
-                            RVListRow(icon: "exclamationmark.triangle", title: featureText("Meldungen", "Reports"), subtitle: featureText("Gefahren und Hindernisse – nur im Stand", "Hazards and obstacles – only while stationary"), badge: "Beta")
+                            RVListRow(icon: "exclamationmark.triangle", title: featureText("Meldungen", "Reports"), subtitle: featureText("Gefahren und Hindernisse – nur im Stand", "Hazards and obstacles – only while stationary"))
                         }.buttonStyle(.plain)
                         RVDivider()
                         NavigationLink { MobilityMapView() } label: {
@@ -488,6 +487,3 @@ private struct SafetyIncidentStatus:View {
     }
 }
 
-struct BetaBadge:View {
-    var body:some View {Text("Beta").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent).padding(.horizontal,7).padding(.vertical,3).background(AppColor.pulse.opacity(0.12),in:Capsule())}
-}

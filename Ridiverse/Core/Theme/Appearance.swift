@@ -24,7 +24,7 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
 private struct RideverseAppearanceModifier: ViewModifier {
     @AppStorage(AppearanceSetting.storageKey) private var raw = AppearanceSetting.system.rawValue
     /// Farbwelt (`RVPalette`): Bei einem Wechsel baut sich die Oberfläche neu auf, damit alle Farben neu aufgelöst werden.
-    @AppStorage(RVPalette.storageKey) private var palette = RVPalette.nightfall.rawValue
+    @AppStorage(RVPalette.storageKey) private var palette = RVPalette.aurora.rawValue
     func body(content: Content) -> some View {
         content
             .preferredColorScheme((AppearanceSetting(rawValue: raw) ?? .system).colorScheme)

@@ -40,12 +40,13 @@ final class GroupVoiceViewModel: ObservableObject {
             let state = try await repo.state(groupId: groupId)
             availability = Self.availability(for: state)
         } catch {
-            availability = .hidden
+            // V3: Auch ein fehlgeschlagener Abruf (z. B. Voice-Funktion noch nicht deployt) zeigt „bald verfügbar“ statt nichts (wie Android).
+            availability = .comingSoon
         }
     }
 
     /// Wie Android (`VoiceMachine.phaseFor`): ok → Beitreten; creator-not-plus → Hinweis; not-member → ausgeblendet;
-    /// alles andere (disabled, not-configured, unbekannt) → „bald verfügbar“. Ein fehlgeschlagener Abruf (catch in `load`) bleibt ausgeblendet.
+    /// alles andere (disabled, not-configured, unbekannt) und ein fehlgeschlagener Abruf → „bald verfügbar“.
     static func availability(for state: GroupVoiceState) -> Availability {
         switch state.reason {
         case "ok": return state.available ? .ready : .comingSoon

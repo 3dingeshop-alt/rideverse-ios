@@ -37,7 +37,7 @@ struct CallStationSetupView: View {
     var body: some View {
         Group {
             if model.state.featureBool("allowed") {
-                FeatureCard(title: featureText("Private Anrufstation", "Private call station"), beta: true) {
+                FeatureCard(title: featureText("Private Anrufstation", "Private call station")) {
                     Text(featureText("Freigegeben für: ", "Enabled for: ") + model.state.featureString("accountEmail")).font(.caption)
                     Text(featureText("1. Telefonnummer speichern und vom Kontakt per E-Mail bestätigen lassen. 2. Stationszugang erzeugen und auf deinem Oukitel eintragen. 3. Auf dem Oukitel die SIM auswählen. 4. Hier und auf dem Oukitel Anrufe einschalten.", "1. Save a number and have the contact confirm it by email. 2. Generate station access and enter it on your Oukitel. 3. Select a SIM on the Oukitel. 4. Enable calls here and on the Oukitel.")).font(.footnote)
                     Text(featureText("Nach einem SOS und abgelaufenem Countdown wird der bestätigte Kontakt angerufen. Derzeit ohne gesprochene Audioansage. Anrufe können Kosten verursachen.", "After an SOS countdown expires, the confirmed contact is called. Currently without a spoken audio announcement. Calls may incur charges.")).font(.footnote).foregroundColor(AppColor.textSecondary)
@@ -65,7 +65,7 @@ struct CallStationSetupView: View {
                     if let message = model.message { Text(message).font(.footnote) }
                 }
             } else if auth.currentUser?.email.lowercased() == "s60560925@gmail.com" {
-                FeatureCard(title: featureText("Private Anrufstation", "Private call station"), beta: true) {
+                FeatureCard(title: featureText("Private Anrufstation", "Private call station")) {
                     Text(featureText("Angemeldet als: ", "Signed in as: ") + (auth.currentUser?.email ?? "")).font(.caption)
                     if !model.loaded {
                         ProgressView(featureText("Freigabe wird geladen …", "Loading access …"))

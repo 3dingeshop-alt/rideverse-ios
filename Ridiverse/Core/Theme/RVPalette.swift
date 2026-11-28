@@ -1,21 +1,22 @@
 import SwiftUI
 
-/// V2-Farbwelten: Nightfall (Standard), Sommer, Herbst, Winter, Zweitakt (Orange des Zweitaktkalenders). Gleiche Werte wie Android `RvPalettes`.
+/// Farbwelten: Aurora (V3-Standard), Nightfall, Sommer, Herbst, Winter, Zweitakt (Orange des Zweitaktkalenders). Gleiche Werte wie Android `RvPalettes`.
 /// Die Auswahl gilt gerätelokal (`@AppStorage`) und bestimmt Markenfarbe, Verlauf, Akzenttext, die Tönung der
 /// Flächen und das Leuchten im Hintergrund. Der Hintergrund selbst bleibt in allen Welten gleich (passt zur Startanimation).
 enum RVPalette: String, CaseIterable, Identifiable {
-    case nightfall, summer, autumn, winter, zweitakt
+    case aurora, nightfall, summer, autumn, winter, zweitakt
 
     static let storageKey = "rideverse.palette"
     var id: String { rawValue }
 
     /// Aktuelle Auswahl – wird beim Auflösen dynamischer Farben gelesen.
     static var current: RVPalette {
-        RVPalette(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .nightfall
+        RVPalette(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .aurora
     }
 
     var title: String {
         switch self {
+        case .aurora: return "Aurora"
         case .nightfall: return "Nightfall"
         case .summer: return featureText("Sommer", "Summer")
         case .autumn: return featureText("Herbst", "Autumn")
@@ -26,6 +27,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
 
     var brand: UInt32 {
         switch self {
+        case .aurora: return 0x22C7A9
         case .nightfall: return 0x6F60F7
         case .summer: return 0xFF8A3D
         case .autumn: return 0xD9622B
@@ -35,6 +37,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var brandDeep: UInt32 {
         switch self {
+        case .aurora: return 0x12A58B
         case .nightfall: return 0x5646E0
         case .summer: return 0xE86A1A
         case .autumn: return 0xB84A18
@@ -44,6 +47,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var brandEnd: UInt32 {
         switch self {
+        case .aurora: return 0x7C6CFF
         case .nightfall: return 0x4F8CFF
         case .summer: return 0xFFC247
         case .autumn: return 0xE8A33D
@@ -53,6 +57,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var secondary: UInt32 {
         switch self {
+        case .aurora: return 0x5AD1FF
         case .nightfall: return 0x3FB6FF
         case .summer: return 0x2FD4C8
         case .autumn: return 0x9BBF6A
@@ -63,6 +68,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     /// Text/Symbole auf Markenflächen (Kontrast ≥ 4,5 : 1).
     var onBrand: UInt32 {
         switch self {
+        case .aurora: return 0x032019
         case .nightfall: return 0xFFFFFF
         case .summer: return 0x2A1200
         case .autumn: return 0x2A1000
@@ -72,6 +78,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var accentDark: UInt32 {
         switch self {
+        case .aurora: return 0x6FF0D3
         case .nightfall: return 0xA99DFF
         case .summer: return 0xFFB27A
         case .autumn: return 0xF2A56A
@@ -81,6 +88,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var accentLight: UInt32 {
         switch self {
+        case .aurora: return 0x0E7F6B
         case .nightfall: return 0x5846E0
         case .summer: return 0xB24A00
         case .autumn: return 0x9A4414
@@ -90,6 +98,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var surfaceDark: UInt32 {
         switch self {
+        case .aurora: return 0x0F1519
         case .nightfall: return 0x12141C
         case .summer: return 0x0F171B
         case .autumn: return 0x17120F
@@ -99,6 +108,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var surfaceElevatedDark: UInt32 {
         switch self {
+        case .aurora: return 0x172229
         case .nightfall: return 0x1B1E2A
         case .summer: return 0x17242B
         case .autumn: return 0x211A15
@@ -108,6 +118,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var surfaceRaisedDark: UInt32 {
         switch self {
+        case .aurora: return 0x202E36
         case .nightfall: return 0x252938
         case .summer: return 0x203139
         case .autumn: return 0x2C231C
@@ -118,6 +129,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     /// Vorschaufarben für die Auswahl.
     var swatches: [UInt32] {
         switch self {
+        case .aurora: return [0x22C7A9, 0x7C6CFF, 0x0F1519]
         case .nightfall: return [0x6F60F7, 0x4F8CFF, 0x12141C]
         case .summer: return [0xFF8A3D, 0xFFC247, 0x2FD4C8]
         case .autumn: return [0xD9622B, 0xE8A33D, 0x9BBF6A]
@@ -150,17 +162,18 @@ struct RVGlassModifier: ViewModifier {
         content
             .background(.ultraThinMaterial, in: shape)
             .background(AppColor.glass, in: shape)
-            .overlay(shape.stroke(AppColor.glassBorder, lineWidth: 0.5))
+            // V3: Lichtkante – oben etwas heller als unten (wie Android `rvGlass`), keine Animation.
+            .overlay(shape.stroke(LinearGradient(colors: [AppColor.glassBorder.opacity(1), AppColor.glassBorder.opacity(0.45)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6))
             .clipShape(shape)
     }
 }
 
-/// Auswahl der Farbwelt: fünf Kacheln mit je drei Farbpunkten; die gewählte bekommt einen Rand in der Markenfarbe.
+/// Auswahl der Farbwelt: Kacheln in Reihen zu je drei (passt auf jede Breite) mit je drei Farbpunkten; die gewählte bekommt einen Rand in der Markenfarbe.
 struct RVPalettePicker: View {
-    @AppStorage(RVPalette.storageKey) private var raw = RVPalette.nightfall.rawValue
+    @AppStorage(RVPalette.storageKey) private var raw = RVPalette.aurora.rawValue
 
     var body: some View {
-        HStack(spacing: RVSpacing.s) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RVSpacing.s), count: 3), spacing: RVSpacing.s) {
             ForEach(RVPalette.allCases) { palette in
                 let selected = palette.rawValue == raw
                 Button {

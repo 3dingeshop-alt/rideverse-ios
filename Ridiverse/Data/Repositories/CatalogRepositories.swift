@@ -19,7 +19,10 @@ final class GarageRepository {
         let ref = Storage.storage().reference().child("garageImages/\(uid)/\(vehicleId).jpg")
         let metadata = StorageMetadata(); metadata.contentType = "image/jpeg"
         _ = try await ref.putDataAsync(jpeg, metadata: metadata)
-        let url = try await ref.downloadURL().absoluteString
+        // V3: Die Datei liegt immer unter demselben Pfad. Ohne Versionsangabe kann der Bild-Cache das alte Foto weiter zeigen –
+        // ein neues Bild wirkte dann wie „nicht hochgeladen“. Firebase ignoriert den Zusatz `v` (Spiegel zu Android).
+        let base = try await ref.downloadURL().absoluteString
+        let url = base + (base.contains("?") ? "&" : "?") + "v=\(Int64(Date().timeIntervalSince1970 * 1000))"
         try await garage(uid).document(vehicleId).updateData(["photoUrl": url])
     }
 

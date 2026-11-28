@@ -34,8 +34,9 @@ import FirebaseAuth
             selectedURL=result["url"] as? String
             if let uid=Auth.auth().currentUser?.uid { UserDefaults.standard.set(selectedURL,forKey:"garage-backdrop-"+uid) }
             if let text=selectedURL,let url=URL(string:text),url.scheme=="https",url.host=="firebasestorage.googleapis.com" {
-                // Reuse the persistent image cache that GarageBackdrop reads, including offline.
-                guard await RVImageCache.image(for:url) != nil else{throw URLError(.cannotDecodeContentData)}
+                // Vorladen in den dauerhaften Bild-Cache (den GarageBackdrop liest, auch offline). V3: Scheitert nur das Vorladen
+                // (z. B. schlechte Verbindung), ist die Auswahl trotzdem gespeichert – kein Fehler „-1016“ mehr, die Garage lädt das Bild später.
+                _ = await RVImageCache.image(for:url)
             }
             message=featureText("Hintergrund übernommen.","Background selected.")
         }catch{message=error.localizedDescription}
@@ -43,9 +44,8 @@ import FirebaseAuth
     func upload(_ data:Data) async {
         guard !busy else{return};busy=true;defer{busy=false}
         do {
-            guard data.count<=30*1024*1024,let source=CGImageSourceCreateWithData(data as CFData,nil),
-                  let image=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceCreateThumbnailWithTransform:true,kCGImageSourceThumbnailMaxPixelSize:1600] as CFDictionary),
-                  let jpeg=UIImage(cgImage:image).jpegData(compressionQuality:0.85),jpeg.count<=5*1024*1024 else{throw URLError(.cannotDecodeContentData)}
+            // V3: gemeinsame Aufbereitung (auch große 48-MP-Fotos, Rückfall über UIImage, verständliche Fehlertexte statt -1016).
+            let jpeg=try RVImagePrep.jpeg(from:data)
             let result=try await call("uploadGarageBackground",["id":UUID().uuidString,"publishToCommunity":true,"imageBase64":jpeg.base64EncodedString()])
             message=result.featureString("status")=="PUBLIC" ? featureText("Dein Hintergrund ist verfügbar.","Your background is available.") : featureText("Dein Bild wartet auf eine menschliche Prüfung.","Your image is awaiting human review.")
         }catch{message=error.localizedDescription}

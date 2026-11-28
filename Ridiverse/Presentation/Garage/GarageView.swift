@@ -52,12 +52,10 @@ final class GarageViewModel: ObservableObject {
         } catch { toast = error.localizedDescription }
     }
 
-    /// Verkleinert auf 1600 px (JPEG 0,85, ohne Metadaten) wie Android `JpegImagePreparer` und lädt hoch.
+    /// Verkleinert auf 1600 px (JPEG ohne Metadaten, ≤ 5 MB) wie Android `JpegImagePreparer` und lädt hoch.
+    /// V3: gemeinsame Aufbereitung `RVImagePrep` (auch große 48-MP-Fotos, Rückfall über UIImage, verständliche Fehlertexte statt -1016).
     private func uploadPhoto(id: String, data: Data) async throws {
-        guard data.count <= 30 * 1024 * 1024,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1600] as CFDictionary),
-              let jpeg = UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.85) else { throw URLError(.cannotDecodeContentData) }
+        let jpeg = try RVImagePrep.jpeg(from: data)
         try await garage.updatePhoto(vehicleId: id, jpeg: jpeg)
     }
 
@@ -213,7 +211,9 @@ struct GarageView: View {
         .onChange(of: photoItem) { value in
             guard let value, let id = photoVehicleId, let uid = auth.currentUser?.uid else { return }
             Task {
+                // V3: Konnte das Foto nicht gelesen werden (z. B. noch in iCloud), gab es vorher keine Rückmeldung – es passierte einfach nichts.
                 if let data = try? await value.loadTransferable(type: Data.self) { await vm.updatePhoto(id: id, data: data, uid: uid) }
+                else { vm.toast = featureText("Das Foto konnte nicht gelesen werden. Bitte ein anderes Bild wählen.", "Could not read the photo. Please choose another image.") }
                 photoItem = nil
             }
         }
@@ -292,7 +292,7 @@ struct GarageView: View {
                     Image(systemName: "dot.radiowaves.left.and.right").foregroundColor(AppColor.textPrimary)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(featureText("Roller verbinden", "Connect scooter")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                        Text(featureText("Beta · Xiaomi/Ninebot", "Beta · Xiaomi/Ninebot")).font(.caption).foregroundColor(AppColor.textSecondary)
+                        Text(featureText("Xiaomi/Ninebot über Bluetooth", "Xiaomi/Ninebot via Bluetooth")).font(.caption).foregroundColor(AppColor.textSecondary)
                     }
                     Spacer()
                 }

@@ -11,7 +11,7 @@ struct ScooterConnectView:View {
             }.padding(.vertical,RVSpacing.m)
         }
         .background(RVBackdrop())
-        .navigationTitle(featureText("Fahrzeug verbinden (Beta)","Connect vehicle (Beta)"))
+        .navigationTitle(featureText("Fahrzeug verbinden","Connect vehicle"))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear{model.disconnect()}
     }
