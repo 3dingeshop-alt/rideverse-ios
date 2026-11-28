@@ -16,6 +16,9 @@ enum SponsorLink {
 struct SponsoredLabel: View {
     let sponsorName: String?
     let linkUrl: String?
+    /// V3: gesetzt im Feed, damit ein geöffneter Link als Klick für die Sponsoren-Reichweite zählt.
+    var shortId: String? = nil
+    @Environment(\.openURL) private var openURL
 
     private var title: String {
         let name = (sponsorName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -31,7 +34,10 @@ struct SponsoredLabel: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             if let url = SponsorLink.url(linkUrl) {
-                Link(destination: url) {
+                Button {
+                    openURL(url)
+                    if let shortId { Task { await SponsorReach.shared.click(shortId) } }
+                } label: {
                     HStack(spacing: RVSpacing.xs) {
                         Text(featureText("Mehr erfahren", "Learn more"))
                         Image(systemName: "arrow.up.right")

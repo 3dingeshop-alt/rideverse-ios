@@ -50,7 +50,7 @@ struct FallTestCard: View {
     private let timer = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        FeatureCard(title: featureText("Sturztest", "Fall test"), beta: true) {
+        FeatureCard(title: featureText("Sturztest", "Fall test")) {
             Text(featureText("Prüfe, wie die Sturzerkennung reagiert hätte. Lass das Handy z. B. auf ein Kissen fallen und lass es danach still liegen. Die Fahrt wird für den Test simuliert; Aufprall, Ruhe und Lage werden echt gemessen. Im Test wird nichts gesendet.",
                              "Check how fall detection would have reacted. Drop the phone onto a cushion, for example, and leave it still. The ride is simulated for the test; impact, stillness and orientation are measured for real. Nothing is sent during the test."))
                 .font(.subheadline).foregroundColor(AppColor.textSecondary)

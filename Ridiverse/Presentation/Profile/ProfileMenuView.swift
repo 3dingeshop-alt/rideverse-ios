@@ -131,11 +131,7 @@ struct ProfileMenuView: View {
                                 }.buttonStyle(.plain)
                                 RVDivider()
                                 NavigationLink { SafetyControlView() } label: {
-                                    RVListRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich und geprüfte Partner-Apps", "Safety settings and reviewed partner apps"))
-                                }.buttonStyle(.plain)
-                                RVDivider()
-                                NavigationLink { PartnerApplicationsView() } label: {
-                                    RVListRow(icon: "puzzlepiece.extension", title: featureText("API-Anträge", "API applications"), subtitle: featureText("Drittanbieter-Apps mit Testvideo prüfen", "Review third-party apps with their test video"))
+                                    RVListRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich freischalten und verwalten", "Enable and manage safety features"))
                                 }.buttonStyle(.plain)
                             }
                         }

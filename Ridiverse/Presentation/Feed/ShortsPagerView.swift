@@ -222,8 +222,13 @@ private struct ShortPage: View {
             vm.feedChromeQuiet = false
             do {try await Task.sleep(nanoseconds:3_000_000_000);try Task.checkCancellation();vm.feedChromeQuiet = true;vm.recordWatchInterest(item.id)} catch {}
         }
-        .onAppear { if isFeedActive && isActive { vm.onVideoViewed(item.id) } }
-        .onChange(of: isActive) { active in if isFeedActive && active { vm.onVideoViewed(item.id) } }
+        .onAppear { if isFeedActive && isActive { vm.onVideoViewed(item.id); reportSponsorView() } }
+        .onChange(of: isActive) { active in if isFeedActive && active { vm.onVideoViewed(item.id); reportSponsorView() } }
+    }
+
+    /// V3: Sichtbares Sponsor-Video für die Reichweite melden (gebündelt, je Sitzung und Video einmal; zählt der Server).
+    private func reportSponsorView() {
+        if case .video(let short) = item, short.isSponsored { Task { await SponsorReach.shared.view(short.id) } }
     }
 
     private var infoColumn: some View {
@@ -238,7 +243,7 @@ private struct ShortPage: View {
             }
             // Pflicht-Kennzeichnung für Werbevideos von Sponsoren (Felder setzt nur der Server).
             if case .video(let short) = item, short.isSponsored {
-                SponsoredLabel(sponsorName: short.sponsorName, linkUrl: short.sponsorLinkUrl)
+                SponsoredLabel(sponsorName: short.sponsorName, linkUrl: short.sponsorLinkUrl, shortId: short.id)
             }
             if case .video(let short) = item, !short.caption.isEmpty {
                 ExpandableCaption(text: short.caption)
@@ -268,7 +273,8 @@ private struct ShortPage: View {
             RailButton(
                 systemImage: "heart.fill",
                 tint: vm.isLiked(item, uid: user.uid) ? AppColor.heart : .white,
-                count: item.likeCount
+                count: item.likeCount,
+                pop: vm.isLiked(item, uid: user.uid)
             ) {
                 Task { await vm.toggleLike(item, user: user) }
             }
@@ -327,11 +333,25 @@ struct RailButton: View {
     let systemImage: String
     let tint: Color
     let count: Int?
+    /// V3: Wechselt der Wert auf true (z. B. Like), federt das Symbol kurz auf – nicht beim ersten Anzeigen,
+    /// nicht bei „Bewegung reduzieren“ (Spiegel zu Android `RailIcon(pop = …)`).
+    var pop: Bool = false
     let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var popScale: CGFloat = 1
 
     var body: some View {
         Button(action: action) {
             RailIcon(systemImage: systemImage, tint: tint, count: count)
+                .scaleEffect(popScale)
+        }
+        .onChange(of: pop) { isOn in
+            guard isOn, !reduceMotion else { return }
+            withAnimation(.easeOut(duration: 0.09)) { popScale = 1.3 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { popScale = 1 }
+            }
         }
     }
 }

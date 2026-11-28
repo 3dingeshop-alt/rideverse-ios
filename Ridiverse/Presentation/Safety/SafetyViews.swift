@@ -123,7 +123,7 @@ private struct SafetyMenuRow: View {
     var body:some View {
         HStack(spacing:14) {
             Image(systemName:icon).font(.title3).foregroundColor(AppColor.accent).frame(width:42,height:46)
-            VStack(alignment:.leading,spacing:4) { HStack {Text(title).font(.headline).foregroundColor(AppColor.textPrimary);if ["exclamationmark.triangle","person.2","figure.outdoor.cycle"].contains(icon) {BetaBadge()}};Text(subtitle).font(.caption).foregroundColor(AppColor.textSecondary) }
+            VStack(alignment:.leading,spacing:4) { HStack {Text(title).font(.headline).foregroundColor(AppColor.textPrimary)};Text(subtitle).font(.caption).foregroundColor(AppColor.textSecondary) }
             Spacer(minLength:8);Image(systemName:"chevron.right").font(.caption.weight(.bold)).foregroundColor(AppColor.textSecondary)
         }.padding(14).background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous)).overlay(RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous).stroke(AppColor.separator,lineWidth:0.5))
     }
@@ -289,7 +289,7 @@ struct SafetyRideView:View {
                 Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish()}}.frame(maxWidth:.infinity,minHeight:44)
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
             }
-            FeatureCard(title:featureText("Sturzerkennung","Fall detection"),beta:true) {
+            FeatureCard(title:featureText("Sturzerkennung","Fall detection")) {
                 Text(featureText("Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus.","Optional during an active ride: an unusual impact followed by a stop and stillness can start a 30-second SOS countdown. Cancel it with I am safe. A single jolt is not enough.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 Toggle(featureText("Sturzerkennung erlauben","Allow fall detection"),isOn:Binding(get:{vm.safety.featureBool("fallDetectionOptIn")},set:{value in Task {await vm.fallDetection(value)}})).tint(AppColor.accent).disabled(vm.busy || !vm.safety.featureBool("profileReady") || !ride.motionAvailable)
                 // Ehrlicher Hinweis: Der persönliche Schalter allein reicht nicht, solange die automatische Erkennung global aus ist.

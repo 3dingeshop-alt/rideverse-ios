@@ -418,6 +418,16 @@ struct ZweitaktDetailView: View {
                                 .background(AppColor.pulse, in: Capsule())
                         }
                     }
+                    // V3: Teilen bringt dem Partner neue Besucher; der Text verlinkt immer auf den Zweitaktkalender.
+                    ShareLink(item: event.shareText(pageURL: ZweitaktFetcher.pageURL)) {
+                        Label("Termin teilen", systemImage: "square.and.arrow.up")
+                            .font(.headline).foregroundColor(AppColor.accent)
+                            .frame(maxWidth: .infinity).padding(.vertical, 14)
+                            .background(AppColor.accentSoft, in: Capsule())
+                    }
+                    Link(destination: ZweitaktFetcher.pageURL) {
+                        Text("Mehr Termine beim Zweitaktkalender ↗").font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
+                    }
                     Text("Termine von Zweitaktkalender · Angaben ohne Gewähr").font(.footnote).foregroundColor(AppColor.textSecondary)
                 }
                 .padding(RVSpacing.l)

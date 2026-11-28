@@ -4,7 +4,7 @@ struct OfflineSOSCard: View {
     @ObservedObject private var relay = OfflineSOS.shared
     var body: some View {
         if relay.enabled {
-            FeatureCard(title: featureText("SOS ohne Empfang", "SOS without signal"), beta: true) {
+            FeatureCard(title: featureText("SOS ohne Empfang", "SOS without signal")) {
                 Toggle(featureText("Offline-SOS nutzen", "Use offline SOS"), isOn: Binding(get: { relay.sendEnabled }, set: { value in Task { await relay.set(send: value, receive: relay.receiveEnabled) } }))
                     .tint(AppColor.accent).disabled(relay.busy)
                 Text(featureText("Nach dem Countdown kann dein verschlüsseltes SOS per Bluetooth an RideVerse-Geräte in der Nähe weitergegeben werden – auch an Android. Ein Gerät mit Internet übermittelt es an den Server. Richte dies vorher mit Internet ein.", "After the countdown, your encrypted SOS can be passed by Bluetooth to nearby RideVerse devices, including Android. A device with internet submits it to the server. Set this up beforehand with internet access."))

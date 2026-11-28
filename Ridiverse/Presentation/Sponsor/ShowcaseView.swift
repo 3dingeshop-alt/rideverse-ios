@@ -52,6 +52,12 @@ struct ShowcaseView: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    if vm.isSponsor {
+                        NavigationLink { SponsorStatsView() } label: {
+                            RVListRow(icon: "chart.bar", title: featureText("Meine Reichweite", "My reach"), subtitle: featureText("Aufrufe, Link-Klicks, Likes und Kommentare deiner Videos", "Views, link clicks, likes and comments of your videos"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                    }
                     Text(featureText("Werbevideos geprüfter Partner. Sie sind immer als „Gesponsert“ gekennzeichnet.",
                                      "Ads from vetted partners. They are always labelled “Sponsored”."))
                         .font(.footnote).foregroundColor(AppColor.textSecondary)

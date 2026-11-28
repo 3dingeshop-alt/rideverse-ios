@@ -182,7 +182,7 @@ struct HazardsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                FeatureCard(title: featureText("Meldungen", "Reports"),beta:true) {
+                FeatureCard(title: featureText("Meldungen", "Reports")) {
                     Text(model.schema >= 2 ? featureText("Melde Gefahren und Hindernisse für andere Fahrer – in eigenen Worten. Melden ist kostenlos, die Karte zeigt kostenlos 5 km, mit RideVerse Plus 25 km. Beides geht nur im Stand.", "Report hazards and obstacles for other riders – in your own words. Reporting is free, the map shows 5 km for free, 25 km with RideVerse Plus. Both only work while stationary.") : featureText("Melde Unfälle, Kontrollen und Gefahren für andere Fahrer. Melden ist kostenlos, die Karte zeigt kostenlos 5 km, mit RideVerse Plus 25 km. Beides geht nur im Stand – während der Fahrt ist es gesperrt.", "Report accidents, checks and hazards for other riders. Reporting is free, the map shows 5 km for free, 25 km with RideVerse Plus. Both only work while stationary – locked while riding."))
                         .font(.subheadline).foregroundColor(AppColor.textSecondary)
                     if model.moving {

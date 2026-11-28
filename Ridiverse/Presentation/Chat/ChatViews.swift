@@ -302,7 +302,8 @@ struct ChatView: View {
                         LazyVStack(spacing: 6) {
                             ForEach(messages) { message in
                                 ReportedContent(key: "conversations/\(vm.conversationId)/messages/\(message.id)") {
-                                MessageBubble(message: message, isMine: message.senderUid == vm.myUid)
+                                MessageBubble(message: message, isMine: message.senderUid == vm.myUid,
+                                              readStatus: message.senderUid == vm.myUid ? ChatReadStatus.of(messageAt: message.createdAtEpochMillis, otherReadAt: vm.conversation?.readAt[vm.otherUid]) : nil)
                                     .confirmationDialog(featureText("Nachricht für beide löschen?","Delete message for both?"),isPresented:Binding(get:{deletingMessage?.id == message.id},set:{if !$0 {deletingMessage=nil}}),titleVisibility:.visible) {
                                         Button(featureText("Löschen","Delete"),role:.destructive){deletingMessage=nil;Task{await vm.deleteMessage(message)}}
                                         Button(featureText("Abbrechen","Cancel"),role:.cancel){deletingMessage=nil}
@@ -413,6 +414,8 @@ struct ChatView: View {
 struct MessageBubble: View {
     let message: ChatMessage
     let isMine: Bool
+    /// V3: nur im 1:1-Chat für eigene Nachrichten gesetzt (Gruppen: nil).
+    var readStatus: ChatReadStatus? = nil
 
     var body: some View {
         HStack {
@@ -430,10 +433,13 @@ struct MessageBubble: View {
                         .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.glass))
                         .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
                 }
-                Text(chatTimeLabel(message.createdAtEpochMillis))
-                    .font(.caption2)
-                    .foregroundColor(AppColor.textSecondary)
-                    .padding(.horizontal, 6)
+                HStack(spacing: RVSpacing.xs) {
+                    Text(chatTimeLabel(message.createdAtEpochMillis))
+                        .font(.caption2)
+                        .foregroundColor(AppColor.textSecondary)
+                    if let readStatus { ChatReadStatusIcon(status: readStatus) }
+                }
+                .padding(.horizontal, 6)
             }
             if !isMine { Spacer(minLength: 60) }
         }

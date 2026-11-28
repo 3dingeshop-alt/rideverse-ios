@@ -10,12 +10,15 @@ final class ShowcaseViewModel: ObservableObject {
     @Published private(set) var errorText: String?
     @Published private(set) var hasMore = false
     @Published var toast: String?
+    /// V3: eigenes Konto ist Sponsor → Einstieg „Meine Reichweite“.
+    @Published private(set) var isSponsor = false
 
     private var cursor: String?
     private var didLoad = false
     private let repository = SponsorRepository.shared
 
     func loadIfNeeded() async {
+        if let status = try? await repository.status() { isSponsor = status.isSponsor }
         guard !didLoad else { return }
         await reload()
     }

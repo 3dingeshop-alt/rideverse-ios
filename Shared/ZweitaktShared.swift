@@ -57,6 +57,15 @@ struct ZweitaktEvent: Codable, Identifiable, Hashable {
         }
     }
     var statusTitle: String { status == "bestaetigt" ? "Bestätigt" : "Erwartet" }
+
+    /// V3: Text zum Teilen eines Termins; verlinkt immer auf den Zweitaktkalender (Spiegel zu Android `shareText`).
+    func shareText(pageURL: URL) -> String {
+        [name,
+         dateText + (startTime.map { " · \($0) Uhr" } ?? ""),
+         [ort, bundesland].filter { !$0.isEmpty }.joined(separator: ", "),
+         "Termine vom Zweitaktkalender: \(pageURL.absoluteString)"]
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+    }
 }
 
 /// Grobe Region-Zelle für den Zweitaktkalender: ein auf 0,1 Grad (ca. 7 x 11 km) gerundeter Mittelpunkt. Es gibt nie genauere
