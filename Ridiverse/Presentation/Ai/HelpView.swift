@@ -4,7 +4,8 @@ import SwiftUI
 /// wöchentlichen Vorschlag. Gleiche Inhalte und Reihenfolge wie Android `HelpScreen`.
 struct HelpView: View {
     @Environment(\.openURL) private var openURL
-    private let legalRoot = "https://europe-west3-scootverse-d7c90.cloudfunctions.net/rideverseLegal"
+    /// V3: Rechtstexte über die Hauptdomain (cellystudio.de) statt über die technische Firebase-Adresse.
+    private let legalRoot = "https://cellystudio.de/rideverse"
 
     private var topics: [(String, String)] {
         [

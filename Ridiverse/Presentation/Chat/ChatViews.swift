@@ -174,10 +174,16 @@ private struct ConversationRow: View {
                         UsernameLabel(username: other.username, isVerified: other.isVerified, font: .headline, color: marked ? .white : AppColor.textPrimary, prefix: "",uid:other.uid)
                         Spacer(minLength: 8)
                         Text(chatTimeLabel(conversation.sortKey))
-                            .font(.subheadline)
-                            .foregroundColor(marked ? .white.opacity(0.85) : AppColor.textSecondary)
+                            .font(unread ? .subheadline.weight(.semibold) : .subheadline)
+                            // V3 (wie WhatsApp): Zeit in Akzentfarbe, solange ungelesen.
+                            .foregroundColor(marked ? .white.opacity(0.85) : (unread ? AppColor.accent : AppColor.textSecondary))
                     }
-                    HStack(alignment: .top) {
+                    HStack(alignment: .top, spacing: RVSpacing.xs) {
+                        // V3: Lesestatus der eigenen letzten Nachricht direkt in der Liste (aus vorhandenem readAt, keine Zusatzabfrage).
+                        if conversation.isAccepted && conversation.lastMessageSenderUid == myUid && !marked {
+                            ChatReadStatusIcon(status: ChatReadStatus.of(messageAt: conversation.lastMessageAtEpochMillis, otherReadAt: conversation.readAt[conversation.otherUid(myUid)]))
+                                .padding(.top, 2)
+                        }
                         Text(preview)
                             .font(unread ? .subheadline.weight(.semibold) : .subheadline)
                             .foregroundColor(marked ? .white : (unread ? AppColor.textPrimary : AppColor.textSecondary))
@@ -300,7 +306,9 @@ struct ChatView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 6) {
-                            ForEach(messages) { message in
+                            let times = messages.map(\.createdAtEpochMillis)
+                            ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                                if ChatDay.startsNewDay(times, at: index) { ChatDaySeparator(millis: message.createdAtEpochMillis) }
                                 ReportedContent(key: "conversations/\(vm.conversationId)/messages/\(message.id)") {
                                 MessageBubble(message: message, isMine: message.senderUid == vm.myUid,
                                               readStatus: message.senderUid == vm.myUid ? ChatReadStatus.of(messageAt: message.createdAtEpochMillis, otherReadAt: vm.conversation?.readAt[vm.otherUid]) : nil)

@@ -16,24 +16,8 @@ struct ProfileMenuView: View {
         ScrollView {
             if let user = auth.currentUser {
                 VStack(spacing: 0) {
-                    RVSectionHeader(title: "RideVerse")
-                    RVGroup {
-                        Link(destination: URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!) {
-                            RVListRow(
-                                icon: "bubble.left.and.bubble.right",
-                                title: featureText("WhatsApp-Kanal", "WhatsApp channel"),
-                                subtitle: featureText("Updates, Ausfälle und Abstimmungen", "Updates, outages and polls")
-                            )
-                        }.buttonStyle(.plain)
-                    }
-
-                    RVSectionHeader(title: featureText("Nachrichten", "Messages"))
-                    RVGroup {
-                        NavigationLink { ChatListView() } label: {
-                            RVListRow(icon: "paperplane", title: featureText("Nachrichten", "Messages"), subtitle: featureText("Deine Chats und Chat-Anfragen", "Your chats and chat requests"))
-                        }.buttonStyle(.plain)
-                    }
-
+                    // V3: wie die WhatsApp-Einstellungen – wenige, sinnvoll gebündelte Gruppen statt vieler Einzelzeilen.
+                    // Keine Funktion entfällt; nur Reihenfolge und Gruppierung sind neu.
                     RVSectionHeader(title: featureText("Konto", "Account"))
                     RVGroup {
                         NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
@@ -53,15 +37,16 @@ struct ProfileMenuView: View {
                         }.buttonStyle(.plain)
                     }
 
-                    RVSectionHeader(title: "Benachrichtigungen")
+                    RVSectionHeader(title: featureText("Nachrichten & Privatsphäre", "Messages & privacy"))
                     RVGroup {
-                        NavigationLink { NotificationSettingsView() } label: {
-                            RVListRow(icon: "bell", title: "Benachrichtigungen", subtitle: "Wähle, welche Meldungen du bekommst")
+                        NavigationLink { ChatListView() } label: {
+                            RVListRow(icon: "paperplane", title: featureText("Nachrichten", "Messages"), subtitle: featureText("Deine Chats und Chat-Anfragen", "Your chats and chat requests"))
                         }.buttonStyle(.plain)
-                    }
-
-                    RVSectionHeader(title: featureText("Privatsphäre", "Privacy"))
-                    RVGroup {
+                        RVDivider()
+                        NavigationLink { NotificationSettingsView() } label: {
+                            RVListRow(icon: "bell", title: featureText("Benachrichtigungen", "Notifications"), subtitle: featureText("Wähle, welche Meldungen du bekommst", "Choose which alerts you get"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { PrivacySettingsView(user: user) } label: {
                             RVListRow(icon: "hand.raised", title: featureText("Privatsphäre", "Privacy"), subtitle: featureText("Follower-Listen und Chat-Anfragen", "Follower lists and chat requests"))
                         }.buttonStyle(.plain)
@@ -78,13 +63,20 @@ struct ProfileMenuView: View {
                         }
                         .pickerStyle(.segmented)
                         .padding(RVSpacing.m)
+                        RVDivider()
+                        RVPalettePicker()
                     }
 
-                    RVSectionHeader(title: featureText("Farbwelt", "Color theme"))
-                    RVGroup { RVPalettePicker() }
-
-                    RVSectionHeader(title: featureText("Hilfe", "Help"))
+                    RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))
                     RVGroup {
+                        Link(destination: URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!) {
+                            RVListRow(
+                                icon: "bubble.left.and.bubble.right",
+                                title: featureText("WhatsApp-Kanal", "WhatsApp channel"),
+                                subtitle: featureText("Updates, Ausfälle und Abstimmungen", "Updates, outages and polls")
+                            )
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { SafetyPermissionsView() } label: {
                             RVListRow(icon: "bell.badge", title: featureText("Sicherheit einrichten", "Set up safety"), subtitle: featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"))
                         }.buttonStyle(.plain)

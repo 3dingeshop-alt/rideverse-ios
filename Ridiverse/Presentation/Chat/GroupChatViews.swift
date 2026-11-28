@@ -286,10 +286,15 @@ struct GroupChatView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 6) {
-                            ForEach(messages) { message in
+                            let times = messages.map(\.createdAtEpochMillis)
+                            ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                                // V3 (wie WhatsApp): Datums-Trenner und Name nur über der ersten Nachricht einer Folge derselben Person.
+                                let newDay = ChatDay.startsNewDay(times, at: index)
+                                let continues = !newDay && index > 0 && messages[index - 1].senderUid == message.senderUid
+                                if newDay { ChatDaySeparator(millis: message.createdAtEpochMillis) }
                                 ReportedContent(key: "groups/\(vm.groupId)/messages/\(message.id)") {
                                     VStack(alignment: .leading, spacing: 2) {
-                                    if message.senderUid != vm.myUid {
+                                    if message.senderUid != vm.myUid && !continues {
                                         UsernameLabel(username: vm.group?.memberInfo[message.senderUid]?.username ?? featureText("Nutzer", "User"), isVerified: false, font: .caption2.weight(.semibold), prefix: "", uid: message.senderUid)
                                             .padding(.horizontal, 6)
                                     }
