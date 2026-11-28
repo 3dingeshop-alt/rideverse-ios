@@ -52,6 +52,11 @@ struct ShowcaseView: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    // V3: Partner-Deals stehen ganz oben – der direkte Vorteil für Fahrerinnen und Fahrer.
+                    NavigationLink { DealsView() } label: {
+                        RVListRow(icon: "gift", title: featureText("Partner-Deals", "Partner deals"), subtitle: featureText("Rabattcodes und Vorteile unserer Partner", "Discount codes and perks from our partners"), tint: AppColor.pulse)
+                    }.buttonStyle(.plain)
+                    RVDivider()
                     if vm.isSponsor {
                         NavigationLink { SponsorStatsView() } label: {
                             RVListRow(icon: "chart.bar", title: featureText("Meine Reichweite", "My reach"), subtitle: featureText("Aufrufe, Link-Klicks, Likes und Kommentare deiner Videos", "Views, link clicks, likes and comments of your videos"))

@@ -39,42 +39,69 @@ struct ChatListView: View {
     /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
     @StateObject private var hidesTabBar = TabBarHider()
     @StateObject private var vm = ChatListViewModel()
-    @State private var tab: Tab = .chats
+    @State private var tab: Tab = .all
+    @State private var query = ""
 
+    /// V3-Filter wie WhatsApp: Alle · Ungelesen · Gruppen · Anfragen.
     enum Tab: Hashable {
-        case chats
-        case requests
+        case all, unread, groups, requests
+    }
+
+    /// Ein Eintrag der gemeinsamen, nach Zeit sortierten Liste (Gruppen und 1:1-Chats gemischt wie bei WhatsApp).
+    private enum Entry: Identifiable {
+        case group(ChatGroup)
+        case chat(Conversation)
+        var id: String { switch self { case .group(let g): return "g:" + g.id; case .chat(let c): return "c:" + c.id } }
+        var sortKey: Int64 { switch self { case .group(let g): return g.sortKey; case .chat(let c): return c.sortKey } }
+    }
+
+    private var requestCount: Int { vm.incoming.count + vm.groupInvites.count }
+
+    private var entries: [Entry] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let groups = vm.groups.filter { group in
+            (tab == .all || tab == .groups || (tab == .unread && group.isUnread(for: vm.myUid)))
+                && (needle.isEmpty || group.name.lowercased().contains(needle))
+        }.map(Entry.group)
+        let chats = vm.chats.filter { chat in
+            (tab == .all || (tab == .unread && chat.isUnread(for: vm.myUid)))
+                && (needle.isEmpty || chat.other(vm.myUid).username.lowercased().contains(needle))
+        }.map(Entry.chat)
+        return (groups + chats).sorted { $0.sortKey > $1.sortKey }
     }
 
     var body: some View {
         ZStack {
-            RVBackdrop()
-            VStack(spacing: 8) {
-                Picker("Bereich", selection: $tab) {
-                    Text("Chats").tag(Tab.chats)
-                    Text({ let n = vm.incoming.count + vm.groupInvites.count; return n == 0 ? "Anfragen" : "Anfragen (\(n))" }()).tag(Tab.requests)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
+            AppColor.background.ignoresSafeArea()
+            VStack(spacing: RVSpacing.s) {
+                RVSearchField(placeholder: featureText("Suchen", "Search"), text: $query)
+                    .padding(.horizontal, RVSpacing.l)
+                RVFilterBar(options: [
+                    (Tab.all, featureText("Alle", "All")),
+                    (Tab.unread, featureText("Ungelesen", "Unread")),
+                    (Tab.groups, featureText("Gruppen", "Groups")),
+                    (Tab.requests, requestCount == 0 ? featureText("Anfragen", "Requests") : featureText("Anfragen", "Requests") + " \(requestCount)"),
+                ], selection: $tab)
 
                 if vm.isLoading {
                     ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = vm.loadError {
                     ErrorStateView(message: error)
-                } else if tab == .chats {
-                    chatsList
-                } else {
+                } else if tab == .requests {
                     requestsList
+                } else {
+                    chatsList
                 }
             }
+            .padding(.top, RVSpacing.xs)
         }
-        .navigationTitle("Nachrichten")
-        .navigationBarTitleDisplayMode(.inline)
+        // V3: großer Titel wie WhatsApp „Chats“.
+        .navigationTitle("Chats")
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 NavigationLink { NewGroupView() } label: {
-                    Image(systemName: "plus").foregroundColor(AppColor.accent)
+                    Image(systemName: "square.and.pencil").font(.body.weight(.semibold)).foregroundColor(AppColor.accent)
                 }
                 .accessibilityLabel(featureText("Gruppe erstellen", "Create group"))
             }
@@ -86,29 +113,35 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var chatsList: some View {
-        if vm.chats.isEmpty && vm.groups.isEmpty {
+        let list = entries
+        if list.isEmpty {
             EmptyStateView(
-                message: "Noch keine Chats. Öffne ein Profil und tippe auf „Nachricht“, um jemandem zu schreiben.",
-                systemImage: "bubble.left.and.bubble.right"
+                message: query.isEmpty
+                    ? (tab == .unread ? featureText("Alles gelesen.", "All caught up.") : featureText("Noch keine Chats. Öffne ein Profil und tippe auf „Nachricht“, um jemandem zu schreiben.", "No chats yet. Open a profile and tap “Message” to write to someone."))
+                    : featureText("Keine Treffer.", "No results."),
+                systemImage: tab == .unread ? "checkmark.bubble" : "bubble.left.and.bubble.right"
             )
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(vm.groups) { group in
-                        NavigationLink { GroupChatView(groupId: group.id) } label: {
-                            GroupRow(group: group, myUid: vm.myUid)
+                    ForEach(list) { entry in
+                        switch entry {
+                        case .group(let group):
+                            NavigationLink { GroupChatView(groupId: group.id) } label: {
+                                GroupRow(group: group, myUid: vm.myUid)
+                            }
+                            .buttonStyle(RVPressStyle(scale: 0.98))
+                        case .chat(let conversation):
+                            NavigationLink {
+                                ChatView(otherUid: conversation.otherUid(vm.myUid))
+                            } label: {
+                                ConversationRow(conversation: conversation, myUid: vm.myUid)
+                            }
+                            .buttonStyle(RVPressStyle(scale: 0.98))
                         }
-                        .buttonStyle(RVPressStyle(scale: 0.98))
-                    }
-                    ForEach(vm.chats) { conversation in
-                        NavigationLink {
-                            ChatView(otherUid: conversation.otherUid(vm.myUid))
-                        } label: {
-                            ConversationRow(conversation: conversation, myUid: vm.myUid)
-                        }
-                        .buttonStyle(RVPressStyle(scale: 0.98))
                     }
                 }
+                .padding(.bottom, RVSpacing.xxl)
             }
         }
     }
@@ -307,6 +340,7 @@ struct ChatView: View {
                     ScrollView {
                         LazyVStack(spacing: 6) {
                             let times = messages.map(\.createdAtEpochMillis)
+                            if vm.e2eActive { ChatE2EBanner() }
                             ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                                 if ChatDay.startsNewDay(times, at: index) { ChatDaySeparator(millis: message.createdAtEpochMillis) }
                                 ReportedContent(key: "conversations/\(vm.conversationId)/messages/\(message.id)") {
@@ -371,16 +405,17 @@ struct ChatView: View {
             HStack(spacing: 10) {
                 if vm.conversation?.isAccepted == true { ChatPhotoButton(conversationId:vm.conversationId,onError:{vm.errorToast=$0}) }
                 LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 }, onLive: { until in Task { _ = await vm.send(featureText("📍 Ich teile meinen Live-Standort bis ", "📍 I am sharing my live location until ") + Date(timeIntervalSince1970: until / 1000).formatted(date: .omitted, time: .shortened) + featureText(" (Freunde-Karte).", " (friends map).")) } })
-                TextField(vm.conversation == nil ? "Chat-Anfrage schreiben …" : "Nachricht", text: $draft, axis: .vertical)
+                TextField(vm.conversation == nil ? featureText("Chat-Anfrage schreiben …", "Write a chat request …") : featureText("Nachricht", "Message"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
-                    .font(.subheadline)
-                    .padding(.horizontal, RVSpacing.m + 2).padding(.vertical, 9)
-                    .background(AppColor.surfaceElevated)
+                    .font(.body)
+                    .padding(.horizontal, RVSpacing.l).padding(.vertical, 9)
+                    .background(AppColor.surfaceRaised)
                     .foregroundColor(AppColor.textPrimary)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .onChange(of: draft) { value in
                         if value.count > ChatMessage.maxLength { draft = String(value.prefix(ChatMessage.maxLength)) }
                     }
+                let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !vm.isSending
                 Button {
                     let text = draft
                     Task {
@@ -394,16 +429,22 @@ struct ChatView: View {
                         if vm.isSending {
                             ProgressView().tint(AppColor.onBrand)
                         } else {
-                            Image(systemName: "paperplane.fill").foregroundColor(AppColor.onBrand)
+                            Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)).foregroundColor(AppColor.onBrand)
                         }
                     }
-                    .frame(width: 40, height: 40)
-                    .background(AppColor.brandGradient)
-                    .clipShape(Circle())
+                    .frame(width: 38, height: 38)
+                    .background(AppColor.pulse, in: Circle())
+                    // V3: Senden-Knopf erscheint federnd, sobald Text da ist (wie WhatsApp/iMessage).
+                    .scaleEffect(canSend || vm.isSending ? 1 : 0.82)
+                    .opacity(canSend || vm.isSending ? 1 : 0.45)
+                    .animation(RVMotion.press, value: canSend)
                 }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || vm.isSending)
+                .disabled(!canSend)
+                .accessibilityLabel(Text(featureText("Senden", "Send")))
             }
-            .padding(16)
+            .padding(.horizontal, RVSpacing.m)
+            .padding(.vertical, RVSpacing.s + 2)
+            .background(.ultraThinMaterial)
         }
     }
 
@@ -425,31 +466,50 @@ struct MessageBubble: View {
     /// V3: nur im 1:1-Chat für eigene Nachrichten gesetzt (Gruppen: nil).
     var readStatus: ChatReadStatus? = nil
 
+    /// V3: Text, wie er angezeigt wird (verschlüsselte Nachrichten werden vorher im ViewModel entschlüsselt).
+    private var shownText: String { ChatE2E.displayText(message.text) }
+
     var body: some View {
         HStack {
-            if isMine { Spacer(minLength: 60) }
+            if isMine { Spacer(minLength: 56) }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
-                if let photoId = message.photoId { ChatPhotoBubble(id:photoId,expiresAt:message.photoExpiresAt) }
-                else if let location = message.location {
+                if let photoId = message.photoId {
+                    ChatPhotoBubble(id:photoId,expiresAt:message.photoExpiresAt)
+                    meta(onBubble: false).padding(.horizontal, 6)
+                } else if let location = message.location {
                     LocationShareBubble(lat: location.lat, lng: location.lng, label: featureText("In Karten öffnen", "Open in Maps"))
+                    meta(onBubble: false).padding(.horizontal, 6)
                 } else {
-                    Text(message.text)
-                        .font(.body)
-                        .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(isMine ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.glass))
-                        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                    // V3 wie WhatsApp: Uhrzeit und Haken unten rechts IN der Blase; runde Blase, eigene in Akzentfarbe.
+                    VStack(alignment: .trailing, spacing: 3) {
+                        HStack(alignment: .top, spacing: RVSpacing.xs) {
+                            if ChatE2E.isEncrypted(message.text) {
+                                Image(systemName: "lock.fill").font(.caption2).foregroundColor(isMine ? AppColor.onBrand.opacity(0.7) : AppColor.textSecondary)
+                            }
+                            Text(shownText)
+                                .font(.body)
+                                .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        meta(onBubble: isMine)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 6)
+                    .background(isMine ? AppColor.pulse : AppColor.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                HStack(spacing: RVSpacing.xs) {
-                    Text(chatTimeLabel(message.createdAtEpochMillis))
-                        .font(.caption2)
-                        .foregroundColor(AppColor.textSecondary)
-                    if let readStatus { ChatReadStatusIcon(status: readStatus) }
-                }
-                .padding(.horizontal, 6)
             }
-            if !isMine { Spacer(minLength: 60) }
+            if !isMine { Spacer(minLength: 56) }
+        }
+    }
+
+    private func meta(onBubble: Bool) -> some View {
+        HStack(spacing: 3) {
+            Text(chatTimeLabel(message.createdAtEpochMillis))
+                .font(.caption2)
+                .foregroundColor(onBubble ? AppColor.onBrand.opacity(0.75) : AppColor.textSecondary)
+            if let readStatus { ChatReadStatusIcon(status: readStatus, onBubble: onBubble) }
         }
     }
 }

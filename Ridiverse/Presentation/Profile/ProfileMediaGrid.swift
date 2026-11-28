@@ -6,17 +6,19 @@ struct ProfileMediaGrid:View {
     var own=false
     var onToggleSpotlight:((String,String)->Void)?=nil
     @State private var visible=30
-    private let columns=[GridItem(.flexible(),spacing:3),GridItem(.flexible(),spacing:3),GridItem(.flexible(),spacing:3)]
+    /// V3: Reiter wie TikTok – 0 = alle Inhalte, 1 = nur Videos, 2 = nur Beiträge.
+    @State private var tab=0
+    @Namespace private var tabLine
+    private let columns=[GridItem(.flexible(),spacing:2),GridItem(.flexible(),spacing:2),GridItem(.flexible(),spacing:2)]
     var body:some View {
         VStack(spacing:0) {
-            // Reiterleiste wie im Referenzdesign: Symbol mit Unterstrich, feine Trennlinie über die ganze Breite.
-            VStack(spacing:8) {
-                Image(systemName:"square.grid.3x3.fill").font(.system(size:18,weight:.semibold)).foregroundColor(AppColor.textPrimary)
-                Capsule().fill(AppColor.textPrimary).frame(width:44,height:2)
+            // V3-Reiterleiste wie TikTok: drei Symbole, gleitender Unterstrich, feine Trennlinie über die ganze Breite.
+            HStack(spacing:0) {
+                tabButton(0,"square.grid.3x3","square.grid.3x3.fill",featureText("Alle Inhalte","All content"))
+                tabButton(1,"play.rectangle","play.rectangle.fill",featureText("Videos","Videos"))
+                tabButton(2,"photo.on.rectangle","photo.fill.on.rectangle.fill",featureText("Beiträge","Posts"))
             }
-            .frame(maxWidth:.infinity).padding(.top,10)
             .overlay(alignment:.bottom){Rectangle().fill(AppColor.separator).frame(height:0.5)}
-            .accessibilityElement(children:.ignore).accessibilityLabel(featureText("Inhalte","Content"))
             .padding(.bottom,2)
             if contents.isEmpty {empty}
             LazyVGrid(columns:columns,spacing:3) {
@@ -25,8 +27,26 @@ struct ProfileMediaGrid:View {
             if visible < contents.count {Button(featureText("Mehr anzeigen","Show more")){visible+=30}.font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent).padding(12)}
         }.foregroundColor(AppColor.textPrimary)
     }
+    private func tabButton(_ index:Int,_ icon:String,_ selectedIcon:String,_ label:String)->some View {
+        Button {
+            withAnimation(RVMotion.settle) { tab=index; visible=30 }
+        } label: {
+            VStack(spacing:8) {
+                Image(systemName: tab==index ? selectedIcon : icon).font(.system(size:17,weight:.semibold))
+                    .foregroundColor(tab==index ? AppColor.textPrimary : AppColor.textSecondary)
+                ZStack {
+                    Color.clear.frame(height:2)
+                    if tab==index { Capsule().fill(AppColor.textPrimary).frame(width:40,height:2).matchedGeometryEffect(id:"line",in:tabLine) }
+                }
+            }
+            .frame(maxWidth:.infinity).padding(.top,10).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(tab==index ? [.isButton,.isSelected] : .isButton)
+    }
     private var contents:[FeedItem] {
-        let combined = videos.map {FeedItem.video($0)} + posts.map {FeedItem.post($0)}
+        let combined = (tab==2 ? [] : videos.map {FeedItem.video($0)}) + (tab==1 ? [] : posts.map {FeedItem.post($0)})
         // Angeheftete Inhalte zuerst (wie TikTok/Instagram "Spotlight"), sonst neueste zuerst.
         return combined.sorted {a,b in
             if isSpotlight(a) != isSpotlight(b) { return isSpotlight(a) && !isSpotlight(b) }
@@ -79,7 +99,7 @@ struct ProfileMediaGrid:View {
     }
     private var empty:some View {Text(featureText("Hier erscheinen deine Inhalte.","Content appears here.")).font(.subheadline).foregroundColor(AppColor.textSecondary).frame(maxWidth:.infinity,minHeight:130)}
     private func tile(image:String?,title:String,symbol:String,detail:String)->some View {
-        Color.clear.aspectRatio(0.72,contentMode:.fit).overlay {
+        Color.clear.aspectRatio(0.75,contentMode:.fit).overlay {
             GeometryReader {geo in
                 ZStack(alignment:.bottomLeading) {
                     AppColor.surface

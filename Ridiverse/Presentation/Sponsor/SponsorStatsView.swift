@@ -51,6 +51,13 @@ struct SponsorStatsView: View {
                         .font(.caption).foregroundColor(AppColor.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, RVSpacing.l).padding(.bottom, RVSpacing.s)
+                    // V3: Partner-Deals – Sponsoren geben der Community echte Vorteile und sehen jede Einlösung.
+                    RVGroup {
+                        NavigationLink { MyDealsView() } label: {
+                            RVListRow(icon: "gift", title: featureText("Deals verwalten", "Manage deals"), subtitle: featureText("Rabattcodes anlegen und Einlösungen sehen", "Create discount codes and see redemptions"), tint: AppColor.pulse)
+                        }.buttonStyle(.plain)
+                    }
+                    .padding(.bottom, RVSpacing.m)
                     RVDivider()
                     if stats.items.isEmpty {
                         EmptyStateView(message: featureText("Noch keine veröffentlichten Sponsor-Videos.", "No published sponsor videos yet."), systemImage: "chart.bar")

@@ -15,11 +15,23 @@ enum ChatReadStatus {
 
 struct ChatReadStatusIcon: View {
     let status: ChatReadStatus
+    /// V3: auf der eigenen (farbigen) Blase hell statt Akzentfarbe, damit der Haken lesbar bleibt.
+    var onBubble: Bool = false
 
     var body: some View {
-        Image(systemName: status == .read ? "checkmark.circle.fill" : "checkmark")
-            .font(.caption2.weight(.semibold))
-            .foregroundColor(status == .read ? AppColor.accent : AppColor.textSecondary)
-            .accessibilityLabel(Text(status == .read ? featureText("Gelesen", "Read") : featureText("Gesendet", "Sent")))
+        // V3 wie WhatsApp: ein Haken = gesendet, zwei Haken = gelesen.
+        HStack(spacing: -5) {
+            Image(systemName: "checkmark")
+            if status == .read { Image(systemName: "checkmark") }
+        }
+        .font(.system(size: 10, weight: .bold))
+        .foregroundColor(color)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(status == .read ? featureText("Gelesen", "Read") : featureText("Gesendet", "Sent")))
+    }
+
+    private var color: Color {
+        if onBubble { return status == .read ? AppColor.onBrand : AppColor.onBrand.opacity(0.65) }
+        return status == .read ? AppColor.accent : AppColor.textSecondary
     }
 }

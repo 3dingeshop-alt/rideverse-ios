@@ -15,13 +15,22 @@ struct SplashView: View {
     @State private var minimumElapsed=false
     @State private var didFinish=false
 
+    /// „0.13.6“ → „V13.6“ (führende 0 entfällt, wie bisher angezeigt); ohne Versionsangabe „V“ + roher Wert.
+    static var versionLabel: String {
+        let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let parts = raw.split(separator: ".")
+        if parts.count >= 3, parts[0] == "0" { return "V" + parts.dropFirst().joined(separator: ".") }
+        return raw.isEmpty ? "" : "V" + raw
+    }
+
     var body:some View {
         ZStack {
             Color.black.ignoresSafeArea()
             VStack(spacing:10) {
                 Image("SplashMark").resizable().scaledToFit().frame(width:118,height:118)
                     .opacity(logoVisible ? 1:0).scaleEffect(logoVisible ? 1:0.82)
-                Text("V13.5").font(.system(size:15,weight:.semibold,design:.rounded)).kerning(2.2)
+                // V3: echte Version aus dem App-Paket (0.13.6 → „V13.6“) statt fest eingetragenem Text.
+                Text(Self.versionLabel).font(.system(size:15,weight:.semibold,design:.rounded)).kerning(2.2)
                     .foregroundStyle(.white).opacity(versionVisible ? 1:0).scaleEffect(versionVisible ? 1:0.88)
             }
             VStack(spacing:2) {

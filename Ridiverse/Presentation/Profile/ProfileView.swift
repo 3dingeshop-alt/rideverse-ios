@@ -15,6 +15,7 @@ struct ProfileView: View {
     @ObservedObject private var uploads = VideoUploadStatus.shared
     @State private var showUsernameEditor = false
     @State private var showBioEditor = false
+    @State private var showNameEditor = false
     @State private var bioDraft = ""
     @State private var cropImage: UIImage?
     @State private var usernameDraft = ""
@@ -133,13 +134,15 @@ struct ProfileView: View {
         }
     }
 
-    /// Obere Leiste wie im Referenzdesign: links Anzeigename bearbeiten, rechts ☰-Menü.
+    /// V3-Kopfzeile wie TikTok: links Teilen, mittig der @-Name, rechts ☰-Menü.
     private func topBar(_ user: User) -> some View {
         HStack {
-            NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
-                Image(systemName: "pencil").font(.system(size: 19, weight: .semibold)).foregroundColor(AppColor.textPrimary).frame(width: 40, height: 40)
+            ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
+                Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).foregroundColor(AppColor.textPrimary).frame(width: 40, height: 40)
             }
-            .accessibilityLabel(featureText("Anzeigename ändern", "Change display name"))
+            .accessibilityLabel(featureText("Profil teilen", "Share profile"))
+            Spacer()
+            Text("@" + user.username).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
             Spacer()
             NavigationLink { ProfileMenuView() } label: {
                 Image(systemName: "line.3.horizontal").font(.system(size: 20, weight: .semibold)).foregroundColor(AppColor.textPrimary).frame(width: 40, height: 40)
@@ -150,72 +153,73 @@ struct ProfileView: View {
         .padding(.top, RVSpacing.xs)
     }
 
+    /// V3-Profilkopf wie TikTok: Bild mittig, Name, drei Zahlen, „Profil bearbeiten“ + „Teilen“, Bio und Abzeichen.
+    /// Alle bisherigen Bearbeitungswege (Anzeigename, Benutzername, Bio, Profilbild) bleiben – gebündelt hinter „Profil bearbeiten“.
     private func header(_ user: User) -> some View {
-        VStack(alignment: .leading, spacing: RVSpacing.m) {
-            HStack(alignment: .center, spacing: RVSpacing.l) {
-                VStack(alignment: .leading, spacing: RVSpacing.xs) {
-                    UsernameLabel(username: user.username, isVerified: user.isVerified, font: .system(size: 26, weight: .bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
-                    Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                PhotosPicker(selection: $avatarItem, matching: .images) {
-                    AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 84)
-                        .overlay(Circle().stroke(AppColor.separator, lineWidth: 1))
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "plus").font(.caption.weight(.bold)).foregroundColor(AppColor.onBrand)
-                                .frame(width: 26, height: 26).background(AppColor.brandGradient, in: Circle())
-                                .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
-                        }
-                }
-                .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
+        let canChangeUsername = user.usernameChangedAtEpochMillis.map {
+            $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
+        } ?? true
+        return VStack(spacing: RVSpacing.m) {
+            PhotosPicker(selection: $avatarItem, matching: .images) {
+                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
+                    .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "plus").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
+                            .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
+                            .overlay(Circle().stroke(AppColor.background, lineWidth: 2.5))
+                    }
             }
-            HStack(spacing: user.uid == OnlinePresenceConfiguration.ownerUID ? RVSpacing.m : RVSpacing.xxl) {
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { stat(user.followingCount, "Gefolgt") }.buttonStyle(.plain)
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { stat(user.followerCount, "Follower") }.buttonStyle(.plain)
-                stat(likeTotal.display(localSum: ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }), "Likes")
+            .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
+            UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
+            HStack(spacing: RVSpacing.l) {
+                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { RVStat(value: "\(user.followingCount)", label: featureText("Gefolgt", "Following")) }.buttonStyle(.plain)
+                Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)
+                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { RVStat(value: "\(user.followerCount)", label: "Follower") }.buttonStyle(.plain)
+                Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)
+                RVStat(value: "\(likeTotal.display(localSum: ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }))", label: "Likes")
                 if user.uid == OnlinePresenceConfiguration.ownerUID { OwnerOnlineStat(uid: user.uid) }
             }
-            if !user.bio.isEmpty { ProfileBio(text: user.bio) }
-            CommunityBadgeRow(badges: user.profileBadges)
-            let canChangeUsername = user.usernameChangedAtEpochMillis.map {
-                $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
-            } ?? true
             HStack(spacing: RVSpacing.s) {
-                Button {
-                    usernameDraft = user.username
-                    showUsernameEditor = true
+                Menu {
+                    Button { showNameEditor = true } label: { Label(featureText("Anzeigename ändern", "Change display name"), systemImage: "pencil") }
+                    Button {
+                        usernameDraft = user.username
+                        showUsernameEditor = true
+                    } label: {
+                        Label(canChangeUsername ? featureText("Benutzername ändern", "Change username") : featureText("Benutzername wieder änderbar am ", "Username can change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis), systemImage: "at")
+                    }
+                    .disabled(!canChangeUsername)
+                    Button { bioDraft = user.bio; showBioEditor = true } label: {
+                        Label(user.bio.isEmpty ? featureText("Bio hinzufügen", "Add bio") : featureText("Bio bearbeiten", "Edit bio"), systemImage: "text.alignleft")
+                    }
                 } label: {
-                    Text(canChangeUsername ? featureText("Benutzername ändern", "Change username") : featureText("Wieder änderbar am ", "Change again on ") + usernameChangeDate(user.usernameChangedAtEpochMillis))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundColor(canChangeUsername ? AppColor.textPrimary : AppColor.textSecondary)
-                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
-                        .background(AppColor.surfaceElevated, in: Capsule())
+                    Text(featureText("Profil bearbeiten", "Edit profile"))
+                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        .frame(maxWidth: .infinity).frame(height: 40)
+                        .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
                 }
-                .disabled(!canChangeUsername)
-                Button { bioDraft = user.bio; showBioEditor = true } label: {
-                    Text(user.bio.isEmpty ? featureText("Bio hinzufügen", "Add bio") : featureText("Bio bearbeiten", "Edit bio"))
-                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
-                        .background(AppColor.surfaceElevated, in: Capsule())
+                ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
+                    Text(featureText("Teilen", "Share"))
+                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        .frame(maxWidth: .infinity).frame(height: 40)
+                        .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
                 }
                 if user.isPlus {
-                    Label("Plus", systemImage: "sparkles").font(.footnote.weight(.semibold)).foregroundColor(AppColor.onBrand)
-                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
-                        .background(AppColor.brandGradient, in: Capsule())
+                    Image(systemName: "sparkles").font(.subheadline.weight(.bold)).foregroundColor(AppColor.onBrand)
+                        .frame(width: 40, height: 40)
+                        .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
+                        .accessibilityLabel(Text("Plus"))
                 }
             }
+            .padding(.horizontal, RVSpacing.xl)
+            if !user.bio.isEmpty { ProfileBio(text: user.bio).multilineTextAlignment(.center).padding(.horizontal, RVSpacing.xl) }
+            CommunityBadgeRow(badges: user.profileBadges)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, RVSpacing.xl)
         .padding(.top, RVSpacing.s)
         .padding(.bottom, RVSpacing.l)
-    }
-
-    private func stat(_ count: Int64, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("\(count)").font(.system(size: 20, weight: .bold)).foregroundColor(AppColor.textPrimary)
-            Text(NSLocalizedString(label, comment: "")).font(.subheadline).foregroundColor(AppColor.textSecondary)
-        }
+        .rvAppear()
+        .navigationDestination(isPresented: $showNameEditor) { CommunityToolsView(mode: "name", user: user) }
     }
 
     private var ownVideos: [ShortVideo] {

@@ -32,6 +32,10 @@ struct ProfileMenuView: View {
                             RVListRow(icon: "sparkles", title: "Rideverse Plus", subtitle: user.isPlus ? featureText("Aktiv", "Active") : featureText("Vorteile ansehen", "See benefits"))
                         }.buttonStyle(.plain)
                         RVDivider()
+                        NavigationLink { DealsView() } label: {
+                            RVListRow(icon: "gift", title: featureText("Partner-Deals", "Partner deals"), subtitle: featureText("Rabattcodes und Vorteile unserer Partner", "Discount codes and perks from our partners"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { InviteFriendsView() } label: {
                             RVListRow(icon: "person.badge.plus", title: featureText("Freunde einladen", "Invite friends"), subtitle: featureText("Ihr beide bekommt 24 Stunden Plus", "You both get 24 hours of Plus"))
                         }.buttonStyle(.plain)

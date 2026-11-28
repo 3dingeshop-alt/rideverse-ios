@@ -108,6 +108,12 @@ final class ChatRepository {
         try await writeMessage(to: otherUid, fields: ["text": text], preview: String(text.prefix(200)))
     }
 
+    /// V3: Ende-zu-Ende-verschlüsselte Nachricht (siehe `ChatE2E`). Der Server und die Chatliste sehen nur einen Hinweis.
+    func sendSealed(to otherUid: String, sealed: String) async throws {
+        guard ChatE2E.isEncrypted(sealed), sealed.count <= ChatMessage.maxLength else { throw ChatError.tooLong }
+        try await writeMessage(to: otherUid, fields: ["text": sealed], preview: ChatE2E.previewText)
+    }
+
     /// Einmaliges Standort-Teilen (kein laufendes Tracking – dafür die bestehende „Freunde-Karte“).
     func shareLocation(to otherUid: String, lat: Double, lng: Double) async throws {
         try await writeMessage(to: otherUid, fields: ["text": "", "location": ["lat": lat, "lng": lng]], preview: featureText("📍 Standort geteilt", "📍 Location shared"))

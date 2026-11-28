@@ -144,10 +144,10 @@ enum RVPalette: String, CaseIterable, Identifiable {
 struct RVBackdrop: View {
     var body: some View {
         GeometryReader { proxy in
+            // V3: ruhiger Hintergrund (echtes Schwarz bzw. Systemgrau) mit nur einem sehr leisen Akzentschimmer oben.
             ZStack {
                 AppColor.background
-                RadialGradient(colors: [AppColor.glow.opacity(0.22), .clear], center: .topLeading, startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.75)
-                RadialGradient(colors: [AppColor.pulseEnd.opacity(0.12), .clear], center: UnitPoint(x: 0.95, y: 0.92), startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.6)
+                RadialGradient(colors: [AppColor.glow.opacity(0.10), .clear], center: .top, startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.55)
             }
         }
         .ignoresSafeArea()
@@ -159,11 +159,10 @@ struct RVGlassModifier: ViewModifier {
     let radius: CGFloat
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // V3: satte Karte mit hauchfeiner Kante (klarer als Glas, keine Weichzeichnung nötig).
         content
-            .background(.ultraThinMaterial, in: shape)
             .background(AppColor.glass, in: shape)
-            // V3: Lichtkante – oben etwas heller als unten (wie Android `rvGlass`), keine Animation.
-            .overlay(shape.stroke(LinearGradient(colors: [AppColor.glassBorder.opacity(1), AppColor.glassBorder.opacity(0.45)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6))
+            .overlay(shape.stroke(AppColor.glassBorder, lineWidth: 0.5))
             .clipShape(shape)
     }
 }

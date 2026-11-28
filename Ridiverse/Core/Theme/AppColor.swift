@@ -30,16 +30,16 @@ enum AppColor {
     static let orange = Color(hex: 0xFF8A1F)
     static let onGold = Color(hex: 0x2B1700)
 
-    // MARK: Semantische Farben (dynamisch)
-    /// Hintergrund bleibt in allen Farbwelten gleich (= Splash-Hintergrund).
-    static let background = dynamic(light: 0xF5F6FA, dark: 0x07080B)
-    static var surface: Color { dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceDark) }
-    static var surfaceElevated: Color { dynamic(light: 0xECEEF5, dark: RVPalette.current.surfaceElevatedDark) }
-    /// Dritte Ebene: Menüs, Sheets, gedrückte Karten.
-    static var surfaceRaised: Color { dynamic(light: 0xE3E6F0, dark: RVPalette.current.surfaceRaisedDark) }
-    static let textPrimary = dynamic(light: 0x111320, dark: 0xF4F5FA)
-    static let textSecondary = dynamic(light: 0x586075, dark: 0x9AA0AC)
-    static let separator = dynamic(light: 0x111320, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.07)
+    // MARK: Semantische Farben (dynamisch) – V3: Medien zuerst, echtes Schwarz, neutrale Flächen ohne Farbtönung.
+    // Farbe kommt nur noch als Akzent der Farbwelt dazu (Buttons, Auswahl, Links) – wie TikTok/WhatsApp.
+    static let background = dynamic(light: 0xF2F2F7, dark: 0x000000)
+    static let surface = dynamic(light: 0xFFFFFF, dark: 0x0E0E10)
+    static let surfaceElevated = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    /// Dritte Ebene: Menüs, Sheets, gedrückte Karten, Eingabefelder.
+    static let surfaceRaised = dynamic(light: 0xE9E9EE, dark: 0x2C2C2E)
+    static let textPrimary = dynamic(light: 0x0B0B0F, dark: 0xFFFFFF)
+    static let textSecondary = dynamic(light: 0x6C6C74, dark: 0x8E8E93)
+    static let separator = dynamic(light: 0x3C3C43, dark: 0x545458, lightAlpha: 0.18, darkAlpha: 0.45)
     /// Akzent für Text, Symbole und Links (Kontrast ≥ 4,5 : 1).
     static var accent: Color { dynamic(light: RVPalette.current.accentLight, dark: RVPalette.current.accentDark) }
     /// Dezente Akzentfläche (ausgewählte Zeile, Tab-Indikator).
@@ -47,10 +47,11 @@ enum AppColor {
     /// Farbe des weichen Leuchtens im Hintergrund.
     static var glow: Color { Color(hex: RVPalette.current.brand) }
     /// Durchscheinende Fläche (Karten, Leisten, Sheets) und ihre feine Randlinie – zusätzlich zu `.ultraThinMaterial`.
-    static var glass: Color { dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceElevatedDark, lightAlpha: 0.72, darkAlpha: 0.62) }
-    static let glassBorder = dynamic(light: 0x111320, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.10)
-    /// Glas-Flächen (Leisten, schwebende Elemente).
-    static var glassTint: Color { dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceDark, lightAlpha: 0.78, darkAlpha: 0.72) }
+    /// V3: Karten und Gruppen sind satte Flächen (klarer, ruhiger, schneller als Weichzeichnung).
+    static let glass = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let glassBorder = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
+    /// Schwebende Leisten (Tab-Leiste, Eingabeleiste) – leicht durchscheinend über Weichzeichnung.
+    static let glassTint = dynamic(light: 0xFFFFFF, dark: 0x161618, lightAlpha: 0.82, darkAlpha: 0.78)
     /// Text und Symbole über Videos und Fotos – immer hell, unabhängig vom Modus.
     static let onMedia = Color.white
     static let onMediaMuted = Color.white.opacity(0.75)

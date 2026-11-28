@@ -66,15 +66,7 @@ struct ZweitaktView: View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(store.center == nil ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.surfaceElevated), in: Capsule())
                 }
-                // Kalender abonnieren: der Feed liefert dieselben 100 km um die gewählte Zelle und aktualisiert sich selbst.
-                if let subscribe = ZweitaktFetcher.subscribeURL(center: store.center, type: store.filter) {
-                    Link(destination: subscribe) {
-                        Label(featureText("Kalender abonnieren", "Subscribe to calendar"), systemImage: "calendar.badge.plus")
-                            .font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(AppColor.accentSoft, in: Capsule())
-                    }
-                }
+                // V3: „Kalender abonnieren“ entfällt (Wunsch des Inhabers). Einzelne Termine lassen sich weiter im Termin eintragen und teilen.
                 if store.availableTypes.count > 1 {
                     chip(featureText("Alle Arten", "All types"), selected: store.filter == nil) { store.filter = nil }
                     ForEach(store.availableTypes, id: \.self) { type in

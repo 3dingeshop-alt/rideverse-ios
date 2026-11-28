@@ -39,8 +39,8 @@ struct RidiversePrimaryButton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .background(isEnabled ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated))
-            .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+            // V3: volle Pille in der Akzentfarbe (wie TikTok „Folgen“), ohne Verlauf.
+            .background(isEnabled ? AppColor.pulse : AppColor.surfaceRaised, in: Capsule())
         }
         .buttonStyle(RVPressStyle())
         .disabled(!isEnabled || isLoading)
@@ -61,8 +61,7 @@ struct RidiverseSecondaryButton: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.separator, lineWidth: 0.5))
+                .background(AppColor.surfaceRaised, in: Capsule())
         }
         .buttonStyle(RVPressStyle())
         .disabled(!isEnabled)
@@ -89,9 +88,9 @@ struct RidiverseTextField: View {
             }
         }
         .font(.body)
-        .padding(.horizontal, RVSpacing.m + 2)
-        .frame(minHeight: 46)
-        .background(AppColor.surfaceElevated)
+        .padding(.horizontal, RVSpacing.l)
+        .frame(minHeight: 50)
+        .background(AppColor.fieldGlass)
         .foregroundColor(AppColor.textPrimary)
         .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
     }
@@ -115,7 +114,7 @@ struct RidiverseChip: View {
             .padding(.horizontal, large ? RVSpacing.l : RVSpacing.m)
             .padding(.vertical, large ? 12 : 7)
             .foregroundColor(isSelected ? AppColor.onBrand : AppColor.textPrimary)
-            .background(isSelected ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(onDark ? Color.black.opacity(0.45) : AppColor.surfaceElevated))
+            .background(isSelected ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(onDark ? Color.black.opacity(0.45) : AppColor.surfaceRaised))
             .clipShape(Capsule())
             .contentShape(Capsule())
             .onTapGesture { action?() }

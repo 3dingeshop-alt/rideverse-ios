@@ -67,42 +67,47 @@ struct RideverseTabBar: View {
                     selected: selection == item.tab,
                     showDot: item.tab == .safety && rideActive
                 ) {
+                    if selection != item.tab { RVHaptic.light() }
                     withAnimation(RVMotion.settle) { selection = item.tab }
                 }
-                // Der Upload ist eine eigene, zentrale Aktion und kein Tab.  Sie muss auch
-                // für kostenlose Konten sichtbar bleiben; das serverseitige Kontingent
-                // entscheidet erst im Erstellen-Dialog über die tatsächliche Freigabe.
+                // Der Upload ist eine eigene, zentrale Aktion und kein Tab. Er bleibt auch für kostenlose Konten sichtbar;
+                // das serverseitige Kontingent entscheidet erst im Erstellen-Dialog über die tatsächliche Freigabe.
                 if index == 2 {
-                    CreateButton {
-                        CreateRequest.shared.pending = true
-                    }
+                    CreateButton { CreateRequest.shared.pending = true }
                 }
             }
         }
-        .padding(.horizontal, 6)
-        .frame(height: 64)
-        .rvGlass(cornerRadius: 30)
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.horizontal, RVSpacing.xs)
+        .frame(height: 62)
+        // V3: schwebende Leiste mit Weichzeichnung (Inhalt scheint durch), feine Kante, weicher Schatten.
+        .background(.ultraThinMaterial, in: Capsule())
+        .background(AppColor.glassTint, in: Capsule())
+        .overlay(Capsule().stroke(AppColor.glassBorder, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.28), radius: 18, y: 8)
+        .padding(.horizontal, RVSpacing.m)
+        .padding(.top, RVSpacing.s)
+        .padding(.bottom, RVSpacing.xs)
         // Höhe der Leiste melden: der Video-Feed läuft unter ihr weiter und hält seine Bedienelemente darüber frei.
         .background(GeometryReader { Color.clear.preference(key: RVTabBarHeightPreference.self, value: $0.size.height) })
     }
 
+    /// Erstellen-Knopf im TikTok-Stil: helle Pille mit zwei farbigen Kanten (Akzent links, zweiter Akzent rechts).
     private struct CreateButton: View {
         let action: () -> Void
 
         var body: some View {
             Button(action: action) {
-                Image(systemName: "plus")
-                    .font(.system(size: 25, weight: .bold))
-                    .foregroundColor(AppColor.onBrand)
-                    .frame(width: 48, height: 36)
-                    .background(AppColor.brandGradient, in: Capsule())
-                    .overlay(Capsule().stroke(Color.white.opacity(0.28), lineWidth: 1))
+                ZStack {
+                    Capsule().fill(AppColor.pulse).frame(width: 46, height: 32).offset(x: -3)
+                    Capsule().fill(AppColor.secondary).frame(width: 46, height: 32).offset(x: 3)
+                    Capsule().fill(AppColor.textPrimary).frame(width: 44, height: 32)
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .heavy))
+                        .foregroundColor(AppColor.background)
+                }
+                .frame(width: 56, height: 44)
             }
-            .buttonStyle(RVPressStyle(scale: 0.9))
+            .buttonStyle(RVPressStyle(scale: 0.88))
             .accessibilityLabel(Text(featureText("Neuen Beitrag erstellen", "Create a new post")))
             .frame(maxWidth: .infinity)
         }
@@ -117,39 +122,38 @@ struct RideverseTabBar: View {
 
         var body: some View {
             Button(action: action) {
-                VStack(spacing: 2) {
+                VStack(spacing: 3) {
                     ZStack {
-                        Capsule()
-                            .fill(AppColor.accentSoft)
-                            .frame(width: 52, height: 28)
-                            .opacity(selected ? 1 : 0)
-                            .scaleEffect(x: selected ? 1 : 0.6, y: 1)
                         if icon.hasPrefix("asset:") {
                             // Eigenes Symbol aus dem Asset-Katalog (Schablone, wird wie die SF-Symbole eingefärbt).
                             Image(String(icon.dropFirst(6))).renderingMode(.template).resizable().scaledToFit()
-                                .frame(width: 24, height: 24)
-                                .scaleEffect(selected ? 1.08 : 1)
+                                .frame(width: 23, height: 23)
                         } else {
                             Image(systemName: selected && UIImage(systemName: icon + ".fill") != nil ? icon + ".fill" : icon)
-                                .font(.system(size: 20, weight: .medium))
-                                .scaleEffect(selected ? 1.08 : 1)
+                                .font(.system(size: 19, weight: selected ? .semibold : .regular))
                         }
                         if showDot {
                             Circle()
-                                .fill(AppColor.pulse)
-                                .frame(width: 9, height: 9)
-                                .overlay(Circle().stroke(AppColor.surface, lineWidth: 1.5))
-                                .offset(x: 14, y: -9)
+                                .fill(AppColor.signal)
+                                .frame(width: 8, height: 8)
+                                .overlay(Circle().stroke(AppColor.background, lineWidth: 1.5))
+                                .offset(x: 13, y: -9)
                         }
                     }
-                    // Nur Symbole, keine Beschriftung (neues Design); der Name bleibt als Bedienhilfe erhalten.
+                    .frame(height: 24)
+                    .scaleEffect(selected ? 1.06 : 1)
+                    // V3: kleine Beschriftung unter jedem Symbol (besser auffindbar als nur Symbole).
+                    Text(LocalizedStringKey(title))
+                        .font(.system(size: 10, weight: selected ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-                .foregroundColor(selected ? AppColor.accent : AppColor.textSecondary)
+                .foregroundColor(selected ? AppColor.textPrimary : AppColor.textSecondary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(RVPressStyle(scale: 0.92))
+            .buttonStyle(RVPressStyle(scale: 0.9))
             .animation(RVMotion.settle, value: selected)
             .accessibilityLabel(Text(LocalizedStringKey(title)))
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

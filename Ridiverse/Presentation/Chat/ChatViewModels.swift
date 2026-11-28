@@ -267,6 +267,8 @@ final class ChatThreadViewModel: ObservableObject {
     @Published var isSending = false
     @Published var errorToast: String?
     @Published var reportToast: String?
+    /// V3: Ende-zu-Ende-Verschlüsselung aktiv (beide erwachsen, beide mit V3-Schlüssel). Steuert Hinweis und Senden.
+    @Published var e2eActive = false
 
     private let repo = ChatRepository()
     private let auth = AuthRepository()
@@ -282,6 +284,13 @@ final class ChatThreadViewModel: ObservableObject {
     }
 
     func start() async {
+        // V3: eigenen Schlüssel veröffentlichen und den der anderen Person holen; danach Nachrichten neu zeichnen (entschlüsselt).
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await ChatE2E.shared.ensurePublished()
+            self.e2eActive = await ChatE2E.shared.prepare(peerUid: self.otherUid)
+            self.objectWillChange.send()
+        }
         await ReportVisibility.shared.refresh()
         if conversationListener == nil {
             let id = conversationId
@@ -333,7 +342,13 @@ final class ChatThreadViewModel: ObservableObject {
     func reportMessage(_ message: ChatMessage) async {
         guard let reason = await ReportReasonPrompt.ask() else { return }
         do {
-            try await FeedRepository().reportMessage(id: message.id, conversationId: conversationId, reason: reason)
+            // V3: Bei verschlüsselten Nachrichten sieht die Moderation nur Chiffretext – die meldende Person gibt den
+            // entschlüsselten Text bewusst mit (der Meldegrund fasst serverseitig höchstens 300 Zeichen).
+            var fullReason = reason
+            if ChatE2E.isEncrypted(message.text), let plain = ChatE2E.shared.open(message.text) {
+                fullReason = String((reason + " | " + featureText("Inhalt (entschlüsselt): ", "Content (decrypted): ") + plain).prefix(300))
+            }
+            try await FeedRepository().reportMessage(id: message.id, conversationId: conversationId, reason: fullReason)
             ReportVisibility.shared.mark("conversations/\(conversationId)/messages/\(message.id)")
             reportToast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch { errorToast = error.localizedDescription }
@@ -345,7 +360,12 @@ final class ChatThreadViewModel: ObservableObject {
         isSending = true
         defer { isSending = false }
         do {
-            try await repo.send(to: otherUid, text: text)
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if e2eActive, let sealed = await ChatE2E.shared.seal(trimmed, peerUid: otherUid) {
+                try await repo.sendSealed(to: otherUid, sealed: sealed)
+            } else {
+                try await repo.send(to: otherUid, text: text)
+            }
             return true
         } catch {
             errorToast = error.localizedDescription
