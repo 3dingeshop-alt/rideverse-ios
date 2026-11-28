@@ -15,6 +15,8 @@ struct GroupVoicePanel: View {
             switch voice.availability {
             case .checking, .hidden:
                 EmptyView()
+            case .comingSoon:
+                comingSoonRow
             case .creatorNotPlus:
                 plusHint
             case .ready:
@@ -41,6 +43,24 @@ struct GroupVoicePanel: View {
         return Group {
             if isCreator { Button { showUpsell = true } label: { content }.buttonStyle(.plain) } else { content }
         }
+    }
+
+    // MARK: Bald verfügbar (nur Anzeige, kein Knopf)
+
+    private var comingSoonRow: some View {
+        let text = featureText("Voice Chat – bald verfügbar", "Voice chat – coming soon")
+        return HStack(spacing: RVSpacing.s) {
+            Image(systemName: "mic").font(.footnote).foregroundColor(AppColor.textSecondary)
+            Text(text)
+                .font(.footnote)
+                .foregroundColor(AppColor.textSecondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s)
+        .overlay(alignment: .bottom) { Rectangle().fill(AppColor.separator).frame(height: 0.5) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
     }
 
     // MARK: Beitreten

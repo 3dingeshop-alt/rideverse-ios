@@ -43,11 +43,11 @@ struct ProfileMediaGrid:View {
             spotlightOverlay(kind:"video",id:video.id,isSpotlight:video.isSpotlight) {
                 NavigationLink {
                     if own && video.processingStatus != "ready" {OwnVideoDetailView(video:video)} else {ContentDestinationView(item:item)}
-                } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)")}.buttonStyle(.plain)
+                } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)")}.buttonStyle(RVPressStyle(scale: 0.97))
             }
         case .post(let post):
             spotlightOverlay(kind:"post",id:post.id,isSpotlight:post.isSpotlight) {
-                NavigationLink {ContentDestinationView(item:item)} label:{tile(image:post.imageUrl,title:post.text,symbol:"photo.on.rectangle",detail:"\(post.likeCount) ♥")}.buttonStyle(.plain)
+                NavigationLink {ContentDestinationView(item:item)} label:{tile(image:post.imageUrl,title:post.text,symbol:"photo.on.rectangle",detail:"\(post.likeCount) ♥")}.buttonStyle(RVPressStyle(scale: 0.97))
             }
         }
     }

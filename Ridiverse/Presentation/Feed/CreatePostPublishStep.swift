@@ -22,7 +22,10 @@ struct CreatePostPublishStep: View {
         .padding(RVSpacing.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: vm.uploadState) { state in
-            if case .success = state { onClose() }
+            if case .success = state {
+                RVHaptic.success()
+                onClose()
+            }
         }
     }
 

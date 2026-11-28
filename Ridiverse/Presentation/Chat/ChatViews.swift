@@ -98,7 +98,7 @@ struct ChatListView: View {
                         NavigationLink { GroupChatView(groupId: group.id) } label: {
                             GroupRow(group: group, myUid: vm.myUid)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(RVPressStyle(scale: 0.98))
                     }
                     ForEach(vm.chats) { conversation in
                         NavigationLink {
@@ -106,7 +106,7 @@ struct ChatListView: View {
                         } label: {
                             ConversationRow(conversation: conversation, myUid: vm.myUid)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(RVPressStyle(scale: 0.98))
                     }
                 }
             }
@@ -140,7 +140,7 @@ struct ChatListView: View {
                             } label: {
                                 ConversationRow(conversation: conversation, myUid: vm.myUid)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(RVPressStyle(scale: 0.98))
                         }
                     }
                 }
@@ -232,7 +232,7 @@ private struct RequestCard: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RVPressStyle(scale: 0.98))
             HStack(spacing: 10) {
                 if !conversation.isDeclined {
                     RidiverseSecondaryButton(title: "Ablehnen", isDestructive: true) {
@@ -375,7 +375,10 @@ struct ChatView: View {
                 Button {
                     let text = draft
                     Task {
-                        if await vm.send(text) { draft = "" }
+                        if await vm.send(text) {
+                            draft = ""
+                            RVHaptic.light()
+                        }
                     }
                 } label: {
                     ZStack {

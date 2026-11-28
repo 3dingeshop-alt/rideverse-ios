@@ -67,7 +67,7 @@ struct GroupInviteCard: View {
                     Spacer(minLength: 6)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RVPressStyle(scale: 0.98))
             HStack(spacing: RVSpacing.m) {
                 RidiverseSecondaryButton(title: "Ablehnen", isDestructive: true) { Task { await vm.declineGroup(group) } }
                 RidiversePrimaryButton(title: "Annehmen") { Task { await vm.acceptGroup(group) } }
@@ -355,7 +355,12 @@ struct GroupChatView: View {
                     }
                 Button {
                     let text = draft
-                    Task { if await vm.send(text) { draft = "" } }
+                    Task {
+                        if await vm.send(text) {
+                            draft = ""
+                            RVHaptic.light()
+                        }
+                    }
                 } label: {
                     ZStack {
                         if vm.isSending { ProgressView().tint(AppColor.onBrand) }

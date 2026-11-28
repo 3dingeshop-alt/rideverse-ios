@@ -58,32 +58,40 @@ struct StoryTileWidthKey: PreferenceKey {
 
 /// „Deine Story“: kleine Glas-Kachel oben rechts im Feed (Spiegel zu Android `OwnStoryButton`).
 /// Teilt sich den [StoryStore] mit [StoryRail], der dem Feed gehört.
-/// Die Kachel wird nie abgeschnitten: Sie wächst mit Text und Dynamic-Type-Größe bis höchstens 38 % der Bildschirmbreite
-/// (`ViewThatFits`). Passt „Deine Story“ nicht, steht „Story“; reicht auch das nicht, wird am Ende mit „…“ gekürzt.
+/// Die Kachel passt sich dem Gerät an und wird nie abgeschnitten: Sie wächst mit dem Text, aber höchstens bis `maxWidth`
+/// (der Feed übergibt [StoryTileLayout.maxTileWidth], 24 % der Bildschirmbreite; Android: `STORY_TILE_MAX_SCREEN_FRACTION`).
+/// Dynamic Type ist bis `.xxxLarge` begrenzt. Passt „Deine Story“ nicht, steht „Story“ (`ViewThatFits`); beide Texte
+/// sind `fixedSize`, werden also nie abgeschnitten. Das Symbol ist so groß wie die Kreise der Story-Leiste (RVSpacing.xxxl).
 struct OwnStoryButton: View {
     @ObservedObject var store: StoryStore
     /// Textfarbe: über Videos hell (Medienfarbe), in der Beitragsliste folgt sie Hell/Dunkel.
     var ink: Color = AppColor.onMedia
+    /// Höchstbreite der Kachel in pt (inkl. Innenabstand), vom Feed aus der Bildschirmbreite berechnet.
+    var maxWidth: CGFloat = StoryTileLayout.minTileWidth
     @State private var image: PhotosPickerItem?
-    private var maxTileWidth: CGFloat { UIScreen.main.bounds.width * 0.38 }
     var body: some View {
+        let tileMax = max(StoryTileLayout.minTileWidth, maxWidth)
+        let labelMax = StoryTileLayout.labelMaxWidth(tileMaxWidth: tileMax, horizontalPadding: RVSpacing.s)
         PhotosPicker(selection: $image, matching: .images) {
-            VStack(spacing: 2) {
+            VStack(spacing: RVSpacing.xs / 2) {
                 ZStack {
-                    if store.busy { ProgressView().tint(ink) } else { Image(systemName: "plus").font(.title2) }
-                }.frame(height: 32)
+                    if store.busy { ProgressView().tint(ink) } else { Image(systemName: "plus").font(.title3) }
+                }.frame(height: RVSpacing.xxxl)
                 ViewThatFits(in: .horizontal) {
-                    Text(featureText("Deine Story", "Your story")).font(.caption2).lineLimit(1)
-                    Text(featureText("Story", "Story")).font(.caption2).lineLimit(1).truncationMode(.tail)
+                    Text(featureText("Deine Story", "Your story")).font(.caption2).fixedSize(horizontal: true, vertical: false)
+                    Text(featureText("Story", "Story")).font(.caption2).fixedSize(horizontal: true, vertical: false)
                 }
+                .frame(maxWidth: labelMax)
             }
             .foregroundColor(ink)
-            .padding(.horizontal, RVSpacing.s).padding(.vertical, 6)
-            .frame(minWidth: 62, maxWidth: maxTileWidth)
+            .padding(.horizontal, RVSpacing.s).padding(.vertical, RVSpacing.s - RVSpacing.xs / 2)
+            .frame(minWidth: StoryTileLayout.minTileWidth, maxWidth: tileMax)
             .background(ink.opacity(0.14), in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
             .background(GeometryReader { proxy in Color.clear.preference(key: StoryTileWidthKey.self, value: proxy.size.width) })
         }
+        .accessibilityLabel(Text(featureText("Deine Story", "Your story")))
         .disabled(store.busy)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onChange(of: image) { item in if let item { Task { await store.publish(item); image = nil } } }
     }
 }

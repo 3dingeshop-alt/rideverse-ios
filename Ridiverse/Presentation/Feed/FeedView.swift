@@ -239,7 +239,14 @@ struct FeedView: View {
         .frame(maxWidth:.infinity,alignment:.leading)
         // „Deine Story“ sitzt oben rechts unter dem Senden-Knopf (Fahrzeug-Auswahl links bleibt unverändert).
         .overlay(alignment:.topTrailing) {
-            if user != nil { OwnStoryButton(store: stories, ink: headerInk).padding(.top,50).padding(.trailing,12) }
+            // Höchstbreite aus der Breite der Kopfleiste (= Bildschirmbreite) statt UIScreen.main; die Kachel selbst misst sich weiter an StoryTileWidthKey.
+            if user != nil {
+                GeometryReader { proxy in
+                    OwnStoryButton(store: stories, ink: headerInk, maxWidth: StoryTileLayout.maxTileWidth(screenWidth: proxy.size.width))
+                        .padding(.top,50).padding(.trailing,12)
+                        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing)
+                }
+            }
         }
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}

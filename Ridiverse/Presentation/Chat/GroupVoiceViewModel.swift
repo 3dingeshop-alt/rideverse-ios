@@ -8,8 +8,10 @@ final class GroupVoiceViewModel: ObservableObject {
     enum Availability: Equatable {
         /// Zustand wird noch geprüft.
         case checking
-        /// Nichts anzeigen (not-member, disabled, not-configured, Fehler).
+        /// Nichts anzeigen (not-member, Fehler beim Abruf).
         case hidden
+        /// Voice Chat (noch) nicht verfügbar (disabled, not-configured, unbekannter Grund): dezente Zeile, kein Knopf.
+        case comingSoon
         /// Der Ersteller hat kein Plus: nur Hinweis.
         case creatorNotPlus
         /// Beitreten möglich.
@@ -42,9 +44,15 @@ final class GroupVoiceViewModel: ObservableObject {
         }
     }
 
+    /// Wie Android (`VoiceMachine.phaseFor`): ok → Beitreten; creator-not-plus → Hinweis; not-member → ausgeblendet;
+    /// alles andere (disabled, not-configured, unbekannt) → „bald verfügbar“. Ein fehlgeschlagener Abruf (catch in `load`) bleibt ausgeblendet.
     static func availability(for state: GroupVoiceState) -> Availability {
-        if state.available { return .ready }
-        return state.reason == "creator-not-plus" ? .creatorNotPlus : .hidden
+        switch state.reason {
+        case "ok": return state.available ? .ready : .comingSoon
+        case "creator-not-plus": return .creatorNotPlus
+        case "not-member": return .hidden
+        default: return .comingSoon
+        }
     }
 
     func join() async {
@@ -83,7 +91,11 @@ final class GroupVoiceViewModel: ObservableObject {
     private func apply(_ error: GroupVoiceError) {
         switch error.reason {
         case "CREATOR_NOT_PLUS": availability = .creatorNotPlus
-        case "NOT_MEMBER", "VOICE_DISABLED", "VOICE_NOT_CONFIGURED": availability = .hidden
+        case "VOICE_DISABLED", "VOICE_NOT_CONFIGURED":
+            // Die Zeile „bald verfügbar“ ersetzt den Hinweis; kein zusätzlicher Toast.
+            availability = .comingSoon
+            return
+        case "NOT_MEMBER": availability = .hidden
         default: break
         }
         toast = error.errorDescription
