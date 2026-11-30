@@ -14,7 +14,7 @@ struct SuspensionNoticeView: View {
             Text(featureText("Dein Konto ist gesperrt", "Your account is suspended")).font(.title2.bold())
             Text(user.banReason.isEmpty ? featureText("Bitte wende dich für eine Erklärung an die Moderation.", "Contact moderation for an explanation.") : user.banReason)
             if user.banExpiresAtEpochMillis > 0 { Text(featureText("Vorgesehenes Ende: ", "Scheduled end: ") + Date(timeIntervalSince1970:Double(user.banExpiresAtEpochMillis)/1000).formatted(date:.abbreviated,time:.shortened)) }
-            Link(featureText("Überprüfung anfragen", "Request a review"),destination:URL(string:"mailto:marcelundmilo@gmail.com")!)
+            Link(featureText("Überprüfung anfragen", "Request a review"),destination:URL(string:"mailto:cellystudioapps@gmail.com")!)
             Button(featureText("Zur Anmeldung", "Back to sign-in")) { SuspensionNotice.shared.user = nil }
         }.padding(RVSpacing.l).frame(maxWidth:.infinity,maxHeight:.infinity).background(RVBackdrop())
     }

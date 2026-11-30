@@ -115,6 +115,9 @@ struct AdventView: View {
             }
             PotCard(state: model.state, eligible: model.state?.eligible, reason: model.state?.reason)
             InviteCard()
+            if let wins = model.state?.wins, !wins.isEmpty {
+                WinClaimSection(wins: wins, clockOffset: model.state?.clockOffset ?? 0) { Task { await model.refresh() } }
+            }
             if let prizes = model.state?.prizes, !prizes.isEmpty {
                 PrizeShelf(prizes: prizes, wonKeys: model.state?.wonKeys ?? [], openUpTo: model.openUpTo)
             }

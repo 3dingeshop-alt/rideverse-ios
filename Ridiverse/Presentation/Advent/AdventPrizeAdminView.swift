@@ -45,6 +45,7 @@ struct AdventPrizeAdminView: View {
                             .disabled(busyKey != nil || (titles[slot.key] ?? saved?.title ?? "").trimmingCharacters(in: .whitespaces).count < 2)
                         Button(featureText("Gewinner ziehen", "Draw winner"), role: .destructive) { confirmDraw = slot.key }
                             .disabled(busyKey != nil || saved == nil)
+                        PrizeSlotExtras(prize: saved) { Task { await load() } }
                     }
                 }
             }
