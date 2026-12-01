@@ -8,6 +8,11 @@ enum AdventColor {
     static let redDeep = Color(hex: 0x7E141C)
     static let gold = Color(hex: 0xE8B84A)
     static let snow = Color(hex: 0xF3F6FA)
+    /// Violetter Winterhimmel der neuen Optik (Spiegel zu Android `AdvPurple*`).
+    static let purpleDeep = Color(hex: 0x241046)
+    static let purple = Color(hex: 0x3B2175)
+    static let purpleSoft = Color(hex: 0x5A3A9C)
+    static let ticketBlue = Color(hex: 0x5CC8F2)
 }
 
 /// WhatsApp-Kanal von RideVerse: Hier wird in der Adventswoche über die Verlosung abgestimmt.
@@ -34,11 +39,14 @@ struct AdventView: View {
     var body: some View {
         ZStack {
             // Oben weihnachtliches Tannengrün, nach unten weich in die App-Farbe übergehend – kein harter Schnitt zur Menüleiste.
-            LinearGradient(colors: [AdventColor.pineDeep, AdventColor.pine, AppColor.background], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            LinearGradient(colors: [AdventColor.purpleDeep, AdventColor.purple, AdventColor.purpleSoft, AdventColor.purpleDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             SnowfallView().ignoresSafeArea().allowsHitTesting(false)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     header
+                    if let wins = model.state?.wins, !wins.isEmpty {
+                        WinClaimSection(wins: wins, clockOffset: model.state?.clockOffset ?? 0) { Task { await model.refresh() } }
+                    }
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(1...AdventDays.doors, id: \.self) { day in
                             DoorView(day: day, state: model.doorState(day), opened: model.opened.contains(day),
@@ -46,15 +54,10 @@ struct AdventView: View {
                                      isBonus: model.state?.bonusDoors.contains(day) == true) { tap(day) }
                         }
                     }
+                    footer
                 }
                 .padding(.horizontal, 16).padding(.bottom, 120)
             }
-            // Sanfte Überblendung am unteren Rand: Inhalt läuft in Tannengrün-Marken-Farbe aus, bevor die Menüleiste beginnt.
-            VStack {
-                Spacer()
-                LinearGradient(colors: [.clear, AppColor.pulse.opacity(0.14), AppColor.background], startPoint: .top, endPoint: .bottom).frame(height: 140)
-            }
-            .ignoresSafeArea().allowsHitTesting(false)
             if let hint {
                 VStack { Spacer(); Text(hint).font(.subheadline).foregroundColor(AdventColor.snow)
                     .padding(.horizontal, 18).padding(.vertical, 10).background(Color.black.opacity(0.55), in: Capsule()).padding(.bottom, 100) }
@@ -65,7 +68,7 @@ struct AdventView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { model.muted.toggle() } label: {
-                    Image(systemName: model.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").foregroundColor(AdventColor.gold)
+                    Image(systemName: model.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").foregroundColor(.white.opacity(0.9))
                 }
                 .accessibilityLabel(model.muted ? featureText("Ton einschalten", "Turn sound on") : featureText("Ton ausschalten", "Turn sound off"))
             }
@@ -95,11 +98,19 @@ struct AdventView: View {
         .onChange(of: scenePhase) { _ in updateSound() }
     }
 
+    /// Kopf wie in der Vorlage: Tannen mit Schnee, Titel und Untertitel.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: "snowflake").font(.system(size: 28)).foregroundColor(AdventColor.gold)
-                Text(featureText("Adventskalender", "Advent calendar")).font(.system(size: 32, weight: .bold)).foregroundColor(AdventColor.snow)
+        VStack(spacing: 2) {
+            ZStack(alignment: .top) {
+                AdventPines().frame(height: 170)
+            }
+            VStack(spacing: 2) {
+                Text(featureText("Adventskalender", "Advent calendar")).font(.system(size: 34, weight: .bold)).foregroundColor(.white)
+                Text(featureText("Öffne jeden Tag ein Türchen", "Open a little door every day")).font(.subheadline).foregroundColor(.white.opacity(0.75))
+                if model.preview {
+                    Text(featureText("Vorschau aktiv", "Preview active")).font(.caption.weight(.semibold)).foregroundColor(AdventColor.purpleDeep)
+                        .padding(.horizontal, 10).padding(.vertical, 3).background(AdventColor.gold, in: Capsule()).padding(.top, 6)
+                }
             }
             // Nur der Admin: langer Druck auf den Titel schaltet die Vorschau (alle Türen offen, nichts gespeichert).
             .onLongPressGesture(minimumDuration: 0.8) {
@@ -107,24 +118,23 @@ struct AdventView: View {
                 model.preview.toggle()
                 flash(model.preview ? featureText("Vorschau an – nichts wird gespeichert.", "Preview on – nothing is saved.") : featureText("Vorschau aus.", "Preview off."))
             }
-            Text(featureText("33 Türen bis Weihnachten – jeden Tag ein Gruß und ein Tipp für die kalte Jahreszeit.", "33 doors until Christmas – a greeting and a winter tip every day."))
-                .font(.subheadline).foregroundColor(AdventColor.snow.opacity(0.8))
-            if model.preview {
-                Text(featureText("Vorschau aktiv", "Preview active")).font(.caption.weight(.semibold)).foregroundColor(AdventColor.pineDeep)
-                    .padding(.horizontal, 10).padding(.vertical, 3).background(AdventColor.gold, in: Capsule())
-            }
+            .padding(.bottom, 12)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Karten unter den Türen: Lostopf, Einladung, Preise, Admin-Knopf, WhatsApp.
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 10) {
             PotCard(state: model.state, eligible: model.state?.eligible, reason: model.state?.reason)
             InviteCard()
-            if let wins = model.state?.wins, !wins.isEmpty {
-                WinClaimSection(wins: wins, clockOffset: model.state?.clockOffset ?? 0) { Task { await model.refresh() } }
-            }
             if let prizes = model.state?.prizes, !prizes.isEmpty {
                 PrizeShelf(prizes: prizes, wonKeys: model.state?.wonKeys ?? [], openUpTo: model.openUpTo)
             }
             if auth.currentUser?.role == .admin {
                 Button { showPrizeAdmin = true } label: {
                     Label(featureText("Preise & Ziehung verwalten", "Manage prizes & draw"), systemImage: "gift")
-                        .font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.pineDeep)
+                        .font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.purpleDeep)
                         .frame(maxWidth: .infinity).padding(.vertical, 11).background(AdventColor.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(RVPressStyle(scale: 0.97))
@@ -146,7 +156,7 @@ struct AdventView: View {
             }
             .buttonStyle(RVPressStyle(scale: 0.98))
         }
-        .padding(.top, 4).padding(.bottom, 6)
+        .padding(.top, 10)
     }
 
     private func updateSound() {
@@ -182,41 +192,51 @@ private struct DoorView: View {
     let action: () -> Void
     @State private var pulse = false
 
+    private var locked: Bool { state == .locked }
+
     var body: some View {
         Button(action: action) {
             ZStack {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(opened ? LinearGradient(colors: [AdventColor.pine, AdventColor.pineDeep], startPoint: .top, endPoint: .bottom)
-                                 : LinearGradient(colors: [AdventColor.red, AdventColor.redDeep], startPoint: .top, endPoint: .bottom))
+                // Milchglas: heller Verlauf mit feinem Rand; gesperrte Türen sind blasser.
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(LinearGradient(colors: [.white.opacity(locked ? 0.12 : 0.22), .white.opacity(locked ? 0.05 : 0.10)], startPoint: .top, endPoint: .bottom))
+                RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.30), lineWidth: 1)
+                SnowDrift(seed: day, locked: locked).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 border
                 if opened {
-                    // Geöffnet: Türnummer (mit Ticket-Symbol, wenn ein Los im Topf liegt) und der Kurztitel des Tipps.
-                    VStack(spacing: 3) {
-                        HStack(spacing: 3) {
-                            Text("\(day)").font(.footnote.weight(.bold)).foregroundColor(AdventColor.gold)
-                            if hasTicket { Image(systemName: "ticket.fill").font(.system(size: 11)).foregroundColor(AdventColor.gold) }
+                    VStack(spacing: 2) {
+                        if hasTicket {
+                            // Los im Topf: Ticket-Symbol und Anzahl wie in der Vorlage („+1 Ticket“).
+                            let count = isBonus ? 2 : 1
+                            Image(systemName: "ticket.fill").font(.system(size: 26)).foregroundColor(AdventColor.ticketBlue)
+                            Text("+\(count)").font(.headline.weight(.bold)).foregroundColor(.white)
+                            Text(count == 1 ? featureText("Los", "Ticket") : featureText("Lose", "Tickets")).font(.system(size: 10)).foregroundColor(.white.opacity(0.85))
+                        } else {
+                            Text("\(day)").font(.system(size: 21, weight: .bold)).foregroundColor(.white)
+                            Text(day >= 1 && day <= AdventTexts.shortTitles.count ? featureText(AdventTexts.shortTitles[day - 1].de, AdventTexts.shortTitles[day - 1].en) : "")
+                                .font(.system(size: 10, weight: .medium)).foregroundColor(.white.opacity(0.85))
+                                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                         }
-                        Text(day >= 1 && day <= AdventTexts.shortTitles.count ? featureText(AdventTexts.shortTitles[day - 1].de, AdventTexts.shortTitles[day - 1].en) : "")
-                            .font(.system(size: 10, weight: .medium)).foregroundColor(AdventColor.snow)
-                            .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
                     }
                     .padding(.horizontal, 4)
                 } else {
-                    VStack(spacing: 4) {
-                        Text("\(day)").font(.system(size: 21, weight: .semibold)).foregroundColor(state == .locked ? AdventColor.gold.opacity(0.6) : AdventColor.gold)
-                        if state == .locked { Image(systemName: "lock.fill").font(.system(size: 12)).foregroundColor(AdventColor.gold.opacity(0.5)) }
+                    Text("\(day)").font(.system(size: 28, weight: .bold)).foregroundColor(.white.opacity(locked ? 0.78 : 1))
+                }
+                if locked {
+                    VStack { HStack { Spacer(); Image(systemName: "lock.fill").font(.system(size: 11)).foregroundColor(.white.opacity(0.7)).padding(8) }; Spacer() }
+                }
+                // Hinter dieser Tür liegt ein Preis (Advents-Sonntag oder Heiligabend); Bonus-Tür: eine Werbung bringt zwei Lose.
+                VStack {
+                    HStack(spacing: 3) {
+                        if hasPrize { Image(systemName: "gift.fill").font(.system(size: 12)).foregroundColor(AdventColor.gold) }
+                        if isBonus { Text("×2").font(.system(size: 11, weight: .bold)).foregroundColor(AdventColor.gold) }
+                        Spacer()
                     }
-                }
-                // Hinter dieser Tür liegt ein Preis (Advents-Sonntag oder Heiligabend).
-                if hasPrize {
-                    VStack { HStack { Spacer(); Image(systemName: "gift.fill").font(.system(size: 11)).foregroundColor(AdventColor.gold).padding(6) }; Spacer() }
-                }
-                // Bonus-Tür: eine Werbung bringt zwei Lose.
-                if isBonus {
-                    VStack { HStack { Text("×2").font(.system(size: 11, weight: .bold)).foregroundColor(AdventColor.gold).padding(.leading, 6).padding(.top, 5); Spacer() }; Spacer() }
+                    .padding(.leading, 8).padding(.top, 7)
+                    Spacer()
                 }
             }
-            .aspectRatio(0.85, contentMode: .fit)
+            .aspectRatio(0.9, contentMode: .fit)
             .animation(.easeInOut(duration: 0.3), value: opened)
         }
         .buttonStyle(RVPressStyle(scale: 0.94))
@@ -225,10 +245,77 @@ private struct DoorView: View {
     }
 
     @ViewBuilder private var border: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        if opened { shape.stroke(AdventColor.gold.opacity(0.6), lineWidth: 1) }
-        else if state == .today { shape.stroke(AdventColor.gold.opacity(pulse ? 1 : 0.35), lineWidth: 2) }
-        else if state == .earlier { shape.stroke(AdventColor.gold.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])) }
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        if hasPrize { shape.stroke(AdventColor.gold.opacity(0.95), lineWidth: 1.5) }
+        else if state == .today && !opened { shape.stroke(Color.white.opacity(pulse ? 1 : 0.35), lineWidth: 2) }
+        else if state == .earlier && !opened { shape.stroke(Color.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])) }
+    }
+}
+
+/// Schneewehe am unteren Rand der Tür: zwei weiche Wellen, je Tür etwas anders.
+private struct SnowDrift: View {
+    let seed: Int
+    let locked: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            func wave(base: CGFloat, amp: CGFloat, phase: CGFloat, alpha: Double) {
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: size.height))
+                path.addLine(to: CGPoint(x: 0, y: base))
+                let steps = 24
+                for i in 0...steps {
+                    let x = size.width * CGFloat(i) / CGFloat(steps)
+                    path.addLine(to: CGPoint(x: x, y: base + amp * sin(CGFloat(i) * 0.55 + phase)))
+                }
+                path.addLine(to: CGPoint(x: size.width, y: size.height))
+                path.closeSubpath()
+                context.fill(path, with: .color(.white.opacity(alpha)))
+            }
+            let k = locked ? 0.8 : 1.0
+            wave(base: size.height * 0.80, amp: size.height * 0.035, phase: CGFloat(seed) * 1.7, alpha: 0.16 * k)
+            wave(base: size.height * 0.86, amp: size.height * 0.030, phase: CGFloat(seed) * 2.3 + 1, alpha: 0.28 * k)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Tannen mit Schnee und ferne Hügel für den Kopf des Kalenders.
+private struct AdventPines: View {
+    var body: some View {
+        Canvas { context, size in
+            let tree = Color(hex: 0xE9DFFA)
+            let far = Color(hex: 0xC9B8EE)
+            func pine(cx: CGFloat, base: CGFloat, height: CGFloat, color: Color) {
+                let width = height * 0.52
+                for i in 0..<3 {
+                    let top = base - height + CGFloat(i) * height * 0.24
+                    let bw = width * (0.55 + 0.23 * CGFloat(i))
+                    var p = Path()
+                    p.move(to: CGPoint(x: cx, y: top))
+                    p.addLine(to: CGPoint(x: cx + bw / 2, y: top + height * 0.44))
+                    p.addLine(to: CGPoint(x: cx - bw / 2, y: top + height * 0.44))
+                    p.closeSubpath()
+                    context.fill(p, with: .color(color))
+                }
+            }
+            var hills = Path()
+            hills.move(to: CGPoint(x: 0, y: size.height))
+            hills.addLine(to: CGPoint(x: 0, y: size.height * 0.78))
+            hills.addCurve(to: CGPoint(x: size.width * 0.55, y: size.height * 0.70), control1: CGPoint(x: size.width * 0.25, y: size.height * 0.62), control2: CGPoint(x: size.width * 0.4, y: size.height * 0.82))
+            hills.addCurve(to: CGPoint(x: size.width, y: size.height * 0.72), control1: CGPoint(x: size.width * 0.72, y: size.height * 0.58), control2: CGPoint(x: size.width * 0.85, y: size.height * 0.8))
+            hills.addLine(to: CGPoint(x: size.width, y: size.height))
+            hills.closeSubpath()
+            context.fill(hills, with: .color(.white.opacity(0.10)))
+            let base = size.height * 0.96
+            pine(cx: size.width * 0.20, base: base, height: size.height * 0.52, color: far.opacity(0.7))
+            pine(cx: size.width * 0.78, base: base, height: size.height * 0.50, color: far.opacity(0.7))
+            pine(cx: size.width * 0.07, base: base, height: size.height * 0.80, color: tree)
+            pine(cx: size.width * 0.93, base: base, height: size.height * 0.86, color: tree)
+            pine(cx: size.width * 0.31, base: base, height: size.height * 0.40, color: far.opacity(0.55))
+            pine(cx: size.width * 0.66, base: base, height: size.height * 0.38, color: far.opacity(0.55))
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -407,7 +494,7 @@ private struct PotCard: View {
     private var caption: String {
         if eligible == false && reason == "GUARDIAN" { return featureText("Für die Teilnahme brauchst du die Zustimmung deiner Eltern (SOS-Bereich).", "Taking part needs your parents' consent (SOS area).") }
         if eligible == false { return featureText("Lose gibt es ab 14 Jahren.", "Tickets are available from age 14.") }
-        return featureText("Öffne eine Tür und sieh eine kurze Werbung an – dafür gibt es ein Los pro Tür.", "Open a door and watch a short ad – you get one ticket per door.")
+        return featureText("Jede geöffnete Tür bringt automatisch ein Los. Eine kurze Werbung gibt dir ein weiteres.", "Every door you open gives you a ticket automatically. A short ad gives you one more.")
     }
 }
 
@@ -503,8 +590,8 @@ struct AdventIntroView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         point("door.left.hand.open", featureText("33 Türen bis Weihnachten", "33 doors until Christmas"),
                               featureText("Ab dem 22. November wartet jeden Tag ein Gruß mit einem Tipp für die kalte Jahreszeit auf dich. Verpasste Türen kannst du nachholen.", "From 22 November a greeting with a tip for the cold season waits for you every day. You can catch up on missed doors."))
-                        point("ticket", featureText("Werbung = dein Los", "Ad = your ticket"),
-                              featureText("Sieh pro Tür eine kurze Werbung an – das ist deine Erlaubnis zur Teilnahme und legt ein Los in den Lostopf. Das gilt für alle, auch mit Plus.", "Watch a short ad per door – that's your permission to take part and puts a ticket in the pot. This applies to everyone, including Plus."))
+                        point("ticket", featureText("Jede Tür = ein Los", "Every door = a ticket"),
+                              featureText("Für jede Tür, die du öffnest, legen wir automatisch ein Los in den Lostopf. Siehst du dir zusätzlich eine kurze Werbung an, bekommst du ein weiteres Los.", "For every door you open, a ticket goes into the pot automatically. Watch a short ad as well and you get one more ticket."))
                         point("gift", featureText("Verlosung", "Raffle"),
                               featureText("An den vier Advents-Sonntagen und an Heiligabend werden Preise verlost. Wer gewinnt, wird benachrichtigt.", "Prizes are raffled on the four Advent Sundays and on Christmas Eve. Winners are notified."))
                         point("bubble.left.and.bubble.right", featureText("Abstimmung im WhatsApp-Kanal", "Vote in the WhatsApp channel"),
