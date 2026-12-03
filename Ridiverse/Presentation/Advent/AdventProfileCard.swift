@@ -5,6 +5,10 @@ import SwiftUI
     static let shared = ProfileRouter()
     /// Wird von `RootView` gesetzt und vom Profil verbraucht, sobald es sichtbar ist (auch beim ersten Aufbau).
     @Published var pendingAdvent = false
+    /// Widget „Reparatur“: Werkstatt mit diesem Bereich öffnen.
+    @Published var pendingWorkshop: WorkshopSection?
+    /// Erneutes Tippen auf den Profil-Tab: zurück zum Profil.
+    @Published var rootRequest = 0
 }
 
 /// Karte „Adventskalender“ im eigenen Profil – nur in der Adventszeit (`AdventSeason.active`), nicht im ☰-Menü.

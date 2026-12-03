@@ -1076,3 +1076,8 @@
 "Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "範囲は約30〜100メートルです。近くにRideVerseユーザーがいる場合にのみ役立ちます。中継はバックグラウンドと走行中に行われます。危険なときは必ず先に緊急通報してください。";
 "Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "テスト運用中 – まだ全ユーザーには公開されていません。";
 "Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "圏外 – 暗号化されたSOSをBluetoothで近くのRideVerseユーザーに渡しています。危険なときは緊急通報してください。";
+"Start" = "ホーム";
+"Postfach" = "受信トレイ";
+"Werkstatt" = "ガレージ工房";
+"Einladen" = "招待";
+"Garage und Reparatur" = "ガレージと修理";

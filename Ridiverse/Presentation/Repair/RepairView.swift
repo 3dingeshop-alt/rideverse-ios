@@ -174,43 +174,40 @@ struct RepairView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                RVBackdrop()
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Reparatur")
-                        .font(.largeTitle.bold())
-                        .foregroundColor(AppColor.textPrimary)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
+        ZStack {
+            RVBackdrop()
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Reparatur")
+                    .font(.largeTitle.bold())
+                    .foregroundColor(AppColor.textPrimary)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
 
-                    // Kompakte Auswahl statt großer Kacheln: Symbol und Beschriftung nebeneinander, 40 pt hoch.
-                    HStack(spacing:RVSpacing.s) {
-                        ForEach(Mode.allCases) { option in
-                            Button { if option == .assistant { if auth.currentUser?.isPlus == true { showAssistant = true } else { showPlus = true } } else { mode = option } } label: {
-                                HStack(spacing:6) {
-                                    Image(systemName:option.symbol).font(.subheadline)
-                                    Text(featureText(option.rawValue,option.english)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                                }.frame(maxWidth:.infinity,minHeight:40)
-                                .foregroundColor(mode == option ? AppColor.onBrand : AppColor.textPrimary)
-                                .background(mode == option ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated),in:Capsule())
-                            }.buttonStyle(.plain)
-                        }
-                    }.padding(.horizontal,20)
-                    do {
-                        Text(featureText("KI kann Fehler machen.","AI can make mistakes.")).font(.subheadline.bold()).foregroundColor(AppColor.accent).padding(.horizontal,20)
+                // Kompakte Auswahl statt großer Kacheln: Symbol und Beschriftung nebeneinander, 40 pt hoch.
+                HStack(spacing:RVSpacing.s) {
+                    ForEach(Mode.allCases) { option in
+                        Button { if option == .assistant { if auth.currentUser?.isPlus == true { showAssistant = true } else { showPlus = true } } else { mode = option } } label: {
+                            HStack(spacing:6) {
+                                Image(systemName:option.symbol).font(.subheadline)
+                                Text(featureText(option.rawValue,option.english)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            }.frame(maxWidth:.infinity,minHeight:40)
+                            .foregroundColor(mode == option ? AppColor.onBrand : AppColor.textPrimary)
+                            .background(mode == option ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceElevated),in:Capsule())
+                        }.buttonStyle(.plain)
                     }
-                    switch mode {
-                    case .lookup: lookupSection
-                    case .database: databaseSection
-                    case .assistant: EmptyView() // öffnet den KI-Chat als eigene Seite
-                    }
+                }.padding(.horizontal,20)
+                do {
+                    Text(featureText("KI kann Fehler machen.","AI can make mistakes.")).font(.subheadline.bold()).foregroundColor(AppColor.accent).padding(.horizontal,20)
+                }
+                switch mode {
+                case .lookup: lookupSection
+                case .database: databaseSection
+                case .assistant: EmptyView() // öffnet den KI-Chat als eigene Seite
                 }
             }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $showAssistant) { AiChatView() }
-            .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { PlusStatusView(user: user) } } }
         }
+        .navigationDestination(isPresented: $showAssistant) { AiChatView() }
+        .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { PlusStatusView(user: user) } } }
         .task {
             if let user = auth.currentUser { await vm.prefill(user: user) }
             await vm.search()

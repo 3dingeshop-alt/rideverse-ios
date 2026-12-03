@@ -1,46 +1,19 @@
 import SwiftUI
 
-/// Nachrichten-Knopf in der Feed-Kopfleiste (44er-Kreis wie der Plus-Knopf) mit Zähler.
-struct ChatEntryButton: View {
-    let onVideo: Bool
-    @StateObject private var badge = ChatBadgeViewModel()
-
-    var body: some View {
-        NavigationLink {
-            ChatListView()
-        } label: {
-            ZStack(alignment: .topTrailing) {
-                Image(systemName: "paperplane.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(onVideo ? AppColor.onMedia : AppColor.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .background(onVideo ? Color.black.opacity(0.45) : AppColor.surfaceElevated)
-                    .clipShape(Circle())
-                if badge.count > 0 {
-                    Text(badge.count > 9 ? "9+" : "\(badge.count)")
-                        .font(.caption2.weight(.bold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(AppColor.heart)
-                        .clipShape(Capsule())
-                        .offset(x: 4, y: -2)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Nachrichten")
-        .onAppear { badge.start() }
-    }
-}
-
 /// Übersicht: Chats und Chat-Anfragen.
 struct ChatListView: View {
     /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
-    @StateObject private var hidesTabBar = TabBarHider()
+    @StateObject private var hidesTabBar: TabBarHider
     @StateObject private var vm = ChatListViewModel()
     @State private var tab: Tab = .all
     @State private var query = ""
+    /// `true` = Tab „Postfach“ mit Story-Reihe; `false` = aus dem Menü geöffnet (Leiste ausgeblendet).
+    private let asTab: Bool
+
+    init(asTab: Bool = false) {
+        self.asTab = asTab
+        _hidesTabBar = StateObject(wrappedValue: TabBarHider(active: !asTab))
+    }
 
     /// V3-Filter wie WhatsApp: Alle · Ungelesen · Gruppen · Anfragen.
     enum Tab: Hashable {
@@ -74,6 +47,7 @@ struct ChatListView: View {
         ZStack {
             AppColor.background.ignoresSafeArea()
             VStack(spacing: RVSpacing.s) {
+                if asTab { InboxStoryRow() }
                 RVSearchField(placeholder: featureText("Suchen", "Search"), text: $query)
                     .padding(.horizontal, RVSpacing.l)
                 RVFilterBar(options: [
@@ -96,7 +70,7 @@ struct ChatListView: View {
             .padding(.top, RVSpacing.xs)
         }
         // V3: großer Titel wie WhatsApp „Chats“.
-        .navigationTitle("Chats")
+        .navigationTitle(asTab ? featureText("Postfach", "Inbox") : "Chats")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {

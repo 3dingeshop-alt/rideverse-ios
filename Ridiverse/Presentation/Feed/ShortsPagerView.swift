@@ -286,6 +286,7 @@ private struct ShortPage: View {
             ShareLink(item: "Schau dir dieses Video auf Rideverse an: @\(item.authorUsername)\nhttps://cellystudio.de/rideverse/share/video/\(item.id)") {
                 RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)
             }
+            .simultaneousGesture(TapGesture().onEnded { vm.recordShare(item) })
 
             ItemMenu(
                 isOwn: isOwn,

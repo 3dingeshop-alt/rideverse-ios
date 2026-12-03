@@ -1076,3 +1076,8 @@
 "Reichweite etwa 30 bis 100 Meter. Es hilft nur, wenn jemand mit RideVerse in der Nähe ist. Weitergereicht wird im Hintergrund und während einer Fahrt. Bei Gefahr immer zuerst 112 rufen." = "ระยะประมาณ 30 ถึง 100 เมตร จะช่วยได้เฉพาะเมื่อมีผู้ใช้ RideVerse อยู่ใกล้ การส่งต่อทำงานเบื้องหลังและระหว่างการขับขี่ เมื่อมีอันตรายให้โทรหาหมายเลขฉุกเฉินก่อนเสมอ";
 "Testbetrieb – noch nicht für alle Nutzer freigeschaltet." = "โหมดทดสอบ – ยังไม่เปิดให้ผู้ใช้ทุกคน";
 "Kein Netz – verschlüsselter Notruf wird per Bluetooth an RideVerse-Nutzer in der Nähe gegeben. Bei Gefahr 112 rufen." = "ไม่มีสัญญาณ – กำลังส่ง SOS ที่เข้ารหัสผ่านบลูทูธไปยังผู้ใช้ RideVerse ที่อยู่ใกล้ เมื่อมีอันตรายให้โทรหาหมายเลขฉุกเฉิน";
+"Start" = "หน้าแรก";
+"Postfach" = "กล่องข้อความ";
+"Werkstatt" = "อู่ซ่อม";
+"Einladen" = "เชิญ";
+"Garage und Reparatur" = "โรงรถและการซ่อม";

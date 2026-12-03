@@ -17,8 +17,10 @@ struct RVTabBarHeightPreference: PreferenceKey {
 
 /// Als `@StateObject` in einem Bildschirm halten: blendet die Tab-Leiste aus, solange der Bildschirm im Navigationsstapel lebt.
 @MainActor final class TabBarHider: ObservableObject {
-    init() { TabBarVisibility.shared.add() }
-    deinit { Task { @MainActor in TabBarVisibility.shared.remove() } }
+    private let active: Bool
+    /// `active: false`, wenn derselbe Bildschirm als Tab dient (Postfach) und die Leiste sichtbar bleiben muss.
+    init(active: Bool = true) { self.active = active; if active { TabBarVisibility.shared.add() } }
+    deinit { if active { Task { @MainActor in TabBarVisibility.shared.remove() } } }
 }
 
 private struct RVTabBarHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
@@ -39,6 +41,7 @@ struct RideverseTabBar: View {
     let rideActive: Bool
     /// Zweitaktkalender nur für Nutzer mit Simson.
     var showsZweitakt: Bool = true
+    @StateObject private var badge = ChatBadgeViewModel()
 
     private struct Item {
         let tab: AppTab
@@ -48,12 +51,11 @@ struct RideverseTabBar: View {
 
     private var items: [Item] {
         [
-            Item(tab: .feed, title: "Feed", icon: "play.rectangle"),
-            Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
-            Item(tab: .repair, title: "Reparatur", icon: "gearshape"),
+            Item(tab: .feed, title: featureText("Start", "Home"), icon: "house"),
             Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
         // Der Zweitaktkalender (Partner) hat den Advent-Tab abgelöst; der Adventskalender liegt im eigenen Profil.
         ] + (showsZweitakt ? [Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")] : []) + [
+            Item(tab: .inbox, title: featureText("Postfach", "Inbox"), icon: "bubble.left"),
             Item(tab: .profile, title: "Profil", icon: "person.circle"),
         ]
     }
@@ -65,14 +67,17 @@ struct RideverseTabBar: View {
                     title: item.title,
                     icon: item.icon,
                     selected: selection == item.tab,
-                    showDot: item.tab == .safety && rideActive
+                    showDot: item.tab == .safety && rideActive,
+                    badge: item.tab == .inbox ? badge.count : 0
                 ) {
+                    // Erneutes Tippen auf „Profil“ führt aus der Werkstatt zurück zum Profil.
+                    if item.tab == .profile && selection == .profile { ProfileRouter.shared.rootRequest += 1 }
                     if selection != item.tab { RVHaptic.light() }
                     withAnimation(RVMotion.settle) { selection = item.tab }
                 }
                 // Der Upload ist eine eigene, zentrale Aktion und kein Tab. Er bleibt auch für kostenlose Konten sichtbar;
                 // das serverseitige Kontingent entscheidet erst im Erstellen-Dialog über die tatsächliche Freigabe.
-                if index == 2 {
+                if index == 1 {
                     CreateButton { CreateRequest.shared.pending = true }
                 }
             }
@@ -89,6 +94,7 @@ struct RideverseTabBar: View {
         .padding(.bottom, RVSpacing.xs)
         // Höhe der Leiste melden: der Video-Feed läuft unter ihr weiter und hält seine Bedienelemente darüber frei.
         .background(GeometryReader { Color.clear.preference(key: RVTabBarHeightPreference.self, value: $0.size.height) })
+        .onAppear { badge.start() }
     }
 
     /// Erstellen-Knopf im TikTok-Stil: helle Pille mit zwei farbigen Kanten (Akzent links, zweiter Akzent rechts).
@@ -118,6 +124,7 @@ struct RideverseTabBar: View {
         let icon: String
         let selected: Bool
         let showDot: Bool
+        let badge: Int
         let action: () -> Void
 
         var body: some View {
@@ -131,6 +138,12 @@ struct RideverseTabBar: View {
                         } else {
                             Image(systemName: selected && UIImage(systemName: icon + ".fill") != nil ? icon + ".fill" : icon)
                                 .font(.system(size: 19, weight: selected ? .semibold : .regular))
+                        }
+                        if badge > 0 {
+                            Text(badge > 9 ? "9+" : "\(badge)")
+                                .font(.caption2.weight(.bold)).foregroundColor(.white)
+                                .padding(.horizontal, RVSpacing.xs).background(AppColor.heart, in: Capsule())
+                                .offset(x: 14, y: -8)
                         }
                         if showDot {
                             Circle()

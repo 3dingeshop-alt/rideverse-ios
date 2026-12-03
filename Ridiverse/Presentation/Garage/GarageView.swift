@@ -109,54 +109,51 @@ struct GarageView: View {
     @State private var renameText = ""
 
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottomTrailing) {
-                GarageBackdrop(photoUrl: (auth.currentUser?.isPlus==true ? backgrounds.selectedURL : nil) ?? activeScooter?.photoUrl)
+        ZStack(alignment: .bottomTrailing) {
+            GarageBackdrop(photoUrl: (auth.currentUser?.isPlus==true ? backgrounds.selectedURL : nil) ?? activeScooter?.photoUrl)
 
-                VStack(alignment: .leading, spacing: RVSpacing.m) {
-                    HStack(alignment: .center) {
-                        Text("Garage")
-                            .font(.largeTitle.bold())
+            VStack(alignment: .leading, spacing: RVSpacing.m) {
+                HStack(alignment: .center) {
+                    Text("Garage")
+                        .font(.largeTitle.bold())
+                        .foregroundColor(AppColor.textPrimary)
+                    Spacer()
+                    NavigationLink { MobilityMapView() } label: {
+                        Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "fuelpump.fill")
+                            .font(.footnote.weight(.semibold))
                             .foregroundColor(AppColor.textPrimary)
-                        Spacer()
-                        NavigationLink { MobilityMapView() } label: {
-                            Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "fuelpump.fill")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundColor(AppColor.textPrimary)
-                                .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
-                                .rvGlass(cornerRadius: RVRadius.l)
-                        }
-                    }
-                    .padding(.horizontal, RVSpacing.xl)
-                    .padding(.top, RVSpacing.m)
-
-                    if let active = activeScooter { activeHeader(active) }
-                    if vm.isLoading && vm.scooters.isEmpty {
-                        ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if let error = vm.loadError, vm.scooters.isEmpty {
-                        ErrorStateView(message: error) {
-                            if let uid = auth.currentUser?.uid { Task { await vm.load(uid: uid) } }
-                        }
-                    } else if vm.scooters.isEmpty {
-                        emptyGarage
-                    } else {
-                        vehicleList
+                            .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
+                            .rvGlass(cornerRadius: RVRadius.l)
                     }
                 }
+                .padding(.horizontal, RVSpacing.xl)
+                .padding(.top, RVSpacing.m)
 
-                Button { showActions = true } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(AppColor.onBrand)
-                        .frame(width: 58, height: 58)
-                        .background(AppColor.brandGradient)
-                        .clipShape(Circle())
+                if let active = activeScooter { activeHeader(active) }
+                if vm.isLoading && vm.scooters.isEmpty {
+                    ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = vm.loadError, vm.scooters.isEmpty {
+                    ErrorStateView(message: error) {
+                        if let uid = auth.currentUser?.uid { Task { await vm.load(uid: uid) } }
+                    }
+                } else if vm.scooters.isEmpty {
+                    emptyGarage
+                } else {
+                    vehicleList
                 }
-                .accessibilityLabel(featureText("Fahrzeug hinzufügen", "Add vehicle"))
-                .padding(.trailing, 20)
-                .padding(.bottom, 20)
             }
-            .toolbar(.hidden, for: .navigationBar)
+
+            Button { showActions = true } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundColor(AppColor.onBrand)
+                    .frame(width: 58, height: 58)
+                    .background(AppColor.brandGradient)
+                    .clipShape(Circle())
+            }
+            .accessibilityLabel(featureText("Fahrzeug hinzufügen", "Add vehicle"))
+            .padding(.trailing, 20)
+            .padding(.bottom, 20)
         }
         .task {
             if let uid = auth.currentUser?.uid { await vm.load(uid: uid); await backgrounds.refresh() }

@@ -267,18 +267,22 @@ final class FeedViewModel: ObservableObject {
     }
     private var activeVideoId: String?
     private var activeSince = Date()
-    /// Verweildauer als Signal: schnell weggewischt = weniger, lange geschaut = mehr.
+    private func applySignal(_ item: FeedItem, _ delta: InterestDelta) {
+        if delta.category != 0 { nudge(item.vehicleCategory.rawValue, delta.category) }
+        if delta.author != 0 { nudge("author_\(item.authorUid)", delta.author) }
+    }
     private func recordDwell(next: String) {
         if let previous = activeVideoId, previous != next, let item = items.first(where: { $0.id == previous }) {
-            let dwell = Date().timeIntervalSince(activeSince)
-            if dwell < 2 { nudge(item.vehicleCategory.rawValue, -2); nudge("author_\(item.authorUid)", -3) }
-            else if dwell >= 8 { nudge(item.vehicleCategory.rawValue, 2); nudge("author_\(item.authorUid)", 3) }
+            var duration = 0
+            if case .video(let short) = item { duration = short.durationSeconds }
+            applySignal(item, FeedSignals.watch(dwell: Date().timeIntervalSince(activeSince), durationSeconds: duration))
         }
         activeVideoId = next
         activeSince = Date()
     }
-    /// Likes und Folgen als starke Interessen-Signale.
-    func recordLikeInterest(_ item: FeedItem) { nudge(item.vehicleCategory.rawValue, 4); nudge("author_\(item.authorUid)", 6) }
+    /// Likes, Teilen und Folgen als starke Interessen-Signale.
+    func recordLikeInterest(_ item: FeedItem) { applySignal(item, FeedSignals.like) }
+    func recordShare(_ item: FeedItem) { applySignal(item, FeedSignals.share) }
     func recordFollowInterest(_ authorUid: String, following: Bool) { nudge("author_\(authorUid)", following ? 10 : -10) }
 
     func setPreference(_ item:FeedItem,more:Bool) {
@@ -734,6 +738,7 @@ final class FeedViewModel: ObservableObject {
 
     func sendComment(item:FeedItem,text:String,user:User,replyTo:Comment?=nil,stickerId:String?=nil,clientRequestId:String?=nil) async throws {
         let saved=try await feedRepo.addComment(item:item,author:user,text:text.trimmingCharacters(in:.whitespacesAndNewlines),replyTo:replyTo,stickerId:stickerId,clientRequestId:clientRequestId)
+        applySignal(item, FeedSignals.comment)
         if commentsItem?.id==item.id,!comments.contains(where:{$0.id==saved.id}) {
             comments.append(saved)
             bumpCommentCount(itemId:item.id,delta:1)

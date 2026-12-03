@@ -18,7 +18,6 @@ struct FeedView: View {
     @EnvironmentObject var auth: AuthViewModel
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @StateObject private var vm = FeedViewModel()
-    @StateObject private var stories = StoryStore()
     /// Höhe der Tab-Leiste (nur der Feed läuft darunter weiter; Beitragsliste und Unterseiten enden darüber).
     @Environment(\.rvTabBarHeight) private var tabBarHeight
 
@@ -30,12 +29,9 @@ struct FeedView: View {
     @State private var headerHeight: CGFloat = 0
     @State private var chatUid:String?
     @State private var openUid: String?
-    @State private var showStory = false
     @State private var showSearch = false
     @State private var showCreate = false
     @State private var showShowcase = false
-    /// Gemessene Breite der „Deine Story“-Kachel, damit die Zeile daneben nie darunter verschwindet.
-    @State private var storyTileWidth: CGFloat = 0
     @ObservedObject private var createRequest = CreateRequest.shared
     @State private var uploadBanner: String?
 
@@ -186,7 +182,7 @@ struct FeedView: View {
                 } else if vm.videos.isEmpty {
                     EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch keine passenden Videos.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have no matching videos here yet."):featureText("Noch keine Videos in dieser Kategorie.","No videos in this category yet."),systemImage:"video")
                 } else {
-                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showStory, onAuthorTap: openAuthor)
+                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch, onAuthorTap: openAuthor)
                 }
             } else {
                 if let error=vm.postsLoadError,vm.posts.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
@@ -213,7 +209,6 @@ struct FeedView: View {
                 Button {tab = .feed;vm.followingOnly=false} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
                 Spacer(minLength:0)
                 Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
-                ChatEntryButton(onVideo:tab == .shorts)
             }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
             HStack {
                 Menu {
@@ -225,32 +220,14 @@ struct FeedView: View {
                     Image(systemName: "megaphone").font(.caption.weight(.semibold)).frame(width: 32, height: 32).background(headerInk.opacity(0.1), in: Circle())
                 }.accessibilityLabel(featureText("Showcase", "Showcase"))
                 // Neues Design: Erstellen läuft nur noch über das große „+“ der Tab-Leiste; Glocke und Plus-Hinweis entfallen.
-                // Die Storys anderer stehen als kleine Kreise neben der Fahrzeug-Auswahl (ohne eigene Zeile).
-                if let user { StoryRail(uid: user.uid, isShowing: $showStory, store: stories).id(user.uid).frame(maxWidth:.infinity,alignment:.leading) }
-                else { Spacer() }
+                Spacer()
             }.foregroundColor(headerInk)
-                // Rechts bleibt Platz für „Deine Story“, die über der Kopfleiste schwebt (wächst mit Text und Schriftgröße).
-                .padding(.trailing,max(72,storyTileWidth + 4))
                 .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
-            // Im Beitrags-Reiter liegt die Liste direkt unter der Kopfleiste: Platz für den Story-Knopf lassen.
-            if tab == .feed { Color.clear.frame(height:12) }
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
-        // „Deine Story“ sitzt oben rechts unter dem Senden-Knopf (Fahrzeug-Auswahl links bleibt unverändert).
-        .overlay(alignment:.topTrailing) {
-            // Höchstbreite aus der Breite der Kopfleiste (= Bildschirmbreite) statt UIScreen.main; die Kachel selbst misst sich weiter an StoryTileWidthKey.
-            if user != nil {
-                GeometryReader { proxy in
-                    OwnStoryButton(store: stories, ink: headerInk, maxWidth: StoryTileLayout.maxTileWidth(screenWidth: proxy.size.width))
-                        .padding(.top,50).padding(.trailing,12)
-                        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing)
-                }
-            }
-        }
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
-        .onPreferenceChange(StoryTileWidthKey.self) {storyTileWidth=$0}
     }
 
     // MARK: - Upload-Rückmeldung

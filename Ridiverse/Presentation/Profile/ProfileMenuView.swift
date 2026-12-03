@@ -28,6 +28,10 @@ struct ProfileMenuView: View {
                             RVListRow(icon: "scooter", title: featureText("Meine Fahrzeuge", "My vehicles"), subtitle: featureText("Interessen im Feed und Fahrzeuge in der Garage", "Feed interests and garage vehicles"))
                         }.buttonStyle(.plain)
                         RVDivider()
+                        NavigationLink { WorkshopView() } label: {
+                            RVListRow(icon: "wrench.and.screwdriver", title: featureText("Werkstatt", "Workshop"), subtitle: featureText("Garage und Reparatur", "Garage and repair"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { PlusStatusView(user: user) } label: {
                             RVListRow(icon: "sparkles", title: "Rideverse Plus", subtitle: user.isPlus ? featureText("Aktiv", "Active") : featureText("Vorteile ansehen", "See benefits"))
                         }.buttonStyle(.plain)

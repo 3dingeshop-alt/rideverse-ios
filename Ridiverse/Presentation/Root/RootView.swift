@@ -2,10 +2,9 @@ import SwiftUI
 
 enum AppTab: Hashable {
     case feed
-    case garage
-    case repair
     case safety
     case zweitakt
+    case inbox
     case profile
 }
 
@@ -128,7 +127,7 @@ struct RootView: View {
                 switch url.host {
                 case "ride", "sos": selectedTab = .safety; return          // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
                 case "zweitakt": if showsZweitakt { selectedTab = .zweitakt }; return
-                case "repair": selectedTab = .repair; return
+                case "repair": ProfileRouter.shared.pendingWorkshop = .repair; selectedTab = .profile; return
                 case "advent": ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile; return
                 case "invite": inviteSheet = InviteSheetItem(code: ""); return
                 default: break
@@ -223,8 +222,7 @@ struct RootView: View {
     private var tabContent: some View {
         ZStack {
             page(.feed) { FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible && !rainLocked) }
-            page(.garage) { GarageView() }
-            page(.repair) { RepairView() }
+            page(.inbox) { NavigationStack { ChatListView(asTab: true) } }
             page(.safety) { SafetyView().id(safetyNotifications.request) }
             // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard), Feedback im ☰-Menü.
             page(.zweitakt) { ZweitaktView() }

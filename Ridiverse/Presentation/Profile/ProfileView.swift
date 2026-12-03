@@ -20,6 +20,8 @@ struct ProfileView: View {
     @State private var cropImage: UIImage?
     @State private var usernameDraft = ""
     @State private var showAdvent = false
+    @State private var showWorkshop = false
+    @State private var workshopSection = WorkshopSection.garage
     @ObservedObject private var router = ProfileRouter.shared
     @StateObject private var likeTotal = ProfileLikeTotal()
 
@@ -30,6 +32,13 @@ struct ProfileView: View {
         guard router.pendingAdvent else { return }
         router.pendingAdvent = false
         showAdvent = true
+    }
+
+    private func consumeWorkshopRequest() {
+        guard let section = router.pendingWorkshop else { return }
+        router.pendingWorkshop = nil
+        workshopSection = section
+        showWorkshop = true
     }
 
     var body: some View {
@@ -43,6 +52,7 @@ struct ProfileView: View {
                             topBar(user)
                             if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
                                 header(user)
+                                ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
                                 AdventProfileCard { showAdvent = true }
                                 SystemAccountProfile(uid: user.uid, own: true)
                                 ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
@@ -66,7 +76,10 @@ struct ProfileView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showAdvent) { AdventView() }
-            .onAppear { consumeAdventRequest() }
+            .navigationDestination(isPresented: $showWorkshop) { WorkshopView(section: workshopSection) }
+            .onAppear { consumeAdventRequest(); consumeWorkshopRequest() }
+            .onChange(of: router.pendingWorkshop) { _ in consumeWorkshopRequest() }
+            .onChange(of: router.rootRequest) { _ in showWorkshop = false; showAdvent = false }
             .onChange(of: router.pendingAdvent) { _ in consumeAdventRequest() }
         }
         .toast($auth.toastMessage, isError: true)
