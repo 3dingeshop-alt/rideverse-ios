@@ -8,17 +8,23 @@ struct CommunityBadgeRow:View {
     let badges:[ProfileBadge]
     var body:some View {
         if !badges.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing:8){
-                ForEach(badges.filter{$0.kind == "COMMUNITY"}){badge in
-                    HStack(spacing:6){
-                        AsyncImage(url:URL(string:badge.imageUrl)){image in image.resizable().scaledToFit()} placeholder:{Image(systemName:"rosette")}.frame(width:22,height:22)
-                        Text(badge.name).font(.caption.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
-                    }.padding(.horizontal,10).padding(.vertical,7).background(AppColor.surfaceElevated,in:Capsule())
-                }
-            }
+            // Passt die Reihe, steht sie mittig; sonst lässt sie sich mit Randabstand seitlich schieben.
+            ViewThatFits(in: .horizontal) {
+                row
+                ScrollView(.horizontal, showsIndicators: false) { row }
             }
         }
+    }
+    private var row: some View {
+        HStack(spacing:8){
+            ForEach(badges.filter{$0.kind == "COMMUNITY"}){badge in
+                HStack(spacing:6){
+                    AsyncImage(url:URL(string:badge.imageUrl)){image in image.resizable().scaledToFit()} placeholder:{Image(systemName:"rosette")}.frame(width:22,height:22)
+                    Text(badge.name).font(.caption.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                }.padding(.horizontal,10).padding(.vertical,7).background(AppColor.surfaceElevated,in:Capsule())
+            }
+        }
+        .padding(.horizontal, RVSpacing.l)
     }
 }
 

@@ -68,13 +68,8 @@ import FirebaseDatabase
         Group {
             if uid == OnlinePresenceConfiguration.ownerUID {
                 Button { showExplanation = true } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(model.count.map(String.init) ?? "—")
-                            .font(.system(size: 20, weight: .bold)).foregroundColor(AppColor.textPrimary)
-                        Text(featureText("Online", "Online"))
-                            .font(.subheadline).foregroundColor(AppColor.textSecondary)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
+                    // Gleiche Darstellung wie die anderen Profilzahlen.
+                    RVStat(value: model.count.map(String.init) ?? "—", label: featureText("Online", "Online"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(featureText("Aktuell online", "Currently online"))

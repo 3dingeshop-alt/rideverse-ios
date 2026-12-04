@@ -190,7 +190,10 @@ struct ProfileView: View {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { RVStat(value: "\(user.followerCount)", label: "Follower") }.buttonStyle(.plain)
                 Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)
                 RVStat(value: "\(likeTotal.display(localSum: ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount }))", label: "Likes")
-                if user.uid == OnlinePresenceConfiguration.ownerUID { OwnerOnlineStat(uid: user.uid) }
+                if user.uid == OnlinePresenceConfiguration.ownerUID {
+                    Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)
+                    OwnerOnlineStat(uid: user.uid)
+                }
             }
             HStack(spacing: RVSpacing.s) {
                 Menu {

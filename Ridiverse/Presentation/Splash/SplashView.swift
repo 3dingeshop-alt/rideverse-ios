@@ -19,7 +19,11 @@ struct SplashView: View {
     static var versionLabel: String {
         let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let parts = raw.split(separator: ".")
-        if parts.count >= 3, parts[0] == "0" { return "V" + parts.dropFirst().joined(separator: ".") }
+        // „0.14.0“ → „V14“: führende 0 und abschließende .0 entfallen.
+        if parts.count >= 3, parts[0] == "0" {
+            let rest = parts.dropFirst()
+            return "V" + (rest.last == "0" ? Array(rest.dropLast()) : Array(rest)).joined(separator: ".")
+        }
         return raw.isEmpty ? "" : "V" + raw
     }
 

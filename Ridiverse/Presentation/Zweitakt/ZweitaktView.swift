@@ -193,11 +193,15 @@ struct ZweitaktView: View {
     private var poweredByRow: some View {
         HStack(spacing: RVSpacing.m) {
             Link(destination: ZweitaktFetcher.pageURL) {
-                HStack(spacing: 4) {
+                // Zweizeilig, damit der Name nie mitten im Wort getrennt wird.
+                VStack(alignment: .leading, spacing: 0) {
                     Text("Powered by").foregroundColor(AppColor.textSecondary)
-                    Text("Zweitaktkalender").foregroundColor(AppColor.accent).fontWeight(.bold)
-                    Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).foregroundColor(AppColor.accent)
+                    HStack(spacing: 4) {
+                        Text("Zweitaktkalender").foregroundColor(AppColor.accent).fontWeight(.bold)
+                        Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).foregroundColor(AppColor.accent)
+                    }
                 }
+                .lineLimit(1).minimumScaleFactor(0.8)
                 .font(.footnote)
             }
             Spacer(minLength: 0)
