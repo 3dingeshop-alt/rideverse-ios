@@ -1081,3 +1081,5 @@
 "Werkstatt" = "Мастерская";
 "Einladen" = "Пригласить";
 "Garage und Reparatur" = "Гараж и ремонт";
+"Nochmal prüfen" = "Проверить ещё раз";
+"upload_state_no_vehicle" = "Транспорт не обнаружен – не опубликовано";

@@ -1081,3 +1081,5 @@
 "Werkstatt" = "작업실";
 "Einladen" = "초대";
 "Garage und Reparatur" = "차고와 수리";
+"Nochmal prüfen" = "다시 확인";
+"upload_state_no_vehicle" = "차량이 감지되지 않음 – 게시되지 않음";

@@ -3,6 +3,7 @@ import SwiftUI
 enum AppTab: Hashable {
     case feed
     case safety
+    case garage
     case zweitakt
     case inbox
     case profile
@@ -222,6 +223,7 @@ struct RootView: View {
     private var tabContent: some View {
         ZStack {
             page(.feed) { FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible && !rainLocked) }
+            page(.garage) { NavigationStack { WorkshopView() } }
             page(.inbox) { NavigationStack { ChatListView(asTab: true) } }
             page(.safety) { SafetyView().id(safetyNotifications.request) }
             // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard), Feedback im ☰-Menü.

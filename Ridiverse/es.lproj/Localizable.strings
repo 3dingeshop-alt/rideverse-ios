@@ -1081,3 +1081,5 @@
 "Werkstatt" = "Taller";
 "Einladen" = "Invitar";
 "Garage und Reparatur" = "Garaje y reparación";
+"Nochmal prüfen" = "Revisar de nuevo";
+"upload_state_no_vehicle" = "No se detectó ningún vehículo: no publicado";

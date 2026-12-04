@@ -1081,3 +1081,5 @@
 "Werkstatt" = "Műhely";
 "Einladen" = "Meghívás";
 "Garage und Reparatur" = "Garázs és javítás";
+"Nochmal prüfen" = "Újraellenőrzés";
+"upload_state_no_vehicle" = "Nem látható jármű – nincs közzétéve";

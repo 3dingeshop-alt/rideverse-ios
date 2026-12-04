@@ -1081,3 +1081,5 @@
 "Werkstatt" = "Paja";
 "Einladen" = "Kutsu";
 "Garage und Reparatur" = "Talli ja korjaus";
+"Nochmal prüfen" = "Tarkista uudelleen";
+"upload_state_no_vehicle" = "Ajoneuvoa ei tunnistettu – ei julkaistu";

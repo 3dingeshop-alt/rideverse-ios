@@ -1081,3 +1081,5 @@
 "Werkstatt" = "ガレージ工房";
 "Einladen" = "招待";
 "Garage und Reparatur" = "ガレージと修理";
+"Nochmal prüfen" = "もう一度確認";
+"upload_state_no_vehicle" = "乗り物が見つかりません – 未公開";

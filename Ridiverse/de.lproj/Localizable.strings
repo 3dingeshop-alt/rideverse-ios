@@ -599,3 +599,5 @@
 "upload_quota_none_today" = "Heute sind keine Video-Uploads mehr frei.";
 "upload_quota_one_today" = "Heute kannst du noch ein Video hochladen.";
 "upload_quota_remaining_today" = "Heute kannst du noch %d Videos hochladen.";
+"Nochmal prüfen" = "Nochmal prüfen";
+"upload_state_no_vehicle" = "Kein Fahrzeug erkannt – nicht veröffentlicht";

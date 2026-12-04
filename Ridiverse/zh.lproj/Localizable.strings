@@ -1081,3 +1081,5 @@
 "Werkstatt" = "车间";
 "Einladen" = "邀请";
 "Garage und Reparatur" = "车库与维修";
+"Nochmal prüfen" = "重新检查";
+"upload_state_no_vehicle" = "未检测到车辆 – 未发布";

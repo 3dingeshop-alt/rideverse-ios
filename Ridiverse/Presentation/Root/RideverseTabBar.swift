@@ -53,6 +53,7 @@ struct RideverseTabBar: View {
         [
             Item(tab: .feed, title: featureText("Start", "Home"), icon: "house"),
             Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
+            Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
         // Der Zweitaktkalender (Partner) hat den Advent-Tab abgelöst; der Adventskalender liegt im eigenen Profil.
         ] + (showsZweitakt ? [Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")] : []) + [
             Item(tab: .inbox, title: featureText("Postfach", "Inbox"), icon: "bubble.left"),
