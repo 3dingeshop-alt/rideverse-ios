@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Talli ja korjaus";
 "Nochmal prüfen" = "Tarkista uudelleen";
 "upload_state_no_vehicle" = "Ajoneuvoa ei tunnistettu – ei julkaistu";
+"Video speichern" = "Tallenna video";
+"Das Video konnte nicht gespeichert werden." = "Videota ei voitu tallentaa.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Salli tallennus Kuviin asetuksissa.";

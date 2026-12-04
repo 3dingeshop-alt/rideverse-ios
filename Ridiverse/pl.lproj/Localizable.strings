@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Garaż i naprawa";
 "Nochmal prüfen" = "Sprawdź ponownie";
 "upload_state_no_vehicle" = "Nie wykryto pojazdu – nie opublikowano";
+"Video speichern" = "Zapisz film";
+"Das Video konnte nicht gespeichert werden." = "Nie udało się zapisać filmu.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Zezwól w ustawieniach na zapis w Zdjęciach.";

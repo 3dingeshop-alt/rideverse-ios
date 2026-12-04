@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Garage et réparation";
 "Nochmal prüfen" = "Vérifier à nouveau";
 "upload_state_no_vehicle" = "Aucun véhicule détecté – non publié";
+"Video speichern" = "Enregistrer la vidéo";
+"Das Video konnte nicht gespeichert werden." = "Impossible d’enregistrer la vidéo.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Autorise l’enregistrement dans Photos dans les réglages.";

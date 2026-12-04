@@ -617,3 +617,6 @@
 "upload_quota_remaining_today" = "You can upload %d more videos today.";
 "Nochmal prüfen" = "Check again";
 "upload_state_no_vehicle" = "No vehicle detected – not published";
+"Video speichern" = "Save video";
+"Das Video konnte nicht gespeichert werden." = "The video could not be saved.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Please allow saving to Photos in Settings.";

@@ -32,13 +32,13 @@ enum AppColor {
 
     // MARK: Semantische Farben (dynamisch) – V3: Medien zuerst, echtes Schwarz, neutrale Flächen ohne Farbtönung.
     // Farbe kommt nur noch als Akzent der Farbwelt dazu (Buttons, Auswahl, Links) – wie TikTok/WhatsApp.
-    static let background = dynamic(light: 0xF2F2F7, dark: 0x000000)
-    static let surface = dynamic(light: 0xFFFFFF, dark: 0x0E0E10)
-    static let surfaceElevated = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let background = dynamic(light: 0xF3F5F9, dark: 0x07090D)
+    static let surface = dynamic(light: 0xFFFFFF, dark: 0x0D1117)
+    static let surfaceElevated = dynamic(light: 0xFFFFFF, dark: 0x131923)
     /// Dritte Ebene: Menüs, Sheets, gedrückte Karten, Eingabefelder.
-    static let surfaceRaised = dynamic(light: 0xE9E9EE, dark: 0x2C2C2E)
+    static let surfaceRaised = dynamic(light: 0xE8ECF3, dark: 0x1E2632)
     static let textPrimary = dynamic(light: 0x0B0B0F, dark: 0xFFFFFF)
-    static let textSecondary = dynamic(light: 0x6C6C74, dark: 0x8E8E93)
+    static let textSecondary = dynamic(light: 0x59616F, dark: 0x93A0B4)
     static let separator = dynamic(light: 0x3C3C43, dark: 0x545458, lightAlpha: 0.18, darkAlpha: 0.45)
     /// Akzent für Text, Symbole und Links (Kontrast ≥ 4,5 : 1).
     static var accent: Color { dynamic(light: RVPalette.current.accentLight, dark: RVPalette.current.accentDark) }
@@ -48,7 +48,7 @@ enum AppColor {
     static var glow: Color { Color(hex: RVPalette.current.brand) }
     /// Durchscheinende Fläche (Karten, Leisten, Sheets) und ihre feine Randlinie – zusätzlich zu `.ultraThinMaterial`.
     /// V3: Karten und Gruppen sind satte Flächen (klarer, ruhiger, schneller als Weichzeichnung).
-    static let glass = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let glass = dynamic(light: 0xFFFFFF, dark: 0x121822)
     static let glassBorder = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
     /// Schwebende Leisten (Tab-Leiste, Eingabeleiste) – leicht durchscheinend über Weichzeichnung.
     static let glassTint = dynamic(light: 0xFFFFFF, dark: 0x161618, lightAlpha: 0.82, darkAlpha: 0.78)
@@ -63,6 +63,8 @@ enum AppColor {
     // MARK: Verläufe
     static var brandGradient: LinearGradient { LinearGradient(colors: [pulse, pulseEnd], startPoint: .leading, endPoint: .trailing) }
     static let signalGradient = LinearGradient(colors: [Color(hex: 0xFF7A86), signal], startPoint: .top, endPoint: .bottom)
+    /// Feine leuchtende Kante für Karten und Leisten.
+    static var edgeGradient: LinearGradient { LinearGradient(colors: [pulse.opacity(0.45), glassBorder, pulseEnd.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing) }
     static var heroGradient: LinearGradient { LinearGradient(colors: [dynamic(light: 0xFFFFFF, dark: RVPalette.current.surfaceElevatedDark), background], startPoint: .top, endPoint: .bottom) }
 
     static func scrimGradient(base: Color = .black) -> LinearGradient {

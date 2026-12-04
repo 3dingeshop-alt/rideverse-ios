@@ -4,18 +4,19 @@ import SwiftUI
 /// Die Auswahl gilt gerätelokal (`@AppStorage`) und bestimmt Markenfarbe, Verlauf, Akzenttext, die Tönung der
 /// Flächen und das Leuchten im Hintergrund. Der Hintergrund selbst bleibt in allen Welten gleich (passt zur Startanimation).
 enum RVPalette: String, CaseIterable, Identifiable {
-    case aurora, nightfall, summer, autumn, winter, zweitakt
+    case volt, aurora, nightfall, summer, autumn, winter, zweitakt
 
     static let storageKey = "rideverse.palette"
     var id: String { rawValue }
 
     /// Aktuelle Auswahl – wird beim Auflösen dynamischer Farben gelesen.
     static var current: RVPalette {
-        RVPalette(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .aurora
+        RVPalette(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .volt
     }
 
     var title: String {
         switch self {
+        case .volt: return "Neon"
         case .aurora: return "Aurora"
         case .nightfall: return "Nightfall"
         case .summer: return featureText("Sommer", "Summer")
@@ -27,6 +28,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
 
     var brand: UInt32 {
         switch self {
+        case .volt: return 0xC6FF3D
         case .aurora: return 0x22C7A9
         case .nightfall: return 0x6F60F7
         case .summer: return 0xFF8A3D
@@ -37,6 +39,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var brandDeep: UInt32 {
         switch self {
+        case .volt: return 0x8FD400
         case .aurora: return 0x12A58B
         case .nightfall: return 0x5646E0
         case .summer: return 0xE86A1A
@@ -47,6 +50,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var brandEnd: UInt32 {
         switch self {
+        case .volt: return 0x35E6E0
         case .aurora: return 0x7C6CFF
         case .nightfall: return 0x4F8CFF
         case .summer: return 0xFFC247
@@ -57,6 +61,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var secondary: UInt32 {
         switch self {
+        case .volt: return 0x35E6E0
         case .aurora: return 0x5AD1FF
         case .nightfall: return 0x3FB6FF
         case .summer: return 0x2FD4C8
@@ -68,6 +73,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     /// Text/Symbole auf Markenflächen (Kontrast ≥ 4,5 : 1).
     var onBrand: UInt32 {
         switch self {
+        case .volt: return 0x081200
         case .aurora: return 0x032019
         case .nightfall: return 0xFFFFFF
         case .summer: return 0x2A1200
@@ -78,6 +84,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var accentDark: UInt32 {
         switch self {
+        case .volt: return 0xC6FF3D
         case .aurora: return 0x6FF0D3
         case .nightfall: return 0xA99DFF
         case .summer: return 0xFFB27A
@@ -88,6 +95,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var accentLight: UInt32 {
         switch self {
+        case .volt: return 0x3F6B00
         case .aurora: return 0x0E7F6B
         case .nightfall: return 0x5846E0
         case .summer: return 0xB24A00
@@ -98,6 +106,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var surfaceDark: UInt32 {
         switch self {
+        case .volt: return 0x0D1117
         case .aurora: return 0x0F1519
         case .nightfall: return 0x12141C
         case .summer: return 0x0F171B
@@ -108,6 +117,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var surfaceElevatedDark: UInt32 {
         switch self {
+        case .volt: return 0x141A23
         case .aurora: return 0x172229
         case .nightfall: return 0x1B1E2A
         case .summer: return 0x17242B
@@ -118,6 +128,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
     var surfaceRaisedDark: UInt32 {
         switch self {
+        case .volt: return 0x1F2733
         case .aurora: return 0x202E36
         case .nightfall: return 0x252938
         case .summer: return 0x203139
@@ -129,6 +140,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
     /// Vorschaufarben für die Auswahl.
     var swatches: [UInt32] {
         switch self {
+        case .volt: return [0xC6FF3D, 0x35E6E0, 0x07090D]
         case .aurora: return [0x22C7A9, 0x7C6CFF, 0x0F1519]
         case .nightfall: return [0x6F60F7, 0x4F8CFF, 0x12141C]
         case .summer: return [0xFF8A3D, 0xFFC247, 0x2FD4C8]
@@ -144,10 +156,22 @@ enum RVPalette: String, CaseIterable, Identifiable {
 struct RVBackdrop: View {
     var body: some View {
         GeometryReader { proxy in
-            // V3: ruhiger Hintergrund (echtes Schwarz bzw. Systemgrau) mit nur einem sehr leisen Akzentschimmer oben.
+            let reach = max(proxy.size.width, proxy.size.height)
             ZStack {
                 AppColor.background
-                RadialGradient(colors: [AppColor.glow.opacity(0.10), .clear], center: .top, startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.55)
+                RadialGradient(colors: [AppColor.pulse.opacity(0.17), .clear], center: .topLeading, startRadius: 0, endRadius: reach * 0.55)
+                RadialGradient(colors: [AppColor.pulseEnd.opacity(0.15), .clear], center: .bottomTrailing, startRadius: 0, endRadius: reach * 0.6)
+                // Fahrstreifen: ruhige schräge Linien am oberen Rand.
+                Canvas { context, size in
+                    for index in 0..<6 {
+                        let x = size.width * 0.38 + CGFloat(index) * 38
+                        var line = Path()
+                        line.move(to: CGPoint(x: x + 90, y: 0))
+                        line.addLine(to: CGPoint(x: x - 40, y: 230))
+                        context.stroke(line, with: .color(AppColor.pulseEnd.opacity(0.07)), lineWidth: index % 2 == 0 ? 10 : 3)
+                    }
+                }
+                .allowsHitTesting(false)
             }
         }
         .ignoresSafeArea()
@@ -162,14 +186,14 @@ struct RVGlassModifier: ViewModifier {
         // V3: satte Karte mit hauchfeiner Kante (klarer als Glas, keine Weichzeichnung nötig).
         content
             .background(AppColor.glass, in: shape)
-            .overlay(shape.stroke(AppColor.glassBorder, lineWidth: 0.5))
+            .overlay(shape.stroke(AppColor.edgeGradient, lineWidth: 1))
             .clipShape(shape)
     }
 }
 
 /// Auswahl der Farbwelt: Kacheln in Reihen zu je drei (passt auf jede Breite) mit je drei Farbpunkten; die gewählte bekommt einen Rand in der Markenfarbe.
 struct RVPalettePicker: View {
-    @AppStorage(RVPalette.storageKey) private var raw = RVPalette.aurora.rawValue
+    @AppStorage(RVPalette.storageKey) private var raw = RVPalette.volt.rawValue
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RVSpacing.s), count: 3), spacing: RVSpacing.s) {

@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Garázs és javítás";
 "Nochmal prüfen" = "Újraellenőrzés";
 "upload_state_no_vehicle" = "Nem látható jármű – nincs közzétéve";
+"Video speichern" = "Videó mentése";
+"Das Video konnte nicht gespeichert werden." = "A videót nem sikerült menteni.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Engedélyezd a Fotókba mentést a beállításokban.";

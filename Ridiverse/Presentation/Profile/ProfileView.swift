@@ -49,7 +49,7 @@ struct ProfileView: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             if !systemAccount {banner(user)}
-                            topBar(user)
+                            topBar(user).zIndex(1)
                             if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
                                 header(user)
                                 ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
@@ -128,9 +128,9 @@ struct ProfileView: View {
             PhotosPicker(selection: $bannerItem, matching: .images) {
                 Group {
                     if let url = user.bannerUrl, let imageUrl = URL(string: url) {
-                        RVBannerImage(url: imageUrl, height: 168)
+                        RVBannerImage(url: imageUrl, height: 190)
                     } else {
-                        RVBannerPlaceholder(height: 88)
+                        RVBannerPlaceholder(height: 130)
                     }
                 }
             }
@@ -174,8 +174,9 @@ struct ProfileView: View {
         } ?? true
         return VStack(spacing: RVSpacing.m) {
             PhotosPicker(selection: $avatarItem, matching: .images) {
-                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
+                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 104)
                     .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
+                    .rvStoryRing()
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "plus").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
                             .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
@@ -195,6 +196,7 @@ struct ProfileView: View {
                     OwnerOnlineStat(uid: user.uid)
                 }
             }
+            .rvStatCard()
             HStack(spacing: RVSpacing.s) {
                 Menu {
                     Button { showNameEditor = true } label: { Label(featureText("Anzeigename ändern", "Change display name"), systemImage: "pencil") }

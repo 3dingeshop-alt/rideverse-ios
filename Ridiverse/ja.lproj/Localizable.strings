@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "ガレージと修理";
 "Nochmal prüfen" = "もう一度確認";
 "upload_state_no_vehicle" = "乗り物が見つかりません – 未公開";
+"Video speichern" = "動画を保存";
+"Das Video konnte nicht gespeichert werden." = "動画を保存できませんでした。";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "設定で「写真」への保存を許可してください。";

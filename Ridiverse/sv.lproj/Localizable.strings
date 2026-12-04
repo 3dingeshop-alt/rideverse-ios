@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Garage och reparation";
 "Nochmal prüfen" = "Kontrollera igen";
 "upload_state_no_vehicle" = "Inget fordon hittades – inte publicerad";
+"Video speichern" = "Spara video";
+"Das Video konnte nicht gespeichert werden." = "Videon kunde inte sparas.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Tillåt att spara i Bilder i Inställningar.";

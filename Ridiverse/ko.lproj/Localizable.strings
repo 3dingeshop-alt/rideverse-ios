@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "차고와 수리";
 "Nochmal prüfen" = "다시 확인";
 "upload_state_no_vehicle" = "차량이 감지되지 않음 – 게시되지 않음";
+"Video speichern" = "동영상 저장";
+"Das Video konnte nicht gespeichert werden." = "동영상을 저장할 수 없습니다.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "설정에서 사진에 저장을 허용해 주세요.";

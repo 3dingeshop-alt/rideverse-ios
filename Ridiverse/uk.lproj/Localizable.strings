@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Гараж і ремонт";
 "Nochmal prüfen" = "Перевірити ще раз";
 "upload_state_no_vehicle" = "Транспорт не виявлено – не опубліковано";
+"Video speichern" = "Зберегти відео";
+"Das Video konnte nicht gespeichert werden." = "Не вдалося зберегти відео.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Дозволь збереження у Фото в налаштуваннях.";

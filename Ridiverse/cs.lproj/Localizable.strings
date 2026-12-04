@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Garáž a opravy";
 "Nochmal prüfen" = "Zkontrolovat znovu";
 "upload_state_no_vehicle" = "Nebylo rozpoznáno vozidlo – nezveřejněno";
+"Video speichern" = "Uložit video";
+"Das Video konnte nicht gespeichert werden." = "Video se nepodařilo uložit.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Povol v nastavení ukládání do Fotek.";

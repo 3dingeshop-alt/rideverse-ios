@@ -24,9 +24,10 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
 private struct RideverseAppearanceModifier: ViewModifier {
     @AppStorage(AppearanceSetting.storageKey) private var raw = AppearanceSetting.system.rawValue
     /// Farbwelt (`RVPalette`): Bei einem Wechsel baut sich die Oberfläche neu auf, damit alle Farben neu aufgelöst werden.
-    @AppStorage(RVPalette.storageKey) private var palette = RVPalette.aurora.rawValue
+    @AppStorage(RVPalette.storageKey) private var palette = RVPalette.volt.rawValue
     func body(content: Content) -> some View {
         content
+            .modifier(RVRoundedFont())
             .preferredColorScheme((AppearanceSetting(rawValue: raw) ?? .system).colorScheme)
             .id(palette)
     }
@@ -35,4 +36,22 @@ private struct RideverseAppearanceModifier: ViewModifier {
 extension View {
     /// Wendet die gespeicherte Darstellung an. Auf der App-Wurzel und auf eigenständigen Sheets verwenden.
     func rideverseAppearance() -> some View { modifier(RideverseAppearanceModifier()) }
+}
+
+/// Runde Schrift in der ganzen App (ab iOS 16.1).
+private struct RVRoundedFont: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.1, *) { content.fontDesign(.rounded) } else { content }
+    }
+}
+
+enum RVDesignMigration {
+    /// V14: einmalig auf Neon und Dunkel umstellen. Danach gilt wieder die eigene Wahl unter ☰ → Darstellung.
+    static func applyOnce() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "rideverse.design14") else { return }
+        defaults.set(RVPalette.volt.rawValue, forKey: RVPalette.storageKey)
+        defaults.set(AppearanceSetting.dark.rawValue, forKey: AppearanceSetting.storageKey)
+        defaults.set(true, forKey: "rideverse.design14")
+    }
 }

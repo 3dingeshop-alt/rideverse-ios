@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Garaj ve onarım";
 "Nochmal prüfen" = "Tekrar kontrol et";
 "upload_state_no_vehicle" = "Araç algılanmadı – yayınlanmadı";
+"Video speichern" = "Videoyu kaydet";
+"Das Video konnte nicht gespeichert werden." = "Video kaydedilemedi.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Ayarlar’dan Fotoğraflar’a kaydetmeye izin ver.";

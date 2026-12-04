@@ -601,3 +601,6 @@
 "upload_quota_remaining_today" = "Heute kannst du noch %d Videos hochladen.";
 "Nochmal prüfen" = "Nochmal prüfen";
 "upload_state_no_vehicle" = "Kein Fahrzeug erkannt – nicht veröffentlicht";
+"Video speichern" = "Video speichern";
+"Das Video konnte nicht gespeichert werden." = "Das Video konnte nicht gespeichert werden.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Bitte erlaube in den Einstellungen das Speichern in Fotos.";

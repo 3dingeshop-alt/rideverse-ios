@@ -83,13 +83,12 @@ struct RideverseTabBar: View {
                 }
             }
         }
-        .padding(.horizontal, RVSpacing.xs)
-        .frame(height: 62)
-        // V3: schwebende Leiste mit Weichzeichnung (Inhalt scheint durch), feine Kante, weicher Schatten.
-        .background(.ultraThinMaterial, in: Capsule())
-        .background(AppColor.glassTint, in: Capsule())
-        .overlay(Capsule().stroke(AppColor.glassBorder, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.28), radius: 18, y: 8)
+        .padding(.horizontal, RVSpacing.s)
+        .frame(height: 66)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(AppColor.glassTint, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(AppColor.edgeGradient, lineWidth: 1))
+        .shadow(color: AppColor.pulse.opacity(0.18), radius: 20, y: 6)
         .padding(.horizontal, RVSpacing.m)
         .padding(.top, RVSpacing.s)
         .padding(.bottom, RVSpacing.xs)
@@ -105,18 +104,15 @@ struct RideverseTabBar: View {
         var body: some View {
             Button(action: action) {
                 ZStack {
-                    Capsule().fill(AppColor.pulse).frame(width: 46, height: 32).offset(x: -3)
-                    Capsule().fill(AppColor.secondary).frame(width: 46, height: 32).offset(x: 3)
-                    Capsule().fill(AppColor.textPrimary).frame(width: 44, height: 32)
-                    Image(systemName: "plus")
-                        .font(.system(size: 18, weight: .heavy))
-                        .foregroundColor(AppColor.background)
+                    RVHexagon().fill(AppColor.brandGradient).frame(width: 52, height: 52)
+                        .shadow(color: AppColor.pulse.opacity(0.65), radius: 10)
+                    Image(systemName: "plus").font(.system(size: 22, weight: .black)).foregroundColor(AppColor.onBrand)
                 }
-                .frame(width: 56, height: 44)
+                .frame(width: 56, height: 56)
             }
-            .buttonStyle(RVPressStyle(scale: 0.88))
+            .buttonStyle(RVPressStyle(scale: 0.86))
             .accessibilityLabel(Text(featureText("Neuen Beitrag erstellen", "Create a new post")))
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 2)
         }
     }
 
@@ -130,7 +126,7 @@ struct RideverseTabBar: View {
 
         var body: some View {
             Button(action: action) {
-                VStack(spacing: 3) {
+                HStack(spacing: 5) {
                     ZStack {
                         if icon.hasPrefix("asset:") {
                             // Eigenes Symbol aus dem Asset-Katalog (Schablone, wird wie die SF-Symbole eingefärbt).
@@ -154,17 +150,19 @@ struct RideverseTabBar: View {
                                 .offset(x: 13, y: -9)
                         }
                     }
-                    .frame(height: 24)
-                    .scaleEffect(selected ? 1.06 : 1)
-                    // V3: kleine Beschriftung unter jedem Symbol (besser auffindbar als nur Symbole).
-                    Text(LocalizedStringKey(title))
-                        .font(.system(size: 10, weight: selected ? .bold : .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    .frame(width: 24, height: 24)
+                    if selected {
+                        Text(LocalizedStringKey(title))
+                            .font(.system(size: 12, weight: .heavy))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                 }
-                .foregroundColor(selected ? AppColor.textPrimary : AppColor.textSecondary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .foregroundColor(selected ? AppColor.onBrand : AppColor.textSecondary)
+                .padding(.horizontal, selected ? 10 : 0)
+                .frame(height: 40)
+                .background(selected ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(Color.clear), in: Capsule())
+                .frame(maxWidth: selected ? nil : .infinity)
                 .contentShape(Rectangle())
             }
             .buttonStyle(RVPressStyle(scale: 0.9))
@@ -172,5 +170,24 @@ struct RideverseTabBar: View {
             .accessibilityLabel(Text(LocalizedStringKey(title)))
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         }
+    }
+}
+
+/// Sechseck für den Erstellen-Knopf (wie eine Radmutter).
+struct RVHexagon: Shape {
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = min(rect.width, rect.height) / 2
+        let points = (0..<6).map { index -> CGPoint in
+            let angle = Double(index) * .pi / 3 - .pi / 2
+            return CGPoint(x: center.x + radius * CGFloat(cos(angle)), y: center.y + radius * CGFloat(sin(angle)))
+        }
+        var path = Path()
+        path.move(to: CGPoint(x: (points[5].x + points[0].x) / 2, y: (points[5].y + points[0].y) / 2))
+        for index in 0..<6 {
+            path.addArc(tangent1End: points[index], tangent2End: points[(index + 1) % 6], radius: 6)
+        }
+        path.closeSubpath()
+        return path
     }
 }

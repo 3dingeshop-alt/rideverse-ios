@@ -25,7 +25,8 @@ struct AdventProfileCard: View {
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundColor(AppColor.onBrand)
                         .frame(width: 48, height: 48)
-                        .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                        .background(AppColor.brandGradient, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                        .shadow(color: AppColor.pulse.opacity(0.5), radius: 10)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(featureText("Adventskalender", "Advent calendar")).font(.headline).foregroundColor(AppColor.textPrimary)
                         Text(featureText("Heute: Tür \(min(season.openUpTo, 24))", "Today: door \(min(season.openUpTo, 24))")).font(.subheadline).foregroundColor(AppColor.textSecondary)

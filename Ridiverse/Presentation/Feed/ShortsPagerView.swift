@@ -283,6 +283,8 @@ private struct ShortPage: View {
                 Task { await vm.openComments(item) }
             }
 
+            if isOwn, case .video(let short) = item { VideoSaveButton(short: short) }
+
             ShareLink(item: "Schau dir dieses Video auf Rideverse an: @\(item.authorUsername)\nhttps://cellystudio.de/rideverse/share/video/\(item.id)") {
                 RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)
             }
@@ -317,10 +319,12 @@ struct RailIcon: View {
     var body: some View {
         VStack(spacing: 2) {
             Image(systemName: systemImage)
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundColor(tint.opacity(0.92))
-                .frame(width: 46, height: 46)
-                .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundColor(tint.opacity(0.95))
+                .frame(width: 48, height: 48)
+                .background(.ultraThinMaterial.opacity(0.75), in: Circle())
+                .background(Color.black.opacity(0.28), in: Circle())
+                .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.5))
             if let count {
                 Text("\(count)")
                     .font(.caption.weight(.semibold))

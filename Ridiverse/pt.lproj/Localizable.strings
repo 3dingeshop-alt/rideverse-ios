@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "Garagem e reparos";
 "Nochmal prüfen" = "Verificar novamente";
 "upload_state_no_vehicle" = "Nenhum veículo detetado – não publicado";
+"Video speichern" = "Guardar vídeo";
+"Das Video konnte nicht gespeichert werden." = "Não foi possível guardar o vídeo.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "Permite guardar em Fotos nas Definições.";

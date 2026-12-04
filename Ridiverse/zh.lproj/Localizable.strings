@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "车库与维修";
 "Nochmal prüfen" = "重新检查";
 "upload_state_no_vehicle" = "未检测到车辆 – 未发布";
+"Video speichern" = "保存视频";
+"Das Video konnte nicht gespeichert werden." = "无法保存视频。";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "请在设置中允许保存到照片。";

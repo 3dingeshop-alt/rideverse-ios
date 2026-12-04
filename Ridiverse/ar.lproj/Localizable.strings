@@ -1083,3 +1083,6 @@
 "Garage und Reparatur" = "المرآب والإصلاح";
 "Nochmal prüfen" = "تحقق مرة أخرى";
 "upload_state_no_vehicle" = "لم يتم رصد مركبة – لم يُنشر";
+"Video speichern" = "حفظ الفيديو";
+"Das Video konnte nicht gespeichert werden." = "تعذر حفظ الفيديو.";
+"Bitte erlaube in den Einstellungen das Speichern in Fotos." = "يرجى السماح بالحفظ في الصور من الإعدادات.";
