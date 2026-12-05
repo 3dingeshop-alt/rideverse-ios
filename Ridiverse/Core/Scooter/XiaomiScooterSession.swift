@@ -93,6 +93,8 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     private var pendingSubscriptions = 0
     private var keys: XiaomiSessionKeys?
     private var counter = 0
+    /// Nutzdaten je Paket beim Schlüsseltausch; größer, sobald die Paketgröße ausgehandelt ist.
+    private var parcelSize = 18
     private var work: Task<Void, Never>?
     private var started = Date()
 
@@ -180,6 +182,7 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
         // ein langes mit Füllbytes). Jedes wird mit Kennung 05 statt 04 zurückgeschickt; erst wenn
         // 0,6 s nichts mehr kommt, beginnt die Anmeldung.
         if let peripheral { note("Größte Paketlänge: \(peripheral.maximumWriteValueLength(for: .withoutResponse)) Byte") }
+        parcelSize = Self.chunkSize
         var greeting = hello
         for _ in 0..<8 {
             var reply = [UInt8](greeting)
@@ -188,7 +191,14 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
             guard let following = await loginInbox.next(0.6), following.count >= 4,
                   [UInt8](following.prefix(3)) == [0, 0, 4] else { break }
             greeting = following
+            // Das lange Prüfpaket wurde beantwortet: ab jetzt gilt die Größe aus der ersten Begrüßung.
+            if let peripheral {
+                let offered = Int([UInt8](hello)[5])
+                let possible = peripheral.maximumWriteValueLength(for: .withoutResponse) - 2
+                parcelSize = max(Self.chunkSize, min(offered, possible))
+            }
         }
+        note("Paketgröße beim Schlüsseltausch: \(parcelSize) Byte")
         try Task.checkCancellation()
         loginInbox.drain()
         controlInbox.drain()
@@ -227,7 +237,7 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     }
 
     private func sendParcel(type: UInt8, _ payload: Data) async throws {
-        let parts = split(payload)
+        let parts = split(payload, size: parcelSize)
         try send(Data([0, 0, 0, type, UInt8(parts.count), 0]), to: Self.loginChannel)
         guard await nextLogin() == Self.ready else { throw XiaomiScooterError.handshake }
         for (index, part) in parts.enumerated() {
@@ -239,6 +249,11 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     private func receiveParcel() async throws -> Data {
         guard let header = await nextLogin(), header.count >= 6 else { throw XiaomiScooterError.handshake }
         let b = [UInt8](header)
+        // Kurzform: alles in einem Paket [00 00 02 Typ Daten], bestätigt mit [00 00 03 00].
+        if b[0] == 0 && b[1] == 0 && b[2] == 2 {
+            try send(Data([0, 0, 3, 0]), to: Self.loginChannel)
+            return Data(b.dropFirst(4))
+        }
         let count = Int(b[4]) | Int(b[5]) << 8
         guard (1...64).contains(count) else { throw XiaomiScooterError.handshake }
         try send(Self.ready, to: Self.loginChannel)
@@ -341,9 +356,9 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
 
     // MARK: - Hilfen
 
-    private func split(_ data: Data) -> [Data] {
+    private func split(_ data: Data, size: Int = 18) -> [Data] {
         let b = [UInt8](data)
-        return stride(from: 0, to: b.count, by: Self.chunkSize).map { Data(b[$0..<min($0 + Self.chunkSize, b.count)]) }
+        return stride(from: 0, to: b.count, by: size).map { Data(b[$0..<min($0 + size, b.count)]) }
     }
 
     private func send(_ data: Data, to uuid: CBUUID) throws {
