@@ -144,15 +144,25 @@ private struct XiaomiScanList: View {
     @ObservedObject var session: XiaomiScooterSession
     let scooterKey: Data
 
+    /// Xiaomi zuerst, dann benannte Geräte; nach Name statt Signal, damit die Zeilen nicht springen.
+    private var sorted: [XiaomiScooterCandidate] {
+        session.candidates.sorted { a, b in
+            if a.isXiaomi != b.isXiaomi { return a.isXiaomi }
+            if (a.name == nil) != (b.name == nil) { return a.name != nil }
+            return (a.name ?? a.id.uuidString) < (b.name ?? b.id.uuidString)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: RVSpacing.s) {
-            RVSectionHeader(title: featureText("Xiaomi-Geräte in der Nähe", "Nearby Xiaomi devices"))
+            RVSectionHeader(title: featureText("Bluetooth-Geräte in der Nähe", "Nearby Bluetooth devices"))
             if session.candidates.isEmpty { ProgressView().padding(.horizontal, RVSpacing.l) }
-            ForEach(session.candidates.sorted { $0.signal > $1.signal }) { device in
+            ForEach(sorted) { device in
                 Button { session.connect(device.id, scooterKey: scooterKey) } label: {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(device.name ?? featureText("Unbenanntes Gerät", "Unnamed device"))
+                            if device.isXiaomi { Text("Xiaomi").font(.caption).foregroundColor(AppColor.accent) }
                             if let product = device.productId {
                                 Text(String(format: "ID 0x%04X", product)).font(.caption).foregroundColor(AppColor.textSecondary)
                             }

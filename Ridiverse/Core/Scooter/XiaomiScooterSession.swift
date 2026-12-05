@@ -15,6 +15,8 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     let id: UUID
     let name: String?
     let productId: Int?
+    /// Kündigt den Xiaomi-Dienst FE95 an.
+    let isXiaomi: Bool
     let signal: Int
 }
 
@@ -92,6 +94,7 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     private var keys: XiaomiSessionKeys?
     private var counter = 0
     private var work: Task<Void, Never>?
+    private var started = Date()
 
     private let events = XiaomiInbox()
     private let controlInbox = XiaomiInbox()
@@ -116,6 +119,7 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
         work?.cancel()
         reset()
         log = []
+        started = Date()
         failure = nil
         values = [:]
         updated = nil
@@ -168,23 +172,23 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     }
 
     private func login(scooterKey: Data) async throws {
-        // Kennenlernen (MNG)
+        note("Schritt: Begrüßung")
         try send(Data([0xa4]), to: Self.control)
         guard let hello = await loginInbox.next(4), hello.count >= 6,
               [UInt8](hello.prefix(3)) == [0, 0, 4] else { throw XiaomiScooterError.handshake }
         let b = [UInt8](hello)
-        note("Begrüßung: \(hex(hello))")
         try send(Data([0, 0, 5, b[3], b[4], b[5]]), to: Self.loginChannel)
         // Der Scooter braucht danach etwas Zeit; ein zweites Begrüßungspaket wird verworfen.
         try await pause(0.6)
         loginInbox.drain()
         controlInbox.drain()
 
-        // Schlüsseltausch
+        note("Schritt: Anmeldung starten, eigenen Schlüsselteil senden")
         let own = P256.KeyAgreement.PrivateKey()
         let ownPublic = Data(own.publicKey.x963Representation.dropFirst())
         try send(Data([0x20, 0, 0]), to: Self.control)
         try await sendParcel(type: 3, ownPublic)
+        note("Schritt: Scooter-Schlüsselteil empfangen")
         let remote = try await receiveParcel()
         note("Scooter-Schlüsselteil: \(remote.count) Byte")
         guard remote.count == 64,
@@ -194,10 +198,11 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
         guard let proof = XiaomiCrypto.loginProof(derived: derived, scooterPublicKey: remote) else {
             throw XiaomiScooterError.handshake
         }
+        note("Schritt: Nachweis senden")
         try await sendParcel(type: 5, proof)
+        note("Schritt: Ergebnis abwarten")
 
         guard let result = await controlInbox.next(8), let code = result.first else { throw XiaomiScooterError.handshake }
-        note("Anmelde-Antwort: \(String(format: "%02x", code))")
         if code == 0x22 || code == 0x23 { throw XiaomiScooterError.rejected }
         guard code == 0x21, let session = XiaomiSessionKeys(derived: derived) else { throw XiaomiScooterError.handshake }
         keys = session
@@ -336,6 +341,8 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
             throw XiaomiScooterError.disconnected
         }
         let type: CBCharacteristicWriteType = characteristic.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
+        // Lange Pakete nur mit Länge: darin stecken Nachweis bzw. verschlüsselte Abfragen.
+        note("→ \(uuid.uuidString) \(data.count <= 6 ? hex(data) : "\(data.count) Byte")")
         peripheral.writeValue(data, for: characteristic, type: type)
     }
 
@@ -348,8 +355,27 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     }
 
     private func note(_ line: String) {
-        log.append(line)
-        if log.count > 80 { log.removeFirst(log.count - 80) }
+        log.append(String(format: "%5.1fs ", Date().timeIntervalSince(started)) + line)
+        if log.count > 250 { log.removeFirst(log.count - 250) }
+    }
+
+    /// Bei der Anmeldung vollständig (dort kommt nur Öffentliches), danach nur Steuerpakete.
+    private func noteIncoming(_ data: Data, from uuid: CBUUID) {
+        let isControl = [UInt8](data.prefix(2)) == [0, 0]
+        let full = stage == .loggingIn || (isControl && data.count <= 20)
+        note("← \(uuid.uuidString) \(full ? hex(data) : "\(data.count) Byte")")
+    }
+
+    private func describeChannels() -> String {
+        characteristics.values.map { c -> String in
+            var flags: [String] = []
+            if c.properties.contains(.read) { flags.append("r") }
+            if c.properties.contains(.write) { flags.append("w") }
+            if c.properties.contains(.writeWithoutResponse) { flags.append("wn") }
+            if c.properties.contains(.notify) { flags.append("n") }
+            if c.properties.contains(.indicate) { flags.append("i") }
+            return "\(c.uuid.uuidString)(\(flags.joined(separator: ",")))"
+        }.sorted().joined(separator: " ")
     }
 
     private func fail(_ error: Error) {
@@ -383,6 +409,10 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
         guard stage == .scanning, let central else { return }
         switch central.state {
         case .poweredOn:
+            // Bereits mit dem iPhone verbundene Geräte werben nicht mehr und werden deshalb extra geholt.
+            for known in central.retrieveConnectedPeripherals(withServices: [Self.service]) {
+                add(known, name: known.name, productId: nil, isXiaomi: true, signal: nil)
+            }
             central.scanForPeripherals(withServices: nil, options: nil)
         case .poweredOff, .unauthorized, .unsupported:
             failure = .bluetoothOff
@@ -390,6 +420,21 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
         default:
             break
         }
+    }
+
+    private func add(_ peripheral: CBPeripheral, name: String?, productId: Int?, isXiaomi: Bool, signal: Int?) {
+        let index = candidates.firstIndex { $0.id == peripheral.identifier }
+        let old = index.map { candidates[$0] }
+        // Name und Xiaomi-Kennung kommen oft erst mit einem späteren Paket; Bekanntes bleibt erhalten.
+        let candidate = XiaomiScooterCandidate(
+            id: peripheral.identifier,
+            name: name ?? old?.name,
+            productId: productId ?? old?.productId,
+            isXiaomi: isXiaomi || old?.isXiaomi == true,
+            signal: signal ?? old?.signal ?? 0)
+        peripherals[candidate.id] = peripheral
+        if let index { candidates[index] = candidate }
+        else if candidates.count < 150 { candidates.append(candidate) }
     }
 
     // MARK: - CoreBluetooth (läuft auf der Hauptwarteschlange)
@@ -404,19 +449,15 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     nonisolated func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                                     advertisementData: [String: Any], rssi RSSI: NSNumber) {
         MainActor.assumeIsolated {
-            // Nur Geräte, die den Xiaomi-Dienst FE95 ankündigen.
+            // Alle Geräte anzeigen: nicht jeder Scooter kündigt den Xiaomi-Dienst FE95 an.
             let serviceData = (advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data])?[Self.service]
             let advertised = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID])?.contains(Self.service) ?? false
-            guard serviceData != nil || advertised else { return }
             let b = serviceData.map { [UInt8]($0) } ?? []
-            let candidate = XiaomiScooterCandidate(
-                id: peripheral.identifier,
-                name: peripheral.name,
+            add(peripheral,
+                name: peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String,
                 productId: b.count >= 4 ? Int(b[2]) | Int(b[3]) << 8 : nil,
+                isXiaomi: serviceData != nil || advertised,
                 signal: RSSI.intValue)
-            peripherals[candidate.id] = peripheral
-            if let index = candidates.firstIndex(where: { $0.id == candidate.id }) { candidates[index] = candidate }
-            else { candidates.append(candidate) }
         }
     }
 
@@ -463,7 +504,7 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
             }
             let notifying = characteristics.values.filter { $0.properties.contains(.notify) || $0.properties.contains(.indicate) }
             pendingSubscriptions = notifying.count
-            note("Kanäle: \(characteristics.keys.map(\.uuidString).sorted().joined(separator: " "))")
+            note("Kanäle: \(describeChannels())")
             if notifying.isEmpty { fail(XiaomiScooterError.unsupported) }
             notifying.forEach { peripheral.setNotifyValue(true, for: $0) }
         }
@@ -480,6 +521,7 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     nonisolated func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         MainActor.assumeIsolated {
             guard peripheral === self.peripheral, error == nil, let value = characteristic.value else { return }
+            noteIncoming(value, from: characteristic.uuid)
             switch characteristic.uuid {
             case Self.control: controlInbox.put(value)
             case Self.loginChannel: loginInbox.put(value)
