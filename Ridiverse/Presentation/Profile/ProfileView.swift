@@ -195,6 +195,7 @@ struct ProfileView: View {
             }
             .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
             UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
+            Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(1)
             HStack(spacing: RVSpacing.l) {
                 NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { RVStat(value: "\(user.followingCount)", label: featureText("Gefolgt", "Following")) }.buttonStyle(.plain)
                 Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)

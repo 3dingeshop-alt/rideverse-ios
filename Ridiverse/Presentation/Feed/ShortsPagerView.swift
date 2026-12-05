@@ -76,6 +76,7 @@ struct ShortsPagerView: View {
                         }
                     }
                     .modifier(PagingLayout())
+                    .background(PagerScrollBrake())
                 }
                 .modifier(PagingBehavior())
                 .coordinateSpace(name: "shortsPager")

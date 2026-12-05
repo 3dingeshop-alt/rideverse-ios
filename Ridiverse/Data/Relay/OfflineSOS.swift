@@ -9,13 +9,17 @@ import FirebaseRemoteConfig
 import Network
 import UIKit
 
-/// Explicitly opted-in Bluetooth relay. Received locations remain encrypted for the server.
+/// Bluetooth relay: receiving is always on once the feature is enabled, sending is asked during SOS setup.
+/// Received locations remain encrypted for the server.
 /// iOS may suspend Bluetooth in the background; no promise of delivery or permanent scanning.
 @MainActor final class OfflineSOS: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralManagerDelegate, CBPeripheralDelegate {
     static let shared = OfflineSOS()
     @Published private(set) var enabled = false
     @Published private(set) var sendEnabled = false
     @Published private(set) var receiveEnabled = false
+    /// Noch nicht gefragt, ob das eigene SOS ohne Empfang gesendet werden soll.
+    @Published private(set) var needsSendChoice = false
+    private var keepingAwake = false
     @Published private(set) var message: String?
     @Published private(set) var bluetoothReady = false
     @Published private(set) var broadcasting = false
@@ -66,8 +70,10 @@ import UIKit
             queue = RelayTransport.Queue(); visited = [:]; enabled = false; cachedEligible = false; uid = current
             if let data = defaults.data(forKey: key("queue")), let saved = try? JSONDecoder().decode(RelayTransport.Queue.self, from: data) { queue = saved }
         }
-        guard let owner = uid else { sendEnabled = false; receiveEnabled = false; return }
-        sendEnabled = defaults.bool(forKey: key("send")); receiveEnabled = defaults.bool(forKey: key("receive"))
+        guard let owner = uid else { sendEnabled = false; receiveEnabled = false; needsSendChoice = false; return }
+        // Empfang ist aus Sicherheitsgründen immer an.
+        sendEnabled = defaults.bool(forKey: key("send")); receiveEnabled = true
+        needsSendChoice = defaults.object(forKey: key("send")) == nil
         cachedEligible = defaults.bool(forKey: key("eligible"))
         // Keep the last fetched feature flag usable offline; refresh it below when possible.
         enabled = RemoteConfig.remoteConfig()["sos_relay_enabled"].boolValue || defaults.bool(forKey: key("adminTester"))
@@ -84,14 +90,13 @@ import UIKit
         await maintain()
     }
 
-    func set(send: Bool, receive: Bool) async {
+    func setSending(_ send: Bool) async {
         guard !busy, let owner = uid, enabled else { return }
         busy = true; message = nil; defer { busy = false }
         let wasSending = sendEnabled
-        sendEnabled = send; receiveEnabled = receive
-        defaults.set(send, forKey: key("send")); defaults.set(receive, forKey: key("receive"))
+        sendEnabled = send; needsSendChoice = false
+        defaults.set(send, forKey: key("send"))
         if !send { own = nil; ownStarted = nil }
-        if !receive { queue = RelayTransport.Queue(); persistQueue() }
         if wasSending && !send { defaults.set(Date().timeIntervalSince1970, forKey: key("cancel")) }
         sync()
         do {
@@ -190,7 +195,7 @@ import UIKit
     }
     private func sync() {
         guard uid != nil, Auth.auth().currentUser?.uid == uid, enabled, sendEnabled || receiveEnabled else { stopBluetooth(); return }
-        // Managers are created only after explicit opt-in, so no unsolicited Bluetooth prompt.
+        // Creating the managers shows the system's Bluetooth permission prompt once.
         if central == nil { central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionRestoreIdentifierKey: "RideVerse.SOS.central"]) }
         if peripheral == nil { peripheral = CBPeripheralManager(delegate: self, queue: .main, options: [CBPeripheralManagerOptionRestoreIdentifierKey: "RideVerse.SOS.peripheral"]) }
         if monitor == nil {
@@ -216,7 +221,14 @@ import UIKit
         queue.prune()
         let packets = (own.map { [$0] } ?? []) + (receiveEnabled && (rideActive || own != nil) ? queue.entries : [])
         wanted = RelayTransport.encode(packets)
+        keepAwake(own != nil)
         publish()
+    }
+    /// Gesperrt oder im Hintergrund ist das iPhone für Android nicht auffindbar.
+    private func keepAwake(_ awake: Bool) {
+        guard awake != keepingAwake else { return }
+        keepingAwake = awake
+        UIApplication.shared.isIdleTimerDisabled = awake
     }
     private func publish() {
         guard let manager = peripheral, manager.state == .poweredOn else { return }
@@ -233,6 +245,7 @@ import UIKit
         central?.stopScan(); for peer in peers.values { central?.cancelPeripheralConnection(peer) }; peers.removeAll()
         peripheral?.stopAdvertising(); broadcasting = false; wanted = Data([0]); serving = wanted
         monitor?.cancel(); monitor = nil; maintenance?.cancel(); maintenance = nil
+        keepAwake(false)
     }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         bluetoothReady = central.state == .poweredOn

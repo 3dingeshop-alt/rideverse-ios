@@ -109,7 +109,9 @@ struct ProfileMediaGrid:View {
                     Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
                 }.frame(width:geo.size.width,height:geo.size.height).clipped()
             }
-        }.clipped().accessibilityLabel(title.isEmpty ? featureText("Inhalt öffnen","Open content"):title)
+        }.clipped()
+        // .clipped() schneidet nur das Bild ab, nicht die Tippfläche.
+        .contentShape(Rectangle()).accessibilityLabel(title.isEmpty ? featureText("Inhalt öffnen","Open content"):title)
     }
     private func placeholder(_ title:String,_ symbol:String)->some View {
         VStack(spacing:10){Image(systemName:symbol).font(.title2).foregroundColor(AppColor.accent);Text(title).font(.caption).lineLimit(5).multilineTextAlignment(.center).foregroundColor(AppColor.textPrimary)}.padding(10)

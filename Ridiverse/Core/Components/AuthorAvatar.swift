@@ -59,8 +59,9 @@ struct UsernameLabel: View {
         VStack(alignment:.leading,spacing:0){
             HStack(spacing:5){
                 Text(liveName ?? displayName?.nilIfBlank ?? (showHandle ? (liveHandle ?? username):"\(prefix)\(username)"))
-                    .font(font).foregroundColor(liveOg ? Color(red:1,green:0.79,blue:0.29):color).lineLimit(1).truncationMode(.tail).layoutPriority(-1)
+                    .font(font).foregroundColor(color).lineLimit(1).truncationMode(.tail).layoutPriority(-1)
                 HStack(spacing:5){
+                    if liveOg {Text("OG").font(.caption2.weight(.heavy)).foregroundColor(AppColor.gold)}
                     if liveVerified ?? isVerified {VerifiedBadge(size:16).fixedSize()}
                     if expiry>badgeNow {VerifiedBadge(size:16,green:true).fixedSize()}
                     if livePlus {Text("Plus").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent)}
