@@ -176,10 +176,20 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
         try send(Data([0xa4]), to: Self.control)
         guard let hello = await loginInbox.next(4), hello.count >= 6,
               [UInt8](hello.prefix(3)) == [0, 0, 4] else { throw XiaomiScooterError.handshake }
-        let b = [UInt8](hello)
-        try send(Data([0, 0, 5, b[3], b[4], b[5]]), to: Self.loginChannel)
-        // Der Scooter braucht danach etwas Zeit; ein zweites Begrüßungspaket wird verworfen.
-        try await pause(0.6)
+        // Der Scooter prüft danach die Paketgröße und schickt weitere Begrüßungspakete (beim Scooter 5
+        // ein langes mit Füllbytes). Jedes wird mit Kennung 05 statt 04 zurückgeschickt; erst wenn
+        // 0,6 s nichts mehr kommt, beginnt die Anmeldung.
+        if let peripheral { note("Größte Paketlänge: \(peripheral.maximumWriteValueLength(for: .withoutResponse)) Byte") }
+        var greeting = hello
+        for _ in 0..<8 {
+            var reply = [UInt8](greeting)
+            reply[2] = 5
+            try send(Data(reply), to: Self.loginChannel)
+            guard let following = await loginInbox.next(0.6), following.count >= 4,
+                  [UInt8](following.prefix(3)) == [0, 0, 4] else { break }
+            greeting = following
+        }
+        try Task.checkCancellation()
         loginInbox.drain()
         controlInbox.drain()
 
@@ -363,7 +373,8 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
     private func noteIncoming(_ data: Data, from uuid: CBUUID) {
         let isControl = [UInt8](data.prefix(2)) == [0, 0]
         let full = stage == .loggingIn || (isControl && data.count <= 20)
-        note("← \(uuid.uuidString) \(full ? hex(data) : "\(data.count) Byte")")
+        let shown = data.count > 24 ? "\(hex(data.prefix(24))) … (\(data.count) Byte)" : hex(data)
+        note("← \(uuid.uuidString) \(full ? shown : "\(data.count) Byte")")
     }
 
     private func describeChannels() -> String {
