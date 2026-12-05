@@ -89,6 +89,8 @@ struct InboxStoryRow: View {
                 }
             }
             .padding(.horizontal, RVSpacing.l)
+            // Der Ring ragt über den Kreis hinaus.
+            .padding(.vertical, RVSpacing.xs)
         }
         .task(id: uid) {
             store.stories = []; store.selected = nil

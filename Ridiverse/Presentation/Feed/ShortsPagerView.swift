@@ -11,7 +11,8 @@ private struct PageFramesKey: PreferenceKey {
 private struct PagingBehavior: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            content.scrollTargetBehavior(.paging)
+            // Höchstens eine Seite je Wisch, auch bei kräftigem Schwung.
+            content.scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         } else {
             content
         }
@@ -97,7 +98,7 @@ struct ShortsPagerView: View {
         }
         // Das Video läuft unter der schwebenden Tab-Leiste weiter (kein schwarzer Streifen); `bottomInset` hält Bedienelemente frei.
         .ignoresSafeArea(edges: [.top, .bottom])
-        .onAppear { if activeId == nil { activeId = items.first?.id } }
+        .onAppear { prepareSound(); if activeId == nil { activeId = items.first?.id } }
         .onChange(of: items.count) { _ in
             if activeId == nil { activeId = items.first?.id }
         }
@@ -106,12 +107,18 @@ struct ShortsPagerView: View {
             if let id, let index = items.firstIndex(where: { $0.id == id }), index >= items.count - 5 { vm.loadMore() }
         }
         .onChange(of: isFeedActive) { active in
-            if !active { pauseAllPlayers() }
+            if active { prepareSound() } else { pauseAllPlayers() }
         }
         .onChange(of: scenePhase) { phase in
             if phase != .active { pauseAllPlayers() }
         }
         .onDisappear { pauseAllPlayers() }
+    }
+
+    /// Sicherheitshalber bei jedem Anzeigen: Wiedergabe mit Ton, auch mit Stummschalter.
+    private func prepareSound() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
     }
 
     private func pauseAllPlayers() {

@@ -27,7 +27,7 @@ import UserNotifications
     func start(key:String,seconds:Double) {
         IntroSound.shared.stop(restorePlayback:false)
         stop(key:key)
-        guard seconds>0,let url=Bundle.main.url(forResource:key=="caller" ? "rideverse-alarm":"rideverse-incoming",withExtension:key=="caller" ? "wav":"caf") else{return}
+        guard seconds>0,let url=Bundle.main.url(forResource:key=="caller" ? "rideverse-alarm":AlarmVoice.incoming,withExtension:key=="caller" ? "wav":"caf") else{return}
         deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)
         updateSystemAlarm()
         stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(180,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}

@@ -138,7 +138,12 @@ final class AdventSound {
         if loop?.isPlaying == false { loop?.play() }
     }
 
-    func pauseLoop() { loop?.pause() }
+    func pauseLoop() { loop?.pause(); restorePlayback() }
+
+    /// Videos sollen auch bei aktivem Stummschalter Ton haben.
+    private func restorePlayback() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+    }
 
     func playDing() {
         ding = player("advent_ding", "wav")
@@ -146,7 +151,7 @@ final class AdventSound {
         ding?.play()
     }
 
-    func stop() { loop?.stop(); loop = nil; ding?.stop(); ding = nil }
+    func stop() { loop?.stop(); loop = nil; ding?.stop(); ding = nil; restorePlayback() }
 }
 
 /// Erinnerungen (lokal, keine Server-Pushes): täglich gegen 12 und gegen 20 Uhr – aber nur, solange das Los für die heutige Tür

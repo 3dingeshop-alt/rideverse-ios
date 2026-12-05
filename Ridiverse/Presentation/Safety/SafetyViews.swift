@@ -5,6 +5,12 @@ import UIKit
 /// Zweisprachige Texte: Der deutsche Text dient als Schlüssel in `Localizable.strings`. Gibt es
 /// dort eine Übersetzung für die aktuelle Sprache, wird sie verwendet; sonst Deutsch bzw. Englisch.
 func featureText(_ de: String, _ en: String) -> String {
+    // Eigene Wahl unter ☰ → Sprache geht vor.
+    switch AppLanguage.current {
+    case .german: return de
+    case .english: return en
+    case .system: break
+    }
     if Locale.current.language.languageCode?.identifier == "de" { return de }
     let translated = NSLocalizedString(de, comment: "")
     return translated != de ? translated : en

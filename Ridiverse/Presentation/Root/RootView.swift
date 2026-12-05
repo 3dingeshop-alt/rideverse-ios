@@ -145,6 +145,9 @@ struct RootView: View {
             if parts.count==5 {contentLinks.open(kind:parts[3],id:parts[4])}
             selectedTab = .feed
         }
+        // App-Symbole gibt es nur angemeldet mit Plus.
+        .onChange(of: auth.currentUser?.uid) { uid in if uid == nil { AppIconGuard.reset() } }
+        .onChange(of: auth.currentUser?.isPlus) { isPlus in if isPlus == false { AppIconGuard.reset() } }
         .onChange(of: pendingInviteCode) { _ in openPendingInvite() }
         .onChange(of: auth.currentUser?.uid) { _ in openPendingInvite() }
         .sheet(item: $inviteSheet) { item in

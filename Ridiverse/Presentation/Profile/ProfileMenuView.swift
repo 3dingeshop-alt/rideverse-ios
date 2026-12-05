@@ -66,6 +66,8 @@ struct ProfileMenuView: View {
 
                     RVSectionHeader(title: featureText("Darstellung", "Appearance"))
                     RVGroup {
+                        AppLanguageRow()
+                        RVDivider()
                         NavigationLink { AppIconPickerView(isPlus: user.isPlus) } label: {
                             RVListRow(icon: "app.badge", title: featureText("App-Symbol", "App icon"), subtitle: featureText("Sechs Symbole mit Plus", "Six icons with Plus"))
                         }.buttonStyle(.plain)

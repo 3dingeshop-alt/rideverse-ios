@@ -202,6 +202,8 @@ struct ClipEditorScreen: View {
             }
         }
         .padding(RVSpacing.s)
+        // Ganze Fläche antippbar: das Stickerbild selbst nimmt keine Berührungen an.
+        .contentShape(Rectangle())
         .overlay {
             if selected == overlay.id {
                 RoundedRectangle(cornerRadius: RVRadius.s).stroke(Color.white, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))

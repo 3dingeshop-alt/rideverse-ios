@@ -1,6 +1,14 @@
 import SwiftUI
 import UIKit
 
+enum AppIconGuard {
+    /// Nach dem Abmelden oder ohne Plus wieder das normale Symbol.
+    @MainActor static func reset() {
+        guard UIApplication.shared.alternateIconName != nil else { return }
+        UIApplication.shared.setAlternateIconName(nil)
+    }
+}
+
 /// App-Symbol wählen. Das Original bekommt jeder, die fünf weiteren gibt es mit Plus.
 struct AppIconPickerView: View {
     let isPlus: Bool
