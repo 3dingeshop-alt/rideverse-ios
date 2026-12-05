@@ -39,8 +39,8 @@ struct RidiversePrimaryButton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .background(isEnabled ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceRaised), in: Capsule())
-            .shadow(color: isEnabled ? AppColor.pulse.opacity(0.35) : .clear, radius: 14, y: 4)
+            // V3: volle Pille in der Akzentfarbe (wie TikTok „Folgen“), ohne Verlauf.
+            .background(isEnabled ? AppColor.pulse : AppColor.surfaceRaised, in: Capsule())
         }
         .buttonStyle(RVPressStyle())
         .disabled(!isEnabled || isLoading)
@@ -62,7 +62,6 @@ struct RidiverseSecondaryButton: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
                 .background(AppColor.surfaceRaised, in: Capsule())
-                .overlay(Capsule().stroke(AppColor.edgeGradient, lineWidth: 1))
         }
         .buttonStyle(RVPressStyle())
         .disabled(!isEnabled)

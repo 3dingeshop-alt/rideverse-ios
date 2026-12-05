@@ -82,12 +82,9 @@ extension View {
 struct RVSectionHeader: View {
     let title: String
     var body: some View {
-        HStack(spacing: RVSpacing.s) {
-            Capsule().fill(AppColor.brandGradient).frame(width: 18, height: 4)
-            Text(title.uppercased())
-                .font(.caption.weight(.heavy)).tracking(1.1)
-                .foregroundColor(AppColor.textSecondary)
-        }
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundColor(AppColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, RVSpacing.l + RVSpacing.xs)
             .padding(.top, RVSpacing.xl)
@@ -118,7 +115,7 @@ struct RVIconTile: View {
             .font(.system(size: size * 0.5, weight: .semibold))
             .foregroundColor(.white)
             .frame(width: size, height: size)
-            .background(LinearGradient(colors: [(tint ?? Self.color(for: icon)), (tint ?? Self.color(for: icon)).opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
+            .background(tint ?? Self.color(for: icon), in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
     }
 }
 
@@ -166,9 +163,8 @@ struct RVGroup<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.edgeGradient, lineWidth: 1))
+            .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
             .padding(.horizontal, RVSpacing.l)
             .rvAppear()
     }
@@ -187,10 +183,7 @@ struct RVLargeTitle<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: RVSpacing.m) {
-            VStack(alignment: .leading, spacing: RVSpacing.xs) {
-                Text(title).font(.largeTitle.weight(.black)).italic().foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
-                Capsule().fill(AppColor.brandGradient).frame(width: 46, height: 5)
-            }
+            Text(title).font(.largeTitle.weight(.bold)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: RVSpacing.s)
             trailing
         }
@@ -217,7 +210,6 @@ struct RVIconButton: View {
                 .foregroundColor(AppColor.textPrimary)
                 .frame(width: 38, height: 38)
                 .background(AppColor.surfaceRaised, in: Circle())
-                .overlay(Circle().stroke(AppColor.edgeGradient, lineWidth: 1))
         }
         .buttonStyle(RVPressStyle(scale: 0.9))
         .accessibilityLabel(Text(label))
@@ -245,8 +237,7 @@ struct RVFilterBar<Value: Hashable>: View {
                             .foregroundColor(selected ? AppColor.onBrand : AppColor.textPrimary)
                             .padding(.horizontal, RVSpacing.m + 2)
                             .padding(.vertical, 7)
-                            .background(selected ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(AppColor.surfaceRaised), in: Capsule())
-                            .shadow(color: selected ? AppColor.pulse.opacity(0.35) : .clear, radius: 8)
+                            .background(selected ? AppColor.pulse : AppColor.surfaceRaised, in: Capsule())
                     }
                     .buttonStyle(RVPressStyle(scale: 0.94))
                     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -263,8 +254,8 @@ struct RVStat: View {
     let label: String
     var body: some View {
         VStack(spacing: 2) {
-            Text(value).font(.title3.weight(.black)).foregroundColor(AppColor.textPrimary).monospacedDigit()
-            Text(label.uppercased()).font(.caption2.weight(.bold)).tracking(0.8).foregroundColor(AppColor.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.headline.weight(.bold)).foregroundColor(AppColor.textPrimary).monospacedDigit()
+            Text(label).font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
         }
         .frame(minWidth: 64)
         .accessibilityElement(children: .combine)
@@ -280,21 +271,5 @@ extension View {
     /// V3: Karten- bzw. Leistenfläche (siehe `RVGlassModifier`).
     func rvGlass(cornerRadius: CGFloat = RVRadius.l) -> some View {
         modifier(RVGlassModifier(radius: cornerRadius))
-    }
-}
-
-extension View {
-    /// Leuchtender Ring um Profilbilder.
-    func rvStoryRing() -> some View {
-        padding(4).overlay(Circle().stroke(AngularGradient(colors: [AppColor.pulse, AppColor.pulseEnd, AppColor.pulse], center: .center), lineWidth: 3))
-            .shadow(color: AppColor.pulse.opacity(0.35), radius: 14)
-    }
-
-    /// „Cockpit“-Karte für die Profilzahlen.
-    func rvStatCard() -> some View {
-        padding(.vertical, RVSpacing.m).frame(maxWidth: .infinity)
-            .background(AppColor.surfaceElevated.opacity(0.85), in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.edgeGradient, lineWidth: 1))
-            .padding(.horizontal, RVSpacing.l)
     }
 }

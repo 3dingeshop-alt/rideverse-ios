@@ -1,0 +1,157 @@
+import SwiftUI
+import AVFoundation
+import UIKit
+
+/// Kamera für den Erstellen-Ablauf (nur AVFoundation, keine neue Bibliothek). Kamera und Mikrofon werden erst gefragt,
+/// wenn jemand auf „+“ tippt. Sitzungsarbeit läuft auf einer eigenen Warteschlange, Zustände werden auf dem Hauptthread gesetzt.
+final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate, AVCapturePhotoCaptureDelegate {
+    @Published var denied = false
+    @Published var isRecording = false
+    @Published var torchOn = false
+    @Published var elapsed: Double = 0
+
+    let session = AVCaptureSession()
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private let photoOutput = AVCapturePhotoOutput()
+    private let queue = DispatchQueue(label: "rideverse.camera")
+    private var position: AVCaptureDevice.Position = .back
+    private var videoInput: AVCaptureDeviceInput?
+    private var configured = false
+    private var timer: Timer?
+
+    var onVideo: ((URL) -> Void)?
+    var onPhoto: ((Data) -> Void)?
+
+    func start() async {
+        let video = await AVCaptureDevice.requestAccess(for: .video)
+        let audio = await AVCaptureDevice.requestAccess(for: .audio)
+        guard video else { await MainActor.run { self.denied = true }; return }
+        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetooth])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        queue.async {
+            if !self.configured { self.configure(withAudio: audio) }
+            if !self.session.isRunning { self.session.startRunning() }
+        }
+    }
+
+    private func configure(withAudio: Bool) {
+        session.beginConfiguration()
+        session.automaticallyConfiguresApplicationAudioSession = false
+        if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
+        addVideoInput()
+        if withAudio, let microphone = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: microphone), session.canAddInput(input) {
+            session.addInput(input)
+        }
+        if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
+        if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
+        orientOutputs()
+        session.commitConfiguration()
+        configured = true
+    }
+
+    private func addVideoInput() {
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+              let input = try? AVCaptureDeviceInput(device: device) else { return }
+        if let old = videoInput { session.removeInput(old) }
+        if session.canAddInput(input) { session.addInput(input); videoInput = input }
+    }
+
+    /// Immer Hochformat; die Frontkamera wird wie in der Vorschau gespiegelt.
+    private func orientOutputs() {
+        for output in [movieOutput as AVCaptureOutput, photoOutput as AVCaptureOutput] {
+            guard let connection = output.connection(with: .video) else { continue }
+            if connection.isVideoOrientationSupported { connection.videoOrientation = .portrait }
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = position == .front
+            }
+        }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        queue.async {
+            if self.movieOutput.isRecording { self.movieOutput.stopRecording() }
+            if self.session.isRunning { self.session.stopRunning() }
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        }
+    }
+
+    func flip() {
+        guard !isRecording else { return }
+        torchOn = false
+        queue.async {
+            self.position = self.position == .back ? .front : .back
+            self.session.beginConfiguration()
+            self.addVideoInput()
+            self.orientOutputs()
+            self.session.commitConfiguration()
+        }
+    }
+
+    func toggleTorch() {
+        guard let device = videoInput?.device, device.hasTorch, (try? device.lockForConfiguration()) != nil else { return }
+        let next = !torchOn
+        device.torchMode = next ? .on : .off
+        device.unlockForConfiguration()
+        torchOn = next
+    }
+
+    func startRecording(maxSeconds: Int) {
+        guard !movieOutput.isRecording, session.isRunning else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("camera-\(UUID().uuidString).mov")
+        movieOutput.maxRecordedDuration = CMTime(seconds: Double(maxSeconds), preferredTimescale: 600)
+        isRecording = true
+        elapsed = 0
+        let began = Date()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            self?.elapsed = min(Double(maxSeconds), Date().timeIntervalSince(began))
+        }
+        queue.async { self.movieOutput.startRecording(to: url, recordingDelegate: self) }
+    }
+
+    func stopRecording() {
+        queue.async { if self.movieOutput.isRecording { self.movieOutput.stopRecording() } }
+    }
+
+    func takePhoto() {
+        guard session.isRunning else { return }
+        queue.async { self.photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self) }
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
+        // Beim Erreichen der Höchstdauer meldet iOS einen „Fehler“, die Datei ist trotzdem vollständig.
+        let finished = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
+        DispatchQueue.main.async {
+            self.timer?.invalidate()
+            self.isRecording = false
+            if finished { self.onVideo?(outputFileURL) }
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        guard error == nil, let data = photo.fileDataRepresentation() else { return }
+        DispatchQueue.main.async {
+            if let image = UIImage(data: data), let jpeg = OverlayRenderer.jpeg(image) { self.onPhoto?(jpeg) }
+        }
+    }
+}
+
+/// Live-Bild der Kamera (füllt die Fläche).
+struct CameraPreview: UIViewRepresentable {
+    let session: AVCaptureSession
+
+    final class PreviewView: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    }
+
+    func makeUIView(context: Context) -> PreviewView {
+        let view = PreviewView()
+        view.previewLayer.session = session
+        view.previewLayer.videoGravity = .resizeAspectFill
+        return view
+    }
+
+    func updateUIView(_ uiView: PreviewView, context: Context) {}
+}

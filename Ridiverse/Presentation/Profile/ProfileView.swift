@@ -41,6 +41,11 @@ struct ProfileView: View {
         showWorkshop = true
     }
 
+    /// Höhe der Statusleiste bzw. Dynamic Island.
+    private static var topInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }.first { $0.isKeyWindow }?.safeAreaInsets.top ?? 47
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -48,8 +53,12 @@ struct ProfileView: View {
                 if let user = auth.currentUser {
                     ScrollView {
                         VStack(spacing: 0) {
-                            if !systemAccount {banner(user)}
-                            topBar(user).zIndex(1)
+                            if !systemAccount {
+                                // Banner bis hinter die Dynamic Island; Teilen und Menü liegen darauf.
+                                banner(user).overlay(alignment: .top) { topBar(user).padding(.top, Self.topInset) }
+                            } else {
+                                topBar(user).padding(.top, Self.topInset)
+                            }
                             if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
                                 header(user)
                                 ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
@@ -59,6 +68,7 @@ struct ProfileView: View {
                             }
                         }
                     }
+                    .ignoresSafeArea(edges: .top)
                     .task(id: user.uid) { await likeTotal.load(uid: user.uid) }
                     .task(id: user.uid) {
                         let response=try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":user.uid])
@@ -128,9 +138,9 @@ struct ProfileView: View {
             PhotosPicker(selection: $bannerItem, matching: .images) {
                 Group {
                     if let url = user.bannerUrl, let imageUrl = URL(string: url) {
-                        RVBannerImage(url: imageUrl, height: 190)
+                        RVBannerImage(url: imageUrl, height: 150 + Self.topInset)
                     } else {
-                        RVBannerPlaceholder(height: 130)
+                        RVBannerPlaceholder(height: 110 + Self.topInset)
                     }
                 }
             }
@@ -143,6 +153,7 @@ struct ProfileView: View {
                         .frame(width: 28, height: 28).background(Color.black.opacity(0.4), in: Circle())
                 }
                 .padding(8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
         }
     }
@@ -151,14 +162,14 @@ struct ProfileView: View {
     private func topBar(_ user: User) -> some View {
         HStack {
             ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
-                Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).foregroundColor(AppColor.textPrimary).frame(width: 40, height: 40)
+                Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).foregroundColor(.white).frame(width: 40, height: 40).background(Color.black.opacity(0.4), in: Circle())
             }
             .accessibilityLabel(featureText("Profil teilen", "Share profile"))
             Spacer()
-            Text("@" + user.username).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
+            Text("@" + user.username).font(.headline).foregroundColor(.white).lineLimit(1).shadow(color: .black.opacity(0.8), radius: 4)
             Spacer()
             NavigationLink { ProfileMenuView() } label: {
-                Image(systemName: "line.3.horizontal").font(.system(size: 20, weight: .semibold)).foregroundColor(AppColor.textPrimary).frame(width: 40, height: 40)
+                Image(systemName: "line.3.horizontal").font(.system(size: 20, weight: .semibold)).foregroundColor(.white).frame(width: 40, height: 40).background(Color.black.opacity(0.4), in: Circle())
             }
             .accessibilityLabel(featureText("Menü", "Menu"))
         }
@@ -174,9 +185,8 @@ struct ProfileView: View {
         } ?? true
         return VStack(spacing: RVSpacing.m) {
             PhotosPicker(selection: $avatarItem, matching: .images) {
-                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 104)
+                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
                     .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
-                    .rvStoryRing()
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "plus").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
                             .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
@@ -196,7 +206,6 @@ struct ProfileView: View {
                     OwnerOnlineStat(uid: user.uid)
                 }
             }
-            .rvStatCard()
             HStack(spacing: RVSpacing.s) {
                 Menu {
                     Button { showNameEditor = true } label: { Label(featureText("Anzeigename ändern", "Change display name"), systemImage: "pencil") }

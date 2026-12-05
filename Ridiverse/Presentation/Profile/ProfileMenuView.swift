@@ -66,6 +66,10 @@ struct ProfileMenuView: View {
 
                     RVSectionHeader(title: featureText("Darstellung", "Appearance"))
                     RVGroup {
+                        NavigationLink { AppIconPickerView(isPlus: user.isPlus) } label: {
+                            RVListRow(icon: "app.badge", title: featureText("App-Symbol", "App icon"), subtitle: featureText("Sechs Symbole mit Plus", "Six icons with Plus"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         Picker(featureText("Darstellung", "Appearance"), selection: $appearance) {
                             ForEach(AppearanceSetting.allCases) { option in Text(option.title).tag(option.rawValue) }
                         }

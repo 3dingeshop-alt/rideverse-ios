@@ -98,7 +98,7 @@ struct FeedView: View {
         // Der Erstellen-Ablauf zeigt Fortschritt und Fehler selbst; danach meldet der Feed das Ergebnis (Banner bzw. Fehler-Toast).
         .fullScreenCover(isPresented: $showCreate, onDismiss: { consumeUploadResult() }) {
             if let user {
-                CreatePostSheet(vm: vm, defaultCategory: user.vehicleCategories.first ?? .eScooter)
+                CreateFlowView(vm: vm, user: user)
             }
         }
         .sheet(isPresented: $showShowcase) {
@@ -182,7 +182,7 @@ struct FeedView: View {
                 } else if vm.videos.isEmpty {
                     EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch keine passenden Videos.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have no matching videos here yet."):featureText("Noch keine Videos in dieser Kategorie.","No videos in this category yet."),systemImage:"video")
                 } else {
-                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch, onAuthorTap: openAuthor)
+                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate, onAuthorTap: openAuthor)
                 }
             } else {
                 if let error=vm.postsLoadError,vm.posts.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}

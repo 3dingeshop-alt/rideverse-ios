@@ -7,6 +7,13 @@ enum UploadStep: Int, CaseIterable {
     case publish = 3
 }
 
+/// Fertiges Medium aus Kamera und Bearbeitung.
+enum UploadPreset: Equatable {
+    case video(URL)
+    case image(Data)
+    case text
+}
+
 /// Art des Beitrags.
 enum UploadKind: String, CaseIterable, Identifiable {
     case video

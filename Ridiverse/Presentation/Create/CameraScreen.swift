@@ -1,0 +1,277 @@
+import SwiftUI
+import AVFoundation
+import UIKit
+
+/// Aufnahmeart unten in der Kamera.
+enum CaptureMode: Hashable {
+    case video(Int)
+    case photo
+    case text
+}
+
+/// Erstellen-Kamera wie bei TikTok: Sound oben, Werkzeuge rechts, Dauer/Art über dem Auslöser, Galerie unten links.
+struct CameraScreen: View {
+    let isPlus: Bool
+    let hasDraft: Bool
+    @Binding var soundURL: URL?
+    @Binding var soundTitle: String
+    let onClose: () -> Void
+    let onVideo: (URL, [RideStickerSample]) -> Void
+    let onPhoto: (Data) -> Void
+    let onGallery: () -> Void
+    let onText: () -> Void
+    let onDraft: () -> Void
+
+    @StateObject private var camera = CameraModel()
+    @StateObject private var tracker = RideStickerTracker()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var mode: CaptureMode = .video(30)
+    @State private var delay = 0
+    @State private var countdown = 0
+    @State private var countdownTask: Task<Void, Never>?
+    @State private var stickerOn = false
+    @State private var showStickerNotice = false
+    @State private var showSounds = false
+    @State private var player: AVAudioPlayer?
+
+    private var modes: [(CaptureMode, String)] {
+        var list: [(CaptureMode, String)] = []
+        if isPlus { list.append((.video(ShortVideo.plusMaxDurationSeconds), featureText("2 Min.", "2 min"))) }
+        list.append((.video(ShortVideo.freeMaxDurationSeconds), featureText("30 Sek.", "30 s")))
+        list.append((.video(15), featureText("15 Sek.", "15 s")))
+        list.append((.photo, featureText("Foto", "Photo")))
+        list.append((.text, "Text"))
+        return list
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 0) {
+                ZStack {
+                    if camera.denied { deniedView }
+                    else { CameraPreview(session: camera.session) }
+                    overlayControls
+                    if countdown > 0 {
+                        Text("\(countdown)").font(.system(size: 96, weight: .black)).foregroundColor(.white).shadow(radius: 10)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
+                bottomBar
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .task {
+            camera.onVideo = { url in
+                player?.stop()
+                tracker.endRecording()
+                onVideo(url, stickerOn ? tracker.samples : [])
+            }
+            camera.onPhoto = { data in onPhoto(data) }
+            await camera.start()
+        }
+        .onDisappear { countdownTask?.cancel(); player?.stop(); camera.stop(); tracker.stop() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { camera.stopRecording() }
+        }
+        .sheet(isPresented: $showSounds) {
+            VideoSoundPicker { url, title in soundURL = url; soundTitle = title }
+        }
+        .alert(featureText("Tempo im Video", "Speed in your video"), isPresented: $showStickerNotice) {
+            Button(featureText("Verstanden", "Got it")) { stickerOn = true; tracker.start() }
+            Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(featureText("Halte dich an die Verkehrsregeln und bediene das Handy nicht während der Fahrt.", "Obey traffic laws and do not operate your phone while riding."))
+        }
+    }
+
+    private var deniedView: some View {
+        VStack(spacing: RVSpacing.m) {
+            Image(systemName: "camera.fill").font(.largeTitle)
+            Text(featureText("Erlaube die Kamera in den Einstellungen, um aufzunehmen.", "Allow camera access in Settings to record."))
+                .font(.subheadline).multilineTextAlignment(.center)
+            Button(featureText("Einstellungen öffnen", "Open Settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            .font(.headline).foregroundColor(AppColor.accent)
+        }
+        .foregroundColor(.white).padding(RVSpacing.xxl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var overlayControls: some View {
+        VStack {
+            HStack(alignment: .top) {
+                Button(action: onClose) { Image(systemName: "xmark").font(.title2.weight(.semibold)).frame(width: 44, height: 44) }
+                    .accessibilityLabel(featureText("Schließen", "Close"))
+                Spacer()
+                SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { showSounds = true }, onRemove: { soundURL = nil; soundTitle = "" })
+                    .disabled(camera.isRecording)
+                Spacer()
+                Color.clear.frame(width: 44, height: 44)
+            }
+            HStack(alignment: .top) {
+                Spacer()
+                VStack(spacing: RVSpacing.xl) {
+                    CreateTool(icon: "arrow.triangle.2.circlepath", title: featureText("Drehen", "Flip")) { camera.flip() }
+                    CreateTool(icon: camera.torchOn ? "bolt.fill" : "bolt.slash", title: featureText("Blitz", "Flash")) { camera.toggleTorch() }
+                    CreateTool(icon: "timer", title: delay == 0 ? featureText("Timer", "Timer") : "\(delay) s") { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0 }
+                    CreateTool(icon: "speedometer", title: featureText("Tempo", "Speed"), active: stickerOn) {
+                        if stickerOn { stickerOn = false; tracker.stop() } else { showStickerNotice = true }
+                    }
+                }
+                .disabled(camera.isRecording)
+            }
+            Spacer()
+            if stickerOn {
+                if tracker.denied {
+                    Text(featureText("Ohne Standortberechtigung kein Tempo.", "No speed without location access.")).font(.footnote).foregroundColor(.white)
+                } else {
+                    RideStickerBadge(sample: tracker.current)
+                }
+            }
+            if camera.isRecording {
+                Text(String(format: "%.1f s", camera.elapsed)).font(.headline.monospacedDigit()).foregroundColor(.white)
+            }
+            modeBar.opacity(camera.isRecording ? 0 : 1)
+            shutter.padding(.vertical, RVSpacing.l)
+        }
+        .foregroundColor(.white)
+        .padding(RVSpacing.m)
+    }
+
+    private var modeBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: RVSpacing.s) {
+                ForEach(modes.indices, id: \.self) { index in
+                    let item = modes[index]
+                    Button {
+                        if item.0 == .text { onText() } else { mode = item.0 }
+                    } label: {
+                        Text(item.1).font(.subheadline.weight(.bold))
+                            .foregroundColor(mode == item.0 ? .black : .white)
+                            .padding(.horizontal, RVSpacing.m).padding(.vertical, 6)
+                            .background(mode == item.0 ? Color.white : Color.clear, in: Capsule())
+                    }
+                }
+            }
+            .padding(.horizontal, RVSpacing.l)
+        }
+    }
+
+    private var shutter: some View {
+        Button(action: shutterTapped) {
+            ZStack {
+                Circle().stroke(Color.white, lineWidth: 5).frame(width: 78, height: 78)
+                if camera.isRecording { RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0xFF3B5C)).frame(width: 32, height: 32) }
+                else { Circle().fill(mode == .photo ? Color.white : Color(hex: 0xFF3B5C)).frame(width: 62, height: 62) }
+            }
+        }
+        .disabled(camera.denied || countdown > 0)
+        .accessibilityLabel(camera.isRecording ? featureText("Aufnahme stoppen", "Stop recording") : featureText("Aufnehmen", "Record"))
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            Button(action: onGallery) {
+                VStack(spacing: 2) {
+                    Image(systemName: "photo.on.rectangle").font(.title2)
+                    Text(featureText("Galerie", "Gallery")).font(.caption2)
+                }
+                .frame(width: 70)
+            }
+            Spacer()
+            Text(featureText("KAMERA", "CAMERA")).font(.subheadline.weight(.bold))
+            Spacer()
+            if hasDraft {
+                Button(action: onDraft) {
+                    VStack(spacing: 2) {
+                        Image(systemName: "tray.full").font(.title2)
+                        Text(featureText("Entwurf", "Draft")).font(.caption2)
+                    }
+                    .frame(width: 70)
+                }
+            } else {
+                Color.clear.frame(width: 70, height: 1)
+            }
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
+        .disabled(camera.isRecording)
+    }
+
+    private func shutterTapped() {
+        if camera.isRecording { camera.stopRecording(); return }
+        countdownTask?.cancel()
+        countdownTask = Task { @MainActor in
+            var remaining = delay
+            while remaining > 0 {
+                countdown = remaining
+                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { countdown = 0; return }
+                remaining -= 1
+            }
+            countdown = 0
+            capture()
+        }
+    }
+
+    private func capture() {
+        switch mode {
+        case .photo: camera.takePhoto()
+        case .video(let seconds):
+            if stickerOn { tracker.beginRecording() }
+            if let soundURL {
+                player = try? AVAudioPlayer(contentsOf: soundURL)
+                player?.numberOfLoops = -1
+                player?.play()
+            }
+            camera.startRecording(maxSeconds: seconds)
+        case .text: onText()
+        }
+    }
+}
+
+/// „Sound hinzufügen“-Pille oben in Kamera und Bearbeitung.
+struct SoundPill: View {
+    let title: String?
+    let onPick: () -> Void
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: RVSpacing.s) {
+            Button(action: onPick) {
+                Label(title ?? featureText("Sound hinzufügen", "Add sound"), systemImage: "music.note")
+                    .font(.subheadline.weight(.bold)).lineLimit(1)
+            }
+            if title != nil {
+                Button(action: onRemove) { Image(systemName: "xmark").font(.caption.weight(.bold)) }
+                    .accessibilityLabel(featureText("Sound entfernen", "Remove sound"))
+            }
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, RVSpacing.l).padding(.vertical, 10)
+        .frame(maxWidth: 220)
+        .background(Color.black.opacity(0.5), in: Capsule())
+    }
+}
+
+/// Ein Werkzeug in der rechten Leiste.
+struct CreateTool: View {
+    let icon: String
+    let title: String
+    var active = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 24, weight: .semibold)).frame(height: 28)
+                Text(title).font(.caption2.weight(.semibold)).lineLimit(1)
+            }
+            .foregroundColor(active ? AppColor.pulse : .white)
+            .frame(width: 60)
+            .shadow(color: .black.opacity(0.6), radius: 3)
+        }
+        .accessibilityLabel(title)
+    }
+}

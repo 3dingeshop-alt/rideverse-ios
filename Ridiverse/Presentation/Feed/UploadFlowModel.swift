@@ -42,6 +42,25 @@ final class UploadFlowModel: ObservableObject {
         return UploadFlowLogic.hasFreeVideoQuota(allowance: allowance)
     }
 
+    // MARK: Vorgabe aus Kamera/Bearbeitung
+
+    func apply(_ preset: UploadPreset, uid: String?) {
+        if let uid { caption = ComposerDraft.caption(uid) }
+        draftLoaded = true
+        switch preset {
+        case .video(let url):
+            kind = .video
+            if let uid { pickedVideoURL = ComposerDraft.saveVideo(url, uid) ?? url } else { pickedVideoURL = url }
+        case .image(let data):
+            kind = .image
+            pickedImageData = data
+            if let uid { ComposerDraft.saveImage(data, uid) }
+        case .text:
+            kind = .text
+        }
+        step = .details
+    }
+
     // MARK: Laden
 
     func loadDraftAndAllowance(uid: String?) async {

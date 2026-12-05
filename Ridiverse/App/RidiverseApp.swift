@@ -8,7 +8,7 @@ struct RidiverseApp: App {
     @StateObject private var authViewModel = AuthViewModel()
 
     init() {
-        RVDesignMigration.applyOnce()
+        Self.revertDesign14()
         // Größerer Bild-Cache für Profilbilder, Garage und Vorschaubilder (Standard: 512 KB / 10 MB).
         URLCache.shared = URLCache(memoryCapacity: 64 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
         // Ohne GoogleService-Info.plist würde FirebaseApp.configure() die App sofort abstürzen
@@ -22,6 +22,17 @@ struct RidiverseApp: App {
         try? AVAudioSession.sharedInstance().setActive(true)
 
         Self.configureAppearance()
+    }
+
+    /// Build 100 hatte einmalig auf „Neon“ und Dunkel umgestellt: zurück auf den Standard.
+    private static func revertDesign14() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "rideverse.design14"), !defaults.bool(forKey: "rideverse.design14.reverted") else { return }
+        if defaults.string(forKey: RVPalette.storageKey) == "volt" {
+            defaults.set(RVPalette.aurora.rawValue, forKey: RVPalette.storageKey)
+            defaults.set(AppearanceSetting.system.rawValue, forKey: AppearanceSetting.storageKey)
+        }
+        defaults.set(true, forKey: "rideverse.design14.reverted")
     }
 
     var body: some Scene {

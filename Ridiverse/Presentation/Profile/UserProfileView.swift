@@ -131,13 +131,15 @@ struct UserProfileView: View {
                     VStack(spacing: 0) {
                         // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            RVBannerImage(url: bannerURL, height: 200).rvBannerFade()
+                            RVBannerImage(url: bannerURL, height: 220).rvBannerFade()
                         }
                         header(user)
                         SystemAccountProfile(uid: user.uid, own: false)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                     }
-                } }
+                }
+                // Banner bis hinter die Dynamic Island.
+                .ignoresSafeArea(edges: user.bannerUrl == nil ? [] : .top) }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }
@@ -175,10 +177,8 @@ struct UserProfileView: View {
     private func header(_ user: User) -> some View {
         let isOther = user.uid != session.currentUser?.uid
         return VStack(spacing: RVSpacing.m) {
-            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 104)
+            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
                 .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
-                .rvStoryRing()
-                .padding(.top, user.bannerUrl == nil ? 0 : -64)
             VStack(spacing: RVSpacing.xs) {
                 UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
                 Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
@@ -190,7 +190,6 @@ struct UserProfileView: View {
                 Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)
                 RVStat(value: "\(likeTotal.display(localSum: vm.shorts.reduce(0) { $0 + $1.likeCount } + vm.posts.reduce(0) { $0 + $1.likeCount }))", label: "Likes")
             }
-            .rvStatCard()
             HStack(spacing: RVSpacing.s) {
                 Button { Task { await vm.toggleFollow() } } label: {
                     actionLabel(vm.isFollowing ? "Folge ich" : "Folgen", primary: !vm.isFollowing)

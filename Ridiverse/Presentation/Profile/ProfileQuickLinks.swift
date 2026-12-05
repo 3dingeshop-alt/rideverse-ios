@@ -6,26 +6,26 @@ struct ProfileQuickLinks: View {
     let onWorkshop: () -> Void
 
     var body: some View {
-        HStack(spacing: RVSpacing.s) {
-            Button(action: onWorkshop) { tile("wrench.and.screwdriver.fill", featureText("Werkstatt", "Workshop")) }
-            NavigationLink { PlusStatusView(user: user) } label: { tile("sparkles", "Plus") }
-            NavigationLink { DealsView() } label: { tile("gift.fill", "Deals") }
-            NavigationLink { InviteFriendsView() } label: { tile("person.fill.badge.plus", featureText("Einladen", "Invite")) }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: RVSpacing.s) {
+                Button(action: onWorkshop) { chip("wrench.and.screwdriver", featureText("Werkstatt", "Workshop")) }
+                NavigationLink { PlusStatusView(user: user) } label: { chip("sparkles", "Plus") }
+                NavigationLink { DealsView() } label: { chip("gift", "Deals") }
+                NavigationLink { InviteFriendsView() } label: { chip("person.badge.plus", featureText("Einladen", "Invite")) }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, RVSpacing.l)
         }
-        .buttonStyle(RVPressStyle(scale: 0.94))
-        .padding(.horizontal, RVSpacing.l)
         .padding(.bottom, RVSpacing.m)
     }
 
-    private func tile(_ icon: String, _ title: String) -> some View {
-        VStack(spacing: RVSpacing.s) {
-            Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundColor(AppColor.onBrand)
-                .frame(width: 40, height: 40)
-                .background(AppColor.brandGradient, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
-            Text(title).font(.caption.weight(.bold)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
+    private func chip(_ icon: String, _ title: String) -> some View {
+        HStack(spacing: RVSpacing.xs) {
+            Image(systemName: icon).font(.footnote)
+            Text(title).font(.footnote).lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, RVSpacing.m)
-        .rvGlass(cornerRadius: RVRadius.l)
+        .foregroundColor(AppColor.textPrimary)
+        .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+        .background(AppColor.surfaceElevated, in: Capsule())
     }
 }

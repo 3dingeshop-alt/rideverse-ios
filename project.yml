@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.14.0"
-    CURRENT_PROJECT_VERSION: "100"
+    CURRENT_PROJECT_VERSION: "101"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -92,12 +92,11 @@ targets:
         NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort f\u00FCr eine bewusst gestartete Fahrt, die Karte, eine ausdr\u00FCcklich aktivierte private Standortfreigabe und um dir im Zweitaktkalender Termine in deiner N\u00E4he vorzuschlagen."
         NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdr\u00FCcklichen Freigabe nutzt RideVerse den Standort im Hintergrund f\u00FCr Fahrterkennung und aktive private Sicherheitsmeldungen."
         NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren w\u00E4hrend aktivierter Fahrten zur Fahrterkennung und zur Erkennung m\u00F6glicher St\u00FCrze."
-        NSMicrophoneUsageDescription: "RideVerse nutzt dein Mikrofon nur, wenn du in einer Gruppe dem Voice Chat beitrittst, damit die anderen Mitglieder dich h\u00F6ren k\u00F6nnen."
+        NSMicrophoneUsageDescription: "RideVerse nutzt dein Mikrofon nur beim Aufnehmen eigener Videos und im Voice Chat einer Gruppe."
         NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem m\u00F6glichen Sturz einen h\u00F6rbaren Systemalarm anzeigen."
         NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschl\u00FCsselte SOS-Pakete ohne Empfang mit RideVerse-Ger\u00E4ten in der N\u00E4he auszutauschen."
         NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."
-        NSPhotoLibraryAddUsageDescription: "RideVerse speichert deine eigenen Videos nur auf deinen Wunsch in deiner Fotomediathek."
-        NSCameraUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse das Kamerablitzlicht als sichtbaren SOS-Alarm. Es werden daf\u00FCr keine Bilder aufgenommen."
+        NSCameraUsageDescription: "RideVerse nutzt die Kamera, wenn du über das Plus Videos oder Fotos aufnimmst, und das Blitzlicht als sichtbaren SOS-Alarm."
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - remote-notification
@@ -117,6 +116,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.scootverse.app
         CODE_SIGN_ENTITLEMENTS: Ridiverse/Ridiverse.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Nacht AppIcon-Zweitakt AppIcon-Violett AppIcon-Rot AppIcon-Chrom"
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
         # AdMob (iOS-App â€žAPPâ€œ in AdMob, angelegt 13.11.2026): â€žHochladen iOSâ€œ (mit serverseitiger PrÃ¼fung) und â€žAnschau-Limit iOSâ€œ.

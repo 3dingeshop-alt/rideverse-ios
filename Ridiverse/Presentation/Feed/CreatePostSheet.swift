@@ -26,9 +26,14 @@ struct CreatePostSheet: View {
     @EnvironmentObject var auth: AuthViewModel
     @ObservedObject var vm: FeedViewModel
     @StateObject private var flow: UploadFlowModel
+    private let preset: UploadPreset?
+    /// „Zurück“ im Beschreibungs-Schritt führt zur Kamera bzw. Bearbeitung statt zur alten Auswahl.
+    private let onBackToEditor: (() -> Void)?
 
-    init(vm: FeedViewModel, defaultCategory: VehicleCategory) {
+    init(vm: FeedViewModel, defaultCategory: VehicleCategory, preset: UploadPreset? = nil, onBackToEditor: (() -> Void)? = nil) {
         self.vm = vm
+        self.preset = preset
+        self.onBackToEditor = onBackToEditor
         _flow = StateObject(wrappedValue: UploadFlowModel(defaultCategory: defaultCategory))
     }
 
@@ -50,7 +55,15 @@ struct CreatePostSheet: View {
             }
         }
         .rideverseAppearance()
-        .task { await flow.loadDraftAndAllowance(uid: auth.currentUser?.uid) }
+        .task {
+            if let preset { flow.apply(preset, uid: auth.currentUser?.uid) }
+            await flow.loadDraftAndAllowance(uid: auth.currentUser?.uid)
+            // Entwurf aus der Kamera: direkt zur Beschreibung.
+            if preset == nil && onBackToEditor != nil && flow.step == .select && flow.canLeaveSelection {
+                flow.kind = flow.pickedVideoURL != nil ? .video : .image
+                flow.step = .details
+            }
+        }
         .onChange(of: flow.caption) { _ in flow.saveCaption(uid: auth.currentUser?.uid) }
     }
 
@@ -86,7 +99,7 @@ struct CreatePostSheet: View {
         case .select:
             Button(featureText("Abbrechen", "Cancel")) { close() }.foregroundColor(AppColor.accent)
         case .details:
-            Button { flow.step = .select } label: {
+            Button { if let onBackToEditor { onBackToEditor() } else { flow.step = .select } } label: {
                 Label(featureText("Zurück", "Back"), systemImage: "chevron.left").labelStyle(.titleAndIcon)
             }.foregroundColor(AppColor.accent)
         case .publish:
