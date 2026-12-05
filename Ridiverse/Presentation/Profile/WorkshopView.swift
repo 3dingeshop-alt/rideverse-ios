@@ -3,6 +3,7 @@ import SwiftUI
 enum WorkshopSection: Hashable {
     case garage
     case repair
+    case missing
 }
 
 /// V14: „Werkstatt“ fasst Garage und Reparatur zusammen (Einstieg im eigenen Profil). Spiegel zu Android `WorkshopFrame`.
@@ -18,6 +19,7 @@ struct WorkshopView: View {
                 HStack(spacing: RVSpacing.xxxl) {
                     tab(.garage, "Garage")
                     tab(.repair, featureText("Reparatur", "Repair"))
+                    tab(.missing, featureText("Vermisst", "Missing"))
                 }
                 if isPresented {
                     HStack {
@@ -34,6 +36,7 @@ struct WorkshopView: View {
             switch section {
             case .garage: GarageView()
             case .repair: RepairView()
+            case .missing: VehicleSearchListView()
             }
         }
         .background(AppColor.background.ignoresSafeArea())

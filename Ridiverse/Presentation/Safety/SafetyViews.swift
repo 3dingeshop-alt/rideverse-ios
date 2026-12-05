@@ -143,7 +143,7 @@ struct SafetyView: View {
                 if !vm.safety.featureRecord("incident").isEmpty {
                     NavigationLink {SafetyRideView(vm:vm)} label:{Label(featureText("Aktive Sicherheitsmeldung öffnen","Open active safety alert"),systemImage:"exclamationmark.circle").font(.headline).foregroundColor(AppColor.error).frame(maxWidth:.infinity,alignment:.leading).padding(16).background(AppColor.surface,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                 }
-                // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Fahrt, Freunde-Karte, Meldungen und Karte liegen im ☰-Menü des Profils.
+                // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Fahrt, Freunde-Karte und Karte liegen im ☰-Menü des Profils.
                 RideStatusCard()
                 SafetySOSCard(vm:vm)
                 NavigationLink { SafetyPermissionsView() } label: { Label(featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"),systemImage:"checkmark.shield").font(.subheadline) }
@@ -166,10 +166,6 @@ struct SafetyView: View {
                         RVDivider()
                         NavigationLink { FriendsMapView() } label: {
                             RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { HazardsView() } label: {
-                            RVListRow(icon: "exclamationmark.triangle", title: featureText("Meldungen", "Reports"), subtitle: featureText("Gefahren und Hindernisse – nur im Stand", "Hazards and obstacles – only while stationary"))
                         }.buttonStyle(.plain)
                         RVDivider()
                         NavigationLink { MobilityMapView() } label: {

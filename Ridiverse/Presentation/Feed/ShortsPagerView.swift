@@ -9,10 +9,10 @@ private struct PageFramesKey: PreferenceKey {
 }
 
 private struct PagingBehavior: ViewModifier {
+    let pageHeight: CGFloat
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            // Höchstens eine Seite je Wisch, auch bei kräftigem Schwung.
-            content.scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+            content.scrollTargetBehavior(OnePagePaging(pageHeight: pageHeight))
         } else {
             content
         }
@@ -78,7 +78,7 @@ struct ShortsPagerView: View {
                     .modifier(PagingLayout())
                     .background(PagerScrollBrake())
                 }
-                .modifier(PagingBehavior())
+                .modifier(PagingBehavior(pageHeight: geo.size.height))
                 .coordinateSpace(name: "shortsPager")
                 .task(id: vm.searchFocusId) {
                     guard let target = vm.searchFocusId else { return }

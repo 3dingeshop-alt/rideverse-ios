@@ -166,8 +166,6 @@ struct ProfileView: View {
             }
             .accessibilityLabel(featureText("Profil teilen", "Share profile"))
             Spacer()
-            Text("@" + user.username).font(.headline).foregroundColor(.white).lineLimit(1).shadow(color: .black.opacity(0.8), radius: 4)
-            Spacer()
             NavigationLink { ProfileMenuView() } label: {
                 Image(systemName: "line.3.horizontal").font(.system(size: 20, weight: .semibold)).foregroundColor(.white).frame(width: 40, height: 40).background(Color.black.opacity(0.4), in: Circle())
             }

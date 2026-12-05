@@ -199,10 +199,14 @@ final class AuthRepository {
             onChange(nil)
             return nil
         }
-        return db.collection("users").document(uid).addSnapshotListener { snapshot, error in
-            guard error == nil, let data = snapshot?.data() else { return }
-            let user = User(uid: uid, data: data)
-            Task { @MainActor [weak self] in
+        let document = db.collection("users").document(uid)
+        var profile: [String: Any]?
+        var privateData: [String: Any]?
+        // Firestore ruft beide Beobachter nacheinander auf dem Hauptthread auf.
+        let publish = { [weak self] in
+            guard let data = profile else { return }
+            let user = User(uid: uid, data: data.merging(privateData ?? [:]) { _, own in own })
+            Task { @MainActor in
                 guard let self, self.currentUserId == uid else { return }
                 if user.isBanned {
                     SuspensionNotice.shared.show(user)
@@ -212,6 +216,17 @@ final class AuthRepository {
                 } else { onChange(user) }
             }
         }
+        let main = document.addSnapshotListener { snapshot, error in
+            guard error == nil, let data = snapshot?.data() else { return }
+            profile = data
+            publish()
+        }
+        let own = document.collection("private").document("account").addSnapshotListener { snapshot, error in
+            guard error == nil else { return }
+            privateData = snapshot?.data()
+            publish()
+        }
+        return CombinedListener([main, own])
     }
 
     func getUserById(uid: String) async throws -> User? {
@@ -438,11 +453,15 @@ final class AuthRepository {
     private func fetchUser(uid: String, healAdminRole: Bool) async throws -> User? {
         let docRef = db.collection("users").document(uid)
         let snapshot = try await docRef.getDocument()
-        guard let data = snapshot.data() else { return nil }
+        guard var data = snapshot.data() else { return nil }
+        // Geburtsdatum und Altersstufe liegen im privaten Teil des eigenen Kontos.
+        if uid == currentUserId, let own = try? await docRef.collection("private").document("account").getDocument().data() {
+            data.merge(own) { _, value in value }
+        }
         var user = User(uid: uid, data: data)
 
         if healAdminRole {
-            let shouldBeAdmin = isAdminEmail(user.email)
+            let shouldBeAdmin = isAdminEmail(auth.currentUser?.email ?? "")
             if user.role != .admin && shouldBeAdmin {
                 if (try? await docRef.updateData(["role": UserRole.admin.rawValue])) != nil {
                     user.role = .admin
@@ -455,4 +474,11 @@ final class AuthRepository {
         }
         return user
     }
+}
+
+/// Fasst mehrere Firestore-Beobachter zu einem zusammen.
+private final class CombinedListener: NSObject, ListenerRegistration {
+    private let parts: [ListenerRegistration]
+    init(_ parts: [ListenerRegistration]) { self.parts = parts }
+    func remove() { parts.forEach { $0.remove() } }
 }

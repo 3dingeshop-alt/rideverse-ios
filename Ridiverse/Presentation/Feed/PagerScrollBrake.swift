@@ -50,3 +50,17 @@ struct PagerScrollBrake: UIViewRepresentable {
         }
     }
 }
+
+/// Rastet seitenweise ein und geht je Wisch höchstens eine Seite weiter, egal wie viel Schwung er hat.
+@available(iOS 17.0, *)
+struct OnePagePaging: ScrollTargetBehavior {
+    let pageHeight: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard pageHeight > 0 else { return }
+        let start = (context.originalTarget.rect.minY / pageHeight).rounded()
+        let wanted = target.rect.minY / pageHeight
+        let step: CGFloat = wanted - start > 0.15 ? 1 : (start - wanted > 0.15 ? -1 : 0)
+        target.rect.origin.y = max(0, (start + step) * pageHeight)
+    }
+}

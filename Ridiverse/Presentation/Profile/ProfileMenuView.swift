@@ -114,10 +114,6 @@ struct ProfileMenuView: View {
                             NavigationLink { AdminView(reportsOnly: true) } label: {
                                 RVListRow(icon: "flag", title: featureText("Gemeldete Inhalte", "Reported content"), subtitle: featureText("Videos, Kommentare, Nachrichten und Profile prüfen", "Review videos, comments, messages and profiles"))
                             }.buttonStyle(.plain)
-                            RVDivider()
-                            NavigationLink { HazardModerationView() } label: {
-                                RVListRow(icon: "exclamationmark.triangle", title: featureText("Meldungen moderieren", "Moderate reports"), subtitle: featureText("Gefahrenmeldungen mit Text, Bild und Standort prüfen", "Review hazard reports with text, image and location"))
-                            }.buttonStyle(.plain)
                             if user.role == .admin {
                                 RVDivider()
                                 NavigationLink { AiWishReviewView() } label: {
@@ -212,7 +208,7 @@ struct PlusStatusView: View {
                         Text(statusLine).font(.footnote).foregroundColor(AppColor.textSecondary)
                     }
                 }
-                Text(featureText("Mit Plus: werbefreier Feed, längere Videos, KI-Chat mit Bilddiagnose, Meldungen im Umkreis von 25 km und exklusive Kommentar-Sticker. Videos anschauen und hohe Upload-Qualität sind auch kostenlos verfügbar.", "With Plus: an ad-free feed, longer videos, AI chat with image diagnosis, reports within 25 km and exclusive comment stickers. Watching videos and high upload quality are also available for free."))
+                Text(featureText("Mit Plus: werbefreier Feed, längere Videos, KI-Chat mit Bilddiagnose und exklusive Kommentar-Sticker. Videos anschauen und hohe Upload-Qualität sind auch kostenlos verfügbar.", "With Plus: an ad-free feed, longer videos, AI chat with image diagnosis and exclusive comment stickers. Watching videos and high upload quality are also available for free."))
                     .font(.subheadline).foregroundColor(AppColor.textSecondary)
                 if user.isPlus {
                     // Das Abo wird über Google Play abgerechnet (auf iOS gibt es keinen Kauf).

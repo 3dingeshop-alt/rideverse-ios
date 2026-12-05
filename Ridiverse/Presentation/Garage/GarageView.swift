@@ -107,6 +107,8 @@ struct GarageView: View {
     @State private var pendingDelete: ScooterProfile?
     @State private var renaming: ScooterProfile?
     @State private var renameText = ""
+    @State private var missingVehicle: ScooterProfile?
+    @State private var searchNotice: String?
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -211,6 +213,12 @@ struct GarageView: View {
                 photoItem = nil
             }
         }
+        .sheet(item: $missingVehicle) { vehicle in
+            VehicleSearchFormView(prefill: vehicle) {
+                searchNotice = featureText("Suche veröffentlicht – du findest sie unter „Vermisst“.", "Search published – see “Missing”.")
+            }
+        }
+        .toast($searchNotice)
         .toast($vm.toast, isError: true)
     }
 
@@ -275,9 +283,11 @@ struct GarageView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) { pendingDelete = scooter } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }
+                        Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
+                            .tint(AppColor.orange)
                     }
             }
-            Text(featureText("Zum Löschen nach links wischen · Foto antippen zum Ändern", "Swipe left to delete · tap the photo to change it"))
+            Text(featureText("Nach links wischen: löschen oder als gestohlen melden", "Swipe left: delete or report stolen"))
                 .font(.caption2).foregroundColor(AppColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
