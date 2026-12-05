@@ -177,11 +177,6 @@ struct RepairView: View {
         ZStack {
             RVBackdrop()
             VStack(alignment: .leading, spacing: 12) {
-                Text("Reparatur")
-                    .font(.largeTitle.bold())
-                    .foregroundColor(AppColor.textPrimary)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
 
                 // Kompakte Auswahl statt großer Kacheln: Symbol und Beschriftung nebeneinander, 40 pt hoch.
                 HStack(spacing:RVSpacing.s) {

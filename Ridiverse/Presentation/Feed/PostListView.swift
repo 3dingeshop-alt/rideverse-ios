@@ -141,7 +141,7 @@ private struct PostCard: View {
                     HStack(spacing: 6) {
                         Image(systemName: liked ? "heart.fill" : "heart")
                             .foregroundColor(liked ? AppColor.heart : AppColor.textPrimary)
-                        Text("\(post.likeCount)").foregroundColor(AppColor.textSecondary)
+                        Text("\(vm.displayLikeCount(.post(post), uid: user.uid))").foregroundColor(AppColor.textSecondary)
                     }
                 }
                 Button {

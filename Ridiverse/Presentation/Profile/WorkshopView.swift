@@ -9,19 +9,45 @@ enum WorkshopSection: Hashable {
 struct WorkshopView: View {
     @State var section: WorkshopSection = .garage
 
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+
     var body: some View {
-        VStack(spacing: RVSpacing.xs) {
-            RVFilterBar(options: [
-                (WorkshopSection.garage, "Garage"),
-                (WorkshopSection.repair, featureText("Reparatur", "Repair")),
-            ], selection: $section)
+        VStack(spacing: 0) {
+            ZStack {
+                HStack(spacing: RVSpacing.xxxl) {
+                    tab(.garage, "Garage")
+                    tab(.repair, featureText("Reparatur", "Repair"))
+                }
+                if isPresented {
+                    HStack {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left").font(.title3.weight(.semibold)).foregroundColor(AppColor.textPrimary).frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel(featureText("Zurück", "Back"))
+                        Spacer()
+                    }
+                }
+            }
+            .frame(height: 44)
+            .padding(.horizontal, RVSpacing.s)
             switch section {
             case .garage: GarageView()
             case .repair: RepairView()
             }
         }
         .background(AppColor.background.ignoresSafeArea())
-        .navigationTitle(featureText("Werkstatt", "Workshop"))
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func tab(_ value: WorkshopSection, _ title: String) -> some View {
+        Button { section = value } label: {
+            VStack(spacing: RVSpacing.xs) {
+                Text(title).font(.headline).foregroundColor(section == value ? AppColor.textPrimary : AppColor.textSecondary)
+                Capsule().fill(section == value ? AppColor.textPrimary : Color.clear).frame(width: 28, height: 3)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(section == value ? [.isButton, .isSelected] : .isButton)
     }
 }

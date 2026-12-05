@@ -273,7 +273,7 @@ private struct ShortPage: View {
             RailButton(
                 systemImage: "heart.fill",
                 tint: vm.isLiked(item, uid: user.uid) ? AppColor.heart : .white,
-                count: item.likeCount,
+                count: vm.displayLikeCount(item, uid: user.uid),
                 pop: vm.isLiked(item, uid: user.uid)
             ) {
                 Task { await vm.toggleLike(item, user: user) }
@@ -282,6 +282,8 @@ private struct ShortPage: View {
             RailButton(systemImage: "bubble.right.fill", tint: .white, count: item.commentCount) {
                 Task { await vm.openComments(item) }
             }
+
+            if isOwn, case .video(let short) = item { VideoSaveButton(short: short, isPlus: user.isPlus) }
 
             ShareLink(item: "Schau dir dieses Video auf Rideverse an: @\(item.authorUsername)\nhttps://cellystudio.de/rideverse/share/video/\(item.id)") {
                 RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)

@@ -114,9 +114,6 @@ struct GarageView: View {
 
             VStack(alignment: .leading, spacing: RVSpacing.m) {
                 HStack(alignment: .center) {
-                    Text("Garage")
-                        .font(.largeTitle.bold())
-                        .foregroundColor(AppColor.textPrimary)
                     Spacer()
                     NavigationLink { MobilityMapView() } label: {
                         Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "fuelpump.fill")

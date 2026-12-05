@@ -130,6 +130,10 @@ struct CameraScreen: View {
                     RideStickerBadge(sample: tracker.current)
                 }
             }
+            if soundURL != nil {
+                Label(featureText("Sound läuft beim Aufnehmen mit", "Sound plays while recording"), systemImage: "waveform")
+                    .font(.caption.weight(.bold)).foregroundColor(AppColor.pulse).shadow(color: .black, radius: 3)
+            }
             if camera.isRecording {
                 Text(String(format: "%.1f s", camera.elapsed)).font(.headline.monospacedDigit()).foregroundColor(.white)
             }
@@ -221,8 +225,11 @@ struct CameraScreen: View {
         case .video(let seconds):
             if stickerOn { tracker.beginRecording() }
             if let soundURL {
+                try? AVAudioSession.sharedInstance().setActive(true)
                 player = try? AVAudioPlayer(contentsOf: soundURL)
                 player?.numberOfLoops = -1
+                player?.volume = 1
+                player?.prepareToPlay()
                 player?.play()
             }
             camera.startRecording(maxSeconds: seconds)

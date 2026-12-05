@@ -30,11 +30,13 @@ struct ClipEditorScreen: View {
     @State private var showSounds = false
     @State private var showText = false
     @State private var showStickers = false
+    @State private var selected: UUID?
+    @State private var baseScale: CGFloat?
+    @State private var baseRotation: Double?
+    @State private var loadingSticker = false
     @State private var textDraft = ""
     @State private var working = false
     @State private var message: String?
-
-    private let stickers = ["🔥", "🏍️", "🛵", "🛴", "🚲", "😎", "😂", "❤️", "💨", "🏁", "⚡", "👀"]
 
     private var isVideo: Bool { if case .video = media { return true }; return false }
 
@@ -69,15 +71,18 @@ struct ClipEditorScreen: View {
             TextField(featureText("Dein Text", "Your text"), text: $textDraft)
             Button(featureText("Hinzufügen", "Add")) {
                 let value = textDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !value.isEmpty { overlays.append(CreateOverlay(text: String(value.prefix(80)))) }
+                if !value.isEmpty { overlays.append(CreateOverlay.label(String(value.prefix(80)))) }
                 textDraft = ""
             }
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) { textDraft = "" }
         }
-        .confirmationDialog("Sticker", isPresented: $showStickers, titleVisibility: .visible) {
-            ForEach(stickers, id: \.self) { sticker in
-                Button(sticker) { overlays.append(CreateOverlay(text: sticker, position: CGPoint(x: 0.5, y: 0.55), isSticker: true)) }
+        .sheet(isPresented: $showStickers, onDismiss: { player.play() }) {
+            // Dieselben Sticker wie in den Kommentaren (GIPHY und eigene).
+            CommentStickerPicker { sticker in
+                showStickers = false
+                Task { await addSticker(sticker.id) }
             }
+            .presentationDetents([.medium, .large])
         }
         .alert(featureText("Bearbeiten", "Edit"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
@@ -102,27 +107,15 @@ struct ClipEditorScreen: View {
                 .offset(x: frame.minX, y: frame.minY)
 
                 ForEach(overlays) { overlay in
-                    Text(overlay.text)
-                        .font(.system(size: frame.width * overlay.scale, weight: .heavy))
-                        .foregroundColor(.white)
-                        .multilineTextAlignment(.center)
-                        .shadow(color: .black.opacity(0.85), radius: 4)
-                        .frame(maxWidth: frame.width * 0.9)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .position(x: frame.minX + overlay.position.x * frame.width, y: frame.minY + overlay.position.y * frame.height)
-                        .gesture(DragGesture().onChanged { value in
-                            guard let index = overlays.firstIndex(where: { $0.id == overlay.id }) else { return }
-                            overlays[index].position = CGPoint(
-                                x: min(1, max(0, (value.location.x - frame.minX) / max(1, frame.width))),
-                                y: min(1, max(0, (value.location.y - frame.minY) / max(1, frame.height))))
-                        })
-                        .onLongPressGesture { overlays.removeAll { $0.id == overlay.id } }
+                    overlayView(overlay, in: frame)
                 }
+                if loadingSticker { ProgressView().tint(.white).position(x: frame.midX, y: frame.midY) }
                 if let first = samples.first {
                     RideStickerBadge(sample: samples.last ?? first)
                         .position(x: frame.midX, y: frame.minY + frame.height * 0.8)
                 }
             }
+            .coordinateSpace(name: "canvas")
         }
     }
 
@@ -143,7 +136,7 @@ struct ClipEditorScreen: View {
                 VStack(spacing: RVSpacing.l) {
                     if isVideo { CreateTool(icon: "scissors", title: featureText("Schneiden", "Trim")) { stopVoice(); player.pause(); showTrim = true } }
                     CreateTool(icon: "textformat", title: "Text") { showText = true }
-                    CreateTool(icon: "face.smiling", title: "Sticker") { showStickers = true }
+                    CreateTool(icon: "face.smiling", title: "Sticker") { player.pause(); showStickers = true }
                     CreateTool(icon: "camera.filters", title: filter == .none ? featureText("Filter", "Filter") : filter.title, active: filter != .none) {
                         let all = VideoFilter.allCases
                         let index = all.firstIndex(of: filter) ?? 0
@@ -161,7 +154,7 @@ struct ClipEditorScreen: View {
             }
             Spacer()
             if !overlays.isEmpty {
-                Text(featureText("Ziehen zum Verschieben, lange drücken zum Löschen.", "Drag to move, long press to delete."))
+                Text(featureText("Ziehen zum Verschieben, zwei Finger für Größe und Drehung.", "Drag to move, use two fingers to resize and rotate."))
                     .font(.caption2).shadow(radius: 3)
             }
         }
@@ -188,6 +181,104 @@ struct ClipEditorScreen: View {
         }
         .padding(RVSpacing.m)
         .disabled(working || recorder != nil)
+    }
+
+    // MARK: Texte und Sticker
+
+    private func overlayView(_ overlay: CreateOverlay, in frame: CGRect) -> some View {
+        let center = CGPoint(x: frame.minX + overlay.position.x * frame.width, y: frame.minY + overlay.position.y * frame.height)
+        return Group {
+            if let image = overlay.preview {
+                StickerImage(image: image)
+                    .frame(width: frame.width * overlay.scale, height: frame.width * overlay.scale * overlay.aspect)
+            } else {
+                Text(overlay.text)
+                    .font(.system(size: frame.width * overlay.scale, weight: .heavy))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                    .shadow(color: .black.opacity(0.85), radius: 4)
+                    .frame(maxWidth: frame.width * 0.9)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(RVSpacing.s)
+        .overlay {
+            if selected == overlay.id {
+                RoundedRectangle(cornerRadius: RVRadius.s).stroke(Color.white, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if selected == overlay.id {
+                Button { overlays.removeAll { $0.id == overlay.id } } label: {
+                    Image(systemName: "xmark").font(.caption.weight(.heavy)).foregroundColor(.white).frame(width: 28, height: 28).background(AppColor.heart, in: Circle())
+                }
+                .offset(x: -14, y: -14)
+                .accessibilityLabel(featureText("Löschen", "Delete"))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if selected == overlay.id {
+                // Griff: Abstand zur Mitte bestimmt die Größe.
+                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.heavy)).foregroundColor(.black)
+                    .frame(width: 28, height: 28).background(Color.white, in: Circle())
+                    .offset(x: 14, y: 14)
+                    .gesture(DragGesture(coordinateSpace: .named("canvas"))
+                        .onChanged { value in
+                            let start = max(10, hypot(value.startLocation.x - center.x, value.startLocation.y - center.y))
+                            let now = hypot(value.location.x - center.x, value.location.y - center.y)
+                            if baseScale == nil { baseScale = overlay.scale }
+                            update(overlay.id) { $0.scale = clampScale((baseScale ?? overlay.scale) * now / start, text: $0.preview == nil) }
+                        }
+                        .onEnded { _ in baseScale = nil })
+            }
+        }
+        .rotationEffect(.radians(overlay.rotation))
+        .position(center)
+        .onTapGesture { selected = overlay.id }
+        .gesture(DragGesture(coordinateSpace: .named("canvas")).onChanged { value in
+            selected = overlay.id
+            update(overlay.id) {
+                $0.position = CGPoint(x: min(1, max(0, (value.location.x - frame.minX) / max(1, frame.width))),
+                                      y: min(1, max(0, (value.location.y - frame.minY) / max(1, frame.height))))
+            }
+        })
+        .simultaneousGesture(MagnificationGesture()
+            .onChanged { value in
+                if baseScale == nil { baseScale = overlay.scale }
+                update(overlay.id) { $0.scale = clampScale((baseScale ?? overlay.scale) * value, text: $0.preview == nil) }
+            }
+            .onEnded { _ in baseScale = nil })
+        .simultaneousGesture(RotationGesture()
+            .onChanged { value in
+                if baseRotation == nil { baseRotation = overlay.rotation }
+                update(overlay.id) { $0.rotation = (baseRotation ?? overlay.rotation) + value.radians }
+            }
+            .onEnded { _ in baseRotation = nil })
+    }
+
+    private func update(_ id: UUID, _ change: (inout CreateOverlay) -> Void) {
+        guard let index = overlays.firstIndex(where: { $0.id == id }) else { return }
+        change(&overlays[index])
+    }
+
+    private func clampScale(_ value: CGFloat, text: Bool) -> CGFloat {
+        text ? min(0.2, max(0.03, value)) : min(0.95, max(0.08, value))
+    }
+
+    /// Lädt den Sticker einmal vollständig; beim Speichern wird er fest ins Video bzw. Foto gerendert.
+    @MainActor private func addSticker(_ id: String) async {
+        loadingSticker = true
+        defer { loadingSticker = false }
+        do {
+            let address = try await StickerLibraryRepository.shared.media(id)
+            guard let url = URL(string: address) else { throw URLError(.badURL) }
+            let data = try await StickerLibraryRepository.download(url, maxBytes: 5_000_000)
+            guard let overlay = CreateOverlay.sticker(data) else { throw URLError(.cannotDecodeContentData) }
+            overlays.append(overlay)
+            selected = overlay.id
+        } catch {
+            message = featureText("Der Sticker konnte nicht geladen werden.", "The sticker could not be loaded.")
+        }
     }
 
     // MARK: Vorschau

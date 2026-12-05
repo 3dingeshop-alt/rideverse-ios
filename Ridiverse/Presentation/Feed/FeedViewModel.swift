@@ -576,6 +576,12 @@ final class FeedViewModel: ObservableObject {
     /// Anzeige des Herzens: zuerst der noch unbestätigte Wunsch, sonst der Serverstand.
     func isLiked(_ item: FeedItem, uid: String) -> Bool { likeOverlay[likeKey(item)] ?? item.isLiked(by: uid) }
 
+    /// Angezeigte Like-Zahl: zählt den noch unbestätigten Wunsch sofort mit; der Server zieht nach.
+    func displayLikeCount(_ item: FeedItem, uid: String) -> Int {
+        guard let wanted = likeOverlay[likeKey(item)], wanted != item.isLiked(by: uid) else { return item.likeCount }
+        return max(0, item.likeCount + (wanted ? 1 : -1))
+    }
+
     func toggleLike(_ item: FeedItem, user: User) async {
         guard let current = items.first(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
         let liked = !isLiked(current, uid: user.uid)

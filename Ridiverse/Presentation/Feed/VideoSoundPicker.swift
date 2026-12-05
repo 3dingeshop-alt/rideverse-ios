@@ -9,6 +9,7 @@ struct VideoSoundPicker: View {
     @State private var busy = false
     @State private var message: String?
     @State private var preview = AVPlayer()
+    @State private var playingId: String?
     private let repository = VideoSoundsRepository()
     var body: some View {
         NavigationStack {
@@ -20,19 +21,49 @@ struct VideoSoundPicker: View {
                 Text(featureText("Kostenlos nutzbare CC0-Sounds von Wikimedia Commons. Der Sound wird beim Speichern in dein Video gemischt.", "Free-to-use CC0 sounds from Wikimedia Commons. The sound is mixed into your video when saving.")).font(.footnote)
                 if busy { ProgressView() }
                 if let message { Text(message) }
-                ForEach(sounds) { sound in
-                    VStack(alignment:.leading,spacing:RVSpacing.s) {
-                        Text(sound.title).font(.headline)
-                        Link("Wikimedia Commons · CC0",destination:URL(string:sound.sourceUrl)!)
-                        HStack {
-                            Button(featureText("Anhören", "Preview")) { if let url=URL(string:sound.previewUrl) { preview.replaceCurrentItem(with:AVPlayerItem(url:url));preview.play() } }
-                            Button(featureText("Verwenden", "Use")) { Task { await select(sound) } }.disabled(busy)
-                        }
-                    }
-                }
+                ForEach(sounds) { sound in row(sound) }
             }.navigationTitle(featureText("Soundbibliothek", "Sound library"))
             .toolbar { ToolbarItem(placement:.cancellationAction) { Button(featureText("Schließen", "Close")) { dismiss() } } }
         }.task { await search() }.onDisappear { preview.pause() }
+    }
+    /// Jeder Knopf hat seinen eigenen Stil; sonst löst ein Tipp in der Zeile alle Knöpfe (auch den Link zur Webseite) aus.
+    private func row(_ sound: VideoSound) -> some View {
+        HStack(spacing: RVSpacing.m) {
+            Button { togglePreview(sound) } label: {
+                Image(systemName: playingId == sound.id ? "pause.fill" : "play.fill")
+                    .foregroundColor(playingId == sound.id ? AppColor.onBrand : AppColor.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .background(playingId == sound.id ? AppColor.pulse : AppColor.surfaceRaised, in: Circle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(featureText("Anhören", "Preview"))
+            VStack(alignment: .leading, spacing: 2) {
+                Text((sound.title as NSString).deletingPathExtension).font(.subheadline.weight(.semibold)).lineLimit(2)
+                HStack(spacing: RVSpacing.xs) {
+                    Text("CC0").font(.caption).foregroundColor(AppColor.textSecondary)
+                    if let source = URL(string: sound.sourceUrl) {
+                        Link(destination: source) { Image(systemName: "info.circle").font(.caption) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(featureText("Quelle", "Source"))
+                    }
+                }
+            }
+            Spacer(minLength: RVSpacing.s)
+            Button { Task { await select(sound) } } label: {
+                Text(featureText("Verwenden", "Use")).font(.footnote.weight(.bold)).foregroundColor(AppColor.onBrand)
+                    .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+                    .background(AppColor.pulse, in: Capsule())
+            }
+            .buttonStyle(.borderless)
+            .disabled(busy)
+        }
+    }
+    private func togglePreview(_ sound: VideoSound) {
+        if playingId == sound.id { preview.pause(); playingId = nil; return }
+        guard let url = URL(string: sound.previewUrl) else { return }
+        preview.replaceCurrentItem(with: AVPlayerItem(url: url))
+        preview.play()
+        playingId = sound.id
     }
     private func search() async {
         guard !busy else { return };busy=true;defer {busy=false};message=nil
@@ -46,7 +77,8 @@ struct VideoSoundPicker: View {
             let (temporary,response)=try await URLSession.shared.download(from:url)
             guard response.url?.host=="upload.wikimedia.org",let http=response as? HTTPURLResponse,http.statusCode==200,
                   let size=(try? FileManager.default.attributesOfItem(atPath:temporary.path)[.size]) as? NSNumber,size.intValue<=15*1024*1024 else {throw URLError(.dataLengthExceedsMaximum)}
-            let local=FileManager.default.temporaryDirectory.appendingPathComponent("rideverse-sound-\(UUID().uuidString).mp3")
+            // Dateiendung passend zum Format (MP3 oder WAV), sonst lässt sich der Ton später nicht mischen.
+            let local=FileManager.default.temporaryDirectory.appendingPathComponent("rideverse-sound-\(UUID().uuidString).\(url.pathExtension.lowercased() == "wav" ? "wav" : "mp3")")
             try FileManager.default.moveItem(at:temporary,to:local)
             onSelect(local,sound.title);dismiss()
         }catch{message=error.localizedDescription}
