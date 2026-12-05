@@ -2,11 +2,17 @@ import SwiftUI
 
 struct ScooterConnectView:View {
     @StateObject private var model=ScooterGattInspector()
+    @EnvironmentObject private var auth:AuthViewModel
     var body:some View {
         ScrollView {
             VStack(alignment:.leading,spacing:RVSpacing.m) {
                 Text(featureText("Verbinde ein kompatibles Fahrzeug oder einen Fahrradsensor. Standardisierte Geräte-, Akku-, Leistungs- und Trainingswerte werden automatisch zugeordnet. Geschützte Herstellerfunktionen benötigen eine freigegebene Schnittstelle.","Connect a compatible vehicle or cycling sensor. Standard device, battery, power and training data are mapped automatically. Protected manufacturer functions require an approved interface."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.m)
+                // Versuch (nur Admin-Konten): Werte eines Xiaomi-Scooters mit eigenem Schlüssel anzeigen.
+                if auth.currentUser?.role == .admin {
+                    NavigationLink(featureText("Xiaomi-Werte anzeigen (Versuch)","Show Xiaomi values (experiment)")){XiaomiScooterView()}
+                        .padding(.horizontal,RVSpacing.m)
+                }
                 stageContent
             }.padding(.vertical,RVSpacing.m)
         }

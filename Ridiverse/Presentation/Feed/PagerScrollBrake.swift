@@ -37,6 +37,8 @@ struct PagerScrollBrake: UIViewRepresentable {
             switch pan.state {
             case .began:
                 startOffset = scrollView.contentOffset.y
+                // Zügig einrasten (die Sperre danach bleibt). Bei jedem Wisch gesetzt, weil SwiftUI den Wert ändern kann.
+                scrollView.decelerationRate = .fast
             case .ended:
                 // Kleines Zurückfedern ohne Seitenwechsel wird nicht gebremst.
                 let moved = abs(scrollView.contentOffset.y - startOffset) > 40 || abs(pan.velocity(in: scrollView).y) > 300
