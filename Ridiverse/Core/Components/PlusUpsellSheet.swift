@@ -53,9 +53,11 @@ struct PlusUpsellSheet: View {
             RidiversePrimaryButton(title: LocalizedStringKey(featureText("Verstanden", "Got it"))) { dismiss() }
                 .padding(.horizontal, RVSpacing.l)
                 .padding(.vertical, RVSpacing.m)
+                .background(.ultraThinMaterial)
         }
         .rvGlassSheet()
-        .presentationDetents([.medium, .large])
+        // Nur volle Höhe: In der mittleren Höhe verschwand der Hinweistext hinter dem Knopf.
+        .presentationDetents([.large])
     }
 
     private var header: some View {
