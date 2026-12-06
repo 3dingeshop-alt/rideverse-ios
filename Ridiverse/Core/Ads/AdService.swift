@@ -14,9 +14,9 @@ enum AdConfig {
     static var rewardedUploadID: String { value("RVAdRewardedUploadID") }
     static var rewardedFeedID: String { value("RVAdRewardedFeedID") }
     static var rewardedAdventID: String { value("RVAdRewardedAdventID") }
-    static var uploadAdsEnabled: Bool { isValid(rewardedUploadID) }
-    static var feedAdsEnabled: Bool { isValid(rewardedFeedID) }
-    static var adventAdsEnabled: Bool { isValid(rewardedAdventID) }
+    static var uploadAdsEnabled: Bool { isValid(rewardedUploadID) && FeatureSwitch.ads }
+    static var feedAdsEnabled: Bool { isValid(rewardedFeedID) && FeatureSwitch.ads }
+    static var adventAdsEnabled: Bool { isValid(rewardedAdventID) && FeatureSwitch.ads }
 }
 
 /// Einwilligung (UMP), SDK-Start und Anfrage-Einstellungen – gleiches Verhalten wie Android (nicht personalisiert, jugendgerecht).

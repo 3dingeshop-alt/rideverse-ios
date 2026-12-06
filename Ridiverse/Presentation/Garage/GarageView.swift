@@ -284,27 +284,33 @@ struct GarageView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) { pendingDelete = scooter } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }
-                        Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
-                            .tint(AppColor.orange)
+                        if FeatureSwitch.vehicleSearch {
+                            Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
+                                .tint(AppColor.orange)
+                        }
                     }
             }
-            Text(featureText("Nach links wischen: löschen oder als gestohlen melden", "Swipe left: delete or report stolen"))
+            Text(FeatureSwitch.vehicleSearch ? featureText("Nach links wischen: löschen oder als gestohlen melden", "Swipe left: delete or report stolen") : featureText("Nach links wischen: löschen", "Swipe left: delete"))
                 .font(.caption2).foregroundColor(AppColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            NavigationLink { ScooterConnectView() } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "dot.radiowaves.left.and.right").foregroundColor(AppColor.textPrimary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(featureText("Roller verbinden", "Connect scooter")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                        Text(featureText("Xiaomi/Ninebot über Bluetooth", "Xiaomi/Ninebot via Bluetooth")).font(.caption).foregroundColor(AppColor.textSecondary)
+            if FeatureSwitch.scooterConnect {
+                NavigationLink { ScooterConnectView() } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "dot.radiowaves.left.and.right").foregroundColor(AppColor.textPrimary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(featureText("Roller verbinden", "Connect scooter")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                            Text(featureText("Xiaomi/Ninebot über Bluetooth", "Xiaomi/Ninebot via Bluetooth")).font(.caption).foregroundColor(AppColor.textSecondary)
+                        }
+                        Spacer()
                     }
-                    Spacer()
                 }
+                .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
+                .padding(.bottom, 90)
+            } else {
+                Color.clear.frame(height: 90).listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
-            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
-            .padding(.bottom, 90)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

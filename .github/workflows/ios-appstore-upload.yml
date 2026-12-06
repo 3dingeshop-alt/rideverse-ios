@@ -1,0 +1,113 @@
+name: iOS App Store Connect Upload
+
+# Baut die App SIGNIERT (Apple Distribution, automatisch verwaltet) und lädt sie zu App Store Connect hoch (TestFlight).
+# Gestartet wird nur von Hand (Actions -> "iOS App Store Connect Upload" -> Run workflow) und nur nach Freigabe des Inhabers.
+# Eingereicht wird dabei NICHTS: Das Hochladen macht den Build in App Store Connect / TestFlight sichtbar, die Einreichung
+# zur Prüfung erfolgt getrennt in App Store Connect.
+#
+# Benötigte GitHub-Secrets (Repo -> Settings -> Secrets and variables -> Actions), vom Inhaber selbst einzutragen:
+#   ASC_KEY_ID      Key-ID des App-Store-Connect-API-Schlüssels
+#   ASC_ISSUER_ID   Issuer-ID (steht über der Schlüsselliste)
+#   ASC_KEY_P8      kompletter Inhalt der .p8-Datei (inklusive BEGIN/END-Zeilen)
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Build-Nummer (ganze Zahl, je Version nur einmal verwendbar)"
+        required: true
+        default: "1"
+
+jobs:
+  upload:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      TEAM_ID: X78VGW63WJ
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Prüfen, ob Firebase-Konfiguration und Secrets vorhanden sind
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          [ -f "Ridiverse/Resources/GoogleService-Info.plist" ] || { echo "::error::GoogleService-Info.plist fehlt."; exit 1; }
+          for n in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!n}" ] || { echo "::error::Secret $n fehlt."; exit 1; }
+          done
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode mit iOS-26-SDK verwenden
+        run: |
+          XCODE_APP=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then sudo xcode-select -s "$XCODE_APP/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Build-Nummer setzen und Projekt erzeugen
+        run: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"${{ inputs.build_number }}\"/" project.yml
+          grep -n "CURRENT_PROJECT_VERSION\|MARKETING_VERSION" project.yml | head -3
+          xcodegen generate
+
+      - name: API-Schlüssel ablegen
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${{ secrets.ASC_KEY_ID }}.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_${{ secrets.ASC_KEY_ID }}.p8"
+
+      - name: Archivieren (signiert, automatisch verwaltet)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Ridiverse.xcodeproj \
+            -scheme Ridiverse \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Ridiverse.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            2>&1 | tee archive.log
+
+      - name: Exportieren und zu App Store Connect hochladen
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Ridiverse.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            2>&1 | tee export.log
+
+      - name: Logs bei Fehlern bereitstellen
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upload-logs
+          path: |
+            archive.log
+            export.log
+          retention-days: 7

@@ -19,7 +19,7 @@ struct WorkshopView: View {
                 HStack(spacing: RVSpacing.xxxl) {
                     tab(.garage, "Garage")
                     tab(.repair, featureText("Reparatur", "Repair"))
-                    tab(.missing, featureText("Vermisst", "Missing"))
+                    if FeatureSwitch.vehicleSearch { tab(.missing, featureText("Vermisst", "Missing")) }
                 }
                 if isPresented {
                     HStack {
@@ -36,7 +36,7 @@ struct WorkshopView: View {
             switch section {
             case .garage: GarageView()
             case .repair: RepairView()
-            case .missing: VehicleSearchListView()
+            case .missing: if FeatureSwitch.vehicleSearch { VehicleSearchListView() } else { GarageView() }
             }
         }
         .background(AppColor.background.ignoresSafeArea())
