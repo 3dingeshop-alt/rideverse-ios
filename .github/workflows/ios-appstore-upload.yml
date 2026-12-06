@@ -66,7 +66,7 @@ jobs:
           { echo '-----BEGIN PRIVATE KEY-----'; printf '%s' "$BODY" | fold -w 64; echo; echo '-----END PRIVATE KEY-----'; } > "$RUNNER_TEMP/asc/AuthKey_${{ secrets.ASC_KEY_ID }}.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_${{ secrets.ASC_KEY_ID }}.p8"
 
-      - name: Archivieren (signiert, automatisch verwaltet)
+      - name: Archivieren (unsigniert, Signatur beim Export)
         run: |
           set -o pipefail
           xcodebuild archive \
@@ -80,7 +80,8 @@ jobs:
             -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee archive.log
 
       - name: Exportieren und zu App Store Connect hochladen
