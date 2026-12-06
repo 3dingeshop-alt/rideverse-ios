@@ -75,6 +75,7 @@ import FirebaseFunctions
     private var tickTask: Task<Void, Never>?
     override init() {
         super.init(); location.delegate = self
+        SOSCancelBridge.handler = { [weak self] in await self?.cancelAlert() }
         location.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         location.distanceFilter = kCLDistanceFilterNone
         location.pausesLocationUpdatesAutomatically = false
@@ -87,7 +88,7 @@ import FirebaseFunctions
         ownerUid = Auth.auth().currentUser?.uid
         guard signedIn else { return }
         // SOS reagiert sofort lokal (Countdown, Warnton, Vollbild); der Server wird parallel angefragt.
-        if mode == .alert { startLocalAlert(automatic: false) }
+        if mode == .alert { startLocalAlert(automatic: false) } else { AlarmAttention.prepareFlash() }
         do {
             if mode == .alert {
                 // Nur der Zeitversatz zum Server; der Alarm wartet nicht darauf.
@@ -193,6 +194,7 @@ import FirebaseFunctions
             ? featureText("Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 30 seconds to cancel. Open RideVerse and tap I am safe.")
             : featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil))
+        SOSLiveActivity.sync(endsAt: countdownEndsAt, isFall: automatic)
         startTimer()
         Task { await submitAlert(generation: generation, automatic: automatic) }
     }
@@ -297,6 +299,7 @@ import FirebaseFunctions
         } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
         publishRideCheck(now: now)
         RideLiveActivity.update(speed:rideCheck?.speedKmh,status:status,active:rideId != nil || watching)
+        SOSLiveActivity.sync(endsAt: countdownEndsAt, isFall: countdownIsFall)
     }
 
     private func updateOfflineRelay() {
@@ -329,6 +332,7 @@ import FirebaseFunctions
         OfflineSOS.shared.cancelOwnAlert()
         hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller")
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
+        SOSLiveActivity.sync(endsAt: nil, isFall: false)
         guard had || id != nil else { return }
         status = featureText("Sicherheitsmeldung wird beendet …", "Ending safety alert …")
         let done = await stopRemote(id)

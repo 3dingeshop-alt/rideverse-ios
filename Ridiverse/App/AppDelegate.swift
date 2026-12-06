@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Initialisiert den SOS-Monitor früh, damit der Abbrechen-Knopf der Live-Aktivität sofort wirkt.
+        Task { @MainActor in _ = RideSafetyMonitor.shared }
         Messaging.messaging().delegate = self
 
         // Berechtigung abfragen (System-Dialog erscheint einmalig) – erst danach kann überhaupt

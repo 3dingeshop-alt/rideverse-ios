@@ -13,6 +13,14 @@ import UIKit
         UserDefaults.standard.set(granted,forKey:"sos-flash")
         return granted
     }
+    /// Fragt den Kamerazugriff (für den SOS-Blitz) vorab ab – nie mitten im Notfall. Bereits erteilter Zugriff schaltet den Blitz frei.
+    static func prepareFlash(){
+        switch AVCaptureDevice.authorizationStatus(for:.video){
+        case .notDetermined: Task{_=await allowFlash()}
+        case .authorized: if UserDefaults.standard.object(forKey:"sos-flash")==nil {UserDefaults.standard.set(true,forKey:"sos-flash")}
+        default: break
+        }
+    }
     func start(_ key:String){
         keys.insert(key)
         guard pulse == nil else{return}

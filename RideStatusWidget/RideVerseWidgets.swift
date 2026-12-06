@@ -8,6 +8,7 @@ import SwiftUI
 @main struct RideVerseWidgets: WidgetBundle {
     var body: some Widget {
         RideStatusWidget()
+        SOSCountdownWidget()
         SOSWidget()
         InviteWidget()
         ZweitaktWidget()
