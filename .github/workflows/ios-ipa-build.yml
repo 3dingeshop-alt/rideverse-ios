@@ -84,6 +84,16 @@ jobs:
           fi
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
+          # Ohne Signatur schreibt Xcode die Berechtigungen (Anmeldung mit Apple, Push, Links) nicht in die App. Sideloadly liest sie
+          # aber aus der App: ohne sie scheitert „Mit Apple fortfahren“ mit Fehler 1000. Deshalb hier pseudo-signieren (ldid).
+          brew install ldid
+          XCENT=$(find build -name "Ridiverse.app.xcent" | head -n 1)
+          if [ -n "$XCENT" ]; then
+            ldid -S"$XCENT" "Payload/Ridiverse.app/Ridiverse"
+            echo "Eingebettete Berechtigungen:"; ldid -e "Payload/Ridiverse.app/Ridiverse"
+          else
+            echo "::warning::Ridiverse.app.xcent nicht gefunden – Berechtigungen nicht eingebettet."
+          fi
           zip -qry Ridiverse.ipa Payload
           ls -lh Ridiverse.ipa
 
