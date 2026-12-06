@@ -90,6 +90,7 @@ private func iconName(for category: VehicleCategory) -> String {
     case .simson: return "gearshape.fill"
     case .other: return "ellipsis.circle.fill"
     case .car: return "car"
+    case .zuendapp, .hercules, .kreidler, .honda: return "gearshape.fill"
     }
 }
 

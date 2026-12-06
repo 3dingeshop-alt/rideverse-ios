@@ -82,7 +82,7 @@ struct Post: Identifiable, Equatable {
             "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
             "authorIsVerified": authorIsVerified,
             "vehicleCategory": vehicleCategory.wireValue,
-            "vehicleCategoryDetail": vehicleCategory == .car ? "CAR" : "",
+            "vehicleCategoryDetail": vehicleCategory.detailValue,
             "type": type.rawValue,
             "text": text,
             "imageUrl": imageUrl ?? NSNull(),

@@ -202,8 +202,9 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
     }
 
-    /// Der Zweitaktkalender (Simson-Termine) erscheint nur für Nutzer, die Simson als Fahrzeug gewählt haben.
-    private var showsZweitakt: Bool { auth.currentUser?.vehicleCategories.contains(.simson) == true }
+    /// Der Zweitaktkalender erscheint für Nutzer mit einer Klassiker-Marke (Simson, Zündapp, Hercules,
+    /// Kreidler, Honda, Moped) – die Termine selbst kommen weiter vom Partner und sind bisher vor allem Simson-Treffen.
+    private var showsZweitakt: Bool { auth.currentUser?.vehicleCategories.contains(where: VehicleCategory.classicGroup.contains) == true }
 
     /// Eigener Seitenwechsel statt `TabView`: Eine `TabView` mit mehr als fünf Seiten faltet den Rest in einen „Mehr“-Tab
     /// (mit Pfeil zurück und Liste Feedback/Zweitakt/Profil). Die Seiten werden beim ersten Besuch angelegt und bleiben

@@ -18,14 +18,37 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     /// VehicleCategory.kt (Android) für die gleiche, bewusste Einschränkung.
     case other = "OTHER"
     case car = "CAR"
-    /// Older apps see OTHER; current apps use the compatible detail field.
-    var wireValue: String { self == .car ? "OTHER" : rawValue }
+    /// Klassiker-Marken, technisch wie Simson behandelt (zweitaktbasierte DDR/Westmarken).
+    /// Ältere Apps sehen sie deshalb als "Simson" statt eines unbekannten Werts.
+    case zuendapp = "ZUENDAPP"
+    case hercules = "HERCULES"
+    case kreidler = "KREIDLER"
+    case honda = "HONDA"
+    /// Fahrzeuge dieser Gruppe werden zusätzlich zur echten Marke immer auch als eine der
+    /// kompatiblen Basis-Kategorien geschrieben, damit ältere App-Versionen sie weiter laden.
+    static let classicGroup: [VehicleCategory] = [.simson, .zuendapp, .hercules, .kreidler, .honda, .moped]
+    static let electricGroup: [VehicleCategory] = [.eScooter, .eBike, .eMotorcycle]
+    static let otherGroup: [VehicleCategory] = [.car, .other]
+    var isClassic: Bool { Self.classicGroup.contains(self) }
+    /// Ältere Apps sehen OTHER (Auto) bzw. SIMSON (Klassiker-Marken); neue Apps lesen die echte
+    /// Marke aus `vehicleCategoryDetail`.
+    var wireValue: String {
+        switch self {
+        case .car: return "OTHER"
+        case .zuendapp, .hercules, .kreidler, .honda: return "SIMSON"
+        default: return rawValue
+        }
+    }
     static func decode(_ data: [String: Any]) -> VehicleCategory {
         if let detail=data["vehicleCategoryDetail"] as? String, let category=VehicleCategory(rawValue:detail) { return category }
         return VehicleCategory(rawValue:data["vehicleCategory"] as? String ?? "") ?? .eScooter
     }
 
     var id: String { rawValue }
+
+    /// Zu schreiben neben `vehicleCategory` (= `wireValue`), damit neue Apps die echte Marke
+    /// sehen und alte Apps nur den kompatiblen Basiswert. Leer, wenn beides gleich ist.
+    var detailValue: String { wireValue == rawValue ? "" : rawValue }
 
     var localizedLabel: String {
         switch self {
@@ -36,10 +59,20 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
         case .simson: return String(localized: "vehicle_category_simson")
         case .other: return String(localized: "vehicle_category_other")
         case .car: return featureText("Auto", "Car")
+        case .zuendapp: return "Zündapp"
+        case .hercules: return "Hercules"
+        case .kreidler: return "Kreidler"
+        case .honda: return "Honda"
         }
     }
 
     static var allVehiclesLabel: String { String(localized: "common_all") }
 
     static var categoriesSummary: String { String(localized: "vehicle_categories_tagline") }
+
+    var groupLabel: String {
+        if isClassic { return featureText("Klassiker", "Classics") }
+        if Self.otherGroup.contains(self) { return featureText("Sonstige", "Other") }
+        return featureText("Elektrisch", "Electric")
+    }
 }

@@ -1,34 +1,59 @@
 import SwiftUI
 import CoreLocation
+import MapKit
+
+enum ZweitaktViewMode: String, CaseIterable { case list, map }
 
 /// Zweitaktkalender-Tab (Partner): Simson-Treffen und Ausfahrten als Terminliste. Spiegel zu Android `ZweitaktScreen.kt`.
 /// Vorgabe des Partners: In diesem Bereich und auf dem Weg dorthin gibt es keine bezahlbaren Optionen, keine In-App-Zahlung
 /// und keine Plus-Hinweise – alles bleibt kostenlos. Die Farben folgen der gewählten Farbwelt (`AppColor`).
 struct ZweitaktView: View {
     @StateObject private var store = ZweitaktStore()
+    @State private var mode: ZweitaktViewMode = .list
 
     var body: some View {
         NavigationStack {
             ZStack {
                 RVBackdrop()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: RVSpacing.m) {
+                if mode == .map {
+                    VStack(spacing: RVSpacing.m) {
                         headerCard
-                        poweredByRow
-                        filterBar
+                        viewModePicker
                         statusHeader
-                        content
+                        ZweitaktMapView(events: store.visibleEvents, center: store.center)
                     }
                     .padding(.horizontal, RVSpacing.l)
                     .padding(.top, RVSpacing.l)
-                    .padding(.bottom, RVSpacing.xxl)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: RVSpacing.m) {
+                            headerCard
+                            poweredByRow
+                            viewModePicker
+                            filterBar
+                            statusHeader
+                            content
+                        }
+                        .padding(.horizontal, RVSpacing.l)
+                        .padding(.top, RVSpacing.l)
+                        .padding(.bottom, RVSpacing.xxl)
+                    }
+                    .refreshable { await store.refresh(manual: true) }
                 }
-                .refreshable { await store.refresh(manual: true) }
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ZweitaktEvent.self) { ZweitaktDetailView(event: $0) }
         }
         .task { await store.onOpen() }
+    }
+
+    /// Umschalter zwischen der Terminliste und der Deutschlandkarte mit den Treffen als Pins.
+    private var viewModePicker: some View {
+        Picker("", selection: $mode) {
+            Text(featureText("Liste", "List")).tag(ZweitaktViewMode.list)
+            Text(featureText("Karte", "Map")).tag(ZweitaktViewMode.map)
+        }
+        .pickerStyle(.segmented)
     }
 
     private var headerCard: some View {
@@ -213,6 +238,42 @@ struct ZweitaktView: View {
         }
         .padding(.horizontal, RVSpacing.xs)
     }
+}
+
+/// Deutschlandkarte mit allen sichtbaren Terminen als Pins; ohne eigene Koordinaten kann ein
+/// Termin nicht einsortiert werden und bleibt nur in der Liste sichtbar.
+private struct ZweitaktMapView: View {
+    let events: [ZweitaktEvent]
+    let center: ZweitaktCenter?
+    @State private var region = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515),
+        span: MKCoordinateSpan(latitudeDelta: 9, longitudeDelta: 9))
+    @State private var selected: ZweitaktEvent?
+
+    private var pins: [ZweitaktEvent] { events.filter { $0.lat != nil && $0.lng != nil } }
+
+    var body: some View {
+        Map(coordinateRegion: $region, annotationItems: pins) { event in
+            MapAnnotation(coordinate: CLLocationCoordinate2D(latitude: event.lat!, longitude: event.lng!)) {
+                Button { selected = event } label: {
+                    Image(systemName: "mappin.circle.fill")
+                        .font(.title2)
+                        .foregroundColor(AppColor.pulse)
+                        .background(Circle().fill(AppColor.onBrand).padding(2))
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
+        .onAppear { if !center.isAllOrNil, let first = pins.first, let lat = first.lat, let lng = first.lng {
+            region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lng),
+                                         span: MKCoordinateSpan(latitudeDelta: 4, longitudeDelta: 4))
+        } }
+        .sheet(item: $selected) { event in NavigationStack { ZweitaktDetailView(event: event) } }
+    }
+}
+
+private extension Optional where Wrapped == ZweitaktCenter {
+    var isAllOrNil: Bool { self == nil || self?.isAll == true }
 }
 
 /// Lädt die Termine im festen Umkreis von 100 km um die gewählte Region oder den groben Standort. Zeigt zuerst den gespeicherten

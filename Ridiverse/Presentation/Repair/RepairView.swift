@@ -283,21 +283,14 @@ struct RepairView: View {
                 .padding(.horizontal, 20)
                 .onChange(of: vm.query) { _ in Task { await vm.search() } }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    RidiverseChip(title: VehicleCategory.allVehiclesLabel, isSelected: vm.vehicleFilter == nil, onDark: false) {
-                        vm.vehicleFilter = nil
-                        Task { await vm.search() }
-                    }
-                    ForEach(VehicleCategory.allCases) { category in
-                    RidiverseChip(title: category.localizedLabel, isSelected: vm.vehicleFilter == category, onDark: false) {
-                            vm.vehicleFilter = category
-                            Task { await vm.search() }
-                        }
-                    }
+            HStack {
+                VehicleCategoryFilterMenu(selected: vm.vehicleFilter) { category in
+                    vm.vehicleFilter = category
+                    Task { await vm.search() }
                 }
-                .padding(.horizontal, 20)
+                Spacer()
             }
+            .padding(.horizontal, 20)
 
             if vm.isLoading && vm.entries.isEmpty {
                 ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)

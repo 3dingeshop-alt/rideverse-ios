@@ -439,7 +439,9 @@ struct XiaomiScooterCandidate: Identifiable, Equatable {
             for known in central.retrieveConnectedPeripherals(withServices: [Self.service]) {
                 add(known, name: known.name, productId: nil, isXiaomi: true, signal: nil)
             }
-            central.scanForPeripherals(withServices: nil, options: nil)
+            // Duplikate zulassen: nach einem abgebrochenen Versuch muss eine neue Werbung des
+            // Scooters sofort durchkommen statt durch einen gecachten Eintrag unterdrückt zu werden.
+            central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
         case .poweredOff, .unauthorized, .unsupported:
             failure = .bluetoothOff
             stage = .failed

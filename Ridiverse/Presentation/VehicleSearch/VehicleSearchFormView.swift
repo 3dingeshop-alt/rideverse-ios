@@ -38,8 +38,17 @@ struct VehicleSearchFormView: View {
                     }
                 }
                 Section(featureText("Fahrzeug", "Vehicle")) {
-                    Picker(featureText("Art", "Type"), selection: $draft.category) {
-                        ForEach(VehicleCategory.allCases) { Text($0.localizedLabel).tag($0) }
+                    HStack {
+                        Text(featureText("Art", "Type"))
+                        Spacer()
+                        Menu {
+                            vehicleCategoryMenuGroups { draft.category = $0 }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(draft.category.localizedLabel)
+                                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                            }
+                        }
                     }
                     TextField(featureText("z. B. Simson S51, grün", "e.g. Simson S51, green"), text: $draft.title)
                     Picker(featureText("Was ist passiert?", "What happened?"), selection: $draft.stolen) {

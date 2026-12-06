@@ -194,19 +194,13 @@ struct ShopView: View {
                         .padding(.horizontal, 20)
                     }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            RidiverseChip(title: "Alle", isSelected: vm.vehicleFilter == nil, onDark: false) {
-                                if let user = auth.currentUser { Task { await vm.setFilter(nil, user: user) } }
-                            }
-                            ForEach(VehicleCategory.allCases) { category in
-                                RidiverseChip(title: category.localizedLabel, isSelected: vm.vehicleFilter == category, onDark: false) {
-                                    if let user = auth.currentUser { Task { await vm.setFilter(category, user: user) } }
-                                }
-                            }
+                    HStack {
+                        VehicleCategoryFilterMenu(selected: vm.vehicleFilter, allLabel: "Alle") { category in
+                            if let user = auth.currentUser { Task { await vm.setFilter(category, user: user) } }
                         }
-                        .padding(.horizontal, 20)
+                        Spacer()
                     }
+                    .padding(.horizontal, 20)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {

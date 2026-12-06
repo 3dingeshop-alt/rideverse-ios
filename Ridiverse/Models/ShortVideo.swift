@@ -139,7 +139,7 @@ struct ShortVideo: Identifiable, Equatable {
             "authorAvatarUrl": authorAvatarUrl ?? NSNull(),
             "authorIsVerified": authorIsVerified,
             "vehicleCategory": vehicleCategory.wireValue,
-            "vehicleCategoryDetail": vehicleCategory == .car ? "CAR" : "",
+            "vehicleCategoryDetail": vehicleCategory.detailValue,
             "videoUrl": videoUrl,
             "thumbnailUrl": thumbnailUrl ?? NSNull(),
             "bunnyLibraryId": bunnyLibraryId ?? NSNull(),

@@ -152,20 +152,59 @@ struct VehicleCategoryMultiSelectRow: View {
     }
 }
 
-/// Einzelauswahl (z.B. Garage-Dialog, Upload): genau eine Kategorie.
+/// Menü-Inhalt: erst Gruppe (Elektrisch/Klassiker/Sonstige), dann Marke – als Untermenüs.
+/// Gemeinsam genutzt von der Einzelauswahl und allen Filter-Menüs in der App.
+@ViewBuilder
+func vehicleCategoryMenuGroups(onSelect: @escaping (VehicleCategory) -> Void) -> some View {
+    ForEach([VehicleCategory.electricGroup, VehicleCategory.classicGroup, VehicleCategory.otherGroup], id: \.self) { group in
+        Menu(group.first?.groupLabel ?? "") {
+            ForEach(group) { category in
+                Button(category.localizedLabel) { onSelect(category) }
+            }
+        }
+    }
+}
+
+/// Filter-Menü mit optionaler "Alle"-Wahl (Shop/Werkstatt/Feed): Knopf zeigt die aktuelle
+/// Auswahl, das Menü selbst gruppiert die Marken wie `vehicleCategoryMenuGroups`.
+struct VehicleCategoryFilterMenu: View {
+    let selected: VehicleCategory?
+    var allLabel: String = VehicleCategory.allVehiclesLabel
+    let onSelect: (VehicleCategory?) -> Void
+
+    var body: some View {
+        Menu {
+            Button(allLabel) { onSelect(nil) }
+            vehicleCategoryMenuGroups { onSelect($0) }
+        } label: {
+            HStack(spacing: 5) {
+                Text(selected?.localizedLabel ?? allLabel)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(AppColor.textSecondary.opacity(0.1), in: Capsule())
+        }
+    }
+}
+
+/// Einzelauswahl (z.B. Garage-Dialog, Upload): genau eine Kategorie über ein Gruppen-Menü.
 struct VehicleCategorySingleSelectRow: View {
     @Binding var selected: VehicleCategory
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(VehicleCategory.allCases) { category in
-                    VehicleCategoryChip(category: category, isSelected: selected == category) {
-                        selected = category
-                    }
-                }
-                VehicleCategoryComingSoonChip()
+        Menu {
+            vehicleCategoryMenuGroups { selected = $0 }
+        } label: {
+            HStack(spacing: 6) {
+                Text(selected.localizedLabel)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
             }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, RVSpacing.m)
+            .padding(.vertical, 9)
+            .background(AppColor.textSecondary.opacity(0.1), in: Capsule())
         }
     }
 }

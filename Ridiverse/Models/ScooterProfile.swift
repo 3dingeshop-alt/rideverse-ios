@@ -51,7 +51,7 @@ struct ScooterProfile: Identifiable, Equatable {
             "id": id,
             "ownerUid": ownerUid,
             "vehicleCategory": vehicleCategory.wireValue,
-            "vehicleCategoryDetail": vehicleCategory == .car ? "CAR" : "",
+            "vehicleCategoryDetail": vehicleCategory.detailValue,
             "brand": brand,
             "model": model,
             "nickname": nickname,

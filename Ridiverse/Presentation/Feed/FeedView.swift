@@ -213,7 +213,7 @@ struct FeedView: View {
             HStack {
                 Menu {
                     Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
-                    ForEach(VehicleCategory.allCases) {category in Button(category.localizedLabel) {vm.selectCategory(category)}}
+                    vehicleCategoryMenuGroups { vm.selectCategory($0) }
                 } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(headerInk.opacity(0.1),in:Capsule())}
                 // Sponsoren-Showcase: freigegebene Werbevideos, immer als „Gesponsert“ gekennzeichnet.
                 Button { showShowcase = true } label: {
