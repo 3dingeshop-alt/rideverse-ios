@@ -44,11 +44,15 @@ struct PlusUpsellSheet: View {
                     .foregroundColor(AppColor.textSecondary)
                     .padding(.horizontal, RVSpacing.l)
                     .fixedSize(horizontal: false, vertical: true)
-                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Verstanden", "Got it"))) { dismiss() }
-                    .padding(.horizontal, RVSpacing.l)
-                    .padding(.bottom, RVSpacing.l)
             }
             .padding(.top, RVSpacing.xl)
+            .padding(.bottom, RVSpacing.l)
+        }
+        // Der Knopf bleibt unten fest sichtbar – auch in der mittleren Sheet-Höhe, in der der Inhalt sonst abgeschnitten wäre.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            RidiversePrimaryButton(title: LocalizedStringKey(featureText("Verstanden", "Got it"))) { dismiss() }
+                .padding(.horizontal, RVSpacing.l)
+                .padding(.vertical, RVSpacing.m)
         }
         .rvGlassSheet()
         .presentationDetents([.medium, .large])

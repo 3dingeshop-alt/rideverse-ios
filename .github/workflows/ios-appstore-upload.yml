@@ -51,7 +51,7 @@ jobs:
 
       - name: Build-Nummer setzen und Projekt erzeugen
         run: |
-          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"${{ inputs.build_number || '1' }}\"/" project.yml
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"${{ inputs.build_number || github.run_number }}\"/" project.yml
           grep -n "CURRENT_PROJECT_VERSION\|MARKETING_VERSION" project.yml | head -3
           xcodegen generate
 
