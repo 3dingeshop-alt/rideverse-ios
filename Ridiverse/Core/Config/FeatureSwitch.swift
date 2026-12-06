@@ -8,5 +8,5 @@ enum FeatureSwitch {
     /// „Roller verbinden“ (Xiaomi/Ninebot per Bluetooth) in der Garage.
     static let scooterConnect = false
     /// Werbung (AdMob, Belohnungs-Anzeigen). Aus, bis Händlerstatus/Gewerbe bei Apple geklärt sind.
-    static let ads = false
+    static let ads = true
 }
