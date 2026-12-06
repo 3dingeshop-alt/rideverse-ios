@@ -72,6 +72,14 @@ struct CommunityGarageBackgroundsView: View {
     @State private var bytes:Data?
     @State private var consent=false
     @State private var pendingDelete:String?
+    private func statusText(_ status:String)->String{
+        switch status {
+        case "FAILED": return featureText("Hochladen fehlgeschlagen – du kannst den Eintrag löschen.","Upload failed – you can delete this entry.")
+        case "PROCESSING": return featureText("Wird verarbeitet …","Processing …")
+        case "REJECTED": return featureText("Abgelehnt","Rejected")
+        default: return featureText("Wartet auf Freigabe","Awaiting approval")
+        }
+    }
     var body:some View {
         NavigationStack {
             ScrollView {
@@ -84,15 +92,14 @@ struct CommunityGarageBackgroundsView: View {
                         Button(featureText("Hintergrund hochladen","Upload background")){if let bytes{Task{await model.upload(bytes)}}}.buttonStyle(.borderedProminent).disabled(bytes==nil || !consent || model.busy)
                     }else{
                         Button(featureText("Wieder Fahrzeugfoto verwenden","Use vehicle photo again")){Task{await model.select(nil)}}.disabled(model.busy)
-                        ForEach(model.items,id:\.featureIdentity){row in
+                        LazyVStack(alignment:.leading,spacing:RVSpacing.l){ForEach(model.items,id:\.featureIdentity){row in
                             VStack(alignment:.leading,spacing:RVSpacing.m){
-                                if let text=row["url"] as? String,let url=URL(string:text){CachedAsyncImage(url:url){phase in if let image=phase.image{image.resizable().scaledToFit()}else{ZStack{RoundedRectangle(cornerRadius:RVSpacing.m).fill(AppColor.surface);ProgressView().tint(AppColor.accent)}.aspectRatio(16/9,contentMode:.fit)}}}
-                                else if let preview=row["previewBase64"] as? String,let data=Data(base64Encoded:preview),let image=UIImage(data:data){Image(uiImage:image).resizable().scaledToFit()}
+                                BackgroundThumbnail(row:row)
                                 Text(row.featureString("title")).font(.headline)
                                 if row.featureString("status")=="PUBLIC" {
                                     Button(hasPlus ? featureText("Herunterladen & verwenden","Download & use") : featureText("Mit Plus verwenden","Use with Plus")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy || !hasPlus)
                                 }else{
-                                    Text(featureText("Wartet auf Freigabe","Awaiting approval")).font(.caption).foregroundColor(AppColor.textSecondary)
+                                    Text(statusText(row.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary)
                                     if model.canReview && row.featureString("status")=="REVIEW" {
                                         HStack{
                                             Button(featureText("Freigeben","Approve")){Task{await model.review(row.featureString("id"),approve:true)}}
@@ -105,7 +112,7 @@ struct CommunityGarageBackgroundsView: View {
                                 }
                                 Divider()
                             }
-                        }
+                        }}
                     }
                     if model.busy{ProgressView()}
                     if let message=model.message{Text(message).font(.footnote).foregroundColor(AppColor.textSecondary)}
@@ -118,5 +125,29 @@ struct CommunityGarageBackgroundsView: View {
             Button(featureText("Abbrechen","Cancel"),role:.cancel){pendingDelete=nil}
         }.task{if !uploadMode{await model.load()}}
             .onChange(of:item){value in Task{bytes=try? await value?.loadTransferable(type:Data.self)}}
+    }
+}
+
+/// Vorschau eines Garagenhintergrunds in festem 16:9-Rahmen (Bild füllt und wird beschnitten, kein Balken-Effekt bei Hoch- oder
+/// Querformat). Ohne Bild (wartend, fehlgeschlagen) eine neutrale Fläche mit Symbol statt eines leeren Rahmens.
+private struct BackgroundThumbnail: View {
+    let row:[String:Any]
+    var body:some View {
+        ZStack {
+            Rectangle().fill(AppColor.surface)
+            if let text=row["url"] as? String,let url=URL(string:text) {
+                CachedAsyncImage(url:url){phase in
+                    if let image=phase.image{image.resizable().scaledToFill()}
+                    else if phase.error != nil{Image(systemName:"exclamationmark.triangle").foregroundColor(AppColor.textSecondary)}
+                    else{ProgressView().tint(AppColor.accent)}
+                }
+            }else if let preview=row["previewBase64"] as? String,let data=Data(base64Encoded:preview),let image=UIImage(data:data){
+                Image(uiImage:image).resizable().scaledToFill()
+            }else{
+                Image(systemName:"photo").foregroundColor(AppColor.textSecondary)
+            }
+        }
+        .aspectRatio(16/9,contentMode:.fit)
+        .clipShape(RoundedRectangle(cornerRadius:RVRadius.m))
     }
 }

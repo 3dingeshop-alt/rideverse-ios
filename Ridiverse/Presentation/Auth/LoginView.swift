@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AuthenticationServices
 
 struct LoginView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
@@ -82,6 +83,14 @@ struct LoginView: View {
                     }
                     .disabled(authViewModel.isLoading)
                     .padding(.horizontal, 24)
+
+                    // Offizieller Apple-Knopf (Vorgabe der Human Interface Guidelines), gleiche Höhe und Rundung wie der Google-Knopf.
+                    SignInWithAppleButton(.continue, onRequest: { authViewModel.prepareAppleRequest($0) }, onCompletion: { authViewModel.handleAppleCompletion($0) })
+                        .signInWithAppleButtonStyle(.white)
+                        .frame(height: 50)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .disabled(authViewModel.isLoading)
+                        .padding(.horizontal, 24)
 
                     Button("Noch kein Konto? Jetzt registrieren") {
                         showRegister = true

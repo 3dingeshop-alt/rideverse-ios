@@ -210,17 +210,12 @@ struct PlusStatusView: View {
                 }
                 Text(featureText("Mit Plus: werbefreier Feed, längere Videos, KI-Chat mit Bilddiagnose und exklusive Kommentar-Sticker. Videos anschauen und hohe Upload-Qualität sind auch kostenlos verfügbar.", "With Plus: an ad-free feed, longer videos, AI chat with image diagnosis and exclusive comment stickers. Watching videos and high upload quality are also available for free."))
                     .font(.subheadline).foregroundColor(AppColor.textSecondary)
-                if user.isPlus {
-                    // Das Abo wird über Google Play abgerechnet (auf iOS gibt es keinen Kauf).
-                    Link(destination: URL(string: "https://play.google.com/store/account/subscriptions?package=com.scootverse.app")!) {
-                        Text(featureText("Abo verwalten oder kündigen", "Manage or cancel subscription")).font(.headline).foregroundColor(AppColor.textPrimary)
-                            .frame(maxWidth: .infinity).frame(height: 48)
-                            .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
-                    }
-                } else {
-                    Text(featureText("Das Abo lässt sich aktuell nur in der Android-App abschließen.", "The subscription can currently only be purchased in the Android app."))
-                        .font(.footnote).foregroundColor(AppColor.textSecondary)
-                }
+                // iOS: Kein Kauf und kein Verweis auf andere Kaufwege (App-Store-Richtlinie 3.1.1). Plus wird nur angezeigt, wenn es
+                // dem Konto bereits zugeordnet ist (z. B. über die Android-App oder als Belohnung auf Zeit).
+                Text(user.isPlus
+                     ? featureText("Dein Plus verwaltest du dort, wo du es abgeschlossen hast.", "You manage your Plus where you signed up for it.")
+                     : featureText("Plus ist in dieser App derzeit nicht erhältlich.", "Plus is currently not available in this app."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
             }
             .rvCard()
             .padding(RVSpacing.l)

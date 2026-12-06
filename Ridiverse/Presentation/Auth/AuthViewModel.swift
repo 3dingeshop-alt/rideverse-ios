@@ -4,6 +4,7 @@ import FirebaseFirestore
 import FirebaseMessaging
 import FirebaseAuth
 import GoogleSignIn
+import AuthenticationServices
 import UIKit
 
 enum UsernameAvailability: Equatable {
@@ -168,6 +169,46 @@ final class AuthViewModel: ObservableObject {
                     }
                 } catch {
                     self.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    // MARK: - Mit Apple fortfahren
+
+    private var appleRawNonce = ""
+
+    /// Vom Apple-Knopf aufgerufen, bevor das Anmeldefenster erscheint: Einmalwert erzeugen, nur dessen SHA-256 geht an Apple.
+    func prepareAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        appleRawNonce = AppleSignInNonce.random()
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = AppleSignInNonce.sha256(appleRawNonce)
+        errorMessage = nil
+    }
+
+    /// Vom Apple-Knopf nach dem Anmeldefenster aufgerufen. Bestehendes Konto → angemeldet; neues Konto → Profil vervollständigen
+    /// (derselbe Ablauf wie bei Google: Nutzername, Geburtsdatum, Fahrzeuge).
+    func handleAppleCompletion(_ result: Result<ASAuthorization, Error>) {
+        guard !isLoading else { return }
+        switch result {
+        case .failure(let error):
+            if (error as? ASAuthorizationError)?.code != .canceled { errorMessage = error.localizedDescription }
+        case .success(let authorization):
+            isLoading = true
+            Task { @MainActor in
+                defer { isLoading = false }
+                do {
+                    let apple = try AppleSignInResult.make(from: authorization, rawNonce: appleRawNonce)
+                    if let user = try await repository.login(credential: apple.credential) {
+                        currentUser = user
+                        attachListenerIfNeeded()
+                        await syncFcmTokenIfNeeded()
+                    } else {
+                        googleProfileName = apple.fullName
+                        needsGoogleProfileCompletion = true
+                    }
+                } catch {
+                    errorMessage = error.localizedDescription
                 }
             }
         }
@@ -355,6 +396,14 @@ final class AuthViewModel: ObservableObject {
         isDeletingAccount = true
         defer { isDeletingAccount = false }
         do {
+            // Apple verlangt beim Löschen eines mit Apple angelegten Kontos das Widerrufen des Tokens (Richtlinie 5.1.1(v)).
+            // Dafür wird eine frische Apple-Anmeldung gebraucht; sie ersetzt zugleich die „frische Anmeldung“ für das Löschen.
+            if Auth.auth().currentUser?.providerData.contains(where: { $0.providerID == "apple.com" }) == true {
+                let reauth = AppleReauthenticator()
+                let apple = try await reauth.authenticate()
+                try await Auth.auth().currentUser?.reauthenticate(with: apple.credential)
+                if let code = apple.authorizationCode { try await Auth.auth().revokeToken(withAuthorizationCode: code) }
+            }
             try await repository.deleteAccount(uid: uid)
             ComposerDraft.clear(uid)
             CountdownAudio.shared.stopAll()

@@ -25,11 +25,11 @@ struct GoogleProfileCompletionView: View {
                         Text("Profil fertigstellen")
                             .font(.title2.bold())
                             .foregroundColor(AppColor.textPrimary)
-                        Text("Dein Google-Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Rideverse-Profil anlegen können.")
+                        Text(featureText("Dein Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Rideverse-Profil anlegen können.", "Your account is connected. Add a few details so we can create your Rideverse profile."))
                             .font(.footnote)
                             .foregroundColor(AppColor.textSecondary)
                         if !authViewModel.googleProfileName.isEmpty && username.isEmpty {
-                            Button("Google-Name übernehmen: \(authViewModel.googleProfileName)") {
+                            Button(featureText("Namen übernehmen: ", "Use name: ") + authViewModel.googleProfileName) {
                                 username = authViewModel.googleProfileName
                             }
                             .font(.footnote.weight(.semibold))
