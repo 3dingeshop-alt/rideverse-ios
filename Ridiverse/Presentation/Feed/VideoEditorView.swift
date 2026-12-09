@@ -206,7 +206,9 @@ struct VideoEditorView: View {
             player.pause()
             if let observer { player.removeTimeObserver(observer) }
         }
-        .sheet(isPresented:$showSounds) { VideoSoundPicker { url,title in soundURL=url;soundTitle=title } }
+        // Quellenangabe (soundSourceVideoId u. a.) wird hier bewusst nicht weitergereicht: Dieser Schneiden-Schritt
+        // ersetzt direkt die Tonspur des Clips, unabhängig von der äußeren Sound-Auswahl des Erstellen-Schritts.
+        .sheet(isPresented:$showSounds) { VideoSoundPicker { url,title,_,_,_ in soundURL=url;soundTitle=title } }
     }
 
     private func seek() {

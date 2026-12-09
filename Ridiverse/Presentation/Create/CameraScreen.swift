@@ -15,6 +15,9 @@ struct CameraScreen: View {
     let hasDraft: Bool
     @Binding var soundURL: URL?
     @Binding var soundTitle: String
+    @Binding var soundSourceVideoId: String?
+    @Binding var soundSourceUid: String?
+    @Binding var soundSourceUsername: String?
     let onClose: () -> Void
     let onVideo: (URL, [RideStickerSample]) -> Void
     let onPhoto: (Data) -> Void
@@ -75,7 +78,10 @@ struct CameraScreen: View {
             if phase == .background { camera.stopRecording() }
         }
         .sheet(isPresented: $showSounds) {
-            VideoSoundPicker { url, title in soundURL = url; soundTitle = title }
+            VideoSoundPicker { url, title, sourceVideoId, sourceUid, sourceUsername in
+                soundURL = url; soundTitle = title
+                soundSourceVideoId = sourceVideoId; soundSourceUid = sourceUid; soundSourceUsername = sourceUsername
+            }
         }
         .alert(featureText("Tempo im Video", "Speed in your video"), isPresented: $showStickerNotice) {
             Button(featureText("Verstanden", "Got it")) { stickerOn = true; tracker.start() }
@@ -105,7 +111,7 @@ struct CameraScreen: View {
                 Button(action: onClose) { Image(systemName: "xmark").font(.title2.weight(.semibold)).frame(width: 44, height: 44) }
                     .accessibilityLabel(featureText("Schließen", "Close"))
                 Spacer()
-                SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { showSounds = true }, onRemove: { soundURL = nil; soundTitle = "" })
+                SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { showSounds = true }, onRemove: { soundURL = nil; soundTitle = ""; soundSourceVideoId = nil; soundSourceUid = nil; soundSourceUsername = nil })
                     .disabled(camera.isRecording)
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)

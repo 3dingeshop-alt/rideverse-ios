@@ -14,6 +14,9 @@ struct ClipEditorScreen: View {
     @Binding var media: CreateMedia
     @Binding var soundURL: URL?
     @Binding var soundTitle: String
+    @Binding var soundSourceVideoId: String?
+    @Binding var soundSourceUid: String?
+    @Binding var soundSourceUsername: String?
     @Binding var samples: [RideStickerSample]
     let onBack: () -> Void
     let onNext: (CreateMedia) -> Void
@@ -55,7 +58,10 @@ struct ClipEditorScreen: View {
         .onDisappear { stopVoice(); player.pause(); removeLoop() }
         .onChange(of: filter) { _ in applyFilter() }
         .sheet(isPresented: $showSounds, onDismiss: { player.play() }) {
-            VideoSoundPicker { url, title in soundURL = url; soundTitle = title }
+            VideoSoundPicker { url, title, sourceVideoId, sourceUid, sourceUsername in
+                soundURL = url; soundTitle = title
+                soundSourceVideoId = sourceVideoId; soundSourceUid = sourceUid; soundSourceUsername = sourceUsername
+            }
         }
         .fullScreenCover(isPresented: $showTrim) {
             if case .video(let url) = media {
@@ -126,7 +132,7 @@ struct ClipEditorScreen: View {
                     .accessibilityLabel(featureText("Zurück", "Back"))
                 Spacer()
                 if isVideo {
-                    SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { player.pause(); showSounds = true }, onRemove: { soundURL = nil; soundTitle = "" })
+                    SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { player.pause(); showSounds = true }, onRemove: { soundURL = nil; soundTitle = ""; soundSourceVideoId = nil; soundSourceUid = nil; soundSourceUsername = nil })
                 }
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)

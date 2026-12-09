@@ -5,11 +5,6 @@ import SwiftUI
 struct CreateFlowView: View {
     @ObservedObject var vm: FeedViewModel
     let user: User
-    /// Übernommen aus „Diesen Sound verwenden“ (Sound-Wiederverwendung wie TikTok, #73): der Ton des Quellvideos
-    /// ist hier bereits als lokale Datei vorbereitet; nur die Quelle wird bis zur Veröffentlichung mitgeführt.
-    var reuseSoundSourceVideoId: String? = nil
-    var reuseSoundSourceUid: String? = nil
-    var reuseSoundSourceUsername: String? = nil
     @Environment(\.dismiss) private var dismiss
 
     private enum Stage { case camera, gallery, editor, publish }
@@ -20,17 +15,22 @@ struct CreateFlowView: View {
     @State private var preset: UploadPreset?
     @State private var soundURL: URL?
     @State private var soundTitle = ""
+    /// Woher der aktuell gewählte Sound stammt (Sound-Wiederverwendung wie TikTok, #73): zunächst aus
+    /// „Diesen Sound verwenden“ übernommen, kann aber auch über die Soundbibliothek neu gesetzt werden.
+    @State private var soundSourceVideoId: String?
+    @State private var soundSourceUid: String?
+    @State private var soundSourceUsername: String?
     @State private var samples: [RideStickerSample] = []
 
     init(vm: FeedViewModel, user: User, reuseSoundURL: URL? = nil, reuseSoundTitle: String = "",
         reuseSoundSourceVideoId: String? = nil, reuseSoundSourceUid: String? = nil, reuseSoundSourceUsername: String? = nil) {
         self.vm = vm
         self.user = user
-        self.reuseSoundSourceVideoId = reuseSoundSourceVideoId
-        self.reuseSoundSourceUid = reuseSoundSourceUid
-        self.reuseSoundSourceUsername = reuseSoundSourceUsername
         _soundURL = State(initialValue: reuseSoundURL)
         _soundTitle = State(initialValue: reuseSoundTitle)
+        _soundSourceVideoId = State(initialValue: reuseSoundSourceVideoId)
+        _soundSourceUid = State(initialValue: reuseSoundSourceUid)
+        _soundSourceUsername = State(initialValue: reuseSoundSourceUsername)
     }
 
     private var defaultCategory: VehicleCategory { user.vehicleCategories.first ?? .eScooter }
@@ -44,6 +44,9 @@ struct CreateFlowView: View {
                     hasDraft: ComposerDraft.video(user.uid) != nil || ComposerDraft.image(user.uid) != nil,
                     soundURL: $soundURL,
                     soundTitle: $soundTitle,
+                    soundSourceVideoId: $soundSourceVideoId,
+                    soundSourceUid: $soundSourceUid,
+                    soundSourceUsername: $soundSourceUsername,
                     onClose: { dismiss() },
                     onVideo: { url, recorded in samples = recorded; edit(.video(url), from: .camera) },
                     onPhoto: { data in samples = []; edit(.photo(data), from: .camera) },
@@ -60,6 +63,9 @@ struct CreateFlowView: View {
                     media: $media,
                     soundURL: $soundURL,
                     soundTitle: $soundTitle,
+                    soundSourceVideoId: $soundSourceVideoId,
+                    soundSourceUid: $soundSourceUid,
+                    soundSourceUsername: $soundSourceUsername,
                     samples: $samples,
                     onBack: { stage = editorSource },
                     onNext: { result in
@@ -72,7 +78,7 @@ struct CreateFlowView: View {
             case .publish:
                 CreatePostSheet(vm: vm, defaultCategory: defaultCategory, preset: preset,
                                 onBackToEditor: { stage = (preset == nil || preset == .text) ? .camera : .editor },
-                                soundSourceVideoId: reuseSoundSourceVideoId, soundSourceUid: reuseSoundSourceUid, soundSourceUsername: reuseSoundSourceUsername)
+                                soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername)
             }
         }
         .rideverseAppearance()
