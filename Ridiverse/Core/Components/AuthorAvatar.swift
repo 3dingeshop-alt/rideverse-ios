@@ -49,7 +49,6 @@ struct UsernameLabel: View {
     @State private var liveHandle:String?
     @State private var liveName:String?
     @State private var liveVerified:Bool?
-    @State private var livePlus=false
     @State private var liveOg=false
     @State private var greenUntil:Double?
     @State private var badgeNow=Date().timeIntervalSince1970*1000
@@ -64,7 +63,6 @@ struct UsernameLabel: View {
                     if liveOg {Text("OG").font(.caption2.weight(.heavy)).foregroundColor(AppColor.gold)}
                     if liveVerified ?? isVerified {VerifiedBadge(size:16).fixedSize()}
                     if expiry>badgeNow {VerifiedBadge(size:16,green:true).fixedSize()}
-                    if livePlus {Text("Plus").font(.caption2.weight(.semibold)).foregroundColor(AppColor.accent)}
                 }.fixedSize(horizontal:true,vertical:false).layoutPriority(1)
             }
             if showHandle,let handle=(liveHandle ?? username).nilIfBlank,handle.caseInsensitiveCompare(liveName ?? displayName?.nilIfBlank ?? handle) != .orderedSame {
@@ -78,14 +76,13 @@ struct UsernameLabel: View {
             }
         }.task(id:uid){
             identityListener?.remove();identityListener=nil
-            liveName=nil;liveHandle=nil;liveVerified=nil;livePlus=false;liveOg=false;greenUntil=nil
+            liveName=nil;liveHandle=nil;liveVerified=nil;liveOg=false;greenUntil=nil
             guard let uid,!uid.isEmpty else{return}
             identityListener=Firestore.firestore().collection("users").document(uid).addSnapshotListener{doc,error in
                 guard error==nil,let doc else{return}
                 liveName=(doc.data()?["displayName"] as? String)?.nilIfBlank ?? doc.data()?["username"] as? String
                 liveHandle=(doc.data()?["username"] as? String)?.nilIfBlank
                 liveVerified=doc.exists && doc.data()?["isVerified"] as? Bool == true
-                livePlus=doc.data()?["isPlus"] as? Bool == true
                 liveOg=doc.data()?["isOg"] as? Bool == true
                 greenUntil=(doc.data()?["greenBadgeUntilEpochMillis"] as? NSNumber)?.doubleValue ?? 0
             }
