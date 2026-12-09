@@ -13,4 +13,7 @@ enum FeatureSwitch {
     /// Adventskalender (Profil-Karte, Einführung, Erinnerungen, Pushes). 09.12.2026: komplett aus der App
     /// ausgeblendet (Entscheidung des Inhabers). Server-Funktionen bleiben unberührt (Android nutzt sie noch).
     static let advent = false
+    /// „Freunde einladen“ (Profil-Schnellzugriff, ☰-Menü, Einladungs-Links/Deeplinks). 09.12.2026: nicht
+    /// mehr gebraucht (Entscheidung des Inhabers), komplett ausgeblendet. Server/Repository bleiben unberührt.
+    static let invite = false
 }

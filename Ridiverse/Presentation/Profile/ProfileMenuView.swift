@@ -32,16 +32,8 @@ struct ProfileMenuView: View {
                             RVListRow(icon: "wrench.and.screwdriver", title: featureText("Werkstatt", "Workshop"), subtitle: featureText("Garage und Reparatur", "Garage and repair"))
                         }.buttonStyle(.plain)
                         RVDivider()
-                        NavigationLink { PlusStatusView(user: user) } label: {
-                            RVListRow(icon: "sparkles", title: "Rideverse Plus", subtitle: user.isPlus ? featureText("Aktiv", "Active") : featureText("Vorteile ansehen", "See benefits"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
                         NavigationLink { DealsView() } label: {
                             RVListRow(icon: "gift", title: featureText("Partner-Deals", "Partner deals"), subtitle: featureText("Rabattcodes und Vorteile unserer Partner", "Discount codes and perks from our partners"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { InviteFriendsView() } label: {
-                            RVListRow(icon: "person.badge.plus", title: featureText("Freunde einladen", "Invite friends"), subtitle: featureText("Ihr beide bekommt 24 Stunden Plus", "You both get 24 hours of Plus"))
                         }.buttonStyle(.plain)
                     }
 

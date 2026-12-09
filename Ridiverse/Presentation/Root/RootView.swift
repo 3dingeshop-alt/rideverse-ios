@@ -131,7 +131,7 @@ struct RootView: View {
                 case "zweitakt": if showsZweitakt { selectedTab = .zweitakt }; return
                 case "repair": ProfileRouter.shared.pendingWorkshop = .repair; selectedTab = .profile; return
                 case "advent": if FeatureSwitch.advent { ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile }; return
-                case "invite": inviteSheet = InviteSheetItem(code: ""); return
+                case "invite": if FeatureSwitch.invite { inviteSheet = InviteSheetItem(code: "") }; return
                 default: break
                 }
             }
@@ -140,7 +140,7 @@ struct RootView: View {
             // Einladungs-Link: Code merken, „Freunde einladen“ öffnet sich, sobald ein Konto angemeldet ist.
             if parts.count==5, parts[3]=="invite" {
                 let code=parts[4].uppercased()
-                if (6...12).contains(code.count), code.allSatisfy({ $0.isLetter || $0.isNumber }) { pendingInviteCode=code }
+                if FeatureSwitch.invite, (6...12).contains(code.count), code.allSatisfy({ $0.isLetter || $0.isNumber }) { pendingInviteCode=code }
                 return
             }
             if parts.count==5 {contentLinks.open(kind:parts[3],id:parts[4])}

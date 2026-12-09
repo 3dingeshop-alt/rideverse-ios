@@ -9,9 +9,7 @@ struct ProfileQuickLinks: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
                 Button(action: onWorkshop) { chip("wrench.and.screwdriver", featureText("Werkstatt", "Workshop")) }
-                NavigationLink { PlusStatusView(user: user) } label: { chip("sparkles", "Plus") }
                 NavigationLink { DealsView() } label: { chip("gift", "Deals") }
-                NavigationLink { InviteFriendsView() } label: { chip("person.badge.plus", featureText("Einladen", "Invite")) }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, RVSpacing.l)
