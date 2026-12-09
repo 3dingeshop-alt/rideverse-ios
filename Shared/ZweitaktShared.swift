@@ -162,8 +162,8 @@ enum ZweitaktFetcher {
     /// Unser Zwischenspeicher (Cloud Function, Region europe-west3) – die App fragt nicht den Partner.
     static let endpoint = URL(string: "https://europe-west3-scootverse-d7c90.cloudfunctions.net/zweitaktEvents")!
     /// Quelle des Partners; nur Ersatz, solange unser Zwischenspeicher nicht erreichbar ist.
-    static let partnerEndpoint = URL(string: "https://zweitaktkalender.pages.dev/api/events")!
-    static let pageURL = URL(string: "https://zweitaktkalender.pages.dev")!
+    static let partnerEndpoint = URL(string: "https://zweitaktkalender.com/api/events")!
+    static let pageURL = URL(string: "https://zweitaktkalender.com")!
     /// Kalender-Abo (iCalendar) aus unserer Cloud Function: https für einzelne Termine, webcal für das Abo.
     static let calendarEndpoint = "https://europe-west3-scootverse-d7c90.cloudfunctions.net/zweitaktCalendar"
 
@@ -199,7 +199,7 @@ enum ZweitaktFetcher {
     }
 
     /// Formular des Partners zum Melden neuer Termine.
-    static let reportURL = URL(string: "https://zweitaktkalender.pages.dev/melden")!
+    static let reportURL = URL(string: "https://zweitaktkalender.com/melden")!
 
     /// Termine laden; mit Zelle nur der Umkreis von 100 km (die App prüft ihn zusätzlich selbst – ältere Serverstände liefern alle Termine).
     static func load(center: ZweitaktCenter? = nil) async throws -> ZweitaktFeed {
