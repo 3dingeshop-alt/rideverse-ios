@@ -223,12 +223,14 @@ struct ProfileView: View {
                 } label: {
                     Text(featureText("Profil bearbeiten", "Edit profile"))
                         .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
                 }
                 ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
                     Text(featureText("Teilen", "Share"))
                         .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
                 }
