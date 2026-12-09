@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Profilbanner mit fester Höhe. Das Bild füllt per `overlay`, damit sein Seitenverhältnis die Breite des Layouts nie
-/// über den Bildschirm hinaus aufbläht (sonst rutscht das ganze Profil nach links und wird abgeschnitten).
+/// Profilbanner mit fester Höhe. Das Bild wird komplett gezeigt (`scaledToFit`, kein Zuschnitt/Zoom wie früher mit
+/// `scaledToFill`); der `overlay` hält die Breite des Layouts trotzdem im Rahmen (sonst rutscht das ganze Profil
+/// nach links und wird abgeschnitten).
 struct RVBannerImage: View {
     let url: URL
     let height: CGFloat
@@ -11,8 +12,11 @@ struct RVBannerImage: View {
             .frame(height: height)
             .frame(maxWidth: .infinity)
             .overlay {
-                CachedAsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surface }
+                ZStack {
+                    AppColor.surface
+                    CachedAsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
+                    }
                 }
             }
             .clipped()

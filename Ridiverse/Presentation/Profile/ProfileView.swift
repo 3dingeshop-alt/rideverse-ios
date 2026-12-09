@@ -10,6 +10,8 @@ struct ProfileView: View {
     @State private var bannerItem: PhotosPickerItem?
     @State private var showBannerActions = false
     @State private var showAvatarActions = false
+    @State private var showBannerPicker = false
+    @State private var showAvatarPicker = false
     @State private var systemAccount = false
     @State private var myPosts:[Post]=[]
     @State private var myVideos: [ShortVideo] = []
@@ -101,15 +103,19 @@ struct ProfileView: View {
             Task { await uploadBanner(item) }
         }
         .confirmationDialog(featureText("Profilbanner", "Profile banner"), isPresented: $showBannerActions, titleVisibility: .visible) {
+            Button(featureText("Neues Banner wählen", "Choose new banner")) { showBannerPicker = true }
             if auth.currentUser?.bannerUrl != nil {
                 Button(featureText("Banner entfernen", "Remove banner"), role: .destructive) { Task { await auth.removeBanner() } }
             }
         }
+        .photosPicker(isPresented: $showBannerPicker, selection: $bannerItem, matching: .images)
         .confirmationDialog(featureText("Profilbild", "Profile picture"), isPresented: $showAvatarActions, titleVisibility: .visible) {
+            Button(featureText("Neues Foto wählen", "Choose new photo")) { showAvatarPicker = true }
             if auth.currentUser?.avatarUrl != nil {
                 Button(featureText("Profilbild entfernen", "Remove profile picture"), role: .destructive) { Task { await auth.removeAvatar() } }
             }
         }
+        .photosPicker(isPresented: $showAvatarPicker, selection: $avatarItem, matching: .images)
         .fullScreenCover(isPresented: Binding(get: { cropImage != nil }, set: { if !$0 { cropImage = nil } })) {
             if let image = cropImage {
                 AvatarCropView(image: image, onCancel: { cropImage = nil }) { cropped in
@@ -136,32 +142,21 @@ struct ProfileView: View {
         }
     }
 
-    /// Profilbanner (wie TikTok/Instagram) – optional, tippen lädt ein neues Bild hoch. Der
-    /// "..."-Knopf liegt als eigenständiges Geschwister-Element über dem Bild, NICHT verschachtelt
-    /// im PhotosPicker-Button (zwei ineinander verschachtelte Tipp-Ziele wären nicht zuverlässig).
+    /// Profilbanner (wie TikTok/Instagram) – tippen öffnet ein Menü (neues Banner wählen / entfernen)
+    /// statt direkt den Fotoauswähler zu öffnen oder einen kleinen, schwer zu findenden "..."-Knopf zu brauchen.
     private func banner(_ user: User) -> some View {
-        ZStack(alignment: .topTrailing) {
-            PhotosPicker(selection: $bannerItem, matching: .images) {
-                Group {
-                    if let url = user.bannerUrl, let imageUrl = URL(string: url) {
-                        RVBannerImage(url: imageUrl, height: 150 + Self.topInset)
-                    } else {
-                        RVBannerPlaceholder(height: 110 + Self.topInset)
-                    }
+        Button { showBannerActions = true } label: {
+            Group {
+                if let url = user.bannerUrl, let imageUrl = URL(string: url) {
+                    RVBannerImage(url: imageUrl, height: 150 + Self.topInset)
+                } else {
+                    RVBannerPlaceholder(height: 110 + Self.topInset)
                 }
-            }
-            .buttonStyle(.plain)
-            .rvBannerFade()
-            .accessibilityLabel(featureText("Profilbanner ändern", "Change profile banner"))
-            if user.bannerUrl != nil {
-                Button { showBannerActions = true } label: {
-                    Image(systemName: "ellipsis").font(.caption.weight(.bold)).foregroundColor(.white)
-                        .frame(width: 28, height: 28).background(Color.black.opacity(0.4), in: Circle())
-                }
-                .padding(8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
         }
+        .buttonStyle(.plain)
+        .rvBannerFade()
+        .accessibilityLabel(featureText("Profilbanner ändern", "Change profile banner"))
     }
 
     /// V3-Kopfzeile wie TikTok: links Teilen, mittig der @-Name, rechts ☰-Menü.
@@ -188,28 +183,19 @@ struct ProfileView: View {
             $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
         } ?? true
         return VStack(spacing: RVSpacing.m) {
-            // "..."-Knopf als eigenständiges Geschwister-Element über dem Bild, nicht verschachtelt im
-            // PhotosPicker-Button (gleiches Muster wie beim Banner weiter oben).
-            ZStack(alignment: .topTrailing) {
-                PhotosPicker(selection: $avatarItem, matching: .images) {
-                    AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
-                        .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "plus").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
-                                .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
-                                .overlay(Circle().stroke(AppColor.background, lineWidth: 2.5))
-                        }
-                }
-                .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
-                if user.avatarUrl != nil {
-                    Button { showAvatarActions = true } label: {
-                        Image(systemName: "ellipsis").font(.caption2.weight(.bold)).foregroundColor(.white)
-                            .frame(width: 22, height: 22).background(Color.black.opacity(0.5), in: Circle())
+            // Tippen auf das Profilbild öffnet ein Menü (neues Foto wählen / entfernen) statt direkt den
+            // Fotoauswähler zu öffnen oder einen kleinen, schwer zu findenden "..."-Knopf zu brauchen.
+            Button { showAvatarActions = true } label: {
+                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
+                    .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
+                            .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
+                            .overlay(Circle().stroke(AppColor.background, lineWidth: 2.5))
                     }
-                    .offset(x: 2, y: -2)
-                    .accessibilityLabel(featureText("Profilbild-Optionen", "Profile picture options"))
-                }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
             UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
             Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(1)
             HStack(spacing: RVSpacing.l) {
@@ -247,12 +233,6 @@ struct ProfileView: View {
                         .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
-                }
-                if user.isPlus {
-                    Image(systemName: "sparkles").font(.subheadline.weight(.bold)).foregroundColor(AppColor.onBrand)
-                        .frame(width: 40, height: 40)
-                        .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
-                        .accessibilityLabel(Text("Plus"))
                 }
             }
             .padding(.horizontal, RVSpacing.xl)

@@ -3,11 +3,10 @@ import AVFoundation
 import Photos
 import UIKit
 
-/// Eigene Videos in der Fotomediathek speichern. Mit Plus unverändert, ohne Plus mit RideVerse-Wasserzeichen,
-/// das in unregelmäßigen Abständen zwischen den Ecken springt (schwerer zu entfernen), und kurzem Abspann.
+/// Eigene Videos in der Fotomediathek speichern. 09.12.2026: Plus abgeschafft – Speichern geht jetzt für
+/// alle ohne RideVerse-Wasserzeichen.
 struct VideoSaveButton: View {
     let short: ShortVideo
-    let isPlus: Bool
     @State private var busy = false
     @State private var done = false
     @State private var message: String?
@@ -38,12 +37,9 @@ struct VideoSaveButton: View {
             }
             let source = try await VideoExport.download(short)
             defer { try? FileManager.default.removeItem(at: source) }
-            // Ohne Plus nie ohne Wasserzeichen speichern: schlägt es fehl, wird nichts gespeichert.
-            let result = isPlus ? source : try await VideoExport.watermark(source, author: short.authorUsername)
             try await PHPhotoLibrary.shared().performChanges {
-                _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: result)
+                _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: source)
             }
-            if result != source { try? FileManager.default.removeItem(at: result) }
             done = true
         } catch {
             message = featureText("Das Video konnte nicht gespeichert werden.", "The video could not be saved.")

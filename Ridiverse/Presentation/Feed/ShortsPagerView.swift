@@ -291,7 +291,7 @@ private struct ShortPage: View {
                 Task { await vm.openComments(item) }
             }
 
-            if isOwn, case .video(let short) = item { VideoSaveButton(short: short, isPlus: user.isPlus) }
+            if isOwn, case .video(let short) = item { VideoSaveButton(short: short) }
 
             ShareLink(item: "Schau dir dieses Video auf Rideverse an: @\(item.authorUsername)\nhttps://cellystudio.de/rideverse/share/video/\(item.id)") {
                 RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)

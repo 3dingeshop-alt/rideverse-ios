@@ -10,7 +10,6 @@ struct VehicleSearchDetailView: View {
     @State private var detail: VehicleSearchDetail?
     @State private var loadError: String?
     @State private var toast: String?
-    @State private var showShare = false
     @State private var showHint = false
     @State private var confirmEnd = false
     @State private var confirmReport = false
@@ -29,7 +28,6 @@ struct VehicleSearchDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .task { await load() }
-        .sheet(isPresented: $showShare) { if let detail { VehicleSearchShareView(detail: detail) } }
         .sheet(isPresented: $showHint) {
             VehicleSearchHintSheet(searchId: searchId) {
                 toast = featureText("Danke! Der Hinweis wurde gesendet.", "Thank you! Your tip was sent.")
@@ -104,9 +102,6 @@ struct VehicleSearchDetailView: View {
                         .background(AppColor.brandGradient, in: Capsule())
                 }
                 .buttonStyle(RVPressStyle())
-            }
-            if !detail.hidden {
-                RidiverseSecondaryButton(title: LocalizedStringKey(featureText("Teilen & drucken", "Share & print"))) { showShare = true }
             }
             if detail.mine {
                 RidiverseSecondaryButton(title: LocalizedStringKey(featureText("Wiedergefunden / Suche beenden", "Found / end search")),
