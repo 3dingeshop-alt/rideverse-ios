@@ -411,7 +411,14 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
-    /// Löscht das Konto. Bei nötiger frischer Anmeldung erscheint eine verständliche Meldung.
+    /// Falls ein Passwort-Konto erneut bestätigen muss: zeigt den Passwort-Dialog und wartet auf die Eingabe.
+    @Published var showPasswordReauthPrompt = false
+    private var pendingPasswordReauth: CheckedContinuation<String, Error>?
+
+    /// Löscht das Konto. Braucht Firebase dafür eine frische Anmeldung, wird sie automatisch mit demselben
+    /// Anbieter angefordert, mit dem das Konto tatsächlich angemeldet ist (Apple/Google/Passwort) – kein
+    /// Zurück zum normalen Anmeldebildschirm mehr, wo eine falsche Auswahl (z. B. Apple statt Google) in
+    /// einem ganz anderen Konto landen konnte (Rückmeldung 09.12.).
     func deleteAccount() async {
         guard let uid = currentUser?.uid, !isDeletingAccount else { return }
         isDeletingAccount = true
@@ -425,7 +432,12 @@ final class AuthViewModel: ObservableObject {
                 try await Auth.auth().currentUser?.reauthenticate(with: apple.credential)
                 if let code = apple.authorizationCode { try await Auth.auth().revokeToken(withAuthorizationCode: code) }
             }
-            try await repository.deleteAccount(uid: uid)
+            do {
+                try await repository.deleteAccount(uid: uid)
+            } catch AuthRepositoryError.reauthenticationRequired {
+                try await reauthenticateWithOwnProvider()
+                try await repository.deleteAccount(uid: uid)
+            }
             ComposerDraft.clear(uid)
             CountdownAudio.shared.stopAll()
             userListener?.remove()
@@ -434,5 +446,53 @@ final class AuthViewModel: ObservableObject {
         } catch {
             toastMessage = error.localizedDescription
         }
+    }
+
+    /// Holt bei Bedarf eine frische Anmeldung – mit genau dem Anbieter des aktuellen Kontos, nie mit einer
+    /// freien Auswahl. Apple wurde oben bereits unbedingt erneuert.
+    private func reauthenticateWithOwnProvider() async throws {
+        guard let user = Auth.auth().currentUser else { throw AuthRepositoryError.notSignedIn }
+        let providers = Set(user.providerData.map(\.providerID))
+        if providers.contains("google.com") {
+            guard let viewController = AdService.topViewController() else { throw AuthRepositoryError.reauthenticationRequired }
+            let credential = try await googleCredential(presenting: viewController)
+            try await user.reauthenticate(with: credential)
+        } else if providers.contains("password"), let email = user.email {
+            let password = try await requestPassword()
+            try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: email, password: password))
+        }
+    }
+
+    private func googleCredential(presenting viewController: UIViewController) async throws -> AuthCredential {
+        guard let clientID = FirebaseApp.app()?.options.clientID, !clientID.isEmpty else { throw AuthRepositoryError.reauthenticationRequired }
+        GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+        return try await withCheckedThrowingContinuation { continuation in
+            GIDSignIn.sharedInstance.signIn(withPresenting: viewController) { result, error in
+                if let error { continuation.resume(throwing: error); return }
+                guard let googleUser = result?.user, let idToken = googleUser.idToken?.tokenString else {
+                    continuation.resume(throwing: AuthRepositoryError.reauthenticationRequired); return
+                }
+                continuation.resume(returning: GoogleAuthProvider.credential(withIDToken: idToken, accessToken: googleUser.accessToken.tokenString))
+            }
+        }
+    }
+
+    private func requestPassword() async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            pendingPasswordReauth = continuation
+            showPasswordReauthPrompt = true
+        }
+    }
+
+    func submitPasswordReauth(_ password: String) {
+        showPasswordReauthPrompt = false
+        pendingPasswordReauth?.resume(returning: password)
+        pendingPasswordReauth = nil
+    }
+
+    func cancelPasswordReauth() {
+        showPasswordReauthPrompt = false
+        pendingPasswordReauth?.resume(throwing: AuthRepositoryError.reauthenticationRequired)
+        pendingPasswordReauth = nil
     }
 }

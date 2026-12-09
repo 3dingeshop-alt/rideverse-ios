@@ -45,9 +45,7 @@ struct ProfileView: View {
     }
 
     /// Höhe der Statusleiste bzw. Dynamic Island.
-    private static var topInset: CGFloat {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }.first { $0.isKeyWindow }?.safeAreaInsets.top ?? 47
-    }
+    private static var topInset: CGFloat { DeviceSafeArea.top }
 
     var body: some View {
         NavigationStack {

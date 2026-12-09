@@ -34,9 +34,10 @@ struct AvatarCropView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            // Direkt der tatsächliche Sicherheitsabstand des Geräts (Dynamic Island/Notch) plus deutlicher Zusatzabstand:
-            // `.safeAreaInset` allein reichte laut Rückmeldung nicht, Abbrechen/Fertig lagen weiterhin unter der Uhrzeit.
-            let topInset = max(proxy.safeAreaInsets.top, 20) + 28
+            // `DeviceSafeArea.top` fragt das Key-Window direkt ab (dieselbe Technik, die beim Profilbanner bereits
+            // zuverlässig funktioniert) statt GeometryReader-`safeAreaInsets`, die in `fullScreenCover` laut
+            // Rückmeldung nicht zuverlässig waren; dazu ein deutlicher Zusatzabstand.
+            let topInset = DeviceSafeArea.top + 28
             let crop = max(1, min(proxy.size.width, proxy.size.height - 160 - topInset) - 32)
             VStack(spacing: 0) {
                 HStack {

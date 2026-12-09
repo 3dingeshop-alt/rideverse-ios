@@ -20,6 +20,7 @@ struct RVBannerImage: View {
             CachedAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
             }
+            .rvEdgeFeather()
         }
         .frame(height: height)
         .frame(maxWidth: .infinity)
@@ -48,8 +49,16 @@ struct RVBannerPlaceholder: View {
 }
 
 extension View {
-    /// Weicher, „verschwommener“ Übergang am unteren Rand des Banners in den Hintergrund.
+    /// Weicher, „verschwommener” Übergang am unteren Rand des Banners in den Hintergrund.
     func rvBannerFade() -> some View {
         mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+    }
+
+    /// Blendet alle vier Ränder des scharfen Vordergrundbilds weich aus, damit der Übergang zum verschwommenen
+    /// Hintergrund dahinter keine harte Kante zeigt (passiert immer dann, wenn das Bild nicht exakt zum
+    /// Bannerformat passt und `scaledToFit` Ränder frei lässt).
+    func rvEdgeFeather() -> some View {
+        mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.14), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
     }
 }

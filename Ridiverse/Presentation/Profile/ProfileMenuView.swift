@@ -9,6 +9,7 @@ struct ProfileMenuView: View {
     @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.system.rawValue
     @State private var confirmDelete = false
     @State private var confirmLogout = false
+    @State private var passwordReauthInput = ""
     /// Solange das Menü offen ist, bleibt die Tab-Leiste ausgeblendet (auch auf den Unterseiten).
     @StateObject private var hidesTabBar = TabBarHider()
 
@@ -158,6 +159,14 @@ struct ProfileMenuView: View {
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
         } message: {
             Text(featureText("Dein Profil, alle deine Videos und Beiträge, deine Kommentare, dein Profilbild und deine Follower-Beziehungen werden sofort und unwiderruflich gelöscht.", "Your profile, all videos and posts, comments, profile picture and follower relationships are deleted immediately and permanently."))
+        }
+        .alert(featureText("Passwort bestätigen", "Confirm password"), isPresented: $auth.showPasswordReauthPrompt) {
+            SecureField(featureText("Passwort", "Password"), text: $passwordReauthInput)
+            Button(featureText("Bestätigen", "Confirm")) { auth.submitPasswordReauth(passwordReauthInput); passwordReauthInput = "" }
+                .disabled(passwordReauthInput.isEmpty)
+            Button(featureText("Abbrechen", "Cancel"), role: .cancel) { auth.cancelPasswordReauth(); passwordReauthInput = "" }
+        } message: {
+            Text(featureText("Aus Sicherheitsgründen brauchen wir dein Passwort noch einmal, um dein Konto zu löschen.", "For security, we need your password once more to delete your account."))
         }
     }
 }
