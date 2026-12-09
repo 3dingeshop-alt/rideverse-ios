@@ -18,12 +18,21 @@ final class UploadFlowModel: ObservableObject {
     @Published var allowanceFailed = false
     @Published var sponsor = SponsorStatus.notSponsor
     @Published var publishAsSponsor = false
+    /// Sound-Wiederverwendung (wie TikTok): ob andere später den Ton dieses Videos verwenden dürfen (Standard: ja),
+    /// und – falls dieses Video den Ton eines anderen Videos übernommen hat – dessen Quelle zur Anzeige.
+    @Published var allowSoundReuse = true
+    let soundSourceVideoId: String?
+    let soundSourceUid: String?
+    let soundSourceUsername: String?
 
     /// Der Entwurf wurde schon geladen (nicht bei jedem Schritt neu lesen).
     private var draftLoaded = false
 
-    init(defaultCategory: VehicleCategory) {
+    init(defaultCategory: VehicleCategory, soundSourceVideoId: String? = nil, soundSourceUid: String? = nil, soundSourceUsername: String? = nil) {
         _category = Published(initialValue: defaultCategory)
+        self.soundSourceVideoId = soundSourceVideoId
+        self.soundSourceUid = soundSourceUid
+        self.soundSourceUsername = soundSourceUsername
     }
 
     /// Nur freigegebene Sponsoren sehen den Sponsor-Weg; Kontingent und Freigabe prüft der Server.
@@ -145,7 +154,8 @@ final class UploadFlowModel: ObservableObject {
             }
             let sponsored = isSponsorUpload
             feed.uploadState = .working(featureText("Wird vorbereitet …", "Preparing …"))
-            Task { await feed.uploadVideo(fileURL: working, category: category, caption: text, user: user, sponsored: sponsored) }
+            Task { await feed.uploadVideo(fileURL: working, category: category, caption: text, user: user, sponsored: sponsored,
+                allowSoundReuse: allowSoundReuse, soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername) }
         case .image:
             let data = pickedImageData
             feed.uploadState = .working(featureText("Wird vorbereitet …", "Preparing …"))

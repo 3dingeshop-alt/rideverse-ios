@@ -13,6 +13,12 @@ struct ItemMenu<Label: View>: View {
     let onReport: () -> Void
     var onMore:(()->Void)? = nil
     var onLess:(()->Void)? = nil
+    /// „Diesen Sound verwenden“ (#73): nur gesetzt, wenn es sich um ein Video handelt, dessen Autor die
+    /// Wiederverwendung nicht ausgeschaltet hat.
+    var onUseSound: (() -> Void)? = nil
+    /// Nur für eigene Videos: Sound-Wiederverwendung (#73) nachträglich an-/ausschalten.
+    var allowSoundReuse: Bool? = nil
+    var onToggleSoundReuse: (() -> Void)? = nil
     let authorName: String
     @ViewBuilder let label: () -> Label
 
@@ -22,6 +28,12 @@ struct ItemMenu<Label: View>: View {
 
     var body: some View {
         Menu {
+            if let onUseSound {Button(action:onUseSound){SwiftUI.Label(featureText("Diesen Sound verwenden","Use this sound"),systemImage:"music.note")}}
+            if let onToggleSoundReuse,let allowSoundReuse {
+                Button(action:onToggleSoundReuse){SwiftUI.Label(allowSoundReuse
+                    ? featureText("Sound-Wiederverwendung ausschalten","Turn off sound reuse")
+                    : featureText("Sound-Wiederverwendung einschalten","Turn on sound reuse"),systemImage:allowSoundReuse ? "music.note.list" : "music.note")}
+            }
             if !isOwn,let onMore {Button(action:onMore){SwiftUI.Label(featureText("Mehr davon","More like this"),systemImage:"hand.thumbsup")}}
             if !isOwn,let onLess {Button(action:onLess){SwiftUI.Label(featureText("Weniger davon","Less like this"),systemImage:"hand.thumbsdown")}}
 

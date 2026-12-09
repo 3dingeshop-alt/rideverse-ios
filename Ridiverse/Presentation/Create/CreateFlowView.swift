@@ -5,6 +5,11 @@ import SwiftUI
 struct CreateFlowView: View {
     @ObservedObject var vm: FeedViewModel
     let user: User
+    /// Übernommen aus „Diesen Sound verwenden“ (Sound-Wiederverwendung wie TikTok, #73): der Ton des Quellvideos
+    /// ist hier bereits als lokale Datei vorbereitet; nur die Quelle wird bis zur Veröffentlichung mitgeführt.
+    var reuseSoundSourceVideoId: String? = nil
+    var reuseSoundSourceUid: String? = nil
+    var reuseSoundSourceUsername: String? = nil
     @Environment(\.dismiss) private var dismiss
 
     private enum Stage { case camera, gallery, editor, publish }
@@ -16,6 +21,17 @@ struct CreateFlowView: View {
     @State private var soundURL: URL?
     @State private var soundTitle = ""
     @State private var samples: [RideStickerSample] = []
+
+    init(vm: FeedViewModel, user: User, reuseSoundURL: URL? = nil, reuseSoundTitle: String = "",
+        reuseSoundSourceVideoId: String? = nil, reuseSoundSourceUid: String? = nil, reuseSoundSourceUsername: String? = nil) {
+        self.vm = vm
+        self.user = user
+        self.reuseSoundSourceVideoId = reuseSoundSourceVideoId
+        self.reuseSoundSourceUid = reuseSoundSourceUid
+        self.reuseSoundSourceUsername = reuseSoundSourceUsername
+        _soundURL = State(initialValue: reuseSoundURL)
+        _soundTitle = State(initialValue: reuseSoundTitle)
+    }
 
     private var defaultCategory: VehicleCategory { user.vehicleCategories.first ?? .eScooter }
 
@@ -55,7 +71,8 @@ struct CreateFlowView: View {
                     onStoryDone: { dismiss() })
             case .publish:
                 CreatePostSheet(vm: vm, defaultCategory: defaultCategory, preset: preset,
-                                onBackToEditor: { stage = (preset == nil || preset == .text) ? .camera : .editor })
+                                onBackToEditor: { stage = (preset == nil || preset == .text) ? .camera : .editor },
+                                soundSourceVideoId: reuseSoundSourceVideoId, soundSourceUid: reuseSoundSourceUid, soundSourceUsername: reuseSoundSourceUsername)
             }
         }
         .rideverseAppearance()

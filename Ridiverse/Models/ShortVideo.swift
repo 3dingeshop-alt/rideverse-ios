@@ -45,6 +45,12 @@ struct ShortVideo: Identifiable, Equatable {
     var isSponsored: Bool
     var sponsorName: String?
     var sponsorLinkUrl: String?
+    /// Sound-Wiederverwendung (wie TikTok): ob andere den Originalton dieses Videos verwenden dürfen (Standard: ja),
+    /// und – falls dieses Video selbst den Ton eines anderen Videos übernommen hat – dessen Quelle zur Anzeige.
+    var allowSoundReuse: Bool
+    var soundSourceVideoId: String?
+    var soundSourceUid: String?
+    var soundSourceUsername: String?
 
     init(
         id: String = "",
@@ -72,7 +78,11 @@ struct ShortVideo: Identifiable, Equatable {
         processingStatus: String = "ready",
         isSponsored: Bool = false,
         sponsorName: String? = nil,
-        sponsorLinkUrl: String? = nil
+        sponsorLinkUrl: String? = nil,
+        allowSoundReuse: Bool = true,
+        soundSourceVideoId: String? = nil,
+        soundSourceUid: String? = nil,
+        soundSourceUsername: String? = nil
     ) {
         self.id = id
         self.authorUid = authorUid
@@ -100,6 +110,10 @@ struct ShortVideo: Identifiable, Equatable {
         self.isSponsored = isSponsored
         self.sponsorName = sponsorName
         self.sponsorLinkUrl = sponsorLinkUrl
+        self.allowSoundReuse = allowSoundReuse
+        self.soundSourceVideoId = soundSourceVideoId
+        self.soundSourceUid = soundSourceUid
+        self.soundSourceUsername = soundSourceUsername
     }
 
     init(id: String, data: [String: Any]) {
@@ -129,6 +143,10 @@ struct ShortVideo: Identifiable, Equatable {
         self.isSponsored = data["isSponsored"] as? Bool ?? false
         self.sponsorName = data["sponsorName"] as? String
         self.sponsorLinkUrl = data["sponsorLinkUrl"] as? String
+        self.allowSoundReuse = data["allowSoundReuse"] as? Bool ?? true
+        self.soundSourceVideoId = data["soundSourceVideoId"] as? String
+        self.soundSourceUid = data["soundSourceUid"] as? String
+        self.soundSourceUsername = data["soundSourceUsername"] as? String
     }
 
     var asFirestoreData: [String: Any] {
@@ -157,6 +175,10 @@ struct ShortVideo: Identifiable, Equatable {
             "isHiddenByModerator": isHiddenByModerator,
             "isSpotlight": isSpotlight,
             "processingStatus": processingStatus,
+            "allowSoundReuse": allowSoundReuse,
+            "soundSourceVideoId": soundSourceVideoId ?? NSNull(),
+            "soundSourceUid": soundSourceUid ?? NSNull(),
+            "soundSourceUsername": soundSourceUsername ?? NSNull(),
         ]
     }
 }

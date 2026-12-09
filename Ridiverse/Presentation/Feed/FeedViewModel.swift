@@ -686,6 +686,20 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
+    /// Sound-Wiederverwendung (#73) für ein eigenes Video nachträglich an-/ausschalten.
+    func setAllowSoundReuse(_ short: ShortVideo, allowed: Bool) async {
+        do {
+            try await feedRepo.setAllowSoundReuse(shortId: short.id, allowed: allowed)
+            var updated = short
+            updated.allowSoundReuse = allowed
+            replace(.video(updated))
+            toast = allowed ? featureText("Andere dürfen den Ton wieder verwenden.", "Others may use the sound again.")
+                             : featureText("Der Ton kann nicht mehr neu verwendet werden.", "The sound can no longer be newly reused.")
+        } catch {
+            errorToast = featureText("Das hat nicht geklappt.", "That didn't work.")
+        }
+    }
+
     func setModeratorHidden(_ item: FeedItem, hidden: Bool, user: User) async {
         guard user.role != .member else { return }
         do {
@@ -789,7 +803,8 @@ final class FeedViewModel: ObservableObject {
         let configured=RemoteConfig.remoteConfig()["plus_max_duration_sec"].numberValue.intValue
         return configured>0 ? configured:ShortVideo.plusMaxDurationSeconds
     }
-    func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User, sponsored: Bool = false) async {
+    func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User, sponsored: Bool = false,
+        allowSoundReuse: Bool = true, soundSourceVideoId: String? = nil, soundSourceUid: String? = nil, soundSourceUsername: String? = nil) async {
         lastUploadWasVideo = true
         lastUploadWasSponsored = sponsored
         uploadProgress = nil
@@ -838,6 +853,10 @@ final class FeedViewModel: ObservableObject {
                 maxDurationSeconds: limit,
                 adRewardNonce: adRewardNonce,
                 sponsored: sponsored,
+                allowSoundReuse: allowSoundReuse,
+                soundSourceVideoId: soundSourceVideoId,
+                soundSourceUid: soundSourceUid,
+                soundSourceUsername: soundSourceUsername,
                 progress: { [weak self] progress in
                     guard let self else { return }
                     // Nur bei spürbarer Änderung veröffentlichen, damit der Feed während des Uploads nicht bei jedem Schritt neu zeichnet.

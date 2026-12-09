@@ -34,6 +34,12 @@ struct FeedView: View {
     @State private var showShowcase = false
     @ObservedObject private var createRequest = CreateRequest.shared
     @State private var uploadBanner: String?
+    /// Beim Verbrauchen der `createRequest` aus „Diesen Sound verwenden“ übernommen (siehe unten).
+    @State private var reuseSoundURL: URL?
+    @State private var reuseSoundTitle = ""
+    @State private var reuseSoundSourceVideoId: String?
+    @State private var reuseSoundSourceUid: String?
+    @State private var reuseSoundSourceUsername: String?
 
     private var user: User? { auth.currentUser }
 
@@ -93,12 +99,13 @@ struct FeedView: View {
             }
         }
         // Mittel-„+“ der Tab-Leiste: Anfrage verbrauchen und den Erstellen-Dialog öffnen (auch beim ersten Aufbau des Feeds).
-        .onChange(of: createRequest.pending) { pending in if pending { createRequest.pending = false; showCreate = true } }
-        .onAppear { if createRequest.pending { createRequest.pending = false; showCreate = true } }
+        .onChange(of: createRequest.pending) { pending in if pending { consumeCreateRequest() } }
+        .onAppear { if createRequest.pending { consumeCreateRequest() } }
         // Der Erstellen-Ablauf zeigt Fortschritt und Fehler selbst; danach meldet der Feed das Ergebnis (Banner bzw. Fehler-Toast).
         .fullScreenCover(isPresented: $showCreate, onDismiss: { consumeUploadResult() }) {
             if let user {
-                CreateFlowView(vm: vm, user: user)
+                CreateFlowView(vm: vm, user: user, reuseSoundURL: reuseSoundURL, reuseSoundTitle: reuseSoundTitle,
+                    reuseSoundSourceVideoId: reuseSoundSourceVideoId, reuseSoundSourceUid: reuseSoundSourceUid, reuseSoundSourceUsername: reuseSoundSourceUsername)
             }
         }
         .sheet(isPresented: $showShowcase) {
@@ -115,6 +122,23 @@ struct FeedView: View {
             // Solange der Erstellen-Ablauf offen ist, wertet er den Zustand selbst aus.
             if !showCreate { consumeUploadResult() }
         }
+    }
+
+    /// Übernimmt eine anstehende „+“-Anfrage inklusive eines ggf. mitgegebenen wiederverwendeten Sounds (#73)
+    /// und leert `createRequest` sofort, damit ein späterer manueller „+“-Tipp nicht denselben Sound wieder aufgreift.
+    private func consumeCreateRequest() {
+        reuseSoundURL = createRequest.reuseSoundURL
+        reuseSoundTitle = createRequest.reuseSoundTitle
+        reuseSoundSourceVideoId = createRequest.reuseSoundSourceVideoId
+        reuseSoundSourceUid = createRequest.reuseSoundSourceUid
+        reuseSoundSourceUsername = createRequest.reuseSoundSourceUsername
+        createRequest.reuseSoundURL = nil
+        createRequest.reuseSoundTitle = ""
+        createRequest.reuseSoundSourceVideoId = nil
+        createRequest.reuseSoundSourceUid = nil
+        createRequest.reuseSoundSourceUsername = nil
+        createRequest.pending = false
+        showCreate = true
     }
 
     private func consumeUploadResult() {

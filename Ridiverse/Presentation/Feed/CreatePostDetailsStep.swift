@@ -22,6 +22,7 @@ struct CreatePostDetailsStep: View {
                     if flow.kind == .video {
                         editButton
                         sponsorToggle
+                        soundReuseToggle
                         quotaPanel
                     }
                     categoryEditor
@@ -86,6 +87,22 @@ struct CreatePostDetailsStep: View {
                 Text(featureText("Wird vor der Veröffentlichung geprüft und im Feed als „Gesponsert“ gekennzeichnet.", "Reviewed before it is published and labelled “Sponsored” in the feed."))
                     .font(.caption).foregroundColor(AppColor.textSecondary)
             }
+        }
+    }
+
+    // MARK: Sound-Wiederverwendung (#73)
+
+    @ViewBuilder
+    private var soundReuseToggle: some View {
+        VStack(alignment: .leading, spacing: RVSpacing.xs) {
+            if let sourceUsername = flow.soundSourceUsername {
+                Text(featureText("Sound von @", "Sound by @") + sourceUsername)
+                    .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+            }
+            Toggle(featureText("Andere dürfen meinen Ton verwenden", "Others may use my sound"), isOn: $flow.allowSoundReuse)
+                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary).tint(AppColor.accent)
+            Text(featureText("Wie bei TikTok: Andere können diesen Ton dann in eigenen Videos verwenden.", "Like on TikTok: others can then use this sound in their own videos."))
+                .font(.caption).foregroundColor(AppColor.textSecondary)
         }
     }
 

@@ -239,6 +239,32 @@ private struct ShortPage: View {
         if case .video(let short) = item, short.isSponsored { Task { await SponsorReach.shared.view(short.id) } }
     }
 
+    /// Eigener aktueller Wert von `allowSoundReuse`, nur für eigene Videos (für die Umschalt-Aktion im Menü).
+    private var ownAllowSoundReuse: Bool? {
+        guard isOwn, case .video(let short) = item else { return nil }
+        return short.allowSoundReuse
+    }
+
+    /// „Diesen Sound verwenden“ (#73): nur für Videos, deren Autor die Wiederverwendung nicht ausgeschaltet hat.
+    private var useSoundAction: (() -> Void)? {
+        guard case .video(let short) = item, short.allowSoundReuse, let videoUrl = URL(string: short.videoUrl) else { return nil }
+        return {
+            Task {
+                do {
+                    let audio = try await VideoSoundExtractor.extractAudio(from: videoUrl)
+                    CreateRequest.shared.reuseSoundURL = audio
+                    CreateRequest.shared.reuseSoundTitle = short.caption.isEmpty ? "@\(short.authorUsername)" : short.caption
+                    CreateRequest.shared.reuseSoundSourceVideoId = short.id
+                    CreateRequest.shared.reuseSoundSourceUid = short.authorUid
+                    CreateRequest.shared.reuseSoundSourceUsername = short.authorUsername
+                    CreateRequest.shared.pending = true
+                } catch {
+                    vm.errorToast = featureText("Der Sound konnte nicht übernommen werden.", "This sound could not be used.")
+                }
+            }
+        }
+    }
+
     private var infoColumn: some View {
         VStack(alignment: .leading, spacing: 6) {
             // Name als Chip (ohne @-ID und ohne „Folge ich“-Pille – Folgen läuft über das Plus am Profilbild).
@@ -255,6 +281,15 @@ private struct ShortPage: View {
             }
             if case .video(let short) = item, !short.caption.isEmpty {
                 ExpandableCaption(text: short.caption)
+            }
+            // Sound-Wiederverwendung (#73): zeigt, von wem der Ton stammt, wenn dieses Video ihn übernommen hat.
+            if case .video(let short) = item, let sourceUsername = short.soundSourceUsername {
+                HStack(spacing: 4) {
+                    Image(systemName: "music.note").font(.caption2)
+                    Text(featureText("Sound von @", "Sound by @") + sourceUsername)
+                        .font(.caption).lineLimit(1)
+                }
+                .foregroundColor(.white.opacity(0.85))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,6 +344,11 @@ private struct ShortPage: View {
                 onReport: { Task { await vm.reportContent(item) } },
                 onMore:{vm.setPreference(item,more:true)},
                 onLess:{vm.setPreference(item,more:false)},
+                onUseSound: useSoundAction,
+                allowSoundReuse: ownAllowSoundReuse,
+                onToggleSoundReuse: ownAllowSoundReuse.map { current in { Task {
+                    if case .video(let short) = item { await vm.setAllowSoundReuse(short, allowed: !current) }
+                } } },
                 authorName: item.authorUsername
             ) {
                 RailIcon(systemImage: "ellipsis", tint: .white, count: nil)

@@ -25,6 +25,13 @@ final class FeedRepository {
     private var storage: Storage { Storage.storage() }
     private var functions: Functions { Functions.functions(region: "europe-west3") }
 
+    /// Sound-Wiederverwendung (#73) nachträglich für ein eigenes, bereits veröffentlichtes Video ändern.
+    /// `allowSoundReuse` ist keine Sicherheitsentscheidung (keine Rechte, Zähler oder Kontingente) und steht
+    /// deshalb in den Firestore-Regeln auf der normalen Autor-Bearbeitungsliste, anders als z. B. `likeCount`.
+    func setAllowSoundReuse(shortId: String, allowed: Bool) async throws {
+        try await db.collection("shorts").document(shortId).updateData(["allowSoundReuse": allowed])
+    }
+
     func setModeratorHidden(item: FeedItem, hidden: Bool) async throws {
         let collection: String
         switch item {
@@ -280,6 +287,10 @@ final class FeedRepository {
         maxDurationSeconds: Int,
         adRewardNonce: String? = nil,
         sponsored: Bool = false,
+        allowSoundReuse: Bool = true,
+        soundSourceVideoId: String? = nil,
+        soundSourceUid: String? = nil,
+        soundSourceUsername: String? = nil,
         progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> ShortVideo {
         let cleanCaption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -307,7 +318,11 @@ final class FeedRepository {
             hashtags: hashtags,
             durationSeconds: durationSeconds,
             createdAtEpochMillis: .nowMillis,
-            isPlusOnlyLength: durationSeconds > ShortVideo.freeMaxDurationSeconds
+            isPlusOnlyLength: durationSeconds > ShortVideo.freeMaxDurationSeconds,
+            allowSoundReuse: allowSoundReuse,
+            soundSourceVideoId: soundSourceVideoId,
+            soundSourceUid: soundSourceUid,
+            soundSourceUsername: soundSourceUsername
         )
         try await reserveShortUpload(shortId: shortId, adRewardNonce: adRewardNonce, sponsored: sponsored)
 

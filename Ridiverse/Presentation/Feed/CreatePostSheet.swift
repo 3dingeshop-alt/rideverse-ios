@@ -30,11 +30,13 @@ struct CreatePostSheet: View {
     /// „Zurück“ im Beschreibungs-Schritt führt zur Kamera bzw. Bearbeitung statt zur alten Auswahl.
     private let onBackToEditor: (() -> Void)?
 
-    init(vm: FeedViewModel, defaultCategory: VehicleCategory, preset: UploadPreset? = nil, onBackToEditor: (() -> Void)? = nil) {
+    init(vm: FeedViewModel, defaultCategory: VehicleCategory, preset: UploadPreset? = nil, onBackToEditor: (() -> Void)? = nil,
+        soundSourceVideoId: String? = nil, soundSourceUid: String? = nil, soundSourceUsername: String? = nil) {
         self.vm = vm
         self.preset = preset
         self.onBackToEditor = onBackToEditor
-        _flow = StateObject(wrappedValue: UploadFlowModel(defaultCategory: defaultCategory))
+        _flow = StateObject(wrappedValue: UploadFlowModel(defaultCategory: defaultCategory,
+            soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername))
     }
 
     private var isPublishing: Bool {
