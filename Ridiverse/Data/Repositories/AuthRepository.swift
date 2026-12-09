@@ -359,6 +359,12 @@ final class AuthRepository {
         try await db.collection("users").document(uid).updateData(["bannerUrl": NSNull()])
     }
 
+    func removeAvatar(uid: String) async throws {
+        try await db.collection("users").document(uid).updateData(["avatarUrl": NSNull()])
+        await fanOut(uid: uid, collection: "shorts", field: "authorAvatarUrl", value: NSNull())
+        await fanOut(uid: uid, collection: "posts", field: "authorAvatarUrl", value: NSNull())
+    }
+
     private func fanOut(uid: String, collection: String, field: String, value: Any) async {
         guard let docs = try? await db.collection(collection).whereField("authorUid", isEqualTo: uid).getDocuments().documents else { return }
         var index = 0

@@ -36,12 +36,6 @@ struct AvatarCropView: View {
         GeometryReader { proxy in
             let crop = max(1, min(proxy.size.width, proxy.size.height - 160) - 32)
             VStack(spacing: 0) {
-                HStack {
-                    Button(featureText("Abbrechen", "Cancel")) { onCancel() }
-                    Spacer()
-                    Button(featureText("Fertig", "Done")) { onDone(render(crop: crop)) }.font(.headline).foregroundColor(AppColor.accent)
-                }
-                .padding()
                 Spacer(minLength: 0)
                 ZStack {
                     Image(uiImage: image).resizable()
@@ -68,6 +62,17 @@ struct AvatarCropView: View {
                 Spacer(minLength: 0)
                 Text(featureText("Zum Zoomen zwei Finger nutzen, zum Verschieben ziehen.", "Pinch to zoom, drag to move."))
                     .font(.footnote).foregroundColor(.white.opacity(0.7)).padding()
+            }
+            // safeAreaInset statt normalem Top-Padding: bleibt garantiert unter Dynamic Island/Notch,
+            // unabhängig vom Gerät (Fehlerbericht: Knöpfe lagen dort und waren nicht antippbar).
+            .safeAreaInset(edge: .top) {
+                HStack {
+                    Button(featureText("Abbrechen", "Cancel")) { onCancel() }
+                    Spacer()
+                    Button(featureText("Fertig", "Done")) { onDone(render(crop: crop)) }.font(.headline).foregroundColor(AppColor.accent)
+                }
+                .padding()
+                .background(Color.black)
             }
         }
         .foregroundColor(.white)

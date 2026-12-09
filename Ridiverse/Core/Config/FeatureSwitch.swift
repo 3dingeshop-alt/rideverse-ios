@@ -7,6 +7,10 @@ enum FeatureSwitch {
     static let vehicleSearch = false
     /// „Roller verbinden“ (Xiaomi/Ninebot per Bluetooth) in der Garage.
     static let scooterConnect = false
-    /// Werbung (AdMob, Belohnungs-Anzeigen). Aus, bis Händlerstatus/Gewerbe bei Apple geklärt sind.
-    static let ads = true
+    /// Werbung (AdMob, Belohnungs-Anzeigen). 09.12.2026: dauerhaft aus – in der App wird nichts mehr verkauft
+    /// und keine Werbung mehr gezeigt, Finanzierung läuft nur noch über freiwillige Spenden auf der Webseite.
+    static let ads = false
+    /// Adventskalender (Profil-Karte, Einführung, Erinnerungen, Pushes). 09.12.2026: komplett aus der App
+    /// ausgeblendet (Entscheidung des Inhabers). Server-Funktionen bleiben unberührt (Android nutzt sie noch).
+    static let advent = false
 }

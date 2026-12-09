@@ -15,7 +15,7 @@ struct HelpView: View {
             (featureText("SOS & Sturzerkennung", "SOS & fall detection"), featureText("Bei einem Sturz oder per SOS-Knopf läuft ein Countdown. Ohne Entwarnung bekommen deine Kontakte eine Nachricht mit deinem Standort. Du entscheidest, wer Kontakt ist.", "After a fall or via the SOS button a countdown runs. Without an all-clear your contacts get a message with your location. You decide who is a contact.")),
             (featureText("Karte", "Map"), featureText("Freunde-Karte, Tankstellen und Ladestationen. Nur im Stand bedienbar.", "Friends map, fuel and charging stations. Only usable while stationary.")),
             (featureText("Nachrichten", "Messages"), featureText("Chats mit anderen Fahrerinnen und Fahrern nach Anfrage.", "Chats with other riders on request.")),
-            (featureText("Plus", "Plus"), featureText("Mehr Videos, Bilddiagnose, mehr KI-Nachrichten und keine Werbung. Auf dem iPhone kommt Plus über dein Konto (Kauf in Google Play).", "More videos, image diagnosis, more AI messages and no ads. On iPhone, Plus comes through your account (purchase in Google Play).")),
+            (featureText("Plus", "Plus"), featureText("Plus kann man nicht kaufen – es gibt es nur noch als Prämie (z. B. Vorschlag der Woche). Es schaltet mehr KI-Nachrichten, Bilddiagnose per Foto und längere Videos frei. Werbung gibt es in RideVerse generell nicht.", "Plus can't be bought – it's only earned as a reward (e.g. suggestion of the week). It unlocks more AI messages, image diagnosis by photo and longer videos. RideVerse shows no ads at all.")),
         ]
     }
 

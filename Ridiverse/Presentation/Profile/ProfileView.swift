@@ -9,6 +9,7 @@ struct ProfileView: View {
     @State private var avatarItem: PhotosPickerItem?
     @State private var bannerItem: PhotosPickerItem?
     @State private var showBannerActions = false
+    @State private var showAvatarActions = false
     @State private var systemAccount = false
     @State private var myPosts:[Post]=[]
     @State private var myVideos: [ShortVideo] = []
@@ -31,7 +32,7 @@ struct ProfileView: View {
     private func consumeAdventRequest() {
         guard router.pendingAdvent else { return }
         router.pendingAdvent = false
-        showAdvent = true
+        if FeatureSwitch.advent { showAdvent = true }
     }
 
     private func consumeWorkshopRequest() {
@@ -62,7 +63,7 @@ struct ProfileView: View {
                             if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
                                 header(user)
                                 ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
-                                AdventProfileCard { showAdvent = true }
+                                if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
                                 SystemAccountProfile(uid: user.uid, own: true)
                                 ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
                             }
@@ -102,6 +103,11 @@ struct ProfileView: View {
         .confirmationDialog(featureText("Profilbanner", "Profile banner"), isPresented: $showBannerActions, titleVisibility: .visible) {
             if auth.currentUser?.bannerUrl != nil {
                 Button(featureText("Banner entfernen", "Remove banner"), role: .destructive) { Task { await auth.removeBanner() } }
+            }
+        }
+        .confirmationDialog(featureText("Profilbild", "Profile picture"), isPresented: $showAvatarActions, titleVisibility: .visible) {
+            if auth.currentUser?.avatarUrl != nil {
+                Button(featureText("Profilbild entfernen", "Remove profile picture"), role: .destructive) { Task { await auth.removeAvatar() } }
             }
         }
         .fullScreenCover(isPresented: Binding(get: { cropImage != nil }, set: { if !$0 { cropImage = nil } })) {
@@ -182,16 +188,28 @@ struct ProfileView: View {
             $0 <= 0 || Date().timeIntervalSince1970 * 1000 >= Double($0 + usernameChangeCooldownMillis)
         } ?? true
         return VStack(spacing: RVSpacing.m) {
-            PhotosPicker(selection: $avatarItem, matching: .images) {
-                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
-                    .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "plus").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
-                            .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
-                            .overlay(Circle().stroke(AppColor.background, lineWidth: 2.5))
+            // "..."-Knopf als eigenständiges Geschwister-Element über dem Bild, nicht verschachtelt im
+            // PhotosPicker-Button (gleiches Muster wie beim Banner weiter oben).
+            ZStack(alignment: .topTrailing) {
+                PhotosPicker(selection: $avatarItem, matching: .images) {
+                    AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
+                        .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "plus").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
+                                .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
+                                .overlay(Circle().stroke(AppColor.background, lineWidth: 2.5))
+                        }
+                }
+                .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
+                if user.avatarUrl != nil {
+                    Button { showAvatarActions = true } label: {
+                        Image(systemName: "ellipsis").font(.caption2.weight(.bold)).foregroundColor(.white)
+                            .frame(width: 22, height: 22).background(Color.black.opacity(0.5), in: Circle())
                     }
+                    .offset(x: 2, y: -2)
+                    .accessibilityLabel(featureText("Profilbild-Optionen", "Profile picture options"))
+                }
             }
-            .accessibilityLabel(featureText("Profilbild ändern", "Change profile picture"))
             UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
             Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(1)
             HStack(spacing: RVSpacing.l) {

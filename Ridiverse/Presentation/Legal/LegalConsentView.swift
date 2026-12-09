@@ -43,7 +43,7 @@ struct LegalConsentView: View {
                 Text(featureText("Nutzungsbedingungen", "Terms of use"))
                     .font(.title2.bold())
                     .foregroundColor(AppColor.textPrimary)
-                Text(featureText("Bitte stimme den aktuellen Nutzungsbedingungen und der Datenschutzerklärung zu, um RideVerse weiter zu nutzen. Die kostenlose App wird durch Werbung finanziert.", "Please accept the current terms of use and privacy policy to keep using RideVerse. The free app is funded by advertising."))
+                Text(featureText("Bitte stimme den aktuellen Nutzungsbedingungen und der Datenschutzerklärung zu, um RideVerse weiter zu nutzen. RideVerse ist kostenlos und zeigt keine Werbung.", "Please accept the current terms of use and privacy policy to keep using RideVerse. RideVerse is free and shows no ads."))
                     .font(.subheadline)
                     .foregroundColor(AppColor.textSecondary)
 

@@ -29,7 +29,7 @@ struct RootView: View {
     @State private var tutorialNeeded=false
     @State private var adventIntroDismissed=false
     /// Einführungsfenster zum Adventskalender: einmal je Konto (auch geräteübergreifend), erst nach dem Tutorial.
-    private var adventIntroVisible:Bool { !adventIntroDismissed && auth.currentUser != nil && auth.currentUser?.adventIntroV2SeenAt == nil && !tutorialNeeded && splashFinished && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
+    private var adventIntroVisible:Bool { FeatureSwitch.advent && !adventIntroDismissed && auth.currentUser != nil && auth.currentUser?.adventIntroV2SeenAt == nil && !tutorialNeeded && splashFinished && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     private var tutorialVisible:Bool { tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     @ObservedObject private var suspension = SuspensionNotice.shared
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
@@ -93,7 +93,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
-            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh(); await AdventSeason.shared.refresh() } }
+            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh(); if FeatureSwitch.advent { await AdventSeason.shared.refresh() } } }
             else { rainLock.relock();SafetyInbox.shared.stop() }
         }
         .rideverseAppearance()
@@ -111,7 +111,8 @@ struct RootView: View {
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in splashFinished=true;selectedTab = .safety }
         // Der Advent-Tab ist dem Zweitaktkalender gewichen: Advent-Pushes öffnen den Kalender im eigenen Profil.
-        .onChange(of: adventNotifications.request) { _ in splashFinished=true;ProfileRouter.shared.pendingAdvent=true;selectedTab = .profile }
+        // 09.12.2026: Adventskalender aus der App entfernt – eine evtl. noch zugestellte alte Push-Benachrichtigung tut nichts mehr.
+        .onChange(of: adventNotifications.request) { _ in if FeatureSwitch.advent { splashFinished=true;ProfileRouter.shared.pendingAdvent=true;selectedTab = .profile } }
         .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
             if auth.currentUser==nil{RideLiveActivity.end()}
@@ -122,14 +123,14 @@ struct RootView: View {
             if auth.currentUser != nil { await updateNotice.check() }
         }
         // Kalenderstand (offene Türen, Erinnerungen) beim Start, nach dem Login und beim Zurückkehren in die App laden.
-        .task(id: auth.currentUser?.uid) { if auth.currentUser != nil { await AdventSeason.shared.refresh() } }
+        .task(id: auth.currentUser?.uid) { if FeatureSwitch.advent, auth.currentUser != nil { await AdventSeason.shared.refresh() } }
         .onOpenURL { url in
             if url.scheme=="rideverse" {
                 switch url.host {
                 case "ride", "sos": selectedTab = .safety; return          // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
                 case "zweitakt": if showsZweitakt { selectedTab = .zweitakt }; return
                 case "repair": ProfileRouter.shared.pendingWorkshop = .repair; selectedTab = .profile; return
-                case "advent": ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile; return
+                case "advent": if FeatureSwitch.advent { ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile }; return
                 case "invite": inviteSheet = InviteSheetItem(code: ""); return
                 default: break
                 }

@@ -7,13 +7,14 @@ struct GoogleProfileCompletionView: View {
     @State private var username = ""
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -18, to: Date()) ?? Date()
     @State private var selectedCategories: Set<VehicleCategory> = []
+    @State private var acceptedTerms = false
 
     private var birthDateEpochDay: Int64 {
         Int64(birthDate.timeIntervalSince1970 / 86400)
     }
 
     private var canSubmit: Bool {
-        authViewModel.usernameAvailability == .available && !selectedCategories.isEmpty
+        authViewModel.usernameAvailability == .available && !selectedCategories.isEmpty && acceptedTerms
     }
 
     var body: some View {
@@ -49,6 +50,9 @@ struct GoogleProfileCompletionView: View {
                         )
                         .foregroundColor(AppColor.textPrimary)
                         .tint(AppColor.accent)
+                        Divider().background(AppColor.textSecondary.opacity(0.3))
+                        TermsAcceptanceRow(accepted: $acceptedTerms)
+
                         if let error = authViewModel.errorMessage {
                             Text(error)
                                 .font(.footnote)

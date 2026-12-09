@@ -231,9 +231,19 @@ final class AuthViewModel: ObservableObject {
             needsGoogleProfileCompletion = false
             attachListenerIfNeeded()
             await syncFcmTokenIfNeeded()
+            await acceptCurrentLegalTerms()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Bestätigt serverseitig die schon auf dem Registrierungs-/Profil-Screen angehakte Zustimmung, damit das
+    /// `LegalConsentView`-Gate nach dem Login nicht nochmal fragt. Schlägt der Aufruf fehl (kein Netz o. ä.),
+    /// fängt dieses Gate es ohnehin ab – deshalb hier bewusst stumm (`try?`).
+    private func acceptCurrentLegalTerms() async {
+        let repo = LegalConsentRepository()
+        guard let state = try? await repo.load() else { return }
+        _ = try? await repo.accept(version: state.currentVersion, emailUpdates: false)
     }
 
     func cancelGoogleProfileCompletion() {
@@ -264,6 +274,7 @@ final class AuthViewModel: ObservableObject {
                 birthDateEpochDay: birthDateEpochDay,
                 vehicleCategories: vehicleCategories
             )
+            await acceptCurrentLegalTerms()
             if await repository.needsEmailVerification() {
                 needsEmailVerification = true
             } else {
@@ -385,6 +396,16 @@ final class AuthViewModel: ObservableObject {
         do {
             try await repository.removeBanner(uid: uid)
             currentUser?.bannerUrl = nil
+        } catch {
+            toastMessage = error.localizedDescription
+        }
+    }
+
+    func removeAvatar() async {
+        guard let uid = currentUser?.uid else { return }
+        do {
+            try await repository.removeAvatar(uid: uid)
+            currentUser?.avatarUrl = nil
         } catch {
             toastMessage = error.localizedDescription
         }
