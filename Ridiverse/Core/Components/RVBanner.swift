@@ -1,25 +1,29 @@
 import SwiftUI
 
 /// Profilbanner mit fester Höhe. Das Bild wird komplett gezeigt (`scaledToFit`, kein Zuschnitt/Zoom wie früher mit
-/// `scaledToFill`); der `overlay` hält die Breite des Layouts trotzdem im Rahmen (sonst rutscht das ganze Profil
-/// nach links und wird abgeschnitten).
+/// `scaledToFill`); ein verschwommenes, randfüllendes Doppel desselben Bilds läuft dahinter (wie bei TikTok/Spotify),
+/// damit auch unter die Dynamic Island hinein nie eine Farbfläche sichtbar wird, egal welches Seitenverhältnis das
+/// Originalbild hat.
 struct RVBannerImage: View {
     let url: URL
     let height: CGFloat
 
     var body: some View {
-        Color.clear
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
-            .overlay {
-                ZStack {
+        ZStack {
+            CachedAsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill().blur(radius: 26, opaque: true).overlay(Color.black.opacity(0.25))
+                } else {
                     AppColor.surface
-                    CachedAsyncImage(url: url) { phase in
-                        if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
-                    }
                 }
             }
-            .clipped()
+            CachedAsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
+            }
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .clipped()
     }
 }
 
