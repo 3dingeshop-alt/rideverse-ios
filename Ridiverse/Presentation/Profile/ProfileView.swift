@@ -56,9 +56,12 @@ struct ProfileView: View {
                         VStack(spacing: 0) {
                             if !systemAccount {
                                 // Banner bis hinter die Dynamic Island; Teilen und Menü liegen darauf.
+                                // ignoresSafeArea nur auf den Banner selbst, nicht auf die ganze ScrollView –
+                                // sonst bekommt das Video-Raster darunter eine falsche Breitenvorgabe (zoomt).
                                 banner(user).overlay(alignment: .top) { topBar(user).padding(.top, Self.topInset) }
+                                    .ignoresSafeArea(edges: .top)
                             } else {
-                                topBar(user).padding(.top, Self.topInset)
+                                topBar(user)
                             }
                             if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
                                 header(user)
@@ -69,7 +72,6 @@ struct ProfileView: View {
                             }
                         }
                     }
-                    .ignoresSafeArea(edges: .top)
                     .task(id: user.uid) { await likeTotal.load(uid: user.uid) }
                     .task(id: user.uid) {
                         let response=try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":user.uid])

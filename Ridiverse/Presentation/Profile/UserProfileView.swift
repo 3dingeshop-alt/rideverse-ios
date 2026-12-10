@@ -130,16 +130,16 @@ struct UserProfileView: View {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
                         // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
+                        // ignoresSafeArea nur auf den Banner selbst, nicht auf die ganze ScrollView –
+                        // sonst bekommt das Video-Raster darunter eine falsche Breitenvorgabe (zoomt).
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            RVBannerImage(url: bannerURL, height: 220).rvBannerFade()
+                            RVBannerImage(url: bannerURL, height: 220).rvBannerFade().ignoresSafeArea(edges: .top)
                         }
                         header(user)
                         SystemAccountProfile(uid: user.uid, own: false)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                     }
-                }
-                // Banner bis hinter die Dynamic Island.
-                .ignoresSafeArea(edges: user.bannerUrl == nil ? [] : .top) }
+                } }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }
