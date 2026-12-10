@@ -40,7 +40,7 @@ struct CreateFlowView: View {
             switch stage {
             case .camera:
                 CameraScreen(
-                    isPlus: user.isPlus,
+                    isPlus: user.longVideoEligible || user.isPlus,
                     hasDraft: ComposerDraft.video(user.uid) != nil || ComposerDraft.image(user.uid) != nil,
                     soundURL: $soundURL,
                     soundTitle: $soundTitle,

@@ -176,13 +176,16 @@ final class AuthViewModel: ObservableObject {
 
     // MARK: - Mit Apple fortfahren
 
-    private var appleRawNonce = ""
+    // The Apple sheet can call the request closure more than once (for example after
+    // a presentation retry). Reusing the nonce while that flow is open is important:
+    // Firebase compares the raw nonce with the hash Apple put into the ID token.
+    private var appleRawNonce: String?
 
     /// Vom Apple-Knopf aufgerufen, bevor das Anmeldefenster erscheint: Einmalwert erzeugen, nur dessen SHA-256 geht an Apple.
     func prepareAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
-        appleRawNonce = AppleSignInNonce.random()
+        if appleRawNonce == nil { appleRawNonce = AppleSignInNonce.random() }
         request.requestedScopes = [.fullName, .email]
-        request.nonce = AppleSignInNonce.sha256(appleRawNonce)
+        request.nonce = AppleSignInNonce.sha256(appleRawNonce ?? "")
         errorMessage = nil
     }
 
@@ -192,13 +195,20 @@ final class AuthViewModel: ObservableObject {
         guard !isLoading else { return }
         switch result {
         case .failure(let error):
+            appleRawNonce = nil
             if (error as? ASAuthorizationError)?.code != .canceled { errorMessage = error.localizedDescription }
         case .success(let authorization):
+            guard let rawNonce = appleRawNonce, !rawNonce.isEmpty else {
+                errorMessage = "Apple-Anmeldung konnte nicht vorbereitet werden. Bitte versuche es erneut."
+                return
+            }
+            // Consume it before any async work can trigger another Apple request.
+            appleRawNonce = nil
             isLoading = true
             Task { @MainActor in
                 defer { isLoading = false }
                 do {
-                    let apple = try AppleSignInResult.make(from: authorization, rawNonce: appleRawNonce)
+                    let apple = try AppleSignInResult.make(from: authorization, rawNonce: rawNonce)
                     if let user = try await repository.login(credential: apple.credential) {
                         currentUser = user
                         attachListenerIfNeeded()

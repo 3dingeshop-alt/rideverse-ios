@@ -21,6 +21,8 @@ struct User: Identifiable, Equatable {
     /// werden bewusst NICHT automatisch auf eine Kategorie gesetzt).
     var vehicleCategories: [VehicleCategory]
     var isPlus: Bool
+    /// Earned creator access for videos up to 120 seconds; not a purchase or subscription.
+    var longVideoEligible: Bool = false
     var role: UserRole
     var greenBadgeUntilEpochMillis: Int64 = 0
     var isVerified: Bool
@@ -112,6 +114,7 @@ struct User: Identifiable, Equatable {
             return matching.isEmpty ? [category] : matching
         }
         self.isPlus = data["isPlus"] as? Bool ?? false
+        self.longVideoEligible = data["longVideoEligible"] as? Bool ?? false
         self.plusExpiresAtEpochMillis = (data["plusExpiresAtEpochMillis"] as? NSNumber)?.int64Value
         self.plusAutoRenewing = data["plusAutoRenewing"] as? Bool ?? false
         self.role = UserRole(rawValue: data["role"] as? String ?? "") ?? .member

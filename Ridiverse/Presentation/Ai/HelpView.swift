@@ -11,11 +11,11 @@ struct HelpView: View {
         [
             (featureText("Feed", "Feed"), featureText("Kurze Videos und Beiträge von Fahrerinnen und Fahrern. Likes und Kommentare, Folgen und Chat-Anfragen.", "Short videos and posts from riders. Likes, comments, follows and chat requests.")),
             (featureText("Garage", "Garage"), featureText("Deine Fahrzeuge mit Foto und Daten an einem Ort.", "Your vehicles with photos and details in one place.")),
-            (featureText("Reparatur & KI", "Repair & AI"), featureText("Fehlercodes nachschlagen, Probleme beschreiben und den KI-Assistenten fragen. Mit Plus auch per Foto.", "Look up error codes, describe problems and ask the AI assistant. With Plus also by photo.")),
+            (featureText("Reparatur & KI", "Repair & AI"), featureText("Fehlercodes nachschlagen, Probleme beschreiben und den KI-Assistenten fragen.", "Look up error codes, describe problems and ask the AI assistant.")),
             (featureText("SOS & Sturzerkennung", "SOS & fall detection"), featureText("Bei einem Sturz oder per SOS-Knopf läuft ein Countdown. Ohne Entwarnung bekommen deine Kontakte eine Nachricht mit deinem Standort. Du entscheidest, wer Kontakt ist.", "After a fall or via the SOS button a countdown runs. Without an all-clear your contacts get a message with your location. You decide who is a contact.")),
             (featureText("Karte", "Map"), featureText("Freunde-Karte, Tankstellen und Ladestationen. Nur im Stand bedienbar.", "Friends map, fuel and charging stations. Only usable while stationary.")),
             (featureText("Nachrichten", "Messages"), featureText("Chats mit anderen Fahrerinnen und Fahrern nach Anfrage.", "Chats with other riders on request.")),
-            (featureText("Plus", "Plus"), featureText("Plus kann man nicht kaufen – es gibt es nur noch als Prämie (z. B. Vorschlag der Woche). Es schaltet mehr KI-Nachrichten, Bilddiagnose per Foto und längere Videos frei. Werbung gibt es in RideVerse generell nicht.", "Plus can't be bought – it's only earned as a reward (e.g. suggestion of the week). It unlocks more AI messages, image diagnosis by photo and longer videos. RideVerse shows no ads at all.")),
+            (featureText("Freischaltungen", "Unlocks"), featureText("Zusätzliche Funktionen werden durch Community-Aktivität freigeschaltet. Längere Videos gibt es ab 50 Followern, 7 Tagen Aktivität und durchschnittlich 10 Likes je Video.", "Additional features are unlocked through community activity. Longer videos unlock with 50 followers, 7 days of activity and an average of 10 likes per video.")),
         ]
     }
 
@@ -47,7 +47,7 @@ struct HelpView: View {
                 RVSectionHeader(title: featureText("Mitmachen", "Get involved"))
                 RVGroup {
                     NavigationLink { AiWishView() } label: {
-                        RVListRow(icon: "lightbulb", title: featureText("Vorschlag der Woche", "Suggestion of the week"), subtitle: featureText("Einmal pro Woche Idee oder Fehler genau beschreiben – hilfreiche Beiträge belohnen wir mit Plus auf Zeit", "Once a week describe an idea or bug in detail – helpful contributions earn time-limited Plus"))
+                        RVListRow(icon: "lightbulb", title: featureText("Vorschlag der Woche", "Suggestion of the week"), subtitle: featureText("Einmal pro Woche eine Idee oder einen Fehler genau beschreiben", "Once a week describe an idea or bug in detail"))
                     }.buttonStyle(.plain)
                 }
                 .padding(.bottom, RVSpacing.xxl)

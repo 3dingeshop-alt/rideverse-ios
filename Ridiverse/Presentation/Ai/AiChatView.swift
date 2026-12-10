@@ -153,7 +153,7 @@ struct AiChatView: View {
                 picked = []
             }
         }
-        .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { PlusStatusView(user: user) } } }
+        .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { CreatorAccessView(user: user) } } }
     }
 
     private func conversation(isPlus: Bool) -> some View {
@@ -238,7 +238,7 @@ struct AiChatView: View {
                     if value.count > limit { draft = String(value.prefix(limit)) }
                 }
             Button {
-                if !isPlus { notice = featureText("Der KI-Chat ist Teil von Plus.", "The AI chat is part of Plus."); showPlus = true; return }
+                if !isPlus { notice = featureText("Der KI-Chat wird durch Community-Aktivität freigeschaltet.", "The AI chat is unlocked through community activity."); showPlus = true; return }
                 let text = draft
                 Task { if await vm.send(text) { draft = "" } }
             } label: {
@@ -275,7 +275,7 @@ struct AiChatView: View {
                 let left = vm.status?.imagesLeft ?? 0
                 Text(featureText("Bilddiagnose: noch \(left) von 3 Bildern in diesem 3-Stunden-Fenster.", "Image diagnosis: \(left) of 3 images left in this 3-hour window.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             } else {
-                Text(featureText("KI-Chat und Bilddiagnose sind Teil von Plus. Du kannst deine Frage schon schreiben und Fotos anhängen – zum Senden brauchst du Plus. Für einen Fehlercode oder ein kurzes Problem hilft dir der Reparatur-Tab kostenlos.", "AI chat and image diagnosis are part of Plus. You can already write your question and attach photos – sending needs Plus. For an error code or a short problem the Repair tab helps you for free.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                Text(featureText("KI-Chat und Bilddiagnose werden durch Community-Aktivität freigeschaltet. Für einen Fehlercode oder ein kurzes Problem hilft dir der Reparatur-Tab kostenlos.", "AI chat and image diagnosis are unlocked through community activity. For an error code or a short problem the Repair tab helps you for free.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
             if isPlus, let left = vm.status?.messagesLeftToday {
                 Text(featureText("Heute noch \(left) Nachrichten.", "\(left) messages left today.")).font(.footnote).foregroundColor(AppColor.textSecondary)

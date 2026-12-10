@@ -116,7 +116,7 @@ struct ProfileMenuView: View {
                             if user.role == .admin {
                                 RVDivider()
                                 NavigationLink { AiWishReviewView() } label: {
-                                    RVListRow(icon: "lightbulb", title: featureText("Vorschläge prüfen", "Review suggestions"), subtitle: featureText("Vorschlag der Woche: Plus auf Zeit zustimmen oder ablehnen", "Suggestion of the week: approve or reject time-limited Plus"))
+                                    RVListRow(icon: "lightbulb", title: featureText("Vorschläge prüfen", "Review suggestions"), subtitle: featureText("Community-Vorschläge prüfen und beantworten", "Review and answer community suggestions"))
                                 }.buttonStyle(.plain)
                                 RVDivider()
                                 NavigationLink { SponsorAdminView() } label: {
@@ -200,8 +200,8 @@ struct VehicleInterestsView: View {
     }
 }
 
-/// Plus-Status und Vorteile (früher im aufklappbaren Profilbereich).
-struct PlusStatusView: View {
+/// Creator-Freischaltung für längere Videos. Es gibt dafür keinen Kauf und kein Abo.
+struct CreatorAccessView: View {
     let user: User
 
     var body: some View {
@@ -211,31 +211,18 @@ struct PlusStatusView: View {
                     Image(systemName: "sparkles").font(.title2).foregroundColor(AppColor.onBrand)
                         .frame(width: 48, height: 48).background(AppColor.brandGradient, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(user.isPlus ? featureText("Rideverse Plus aktiv", "Rideverse Plus active") : "Rideverse Plus").font(.headline).foregroundColor(AppColor.textPrimary)
-                        Text(statusLine).font(.footnote).foregroundColor(AppColor.textSecondary)
+                        Text(featureText("Längere Videos", "Longer videos")).font(.headline).foregroundColor(AppColor.textPrimary)
+                        Text(user.longVideoEligible ? featureText("Freigeschaltet", "Unlocked") : featureText("Noch nicht freigeschaltet", "Not unlocked yet")).font(.footnote).foregroundColor(AppColor.textSecondary)
                     }
                 }
-                Text(featureText("Mit Plus: werbefreier Feed, längere Videos, KI-Chat mit Bilddiagnose und exklusive Kommentar-Sticker. Videos anschauen und hohe Upload-Qualität sind auch kostenlos verfügbar.", "With Plus: an ad-free feed, longer videos, AI chat with image diagnosis and exclusive comment stickers. Watching videos and high upload quality are also available for free."))
+                Text(featureText("Bis zu 120 Sekunden werden automatisch freigeschaltet, wenn du mindestens 50 Follower hast, seit mindestens 7 Tagen aktiv bist und deine Videos im Durchschnitt mindestens 10 Likes erreichen.", "Up to 120 seconds unlock automatically with at least 50 followers, 7 days of activity and an average of at least 10 likes per video."))
                     .font(.subheadline).foregroundColor(AppColor.textSecondary)
-                // iOS: Kein Kauf und kein Verweis auf andere Kaufwege (App-Store-Richtlinie 3.1.1). Plus wird nur angezeigt, wenn es
-                // dem Konto bereits zugeordnet ist (z. B. über die Android-App oder als Belohnung auf Zeit).
-                Text(user.isPlus
-                     ? featureText("Dein Plus verwaltest du dort, wo du es abgeschlossen hast.", "You manage your Plus where you signed up for it.")
-                     : featureText("Plus ist in dieser App derzeit nicht erhältlich.", "Plus is currently not available in this app."))
-                    .font(.footnote).foregroundColor(AppColor.textSecondary)
             }
             .rvCard()
             .padding(RVSpacing.l)
         }
         .background(RVBackdrop())
-        .navigationTitle("Rideverse Plus")
+        .navigationTitle(featureText("Längere Videos", "Longer videos"))
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var statusLine: String {
-        guard user.isPlus else { return featureText("Nicht aktiv", "Not active") }
-        guard let millis = user.plusExpiresAtEpochMillis else { return featureText("Danke für deine Unterstützung!", "Thanks for your support!") }
-        let text = Date(timeIntervalSince1970: TimeInterval(millis) / 1000).formatted(date: .abbreviated, time: .omitted)
-        return user.plusAutoRenewing ? featureText("Verlängert sich automatisch am ", "Renews automatically on ") + text : featureText("Gekündigt – Plus bleibt aktiv bis ", "Cancelled – Plus stays active until ") + text
     }
 }

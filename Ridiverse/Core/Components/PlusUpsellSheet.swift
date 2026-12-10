@@ -39,7 +39,7 @@ struct PlusUpsellSheet: View {
                         RVDivider(inset: RVSpacing.l + 36 + RVSpacing.m)
                     }
                 }
-                Text(featureText("Rideverse Plus verwaltest du in deinem Profil unter „Rideverse Plus“.", "You manage Rideverse Plus in your profile under “Rideverse Plus”."))
+                Text(featureText("Diese Funktion wird über deine Aktivität in der Community freigeschaltet.", "This feature is unlocked through your activity in the community."))
                     .font(.footnote)
                     .foregroundColor(AppColor.textSecondary)
                     .padding(.horizontal, RVSpacing.l)
@@ -68,7 +68,7 @@ struct PlusUpsellSheet: View {
                 .frame(width: 48, height: 48)
                 .background(AppColor.brandGradient, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
                 .accessibilityHidden(true)
-            Text("Rideverse Plus").font(.title3.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+            Text(featureText("Community-Freischaltung", "Community access")).font(.title3.weight(.semibold)).foregroundColor(AppColor.textPrimary)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, RVSpacing.l)
@@ -84,7 +84,7 @@ struct PlusUpsellSheet: View {
         case .groupVoice:
             return featureText("Voice Chat gibt es in Gruppen, deren Ersteller Plus hat.", "Voice chat is available in groups whose creator has Plus.")
         case .general:
-            return featureText("Rideverse Plus schaltet zusätzliche Funktionen frei.", "Rideverse Plus unlocks additional features.")
+            return featureText("Zusätzliche Funktionen werden durch Community-Aktivität freigeschaltet.", "Additional features are unlocked through community activity.")
         }
     }
 

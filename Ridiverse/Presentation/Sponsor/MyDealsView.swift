@@ -144,7 +144,7 @@ private struct CreateDealSheet: View {
                 Section(featureText("Rahmen", "Limits")) {
                     Stepper(featureText("Laufzeit: \(days) Tage", "Duration: \(days) days"), value: $days, in: 1...90)
                     Stepper(featureText("Kontingent: \(maxClaims)", "Quota: \(maxClaims)"), value: $maxClaims, in: 10...10000, step: 10)
-                    Toggle(featureText("Nur für Plus-Mitglieder", "Plus members only"), isOn: $plusOnly)
+                    Toggle(featureText("Nur für freigeschaltete Konten", "Unlocked accounts only"), isOn: $plusOnly)
                 }
             }
             .navigationTitle(featureText("Neuer Deal", "New deal"))

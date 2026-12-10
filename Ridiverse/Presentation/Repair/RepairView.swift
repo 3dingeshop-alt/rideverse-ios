@@ -202,7 +202,7 @@ struct RepairView: View {
             }
         }
         .navigationDestination(isPresented: $showAssistant) { AiChatView() }
-        .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { PlusStatusView(user: user) } } }
+        .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { CreatorAccessView(user: user) } } }
         .task {
             if let user = auth.currentUser { await vm.prefill(user: user) }
             await vm.search()

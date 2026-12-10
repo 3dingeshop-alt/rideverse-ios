@@ -13,7 +13,7 @@ struct AiApiError: Error {
         switch reason {
         case "AI_UNAVAILABLE": return featureText("Die KI ist noch nicht verfügbar. Bitte später wieder versuchen.", "The AI is not available yet. Please try again later.")
         case "ai-incomplete": return featureText("Die Antwort konnte nicht abgeschlossen werden. Bitte stelle eine kürzere Frage.", "The answer could not be completed. Please ask a shorter question.")
-        case "PLUS_REQUIRED": return featureText("Die Bilddiagnose ist Teil von Plus.", "Image diagnosis is part of Plus.")
+        case "PLUS_REQUIRED": return featureText("Die Bilddiagnose wird durch Community-Aktivität freigeschaltet.", "Image diagnosis is unlocked through community activity.")
         case "IMAGES": return featureText("Deine drei Bilder sind für die nächsten Stunden verbraucht.", "Your three images are used up for the next few hours.")
         case "DAILY": return featureText("Das Tageslimit ist erreicht. Morgen geht es weiter, mit Plus gibt es deutlich mehr.", "The daily limit is reached. Try again tomorrow; Plus gives you far more.")
         case "RATE": return featureText("Bitte einen Moment warten.", "Please wait a moment.")

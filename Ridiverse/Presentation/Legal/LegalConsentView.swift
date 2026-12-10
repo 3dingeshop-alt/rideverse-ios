@@ -46,6 +46,9 @@ struct LegalConsentView: View {
                 Text(featureText("Bitte stimme den aktuellen Nutzungsbedingungen und der Datenschutzerklärung zu, um RideVerse weiter zu nutzen. RideVerse ist kostenlos und zeigt keine Werbung.", "Please accept the current terms of use and privacy policy to keep using RideVerse. RideVerse is free and shows no ads."))
                     .font(.subheadline)
                     .foregroundColor(AppColor.textSecondary)
+                Text(featureText("Wir dulden keine beleidigenden, bedrohlichen oder sonst unzulässigen Inhalte. Du kannst Beiträge und Profile melden sowie Nutzer blockieren; gemeldete Inhalte werden geprüft und bei Verstößen entfernt.", "Objectionable, abusive and threatening content is not tolerated. You can report posts and profiles and block users; reports are reviewed and violating content is removed."))
+                    .font(.footnote)
+                    .foregroundColor(AppColor.textSecondary)
 
                 HStack(spacing: RVSpacing.l) {
                     if let url = model.state?.termsURL { Link(featureText("Nutzungsbedingungen lesen", "Read terms"), destination: url) }

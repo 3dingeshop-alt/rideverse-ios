@@ -122,7 +122,7 @@ private struct DealCard: View {
             }
             Button(action: onClaim) {
                 Text(deal.claimed ? featureText("Code erneut anzeigen", "Show code again")
-                     : (locked ? featureText("Nur mit Plus", "Plus only") : featureText("Code holen", "Get code")))
+                     : (locked ? featureText("Noch nicht freigeschaltet", "Not unlocked yet") : featureText("Code holen", "Get code")))
                     .font(.headline)
                     .foregroundColor(deal.claimed ? AppColor.textPrimary : AppColor.onBrand)
                     .frame(maxWidth: .infinity).frame(height: 46)

@@ -794,7 +794,7 @@ final class FeedViewModel: ObservableObject {
 
     func maxVideoSeconds(for user:User,sponsored:Bool=false)->Int {
         // Sponsor-Videos dürfen wie Plus-Videos bis zur Plus-Länge gehen (Vertrag §2.3); entschieden wird beim Server.
-        let usesPlusLength=user.isPlus||sponsored
+        let usesPlusLength=user.longVideoEligible || user.isPlus || sponsored
         let configured=RemoteConfig.remoteConfig()[usesPlusLength ? "plus_max_duration_sec":"free_max_duration_sec"].numberValue.intValue
         return configured>0 ? configured:(usesPlusLength ? ShortVideo.plusMaxDurationSeconds:ShortVideo.freeMaxDurationSeconds)
     }

@@ -7,7 +7,6 @@ struct CreatePostDetailsStep: View {
     @ObservedObject var vm: FeedViewModel
     @EnvironmentObject var auth: AuthViewModel
     @State private var showEditor = false
-    @State private var showPlusInfo = false
 
     private var uploadRunning: Bool {
         if case .working = vm.uploadState { return true }
@@ -52,7 +51,6 @@ struct CreatePostDetailsStep: View {
                 })
             }
         }
-        .sheet(isPresented: $showPlusInfo) { PlusUpsellSheet(reason: .general) }
     }
 
     // MARK: Vorschau
@@ -134,7 +132,7 @@ struct CreatePostDetailsStep: View {
             return flow.allowanceFailed ? featureText("Upload-Limit konnte nicht geladen werden.", "Could not load your upload allowance.")
                                         : featureText("Verfügbares Kontingent wird geladen …", "Loading your upload allowance …")
         }
-        if flow.allowance.featureBool("isPlus") { return featureText("Plus · kein Tageslimit für Video-Uploads", "Plus · no daily video upload limit") }
+        if flow.allowance.featureBool("isPlus") { return featureText("Kein Tageslimit für Video-Uploads", "No daily upload limit") }
         let available = max(0, Int(flow.allowance.featureNumber("remaining")))
         if available == 0 { return NSLocalizedString("upload_quota_none_today", comment: "No free upload slots") }
         if available == 1 { return NSLocalizedString("upload_quota_one_today", comment: "One free upload slot") }
@@ -193,16 +191,9 @@ struct CreatePostDetailsStep: View {
             VStack(alignment: .leading, spacing: RVSpacing.xs) {
                 HStack(spacing: RVSpacing.s) {
                     Text(String(format: NSLocalizedString("feed_max_video_length", comment: ""), maxSeconds))
-                    // Dezent und ohne Kauf: nur Hinweis, Tippen erklärt Plus (iOS hat keinen Plus-Kauf).
-                    if !user.isPlus, !flow.isSponsorUpload, vm.plusMaxVideoSeconds > maxSeconds {
-                        Button { showPlusInfo = true } label: {
-                            HStack(spacing: RVSpacing.xs) {
-                                PlusBadge()
-                                Text(featureText("bis \(vm.plusMaxVideoSeconds) s", "up to \(vm.plusMaxVideoSeconds) s"))
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(featureText("Rideverse Plus: Videos bis \(vm.plusMaxVideoSeconds) Sekunden", "Rideverse Plus: videos up to \(vm.plusMaxVideoSeconds) seconds"))
+                    if !user.longVideoEligible, !flow.isSponsorUpload, vm.plusMaxVideoSeconds > maxSeconds {
+                        Text(featureText("Freischaltung: 50 Follower, 7 Tage aktiv, durchschnittlich 10 Likes je Video", "Unlock: 50 followers, 7 days active, average 10 likes per video"))
+                            .font(.caption).foregroundColor(AppColor.textSecondary)
                     }
                 }
                 Text(featureText("Bis zu 3 Hashtags; Vorschlag: #EScooter  #Xiaomi  #RideVerse", "Up to 3 hashtags; suggested: #EScooter  #Xiaomi  #RideVerse"))

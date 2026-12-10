@@ -12,7 +12,6 @@ struct ProfileView: View {
     @State private var showAvatarActions = false
     @State private var showBannerPicker = false
     @State private var showAvatarPicker = false
-    @State private var systemAccount = false
     @State private var myPosts:[Post]=[]
     @State private var myVideos: [ShortVideo] = []
     @ObservedObject private var uploads = VideoUploadStatus.shared
@@ -54,20 +53,13 @@ struct ProfileView: View {
                 if let user = auth.currentUser {
                     ScrollView {
                         VStack(spacing: 0) {
-                            if !systemAccount {
-                                // Banner bis hinter die Dynamic Island. Teilen/Menü NICHT mehr selbst über das
-                                // (maskierte) Banner gezeichnet – das hat sich als unzuverlässig erwiesen
-                                // (Knopf verschwand, sobald ein Banner gesetzt war). Stattdessen die normale,
-                                // systemeigene Navigationsleiste (wie bei fremden Profilen auch), siehe .toolbar unten.
-                                banner(user).ignoresSafeArea(edges: .top)
-                            }
-                            if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
-                                header(user)
-                                ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
-                                if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
-                                SystemAccountProfile(uid: user.uid, own: true)
-                                ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
-                            }
+                            // Jedes Konto – auch Admin- und Kalenderkonten – nutzt dieselbe Profilansicht.
+                            // Die Moderationsverwaltung ist ein separater Admin-Bereich und ersetzt kein Profil.
+                            banner(user).ignoresSafeArea(edges: .top)
+                            header(user)
+                            ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
+                            if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
+                            ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
                         }
                     }
                     .toolbar {
@@ -90,8 +82,6 @@ struct ProfileView: View {
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .task(id: user.uid) { await likeTotal.load(uid: user.uid) }
                     .task(id: user.uid) {
-                        let response=try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":user.uid])
-                        systemAccount=(response?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
                         if let videos = try? await feedRepo.getShortsByAuthor(uid: user.uid) { myVideos = videos }
                         if let posts=try? await feedRepo.getPostsByAuthor(uid:user.uid){myPosts=posts}
                     }

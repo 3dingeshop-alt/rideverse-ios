@@ -20,6 +20,6 @@ struct PlusBadge: View {
         .padding(.vertical, RVSpacing.xs / 2)
         .background(AppColor.brandGradient, in: Capsule())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Rideverse Plus")
+        .accessibilityLabel(featureText("Freigeschaltet", "Unlocked"))
     }
 }
