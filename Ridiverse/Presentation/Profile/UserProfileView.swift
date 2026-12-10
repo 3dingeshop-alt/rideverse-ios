@@ -130,16 +130,16 @@ struct UserProfileView: View {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
                         // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
-                        // ignoresSafeArea nur auf den Banner selbst, nicht auf die ganze ScrollView –
-                        // sonst bekommt das Video-Raster darunter eine falsche Breitenvorgabe (zoomt).
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            RVBannerImage(url: bannerURL, height: 220).rvBannerFade().ignoresSafeArea(edges: .top)
+                            RVBannerImage(url: bannerURL, height: 220).rvBannerFade()
                         }
                         header(user)
                         SystemAccountProfile(uid: user.uid, own: false)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                     }
-                } }
+                }
+                // Banner bis hinter die Dynamic Island.
+                .ignoresSafeArea(edges: user.bannerUrl == nil ? [] : .top) }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }
@@ -254,11 +254,11 @@ struct UserProfileView: View {
 
     private func actionLabel(_ title: LocalizedStringKey, primary: Bool) -> some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
+            .font(.footnote.weight(.semibold))
             .foregroundColor(primary ? AppColor.onBrand : AppColor.textPrimary)
             .lineLimit(1).minimumScaleFactor(0.8)
-            .frame(maxWidth: .infinity).frame(height: 40)
-            .background(primary ? AppColor.pulse : AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
+            .background(primary ? AppColor.pulse : AppColor.surfaceElevated, in: Capsule())
     }
 
     private func sectionTitle(_ title: String) -> some View {
