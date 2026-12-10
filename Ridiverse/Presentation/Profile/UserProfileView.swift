@@ -124,9 +124,10 @@ struct UserProfileView: View {
                 ProgressView().tint(AppColor.accent)
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
-            } else if let user = vm.user, vm.systemAccount {
-                SystemAccountIdentity(user:user,own:false)
             } else if let user = vm.user {
+                // Von außen (fremder Besuch) sieht jedes Konto gleich aus, auch der Admin-Account –
+                // keine Sonderbehandlung mehr wie SystemAccountIdentity nur für Besucher. Die eigene
+                // Sonderansicht bleibt ausschließlich im eigenen Profil (ProfileView, own:true).
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
                         // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
@@ -134,7 +135,6 @@ struct UserProfileView: View {
                             RVBannerImage(url: bannerURL, height: 220).rvBannerFade()
                         }
                         header(user)
-                        SystemAccountProfile(uid: user.uid, own: false)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                     }
                 }
@@ -148,7 +148,7 @@ struct UserProfileView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                if let user = vm.user, !vm.systemAccount, user.uid != session.currentUser?.uid { moreMenu }
+                if let user = vm.user, user.uid != session.currentUser?.uid { moreMenu }
             }
         }
         .toast($vm.toast)
