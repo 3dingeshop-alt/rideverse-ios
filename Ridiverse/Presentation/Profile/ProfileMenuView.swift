@@ -36,6 +36,12 @@ struct ProfileMenuView: View {
                         NavigationLink { DealsView() } label: {
                             RVListRow(icon: "gift", title: featureText("Partner-Deals", "Partner deals"), subtitle: featureText("Rabattcodes und Vorteile unserer Partner", "Discount codes and perks from our partners"))
                         }.buttonStyle(.plain)
+                        RVDivider()
+                        // Keine Bezahlfunktion in der App selbst (kein IAP/Stripe-Code hier) – reiner Link zur
+                        // bereits veröffentlichten Spenden-Checkout-Seite auf der Webseite (siehe Wunschliste #78/#94).
+                        Link(destination: URL(string: "https://cellystudio.de/rideverse/checkout")!) {
+                            RVListRow(icon: "heart", title: featureText("Unterstütze das Projekt", "Support the project"), subtitle: featureText("Freiwillige Spende auf unserer Webseite", "Voluntary donation on our website"))
+                        }.buttonStyle(.plain)
                     }
 
                     RVSectionHeader(title: featureText("Nachrichten & Privatsphäre", "Messages & privacy"))
