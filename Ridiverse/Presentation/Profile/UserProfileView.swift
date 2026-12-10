@@ -119,20 +119,18 @@ struct UserProfileView: View {
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
             } else if let user = vm.user {
-                // Alle Konten verwenden denselben Renderweg. Der Banner ist Teil des Scroll-Inhalts,
-                // damit er beim Hochwischen ebenfalls verschwindet.
+                // Wie Android: ein einziger normaler, scrollbarer Profilaufbau für jedes Konto.
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top)
+                            RVBannerImage(url: bannerURL, height: 168)
                                 .rvBannerFade()
-                                .frame(height: 150 + DeviceSafeArea.top)
-                                .ignoresSafeArea(edges: .top)
+                                .padding(.top, DeviceSafeArea.top)
                         }
                         header(user)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                     }
-                }.ignoresSafeArea(edges: .top) }
+                } }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }
@@ -176,8 +174,8 @@ struct UserProfileView: View {
     private func header(_ user: User) -> some View {
         let isOther = user.uid != session.currentUser?.uid
         return VStack(spacing: RVSpacing.m) {
-            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
-                .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
+            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 80)
+                .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
             VStack(spacing: RVSpacing.xs) {
                 UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
                 Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
