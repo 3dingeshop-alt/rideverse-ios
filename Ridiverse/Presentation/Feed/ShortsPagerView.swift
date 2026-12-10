@@ -596,6 +596,6 @@ struct ShortVideoPlayer: UIViewRepresentable {
     }
 }
 
-private extension Notification.Name {
+extension Notification.Name {
     static let ridiversePauseVideos = Notification.Name("ridiverse.pauseVideos")
 }
