@@ -98,8 +98,11 @@ struct ProfileMediaGrid:View {
         }
     }
     private var empty:some View {Text(featureText("Hier erscheinen deine Inhalte.","Content appears here.")).font(.subheadline).foregroundColor(AppColor.textSecondary).frame(maxWidth:.infinity,minHeight:130)}
+    // 9:16 statt 3:4: passt zum tatsächlichen Hochformat der Videos. Bei 3:4 musste
+    // scaledToFill() ein 9:16-Video stark beschneiden/vergrößern, um die Kachel zu
+    // füllen – dadurch wirkten die Vorschaubilder "reingezoomt".
     private func tile(image:String?,title:String,symbol:String,detail:String)->some View {
-        Color.clear.aspectRatio(0.75,contentMode:.fit).overlay {
+        Color.clear.aspectRatio(9.0/16.0,contentMode:.fit).overlay {
             GeometryReader {geo in
                 ZStack(alignment:.bottomLeading) {
                     AppColor.surface

@@ -55,8 +55,13 @@ struct ProfileView: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             if !systemAccount {
-                                // Banner bis hinter die Dynamic Island; Teilen und Menü liegen darauf.
-                                banner(user).overlay(alignment: .top) { topBar(user).padding(.top, Self.topInset) }
+                                // Banner bis hinter die Dynamic Island; Teilen und Menü liegen als eigenständiges
+                                // Geschwister-Element darüber (nicht als .overlay auf dem maskierten Banner –
+                                // sonst gerät der Knopf optisch unter das Banner statt davor).
+                                ZStack(alignment: .top) {
+                                    banner(user)
+                                    topBar(user).padding(.top, Self.topInset)
+                                }
                             } else {
                                 topBar(user).padding(.top, Self.topInset)
                             }
