@@ -10,9 +10,8 @@ enum ZweitaktViewMode: String, CaseIterable { case list, map }
 struct ZweitaktView: View {
     @StateObject private var store = ZweitaktStore()
     @State private var mode: ZweitaktViewMode = .list
-    /// UID von „Paul.Zweitaktkalender“ (Partner-Account), einmal per Nutzername aufgelöst, damit die
-    /// Kopfzeile zu seinem Profil verlinken kann, ohne die UID fest im Code zu hinterlegen.
-    @State private var partnerUid: String?
+    // Kein Profil-Link in der Kopfzeile mehr (wieder entfernt, 10.12.): Paul.Zweitaktkalender
+    // wird im Zweitakt-Tab wie jeder andere Partner angezeigt, ohne Sonderverlinkung.
 
     var body: some View {
         NavigationStack {
@@ -48,17 +47,6 @@ struct ZweitaktView: View {
             .navigationDestination(for: ZweitaktEvent.self) { ZweitaktDetailView(event: $0) }
         }
         .task { await store.onOpen() }
-        .task { await resolvePartnerProfile() }
-    }
-
-    /// Löst „Paul.Zweitaktkalender“ einmalig über den Nutzernamen auf (keine feste UID im Code).
-    /// Schlägt die Suche fehl oder gibt es das Konto (noch) nicht, bleibt die Kopfzeile einfach nicht antippbar.
-    private func resolvePartnerProfile() async {
-        guard partnerUid == nil else { return }
-        let needle = "paul.zweitaktkalender"
-        if let match = try? await AdminRepository().searchUsers(usernamePrefix: needle, limit: 5).first(where: { $0.username.lowercased(with: Locale(identifier: "en_US_POSIX")) == needle }) {
-            partnerUid = match.uid
-        }
     }
 
     /// Umschalter zwischen der Terminliste und der Deutschlandkarte mit den Treffen als Pins.
@@ -71,19 +59,6 @@ struct ZweitaktView: View {
     }
 
     private var headerCard: some View {
-        Group {
-            if let partnerUid {
-                NavigationLink { UserProfileView(uid: partnerUid) } label: { headerCardContent(linked: true) }
-                    .buttonStyle(.plain)
-            } else {
-                headerCardContent(linked: false)
-            }
-        }
-    }
-
-    /// `linked` zeigt einen dezenten Pfeil, sobald der Partner-Account (Paul.Zweitaktkalender) aufgelöst ist
-    /// und die Kopfzeile wirklich zu seinem Profil führt.
-    private func headerCardContent(linked: Bool) -> some View {
         HStack(spacing: RVSpacing.l) {
             Image("ZweitaktIcon").resizable().scaledToFit().frame(width: 68, height: 68)
                 .accessibilityHidden(true)
@@ -92,7 +67,6 @@ struct ZweitaktView: View {
                 Text("Simson-Treffen in deiner Nähe").font(.subheadline).foregroundColor(AppColor.textSecondary)
             }
             Spacer(minLength: 0)
-            if linked { Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary) }
         }
         .padding(RVSpacing.l)
         .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
