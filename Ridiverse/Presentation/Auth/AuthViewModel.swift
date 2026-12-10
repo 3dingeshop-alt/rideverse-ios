@@ -440,7 +440,13 @@ final class AuthViewModel: ObservableObject {
                 let reauth = AppleReauthenticator()
                 let apple = try await reauth.authenticate()
                 try await Auth.auth().currentUser?.reauthenticate(with: apple.credential)
-                if let code = apple.authorizationCode { try await Auth.auth().revokeToken(withAuthorizationCode: code) }
+                if let code = apple.authorizationCode {
+                    // Firebase kann den Apple-Code-Flow im Projekt deaktiviert haben.
+                    // Das darf die eigentliche Kontolöschung nicht blockieren: Die
+                    // Apple-Neuanmeldung ist bereits frisch erfolgt und der Firebase-
+                    // Benutzer wird unmittelbar danach serverseitig entfernt.
+                    try? await Auth.auth().revokeToken(withAuthorizationCode: code)
+                }
             }
             do {
                 try await repository.deleteAccount(uid: uid)
