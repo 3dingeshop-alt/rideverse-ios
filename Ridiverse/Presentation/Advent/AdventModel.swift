@@ -169,6 +169,15 @@ enum AdventReminders {
         }
     }
 
+    /// Entfernt alte, bereits geplante Advent-Erinnerungen, wenn die Funktion abgeschaltet wurde.
+    static func cancelPending() {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let old = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
+            center.removePendingNotificationRequests(withIdentifiers: old)
+        }
+    }
+
     static func reschedule(state: AdventState, now: Date = Date(), calendar: Calendar = .current) {
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { pending in

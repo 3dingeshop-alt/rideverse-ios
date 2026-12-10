@@ -9,6 +9,8 @@ final class UserProfileViewModel: ObservableObject {
     @Published var isLoading = true
     @Published var systemAccount = false
     @Published var officialAccount=false
+    @Published var accountKindLoaded = false
+    @Published var isContentLoading = true
     @Published var loadError: String?
     @Published var shorts: [ShortVideo] = []
     @Published var posts: [Post] = []
@@ -29,12 +31,15 @@ final class UserProfileViewModel: ObservableObject {
     func load() async {
         await ReportVisibility.shared.refresh()
         isLoading = true
+        accountKindLoaded = false
+        isContentLoading = true
         loadError = nil
         do {
             user = try await auth.getUserById(uid: uid)
             let result = try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":uid])
             officialAccount=(result?.data as? [String:Any])?["officialAccount"] as? Bool ?? false
             systemAccount = (result?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
+            accountKindLoaded = true
         } catch {
             loadError = error.localizedDescription
         }
@@ -44,6 +49,7 @@ final class UserProfileViewModel: ObservableObject {
         isFollowing = (try? await social.isFollowing(targetUid: uid)) ?? false
         isBlocked = ((try? await social.getBlockedUids()) ?? []).contains(uid)
         friendState = (try? await FriendRepository.shared.status(uid: uid)) ?? .none
+        isContentLoading = false
     }
 
     /// Freund anfragen / Anfrage annehmen / Anfrage zurückziehen / Freundschaft beenden – je nach Zustand.
@@ -118,12 +124,15 @@ struct UserProfileView: View {
     }
 
     var body: some View {
+        let waitForProfileData = vm.user != nil && (!vm.accountKindLoaded || ((vm.officialAccount || vm.systemAccount) && vm.isContentLoading))
         ZStack {
             RVBackdrop()
             if vm.isLoading && vm.user == nil {
                 ProgressView().tint(AppColor.accent)
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
+            } else if waitForProfileData {
+                ProgressView().tint(AppColor.accent)
             } else if let user = vm.user {
                 // Von außen (fremder Besuch) sieht jedes Konto gleich aus, auch der Admin-Account –
                 // keine Sonderbehandlung mehr wie SystemAccountIdentity nur für Besucher. Die eigene
@@ -153,6 +162,14 @@ struct UserProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                if let user = vm.user {
+                    ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
+                        Image(systemName: "square.and.arrow.up").foregroundColor(AppColor.textPrimary)
+                    }
+                    .accessibilityLabel(featureText("Profil teilen", "Share profile"))
+                }
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 if let user = vm.user, user.uid != session.currentUser?.uid { moreMenu }
             }

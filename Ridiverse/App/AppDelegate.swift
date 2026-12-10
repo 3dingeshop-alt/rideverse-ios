@@ -94,7 +94,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let data=response.notification.request.content.userInfo
         if data["destination"] as? String == "advent" || data["type"] as? String == "advent_calendar" || response.notification.request.identifier.hasPrefix("advent-") {
-            Task { @MainActor in AdventNotificationRouter.shared.open(); completionHandler() }
+            // Alte oder noch serverseitig ausstehende Advent-Pushes nicht mehr anzeigen.
+            completionHandler()
         } else if response.notification.request.identifier == "rideverse-safety-alert" {
             Task { @MainActor in SafetyNotificationRouter.shared.open(); completionHandler() }
         } else {
@@ -119,6 +120,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let data=notification.request.content.userInfo
         if let recipient=data["recipientUid"] as? String,recipient != Auth.auth().currentUser?.uid {completionHandler([]);return}
         Task { @MainActor in
+            if data["destination"] as? String == "advent" || data["type"] as? String == "advent_calendar" || notification.request.identifier.hasPrefix("advent-") {
+                completionHandler([])
+                return
+            }
             if data["type"] as? String == "safety_cancelled",let id=data["incidentId"] as? String {ReceivedSafetyRouter.shared.stop(id);completionHandler([]);return}
             if data["type"] as? String == "safety_countdown",let id=data["incidentId"] as? String,let until=Double((data["alarmUntil"] ?? data["dispatchAt"]) as? String ?? "0") {
                 ReceivedSafetyRouter.shared.ring(id,until:until)

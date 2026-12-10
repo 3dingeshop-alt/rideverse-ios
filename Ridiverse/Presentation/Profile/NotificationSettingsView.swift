@@ -17,8 +17,6 @@ struct NotificationSettingsView: View {
                     RVDivider()
                     toggleRow("heart", "Likes, Kommentare, Follower", "Wenn jemand deine Videos und Beiträge liked, kommentiert oder dir folgt", \.social)
                     RVDivider()
-                    toggleRow("snowflake", "Adventskalender", "Erinnerungen, Gewinne und Einladungen", \.advent)
-                    RVDivider()
                     toggleRow("calendar", "Zweitaktkalender", "Hinweise auf Termine (kommt im Frühjahr)", \.events)
                 }
                 Text("SOS-Meldungen, Sicherheitswarnungen und Hinweise zu deinem Konto bekommst du immer. Sie lassen sich hier nicht abschalten.")

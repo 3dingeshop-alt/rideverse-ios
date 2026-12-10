@@ -115,6 +115,7 @@ struct RootView: View {
         .onChange(of: adventNotifications.request) { _ in if FeatureSwitch.advent { splashFinished=true;ProfileRouter.shared.pendingAdvent=true;selectedTab = .profile } }
         .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
+            if !FeatureSwitch.advent { AdventReminders.cancelPending() }
             if auth.currentUser==nil{RideLiveActivity.end()}
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-58-"+$0.uid) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
