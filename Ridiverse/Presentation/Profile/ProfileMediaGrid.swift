@@ -101,18 +101,21 @@ struct ProfileMediaGrid:View {
     // 9:16 statt 3:4: passt zum tatsächlichen Hochformat der Videos. Bei 3:4 musste
     // scaledToFill() ein 9:16-Video stark beschneiden/vergrößern, um die Kachel zu
     // füllen – dadurch wirkten die Vorschaubilder "reingezoomt".
+    // Kein GeometryReader mehr: .overlay() bekommt die Größe des Color.clear-Platzhalters
+    // (durch aspectRatio(.fit) aus der Spaltenbreite berechnet) ganz von allein – GeometryReader
+    // hat das je nach Inhalt über dem Raster manchmal falsch berechnet (eine Kachel riesig,
+    // die Nachbarn nur halb sichtbar).
     private func tile(image:String?,title:String,symbol:String,detail:String)->some View {
         Color.clear.aspectRatio(9.0/16.0,contentMode:.fit).overlay {
-            GeometryReader {geo in
-                ZStack(alignment:.bottomLeading) {
-                    AppColor.surface
-                    if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in if let loaded=phase.image {loaded.resizable().scaledToFill()} else {placeholder(title,symbol)}}}
-                    else {placeholder(title,symbol)}
-                    LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
-                    Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
-                }.frame(width:geo.size.width,height:geo.size.height).clipped()
+            ZStack(alignment:.bottomLeading) {
+                AppColor.surface
+                if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in if let loaded=phase.image {loaded.resizable().scaledToFill()} else {placeholder(title,symbol)}}}
+                else {placeholder(title,symbol)}
+                LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
+                Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
             }
-        }.clipped()
+        }
+        .clipped()
         // .clipped() schneidet nur das Bild ab, nicht die Tippfläche.
         .contentShape(Rectangle()).accessibilityLabel(title.isEmpty ? featureText("Inhalt öffnen","Open content"):title)
     }
