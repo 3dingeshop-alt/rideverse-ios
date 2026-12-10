@@ -132,7 +132,10 @@ struct UserProfileView: View {
                     VStack(spacing: 0) {
                         // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            RVBannerImage(url: bannerURL, height: 220).rvBannerFade()
+                            // Fremde Profile mit Banner verwenden exakt denselben oberen
+                            // Ausschnitt wie das eigene Profil: hinter die Dynamic Island
+                            // und nicht mit einer zweiten, höheren Profilvariante.
+                            RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top).rvBannerFade()
                         }
                         header(user)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
