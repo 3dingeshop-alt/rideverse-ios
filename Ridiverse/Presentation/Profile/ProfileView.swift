@@ -55,15 +55,11 @@ struct ProfileView: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             if !systemAccount {
-                                // Banner bis hinter die Dynamic Island; Teilen und Menü liegen als eigenständiges
-                                // Geschwister-Element darüber (nicht als .overlay auf dem maskierten Banner –
-                                // sonst gerät der Knopf optisch unter das Banner statt davor).
-                                ZStack(alignment: .top) {
-                                    banner(user)
-                                    topBar(user).padding(.top, Self.topInset)
-                                }
-                            } else {
-                                topBar(user).padding(.top, Self.topInset)
+                                // Banner bis hinter die Dynamic Island. Teilen/Menü NICHT mehr selbst über das
+                                // (maskierte) Banner gezeichnet – das hat sich als unzuverlässig erwiesen
+                                // (Knopf verschwand, sobald ein Banner gesetzt war). Stattdessen die normale,
+                                // systemeigene Navigationsleiste (wie bei fremden Profilen auch), siehe .toolbar unten.
+                                banner(user).ignoresSafeArea(edges: .top)
                             }
                             if systemAccount {SystemAccountIdentity(user:user,own:true)} else {
                                 header(user)
@@ -74,7 +70,20 @@ struct ProfileView: View {
                             }
                         }
                     }
-                    .ignoresSafeArea(edges: .top)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
+                                Image(systemName: "square.and.arrow.up").foregroundColor(AppColor.textPrimary)
+                            }
+                            .accessibilityLabel(featureText("Profil teilen", "Share profile"))
+                        }
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            NavigationLink { ProfileMenuView() } label: {
+                                Image(systemName: "line.3.horizontal").foregroundColor(AppColor.textPrimary)
+                            }
+                            .accessibilityLabel(featureText("Menü", "Menu"))
+                        }
+                    }
                     .task(id: user.uid) { await likeTotal.load(uid: user.uid) }
                     .task(id: user.uid) {
                         let response=try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":user.uid])
@@ -90,7 +99,7 @@ struct ProfileView: View {
                     EmptyStateView(message: NSLocalizedString("Kein Profil geladen.", comment: ""))
                 }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $showAdvent) { AdventView() }
             .navigationDestination(isPresented: $showWorkshop) { WorkshopView(section: workshopSection) }
             .onAppear { consumeAdventRequest(); consumeWorkshopRequest() }
@@ -160,23 +169,6 @@ struct ProfileView: View {
         .buttonStyle(.plain)
         .rvBannerFade()
         .accessibilityLabel(featureText("Profilbanner ändern", "Change profile banner"))
-    }
-
-    /// V3-Kopfzeile wie TikTok: links Teilen, mittig der @-Name, rechts ☰-Menü.
-    private func topBar(_ user: User) -> some View {
-        HStack {
-            ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
-                Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).foregroundColor(.white).frame(width: 40, height: 40).background(Color.black.opacity(0.4), in: Circle())
-            }
-            .accessibilityLabel(featureText("Profil teilen", "Share profile"))
-            Spacer()
-            NavigationLink { ProfileMenuView() } label: {
-                Image(systemName: "line.3.horizontal").font(.system(size: 20, weight: .semibold)).foregroundColor(.white).frame(width: 40, height: 40).background(Color.black.opacity(0.4), in: Circle())
-            }
-            .accessibilityLabel(featureText("Menü", "Menu"))
-        }
-        .padding(.horizontal, RVSpacing.s)
-        .padding(.top, RVSpacing.xs)
     }
 
     /// V3-Profilkopf wie TikTok: Bild mittig, Name, drei Zahlen, „Profil bearbeiten“ + „Teilen“, Bio und Abzeichen.
