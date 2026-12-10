@@ -21,8 +21,9 @@ final class AuthViewModel: ObservableObject {
     @Published var isDeletingAccount = false
     /// Kurze Rückmeldung (z.B. Fehler beim Konto löschen), wird als Toast gezeigt.
     @Published var toastMessage: String?
-    @Published var needsGoogleProfileCompletion = false
-    @Published var googleProfileName = ""
+    @Published var needsProfileCompletion = false
+    @Published var profileName = ""
+    @Published var profileCompletionProvider = "Google"
     @Published private(set) var usernameAvailability: UsernameAvailability = .idle
     /// Passwort-Konto ist angemeldet, aber die E-Mail-Adresse ist noch nicht bestätigt (Google-
     /// Konten sind immer schon verifiziert und setzen das nie).
@@ -164,8 +165,9 @@ final class AuthViewModel: ObservableObject {
                         self.attachListenerIfNeeded()
                         await self.syncFcmTokenIfNeeded()
                     } else {
-                        self.googleProfileName = googleUser.profile?.name ?? ""
-                        self.needsGoogleProfileCompletion = true
+                        self.profileName = googleUser.profile?.name ?? ""
+                        self.profileCompletionProvider = "Google"
+                        self.needsProfileCompletion = true
                     }
                 } catch {
                     self.errorMessage = error.localizedDescription
@@ -214,8 +216,9 @@ final class AuthViewModel: ObservableObject {
                         attachListenerIfNeeded()
                         await syncFcmTokenIfNeeded()
                     } else {
-                        googleProfileName = apple.fullName
-                        needsGoogleProfileCompletion = true
+                        profileName = apple.fullName
+                        profileCompletionProvider = "Apple"
+                        needsProfileCompletion = true
                     }
                 } catch {
                     errorMessage = error.localizedDescription
@@ -224,7 +227,7 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
-    func completeGoogleProfile(
+    func completeProfile(
         username: String,
         birthDateEpochDay: Int64,
         vehicleCategories: [VehicleCategory]
@@ -238,7 +241,7 @@ final class AuthViewModel: ObservableObject {
                 birthDateEpochDay: birthDateEpochDay,
                 vehicleCategories: vehicleCategories
             )
-            needsGoogleProfileCompletion = false
+            needsProfileCompletion = false
             attachListenerIfNeeded()
             await syncFcmTokenIfNeeded()
             await acceptCurrentLegalTerms()
@@ -260,8 +263,9 @@ final class AuthViewModel: ObservableObject {
         Task {
         await repository.logout()
         GIDSignIn.sharedInstance.signOut()
-        needsGoogleProfileCompletion = false
-        googleProfileName = ""
+        needsProfileCompletion = false
+        profileName = ""
+        profileCompletionProvider = "Google"
         currentUser = nil
         }
     }

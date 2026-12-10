@@ -63,7 +63,7 @@ struct ProfileMediaGrid:View {
             spotlightOverlay(kind:"video",id:video.id,isSpotlight:video.isSpotlight) {
                 NavigationLink {
                     if own && video.processingStatus != "ready" {OwnVideoDetailView(video:video)} else {ContentDestinationView(item:item)}
-                } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)")}.buttonStyle(RVPressStyle(scale: 0.97))
+                } label:{tile(image:video.thumbnailUrl,title:video.caption,symbol:"play",detail:own && video.processingStatus != "ready" ? NSLocalizedString("upload_state_\(video.processingStatus)",comment:""):"\(video.viewCount)",isVideo:true)}.buttonStyle(RVPressStyle(scale: 0.97))
             }
         case .post(let post):
             spotlightOverlay(kind:"post",id:post.id,isSpotlight:post.isSpotlight) {
@@ -104,10 +104,16 @@ struct ProfileMediaGrid:View {
     // einer Flexible-Spalte unzuverlässig – eine Kachel wurde riesig, die Nachbarn nur halb
     // sichtbar. .fit direkt auf dem Inhalt plus .frame(maxWidth:.infinity) ist der Weg, den
     // Android für dasselbe Raster schon lange benutzt.
-    private func tile(image:String?,title:String,symbol:String,detail:String)->some View {
+    private func tile(image:String?,title:String,symbol:String,detail:String,isVideo:Bool = false)->some View {
         ZStack(alignment:.bottomLeading) {
             AppColor.surface
-            if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in if let loaded=phase.image {loaded.resizable().scaledToFill()} else {placeholder(title,symbol)}}}
+            if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in
+                if let loaded=phase.image {
+                    loaded.resizable()
+                        .aspectRatio(contentMode: isVideo ? .fit : .fill)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else { placeholder(title,symbol) }
+            }}
             else {placeholder(title,symbol)}
             LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
             Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)

@@ -109,7 +109,7 @@ struct LoginView: View {
         .sheet(isPresented: $showForgotPassword) {
             ForgotPasswordView()
         }
-        .sheet(isPresented: $authViewModel.needsGoogleProfileCompletion) {
+        .sheet(isPresented: $authViewModel.needsProfileCompletion) {
             GoogleProfileCompletionView()
         }
     }

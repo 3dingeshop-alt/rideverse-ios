@@ -29,9 +29,9 @@ struct GoogleProfileCompletionView: View {
                         Text(featureText("Dein Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Rideverse-Profil anlegen können.", "Your account is connected. Add a few details so we can create your Rideverse profile."))
                             .font(.footnote)
                             .foregroundColor(AppColor.textSecondary)
-                        if !authViewModel.googleProfileName.isEmpty && username.isEmpty {
-                            Button(featureText("Namen übernehmen: ", "Use name: ") + authViewModel.googleProfileName) {
-                                username = authViewModel.googleProfileName
+                        if !authViewModel.profileName.isEmpty && username.isEmpty {
+                            Button(featureText("Namen übernehmen: ", "Use name: ") + authViewModel.profileName) {
+                                username = authViewModel.profileName
                             }
                             .font(.footnote.weight(.semibold))
                             .foregroundColor(AppColor.accent)
@@ -64,7 +64,7 @@ struct GoogleProfileCompletionView: View {
                             isEnabled: canSubmit
                         ) {
                             Task {
-                                await authViewModel.completeGoogleProfile(
+                                await authViewModel.completeProfile(
                                     username: username,
                                     birthDateEpochDay: birthDateEpochDay,
                                     vehicleCategories: Array(selectedCategories)
@@ -76,7 +76,7 @@ struct GoogleProfileCompletionView: View {
                     .padding(20)
                 }
             }
-            .navigationTitle("Google-Anmeldung")
+            .navigationTitle(authViewModel.profileCompletionProvider + "-Anmeldung")
             .toolbarBackground(AppColor.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

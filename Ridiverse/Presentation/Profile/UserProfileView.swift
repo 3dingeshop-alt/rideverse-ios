@@ -123,14 +123,15 @@ struct UserProfileView: View {
                 ReportedContent(key: "users/\(user.uid)") { ScrollView {
                     VStack(spacing: 0) {
                         if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            RVBannerImage(url: bannerURL, height: 168)
+                            RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top)
                                 .rvBannerFade()
-                                .padding(.top, DeviceSafeArea.top)
+                                .frame(height: 150 + DeviceSafeArea.top)
+                                .ignoresSafeArea(edges: .top)
                         }
                         header(user)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                     }
-                } }
+                }.ignoresSafeArea(edges: .top) }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }

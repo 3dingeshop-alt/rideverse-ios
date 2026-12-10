@@ -235,7 +235,12 @@ struct RootView: View {
             page(.zweitakt) { ZweitaktView() }
             page(.profile) { ProfileView() }
         }
-        .onChange(of: selectedTab) { tab in visitedTabs.insert(tab) }
+        .onChange(of: selectedTab) { tab in
+            visitedTabs.insert(tab)
+            // Seiten bleiben für schnelle Tabwechsel im Speicher; laufende Profilvideos
+            // müssen beim Verlassen des Tabs trotzdem sofort pausieren, insbesondere der Ton.
+            if tab != .profile { NotificationCenter.default.post(name: .ridiversePauseVideos, object: nil) }
+        }
         // Ohne Simson gibt es keinen Zweitakt-Bereich: auf den Feed zurück, falls er gerade offen war.
         .onChange(of: showsZweitakt) { shows in if !shows && selectedTab == .zweitakt { selectedTab = .feed } }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
