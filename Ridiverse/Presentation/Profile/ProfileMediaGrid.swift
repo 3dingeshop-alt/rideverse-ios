@@ -136,7 +136,7 @@ struct ContentDestinationView:View {
             (item.isVideo ? Color.black : AppColor.background).ignoresSafeArea()
             if let user=auth.currentUser,ready {
                 if vm.items.isEmpty {Text(featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")).foregroundColor(AppColor.textSecondary)}
-                else if item.isVideo, let video = vm.videos.first { ProfilePortraitVideoView(video: video) }
+                else if item.isVideo, case .video(let video) = vm.items.first { ProfilePortraitVideoView(video: video) }
                 else {PostListView(items:vm.posts,user:user,vm:vm,topInset:0,onAuthorTap:{author=$0})}
             } else {ProgressView().tint(AppColor.accent)}
         }.navigationTitle(item.isVideo ? "Video":featureText("Beitrag","Post")).navigationBarTitleDisplayMode(.inline).toolbar(.visible,for:.navigationBar)
