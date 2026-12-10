@@ -10,9 +10,8 @@ enum FeatureSwitch {
     /// Werbung (AdMob, Belohnungs-Anzeigen). 09.12.2026: dauerhaft aus – in der App wird nichts mehr verkauft
     /// und keine Werbung mehr gezeigt, Finanzierung läuft nur noch über freiwillige Spenden auf der Webseite.
     static let ads = false
-    /// Adventskalender (Profil-Karte, Einführung, Erinnerungen, Pushes). 09.12.2026: komplett aus der App
-    /// ausgeblendet (Entscheidung des Inhabers). Server-Funktionen bleiben unberührt (Android nutzt sie noch).
-    static let advent = false
+    /// Adventskalender (Profil-Karte, Einführung, Erinnerungen, Pushes).
+    static let advent = true
     /// „Freunde einladen“ (Profil-Schnellzugriff, ☰-Menü, Einladungs-Links/Deeplinks). 09.12.2026: nicht
     /// mehr gebraucht (Entscheidung des Inhabers), komplett ausgeblendet. Server/Repository bleiben unberührt.
     static let invite = false
