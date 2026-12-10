@@ -84,6 +84,10 @@ struct ProfileView: View {
                             .accessibilityLabel(featureText("Menü", "Menu"))
                         }
                     }
+                    // Ohne diesen Schalter zeichnet das System eine undurchsichtige Navigationsleiste
+                    // hinter Teilen/Menü – das Banner begann dann sichtbar erst darunter (schwarzer
+                    // Balken ganz oben). Durchsichtig wie bei fremden Profilen (UserProfileView).
+                    .toolbarBackground(.hidden, for: .navigationBar)
                     .task(id: user.uid) { await likeTotal.load(uid: user.uid) }
                     .task(id: user.uid) {
                         let response=try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":user.uid])
