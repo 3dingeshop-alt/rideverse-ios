@@ -115,8 +115,8 @@ struct ProfileMediaGrid:View {
             LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
             Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
         }
-        .frame(maxWidth:.infinity)
         .aspectRatio(0.75,contentMode:.fit)
+        .frame(maxWidth:.infinity)
         .clipped()
         // .clipped() schneidet nur das Bild ab, nicht die Tippfläche.
         .contentShape(Rectangle()).accessibilityLabel(title.isEmpty ? featureText("Inhalt öffnen","Open content"):title)
