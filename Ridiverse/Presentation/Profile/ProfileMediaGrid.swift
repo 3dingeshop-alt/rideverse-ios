@@ -98,19 +98,16 @@ struct ProfileMediaGrid:View {
         }
     }
     private var empty:some View {Text(featureText("Hier erscheinen deine Inhalte.","Content appears here.")).font(.subheadline).foregroundColor(AppColor.textSecondary).frame(maxWidth:.infinity,minHeight:130)}
-    // 3:4 wie auf Android (ProfileMediaGrid.kt, TILE_ASPECT): .aspectRatio(.fit) direkt auf dem
-    // Inhalt, kein Color.clear-Platzhalter und kein GeometryReader mehr. Genau diese Kombination
-    // (Platzhalter + GeometryReader, vorher auch der Versuch mit contentMode .fill) war in
-    // einer Flexible-Spalte unzuverlässig – eine Kachel wurde riesig, die Nachbarn nur halb
-    // sichtbar. .fit direkt auf dem Inhalt plus .frame(maxWidth:.infinity) ist der Weg, den
-    // Android für dasselbe Raster schon lange benutzt.
+    // Exakt wie Android: jede Kachel bekommt zuerst ein festes 3:4-Rahmenverhältnis.
+    // Das Bild darf die Kachel danach nur ausfüllen; seine eigene Größe darf die Grid-Zeile
+    // niemals beeinflussen. Das verhindert, dass Kacheln beim Nachladen eines Bildes wachsen.
     private func tile(image:String?,title:String,symbol:String,detail:String,isVideo:Bool = false)->some View {
         ZStack(alignment:.bottomLeading) {
             AppColor.surface
             if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in
                 if let loaded=phase.image {
                     loaded.resizable()
-                        .aspectRatio(contentMode: isVideo ? .fit : .fill)
+                        .scaledToFill()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else { placeholder(title,symbol) }
             }}
@@ -118,8 +115,8 @@ struct ProfileMediaGrid:View {
             LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
             Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
         }
-        .aspectRatio(0.75,contentMode:.fit)
         .frame(maxWidth:.infinity)
+        .aspectRatio(0.75,contentMode:.fit)
         .clipped()
         // .clipped() schneidet nur das Bild ab, nicht die Tippfläche.
         .contentShape(Rectangle()).accessibilityLabel(title.isEmpty ? featureText("Inhalt öffnen","Open content"):title)
