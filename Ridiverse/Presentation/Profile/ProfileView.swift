@@ -51,19 +51,20 @@ struct ProfileView: View {
             ZStack {
                 RVBackdrop()
                 if let user = auth.currentUser {
-                    ZStack(alignment: .top) {
-                        // Banner liegt hinter Teilen/Menü und reicht bis unter die Dynamic Island.
-                        banner(user).ignoresSafeArea(edges: .top).zIndex(1)
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                Color.clear.frame(height: user.bannerUrl == nil ? 110 + Self.topInset : 150 + Self.topInset)
-                                header(user)
-                                ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
-                                if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
-                                ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
-                            }
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            // Der Banner ist Teil des Scroll-Inhalts: Startposition unter der Dynamic Island,
+                            // beim Hochwischen verschwindet er wie bei jedem anderen Profil.
+                            banner(user)
+                                .frame(height: user.bannerUrl == nil ? 110 + Self.topInset : 150 + Self.topInset)
+                                .ignoresSafeArea(edges: .top)
+                            header(user)
+                            ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
+                            if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
+                            ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
                         }
                     }
+                    .ignoresSafeArea(edges: .top)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarLeading) {
                             ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {

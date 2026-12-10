@@ -119,24 +119,20 @@ struct UserProfileView: View {
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
             } else if let user = vm.user {
-                // Alle Konten verwenden exakt denselben Renderweg. Der Banner liegt separat
-                // hinter Toolbar/Dynamic Island; der ScrollView enthält nur Profilinhalt.
-                ZStack(alignment: .top) {
-                    if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                        RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top)
-                            .rvBannerFade()
-                            .ignoresSafeArea(edges: .top)
-                    }
-                    ReportedContent(key: "users/\(user.uid)") { ScrollView {
-                        VStack(spacing: 0) {
-                            if user.bannerUrl != nil {
-                                Color.clear.frame(height: 150 + DeviceSafeArea.top)
-                            }
-                            header(user)
-                            ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
+                // Alle Konten verwenden denselben Renderweg. Der Banner ist Teil des Scroll-Inhalts,
+                // damit er beim Hochwischen ebenfalls verschwindet.
+                ReportedContent(key: "users/\(user.uid)") { ScrollView {
+                    VStack(spacing: 0) {
+                        if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
+                            RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top)
+                                .rvBannerFade()
+                                .frame(height: 150 + DeviceSafeArea.top)
+                                .ignoresSafeArea(edges: .top)
                         }
-                    } }
-                }
+                        header(user)
+                        ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
+                    }
+                }.ignoresSafeArea(edges: .top) }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }

@@ -136,7 +136,7 @@ struct ContentDestinationView:View {
             (item.isVideo ? Color.black : AppColor.background).ignoresSafeArea()
             if let user=auth.currentUser,ready {
                 if vm.items.isEmpty {Text(featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")).foregroundColor(AppColor.textSecondary)}
-                else if item.isVideo {ShortsPagerView(items:vm.videos,user:user,vm:vm,isFeedActive:active,onAuthorTap:{author=$0}).environment(\.colorScheme,.dark)}
+                else if item.isVideo, let video = vm.videos.first { ProfilePortraitVideoView(video: video) }
                 else {PostListView(items:vm.posts,user:user,vm:vm,topInset:0,onAuthorTap:{author=$0})}
             } else {ProgressView().tint(AppColor.accent)}
         }.navigationTitle(item.isVideo ? "Video":featureText("Beitrag","Post")).navigationBarTitleDisplayMode(.inline).toolbar(.visible,for:.navigationBar)
@@ -152,6 +152,36 @@ struct ContentDestinationView:View {
         .navigationDestination(isPresented:Binding(get:{author != nil},set:{if !$0{author=nil}})){if let author {UserProfileView(uid:author)}}
         .sheet(item:$vm.commentsItem) {selected in if let user=auth.currentUser {CommentsSheet(item:selected,user:user,vm:vm,onAuthorTap:{uid in vm.closeComments();author=uid})}}
         .toast($vm.toast).toast($vm.errorToast,isError:true)
+    }
+}
+
+/// Profilinhalte werden immer in einer Hochformatfläche geöffnet. Querformatvideos
+/// bleiben vollständig sichtbar und werden darin letterboxed, statt den Profilweg
+/// in eine eigene Querformatdarstellung wechseln zu lassen.
+struct ProfilePortraitVideoView: View {
+    let video: ShortVideo
+    @State private var active = true
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if let url = URL(string: video.videoUrl), !video.videoUrl.isEmpty {
+                    let width = min(geometry.size.width, geometry.size.height * 9 / 16)
+                    let height = min(geometry.size.height, geometry.size.width * 16 / 9)
+                    ShortVideoPlayer(url: url, isActive: active)
+                        .frame(width: width, height: height)
+                } else {
+                    Text(featureText("Dieses Video ist nicht verfügbar.", "This video is unavailable."))
+                        .foregroundColor(AppColor.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .ignoresSafeArea()
+        .navigationTitle(featureText("Video", "Video"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { active = false }
     }
 }
 
