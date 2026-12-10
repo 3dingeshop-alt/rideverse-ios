@@ -135,14 +135,17 @@ struct UserProfileView: View {
                             // Fremde Profile mit Banner verwenden exakt denselben oberen
                             // Ausschnitt wie das eigene Profil: hinter die Dynamic Island
                             // und nicht mit einer zweiten, höheren Profilvariante.
-                            RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top).rvBannerFade()
+                            // Genau wie im eigenen Profil: Nur das Banner geht hinter die
+                            // Dynamic Island. Der ScrollView selbst bleibt im normalen Safe Area-
+                            // Layout, damit der Profilkopf beim Nachladen nicht vergrößert wird.
+                            RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top)
+                                .rvBannerFade()
+                                .ignoresSafeArea(edges: .top)
                         }
                         header(user)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
                     }
-                }
-                // Banner bis hinter die Dynamic Island.
-                .ignoresSafeArea(edges: user.bannerUrl == nil ? [] : .top) }
+                } }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }
