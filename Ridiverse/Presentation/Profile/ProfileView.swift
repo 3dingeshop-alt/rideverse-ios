@@ -51,15 +51,17 @@ struct ProfileView: View {
             ZStack {
                 RVBackdrop()
                 if let user = auth.currentUser {
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            // Jedes Konto – auch Admin- und Kalenderkonten – nutzt dieselbe Profilansicht.
-                            // Die Moderationsverwaltung ist ein separater Admin-Bereich und ersetzt kein Profil.
-                            banner(user).ignoresSafeArea(edges: .top)
-                            header(user)
-                            ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
-                            if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
-                            ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
+                    ZStack(alignment: .top) {
+                        // Banner liegt hinter Teilen/Menü und reicht bis unter die Dynamic Island.
+                        banner(user).ignoresSafeArea(edges: .top).zIndex(1)
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                Color.clear.frame(height: user.bannerUrl == nil ? 110 + Self.topInset : 150 + Self.topInset)
+                                header(user)
+                                ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
+                                if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
+                                ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
+                            }
                         }
                     }
                     .toolbar {

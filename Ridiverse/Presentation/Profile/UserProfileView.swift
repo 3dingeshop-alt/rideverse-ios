@@ -1,5 +1,4 @@
 import SwiftUI
-import FirebaseFunctions
 
 @MainActor
 final class UserProfileViewModel: ObservableObject {
@@ -7,10 +6,6 @@ final class UserProfileViewModel: ObservableObject {
 
     @Published var user: User?
     @Published var isLoading = true
-    @Published var systemAccount = false
-    @Published var officialAccount=false
-    @Published var accountKindLoaded = false
-    @Published var isContentLoading = true
     @Published var loadError: String?
     @Published var shorts: [ShortVideo] = []
     @Published var posts: [Post] = []
@@ -31,15 +26,9 @@ final class UserProfileViewModel: ObservableObject {
     func load() async {
         await ReportVisibility.shared.refresh()
         isLoading = true
-        accountKindLoaded = false
-        isContentLoading = true
         loadError = nil
         do {
             user = try await auth.getUserById(uid: uid)
-            let result = try? await Functions.functions(region:"europe-west3").httpsCallable("getModerationAssistantProfile").call(["targetUid":uid])
-            officialAccount=(result?.data as? [String:Any])?["officialAccount"] as? Bool ?? false
-            systemAccount = (result?.data as? [String:Any])?["systemAccount"] as? Bool ?? false
-            accountKindLoaded = true
         } catch {
             loadError = error.localizedDescription
         }
@@ -49,7 +38,6 @@ final class UserProfileViewModel: ObservableObject {
         isFollowing = (try? await social.isFollowing(targetUid: uid)) ?? false
         isBlocked = ((try? await social.getBlockedUids()) ?? []).contains(uid)
         friendState = (try? await FriendRepository.shared.status(uid: uid)) ?? .none
-        isContentLoading = false
     }
 
     /// Freund anfragen / Anfrage annehmen / Anfrage zurückziehen / Freundschaft beenden – je nach Zustand.
@@ -124,37 +112,31 @@ struct UserProfileView: View {
     }
 
     var body: some View {
-        let waitForProfileData = vm.user != nil && (!vm.accountKindLoaded || ((vm.officialAccount || vm.systemAccount) && vm.isContentLoading))
         ZStack {
             RVBackdrop()
             if vm.isLoading && vm.user == nil {
                 ProgressView().tint(AppColor.accent)
             } else if let error = vm.loadError {
                 ErrorStateView(message: error) { Task { await vm.load() } }
-            } else if waitForProfileData {
-                ProgressView().tint(AppColor.accent)
             } else if let user = vm.user {
-                // Von außen (fremder Besuch) sieht jedes Konto gleich aus, auch der Admin-Account –
-                // keine Sonderbehandlung mehr wie SystemAccountIdentity nur für Besucher. Die eigene
-                // Sonderansicht bleibt ausschließlich im eigenen Profil (ProfileView, own:true).
-                ReportedContent(key: "users/\(user.uid)") { ScrollView {
-                    VStack(spacing: 0) {
-                        // Profilbanner ist für alle sichtbar (nicht nur im eigenen Profil).
-                        if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
-                            // Fremde Profile mit Banner verwenden exakt denselben oberen
-                            // Ausschnitt wie das eigene Profil: hinter die Dynamic Island
-                            // und nicht mit einer zweiten, höheren Profilvariante.
-                            // Genau wie im eigenen Profil: Nur das Banner geht hinter die
-                            // Dynamic Island. Der ScrollView selbst bleibt im normalen Safe Area-
-                            // Layout, damit der Profilkopf beim Nachladen nicht vergrößert wird.
-                            RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top)
-                                .rvBannerFade()
-                                .ignoresSafeArea(edges: .top)
-                        }
-                        header(user)
-                        ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
+                // Alle Konten verwenden exakt denselben Renderweg. Der Banner liegt separat
+                // hinter Toolbar/Dynamic Island; der ScrollView enthält nur Profilinhalt.
+                ZStack(alignment: .top) {
+                    if let banner = user.bannerUrl, let bannerURL = URL(string: banner) {
+                        RVBannerImage(url: bannerURL, height: 150 + DeviceSafeArea.top)
+                            .rvBannerFade()
+                            .ignoresSafeArea(edges: .top)
                     }
-                } }
+                    ReportedContent(key: "users/\(user.uid)") { ScrollView {
+                        VStack(spacing: 0) {
+                            if user.bannerUrl != nil {
+                                Color.clear.frame(height: 150 + DeviceSafeArea.top)
+                            }
+                            header(user)
+                            ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
+                        }
+                    } }
+                }
             } else {
                 EmptyStateView(message: "Dieses Profil existiert nicht mehr.")
             }
@@ -183,12 +165,10 @@ struct UserProfileView: View {
     private var moreMenu: some View {
         Menu {
             Button { Task { await vm.reportProfile() } } label: { Label("Profil melden", systemImage: "flag") }
-            if !vm.officialAccount {
-                Button(role: vm.isBlocked ? nil : .destructive) { Task { await vm.toggleBlock() } } label: {
-                    // Zwei Literale statt Bedingungsausdruck, damit beide Texte übersetzt werden.
-                    if vm.isBlocked { Label("Entblocken", systemImage: "hand.raised") }
-                    else { Label("Blockieren", systemImage: "hand.raised") }
-                }
+            Button(role: vm.isBlocked ? nil : .destructive) { Task { await vm.toggleBlock() } } label: {
+                // Zwei Literale statt Bedingungsausdruck, damit beide Texte übersetzt werden.
+                if vm.isBlocked { Label("Entblocken", systemImage: "hand.raised") }
+                else { Label("Blockieren", systemImage: "hand.raised") }
             }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundColor(AppColor.textPrimary)
