@@ -98,18 +98,21 @@ struct ProfileMediaGrid:View {
         }
     }
     private var empty:some View {Text(featureText("Hier erscheinen deine Inhalte.","Content appears here.")).font(.subheadline).foregroundColor(AppColor.textSecondary).frame(maxWidth:.infinity,minHeight:130)}
+    // Kein GeometryReader/aspectRatio(.fit) auf Color.clear mehr: das hat je nach Höhe des
+    // Inhalts über dem Raster (Bio, Abzeichen, Quick-Links) manchmal eine falsche Breite
+    // geliefert – eine Kachel wurde dann riesig, die Nachbarn nur noch halb sichtbar.
+    // aspectRatio(.fill) direkt auf dem Inhalt nimmt zuverlässig die von LazyVGrid vorgegebene Breite.
     private func tile(image:String?,title:String,symbol:String,detail:String)->some View {
-        Color.clear.aspectRatio(0.75,contentMode:.fit).overlay {
-            GeometryReader {geo in
-                ZStack(alignment:.bottomLeading) {
-                    AppColor.surface
-                    if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in if let loaded=phase.image {loaded.resizable().scaledToFill()} else {placeholder(title,symbol)}}}
-                    else {placeholder(title,symbol)}
-                    LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
-                    Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
-                }.frame(width:geo.size.width,height:geo.size.height).clipped()
-            }
-        }.clipped()
+        ZStack(alignment:.bottomLeading) {
+            AppColor.surface
+            if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in if let loaded=phase.image {loaded.resizable().scaledToFill()} else {placeholder(title,symbol)}}}
+            else {placeholder(title,symbol)}
+            LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
+            Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
+        }
+        .aspectRatio(0.75,contentMode:.fill)
+        .frame(maxWidth:.infinity)
+        .clipped()
         // .clipped() schneidet nur das Bild ab, nicht die Tippfläche.
         .contentShape(Rectangle()).accessibilityLabel(title.isEmpty ? featureText("Inhalt öffnen","Open content"):title)
     }
