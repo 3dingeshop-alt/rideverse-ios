@@ -184,12 +184,12 @@ struct ProfileView: View {
             // Tippen auf das Profilbild öffnet ein Menü (neues Foto wählen / entfernen) statt direkt den
             // Fotoauswähler zu öffnen oder einen kleinen, schwer zu findenden "..."-Knopf zu brauchen.
             Button { showAvatarActions = true } label: {
-                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 96)
-                    .overlay(Circle().stroke(AppColor.background, lineWidth: 3))
+                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 84)
+                    .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "pencil").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
-                            .frame(width: 28, height: 28).background(AppColor.pulse, in: Circle())
-                            .overlay(Circle().stroke(AppColor.background, lineWidth: 2.5))
+                            .frame(width: 26, height: 26).background(AppColor.pulse, in: Circle())
+                            .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
                     }
             }
             .buttonStyle(.plain)
@@ -222,20 +222,19 @@ struct ProfileView: View {
                     }
                 } label: {
                     Text(featureText("Profil bearbeiten", "Edit profile"))
-                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity).frame(height: 40)
-                        .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
+                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
+                        .background(AppColor.surfaceElevated, in: Capsule())
                 }
                 ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/profile/\(user.uid)")!) {
                     Text(featureText("Teilen", "Share"))
-                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity).frame(height: 40)
-                        .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
+                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
+                        .background(AppColor.surfaceElevated, in: Capsule())
                 }
             }
-            .padding(.horizontal, RVSpacing.xl)
             if !user.bio.isEmpty { ProfileBio(text: user.bio).multilineTextAlignment(.center).padding(.horizontal, RVSpacing.xl) }
             CommunityBadgeRow(badges: user.profileBadges)
         }
