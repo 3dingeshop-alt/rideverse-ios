@@ -140,8 +140,10 @@ final class FeedRepository {
                 return video
             }
         }
+        // Veröffentlichtes Video hat Vorrang: ein hängengebliebener Reservierungs-Eintrag
+        // ("processing") darf ein bereits freigegebenes Video nicht überschreiben.
         return videos
-            .reduce(into: [String: ShortVideo]()) { $0[$1.id] = $1 }
+            .reduce(into: [String: ShortVideo]()) { if $0[$1.id] == nil || $0[$1.id]?.processingStatus != "ready" { $0[$1.id] = $1 } }
             .values
             .sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
     }
