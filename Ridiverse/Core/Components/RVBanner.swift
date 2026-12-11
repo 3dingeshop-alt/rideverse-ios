@@ -9,22 +9,30 @@ struct RVBannerImage: View {
     let height: CGFloat
 
     var body: some View {
-        ZStack {
-            CachedAsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill().blur(radius: 26, opaque: true).overlay(Color.black.opacity(0.25))
-                } else {
-                    AppColor.surface
+        // Die Größe kommt NUR von dieser leeren Fläche, die Bilder liegen als Overlay darauf. Vorher bestimmte das
+        // randfüllende (`scaledToFill`) Bild die Breite mit: ein sehr breites Banner machte die ganze Profilseite
+        // breiter als den Bildschirm (Raster und Reiter links/rechts abgeschnitten).
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .overlay {
+                ZStack {
+                    CachedAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill().blur(radius: 26, opaque: true).overlay(Color.black.opacity(0.25))
+                        } else {
+                            AppColor.surface
+                        }
+                    }
+                    CachedAsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
+                    }
+                    .rvEdgeFeather()
                 }
             }
-            CachedAsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
-            }
-            .rvEdgeFeather()
-        }
-        .frame(height: height)
-        .frame(maxWidth: .infinity)
-        .clipped()
+            .clipped()
+            // .clipped() begrenzt nur das Bild, nicht die Tippfläche.
+            .contentShape(Rectangle())
     }
 }
 

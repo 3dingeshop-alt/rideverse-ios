@@ -102,21 +102,20 @@ struct ProfileMediaGrid:View {
     // Das Bild darf die Kachel danach nur ausfüllen; seine eigene Größe darf die Grid-Zeile
     // niemals beeinflussen. Das verhindert, dass Kacheln beim Nachladen eines Bildes wachsen.
     private func tile(image:String?,title:String,symbol:String,detail:String,isVideo:Bool = false)->some View {
-        ZStack(alignment:.bottomLeading) {
-            AppColor.surface
+        // Die Kachelgröße kommt allein von der leeren 3:4-Fläche; Bild, Verlauf und Text liegen als Overlay darauf.
+        AppColor.surface
+        .aspectRatio(0.75,contentMode:.fit)
+        .overlay {
             if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in
-                if let loaded=phase.image {
-                    loaded.resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else { placeholder(title,symbol) }
+                if let loaded=phase.image {loaded.resizable().scaledToFill()}
+                else { placeholder(title,symbol) }
             }}
             else {placeholder(title,symbol)}
-            LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)
+        }
+        .overlay {LinearGradient(colors:[.clear,.black.opacity(0.75)],startPoint:.center,endPoint:.bottom)}
+        .overlay(alignment:.bottomLeading) {
             Label(detail,systemImage:symbol).font(.caption2.weight(.semibold)).lineLimit(2).foregroundColor(.white).padding(8)
         }
-        .aspectRatio(0.75,contentMode:.fit)
-        .frame(maxWidth:.infinity)
         .clipped()
         // .clipped() schneidet nur das Bild ab, nicht die Tippfläche.
         .contentShape(Rectangle()).accessibilityLabel(title.isEmpty ? featureText("Inhalt öffnen","Open content"):title)
