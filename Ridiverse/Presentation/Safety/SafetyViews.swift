@@ -300,15 +300,16 @@ struct SafetyRideView:View {
                 if !ride.motionAvailable {Text(featureText("Auf diesem Gerät ist kein geeigneter Bewegungssensor verfügbar. Manuelles SOS bleibt möglich.","This device has no suitable motion sensor. Manual SOS remains available.")).font(.footnote)}
             }
             FallTestCard(rideActive: ride.rideActive)
-            DisclosureGroup(featureText("Automatische Erkennung","Automatic detection")) {
+            // Feste Karte statt DisclosureGroup: Beim Aufklappen wurde der Schalter abgeschnitten bzw. ruckelte.
+            FeatureCard(title:featureText("Automatische Erkennung","Automatic detection")) {
                 VStack(alignment:.leading,spacing:14) {
                     Text(featureText("Optional nach drei geeigneten Lernfahrten: Die App erkennt eine Fahrt aus Standort und Bewegung. Die Lernwerte bleiben auf diesem Gerät. SOS und Sturzerkennung benötigen weiterhin ihre eigene Einrichtung.","Optional after three suitable learning rides: detect rides from location and motion. Learning values stay on this device. SOS and fall detection still need their own setup.")).font(.footnote)
                     Toggle(featureText("Automatische Fahrterkennung erlauben","Allow automatic ride detection"),isOn:Binding(get:{localAuto},set:{value in localAuto=value;LocalRideSettings.setAuto(value);if !value {ride.disableAutomatic()}}))
                     if localAuto && LocalRideSettings.count>=3 {
                         Button(featureText("Automatisch erkennen","Detect automatically")) {Task {await ride.begin(mode:.automatic)}}.buttonStyle(SafetyPrimaryStyle())
                     }
-                }.padding(.top,14)
-            }.padding(20).background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous)).tint(AppColor.accent)
+                }
+            }.tint(AppColor.accent)
         }.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Fahrt & Sicherheit","Ride & safety")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
     }
 }
