@@ -127,6 +127,12 @@ struct UserProfileView: View {
                                 .rvBannerFade()
                                 .frame(height: 150 + DeviceSafeArea.top)
                                 .ignoresSafeArea(edges: .top)
+                        } else {
+                            // Ohne Banner gleicher Platz wie beim eigenen Profil, sonst rutscht das Profilbild unter Statusleiste/Dynamic Island.
+                            RVBannerPlaceholder(height: 110 + DeviceSafeArea.top, showsHint: false)
+                                .rvBannerFade()
+                                .frame(height: 110 + DeviceSafeArea.top)
+                                .ignoresSafeArea(edges: .top)
                         }
                         header(user)
                         ProfileMediaGrid(videos:vm.shorts,posts:vm.posts)
