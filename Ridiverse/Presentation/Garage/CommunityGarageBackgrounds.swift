@@ -97,7 +97,7 @@ struct CommunityGarageBackgroundsView: View {
                                 BackgroundThumbnail(row:row)
                                 Text(row.featureString("title")).font(.headline)
                                 if row.featureString("status")=="PUBLIC" {
-                                    Button(hasPlus ? featureText("Herunterladen & verwenden","Download & use") : featureText("Mit Plus verwenden","Use with Plus")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy || !hasPlus)
+                                    Button(hasPlus ? featureText("Herunterladen & verwenden","Download & use") : featureText("Noch nicht verfügbar","Not available yet")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy || !hasPlus)
                                 }else{
                                     Text(statusText(row.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary)
                                     if model.canReview && row.featureString("status")=="REVIEW" {

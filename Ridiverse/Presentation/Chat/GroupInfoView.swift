@@ -74,16 +74,11 @@ struct GroupInfoView: View {
                 Text(featureText("Platz für bis zu \(limit) Personen", "Room for up to \(limit) people"))
                     .font(.subheadline).foregroundColor(AppColor.textPrimary)
                 Spacer(minLength: RVSpacing.s)
-                if gates?.isPlus == false { PlusBadge() }
             }
             .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
             .contentShape(Rectangle())
             Rectangle().fill(AppColor.separator).frame(height: 0.5)
-            if gates?.isPlus == false {
-                Button { showUpsell = true } label: { row }.buttonStyle(.plain)
-            } else {
-                row
-            }
+            row
         }
     }
 

@@ -80,9 +80,9 @@ struct PlusUpsellSheet: View {
             let base = limit.map {
                 featureText("Gruppen sind für dich auf \($0) Personen begrenzt.", "Groups are limited to \($0) people for you.")
             } ?? featureText("Deine Gruppe hat ihre Größe erreicht.", "Your group has reached its size limit.")
-            return base + " " + featureText("Gruppen, die ein Plus-Mitglied erstellt, bieten mehr Platz.", "Groups created by a Plus member have more room.")
+            return base
         case .groupVoice:
-            return featureText("Voice Chat gibt es in Gruppen, deren Ersteller Plus hat.", "Voice chat is available in groups whose creator has Plus.")
+            return featureText("Voice Chat ist für diese Gruppe nicht verfügbar.", "Voice chat is not available for this group.")
         case .general:
             return featureText("Zusätzliche Funktionen werden durch Community-Aktivität freigeschaltet.", "Additional features are unlocked through community activity.")
         }
@@ -102,9 +102,7 @@ struct PlusUpsellSheet: View {
         if let stories = gates?.storiesPerDay {
             list.append(Benefit(id: "stories", icon: "photo.on.rectangle", title: featureText("Bis zu \(stories.plus) Stories pro Tag", "Up to \(stories.plus) stories per day")))
         }
-        list.append(Benefit(id: "ai", icon: "sparkles", title: featureText("KI-Chat mit Bilddiagnose", "AI chat with image diagnosis")))
         list.append(Benefit(id: "video", icon: "film", title: featureText("Längere Videos", "Longer videos")))
-        list.append(Benefit(id: "ads", icon: "nosign", title: featureText("Werbefreier Feed", "Ad-free feed")))
         return list
     }
 

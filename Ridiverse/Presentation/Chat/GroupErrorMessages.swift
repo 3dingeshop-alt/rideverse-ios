@@ -33,8 +33,8 @@ enum GroupErrorMessages {
         let freeLimit = cachedFree ?? assumedFreeGroupLimit
         if isFirestorePermissionDenied(error), memberCount >= freeLimit {
             return featureText(
-                "Die Gruppe ist voll. Gruppen ohne Plus-Ersteller sind auf \(freeLimit) Personen begrenzt.",
-                "The group is full. Groups without a Plus creator are limited to \(freeLimit) people."
+                "Die Gruppe ist voll. Gruppen sind auf \(freeLimit) Personen begrenzt.",
+                "The group is full. Groups are limited to \(freeLimit) people."
             )
         }
         return featureText("Annehmen fehlgeschlagen: ", "Could not accept: ") + error.localizedDescription

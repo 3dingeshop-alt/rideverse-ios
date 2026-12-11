@@ -15,7 +15,7 @@ struct AiApiError: Error {
         case "ai-incomplete": return featureText("Die Antwort konnte nicht abgeschlossen werden. Bitte stelle eine kürzere Frage.", "The answer could not be completed. Please ask a shorter question.")
         case "PLUS_REQUIRED": return featureText("Die Bilddiagnose wird durch Community-Aktivität freigeschaltet.", "Image diagnosis is unlocked through community activity.")
         case "IMAGES": return featureText("Deine drei Bilder sind für die nächsten Stunden verbraucht.", "Your three images are used up for the next few hours.")
-        case "DAILY": return featureText("Das Tageslimit ist erreicht. Morgen geht es weiter, mit Plus gibt es deutlich mehr.", "The daily limit is reached. Try again tomorrow; Plus gives you far more.")
+        case "DAILY": return featureText("Das Tageslimit ist erreicht. Morgen geht es weiter.", "The daily limit is reached. Try again tomorrow.")
         case "RATE": return featureText("Bitte einen Moment warten.", "Please wait a moment.")
         case "CHAT_FULL": return featureText("Dieser Chat ist voll. Setze ihn in einem neuen Chat fort.", "This chat is full. Continue it in a new chat.")
         case "WEEK_USED": return featureText("Diese Woche hast du deinen Versuch schon genutzt.", "You have already used this week's attempt.")

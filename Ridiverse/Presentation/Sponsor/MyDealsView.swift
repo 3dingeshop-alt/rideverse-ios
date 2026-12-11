@@ -99,7 +99,7 @@ struct MyDealsView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(deal.title).font(.body.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                 Text((deal.code ?? "") + " · " + deal.expiresText).font(.caption).foregroundColor(AppColor.textSecondary)
-                Text(featureText("\(deal.claimCount) von \(deal.maxClaims) eingelöst", "\(deal.claimCount) of \(deal.maxClaims) redeemed") + (deal.plusOnly ? " · Plus" : ""))
+                Text(featureText("\(deal.claimCount) von \(deal.maxClaims) eingelöst", "\(deal.claimCount) of \(deal.maxClaims) redeemed"))
                     .font(.caption.weight(.semibold)).foregroundColor(deal.active ? AppColor.accent : AppColor.textSecondary)
             }
             Spacer()

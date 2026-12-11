@@ -162,7 +162,6 @@ struct RepairView: View {
     @StateObject private var vm = RepairViewModel()
     @State private var mode: Mode = .lookup
     @State private var showAssistant = false
-    @State private var showPlus = false
 
     enum Mode: String, CaseIterable, Identifiable {
         case lookup = "Fehlercode"
@@ -180,8 +179,9 @@ struct RepairView: View {
 
                 // Kompakte Auswahl statt großer Kacheln: Symbol und Beschriftung nebeneinander, 40 pt hoch.
                 HStack(spacing:RVSpacing.s) {
-                    ForEach(Mode.allCases) { option in
-                        Button { if option == .assistant { if auth.currentUser?.isPlus == true { showAssistant = true } else { showPlus = true } } else { mode = option } } label: {
+                    // KI-Chat nur zeigen, wenn der Server ihn für das Konto freigibt (sonst Sackgasse ohne Funktion).
+                    ForEach(Mode.allCases.filter { $0 != .assistant || auth.currentUser?.isPlus == true }) { option in
+                        Button { if option == .assistant { showAssistant = true } else { mode = option } } label: {
                             HStack(spacing:6) {
                                 Image(systemName:option.symbol).font(.subheadline)
                                 Text(featureText(option.rawValue,option.english)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
@@ -202,7 +202,6 @@ struct RepairView: View {
             }
         }
         .navigationDestination(isPresented: $showAssistant) { AiChatView() }
-        .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { CreatorAccessView(user: user) } } }
         .task {
             if let user = auth.currentUser { await vm.prefill(user: user) }
             await vm.search()
@@ -270,7 +269,7 @@ struct RepairView: View {
             if let error = vm.hintError { Text(error).font(.footnote).foregroundColor(AppColor.error) }
             if let hint = vm.hintText {
                 Text(hint).font(.subheadline).foregroundColor(AppColor.textPrimary)
-                Text(featureText("Grundlegende Einschätzung der KI. Sie kann sich irren und ersetzt keine Werkstatt. Ausführlicher geht es mit dem KI-Chat (Plus).", "Basic AI assessment. It can be wrong and does not replace a workshop. For more detail use the AI chat (Plus).")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                Text(featureText("Grundlegende Einschätzung der KI. Sie kann sich irren und ersetzt keine Werkstatt.", "Basic AI assessment. It can be wrong and does not replace a workshop.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
         }
     }

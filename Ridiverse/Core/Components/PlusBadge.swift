@@ -10,7 +10,7 @@ struct PlusBadge: View {
     var body: some View {
         HStack(spacing: RVSpacing.xs) {
             Image(systemName: "sparkles")
-            Text("Plus")
+            Text(featureText("Freigeschaltet", "Unlocked"))
         }
         .font((size == .small ? Font.caption2 : Font.footnote).weight(.bold))
         .foregroundColor(AppColor.onBrand)

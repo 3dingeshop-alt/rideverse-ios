@@ -411,8 +411,8 @@ final class FeedViewModel: ObservableObject {
     }
 
     var viewAllowanceLabel:String {
-        if !Self.viewLimitEnabled { return isPlusUser ? "Plus" : "" }
-        if isPlusUser{return "Plus"}
+        if !Self.viewLimitEnabled { return "" }
+        if isPlusUser{return ""}
         let start=UserDefaults.standard.object(forKey:viewStartKey) as? Date
         let elapsed=start.map{Date().timeIntervalSince($0)} ?? Self.viewLimitWindowSeconds
         let count=elapsed>=0 && elapsed<Self.viewLimitWindowSeconds ? UserDefaults.standard.integer(forKey:viewCountKey):0

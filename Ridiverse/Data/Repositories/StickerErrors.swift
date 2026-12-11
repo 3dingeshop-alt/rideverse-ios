@@ -14,7 +14,7 @@ extension Error {
         if error.domain==FunctionsErrorDomain {
             switch FunctionsErrorCode(rawValue:error.code) {
             case .unauthenticated:return featureText("Bitte erneut anmelden und dann den Sticker senden.","Please sign in again, then send the sticker.")
-            case .permissionDenied:return featureText("Dieser Vorgang ist für dein Konto nicht freigegeben. Eigene Sticker erstellen benötigt Plus.","This action is not available for your account. Creating your own stickers requires Plus.")
+            case .permissionDenied:return featureText("Dieser Vorgang ist für dein Konto nicht freigegeben.","This action is not available for your account.")
             case .resourceExhausted:return featureText("Zu viele Anfragen. Bitte kurz warten und erneut senden.","Too many requests. Please wait a moment and retry.")
             case .notFound:return featureText("Der Beitrag oder Sticker ist nicht mehr verfügbar.","This post or sticker is no longer available.")
             case .invalidArgument:return featureText("Die Sticker-Anfrage konnte nicht gelesen werden. Bitte den Sticker erneut auswählen.","The sticker request could not be read. Please select the sticker again.")

@@ -116,7 +116,6 @@ struct AiChatView: View {
     @State private var draft = ""
     @State private var picked: [PhotosPickerItem] = []
     @State private var notice: String?
-    @State private var showPlus = false
     private let speech = AVSpeechSynthesizer()
 
     var body: some View {
@@ -153,7 +152,6 @@ struct AiChatView: View {
                 picked = []
             }
         }
-        .sheet(isPresented: $showPlus) { if let user = auth.currentUser { NavigationStack { CreatorAccessView(user: user) } } }
     }
 
     private func conversation(isPlus: Bool) -> some View {
@@ -238,7 +236,6 @@ struct AiChatView: View {
                     if value.count > limit { draft = String(value.prefix(limit)) }
                 }
             Button {
-                if !isPlus { notice = featureText("Der KI-Chat wird durch Community-Aktivität freigeschaltet.", "The AI chat is unlocked through community activity."); showPlus = true; return }
                 let text = draft
                 Task { if await vm.send(text) { draft = "" } }
             } label: {
@@ -274,8 +271,6 @@ struct AiChatView: View {
             if isPlus {
                 let left = vm.status?.imagesLeft ?? 0
                 Text(featureText("Bilddiagnose: noch \(left) von 3 Bildern in diesem 3-Stunden-Fenster.", "Image diagnosis: \(left) of 3 images left in this 3-hour window.")).font(.footnote).foregroundColor(AppColor.textSecondary)
-            } else {
-                Text(featureText("KI-Chat und Bilddiagnose werden durch Community-Aktivität freigeschaltet. Für einen Fehlercode oder ein kurzes Problem hilft dir der Reparatur-Tab kostenlos.", "AI chat and image diagnosis are unlocked through community activity. For an error code or a short problem the Repair tab helps you for free.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
             if isPlus, let left = vm.status?.messagesLeftToday {
                 Text(featureText("Heute noch \(left) Nachrichten.", "\(left) messages left today.")).font(.footnote).foregroundColor(AppColor.textSecondary)

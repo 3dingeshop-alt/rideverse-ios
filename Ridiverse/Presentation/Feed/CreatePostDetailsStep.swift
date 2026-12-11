@@ -192,7 +192,7 @@ struct CreatePostDetailsStep: View {
                 HStack(spacing: RVSpacing.s) {
                     Text(String(format: NSLocalizedString("feed_max_video_length", comment: ""), maxSeconds))
                     if !user.longVideoEligible, !flow.isSponsorUpload, vm.plusMaxVideoSeconds > maxSeconds {
-                        Text(featureText("Freischaltung: 50 Follower, 7 Tage aktiv, durchschnittlich 10 Likes je Video", "Unlock: 50 followers, 7 days active, average 10 likes per video"))
+                        Text(featureText("Freischaltung: 50 Follower, 100 Likes, 5 Videos, Konto mind. 7 Tage alt", "Unlock: 50 followers, 100 likes, 5 videos, account at least 7 days old"))
                             .font(.caption).foregroundColor(AppColor.textSecondary)
                     }
                 }

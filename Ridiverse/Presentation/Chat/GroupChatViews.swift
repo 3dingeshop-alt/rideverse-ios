@@ -153,11 +153,6 @@ struct NewGroupView: View {
             Text(featureText("Mehr Personen passen für dich nicht in eine Gruppe.", "You can't add more people to a group."))
                 .font(.footnote).foregroundColor(AppColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if vm.gates?.isPlus == false {
-                Button { vm.showPlusInfo() } label: { PlusBadge() }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(featureText("Mehr zu Plus", "About Plus"))
-            }
         }
         .padding(.horizontal, RVSpacing.l).padding(.bottom, RVSpacing.s)
     }

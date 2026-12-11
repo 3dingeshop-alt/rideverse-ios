@@ -103,11 +103,6 @@ private struct DealCard: View {
                     Text(featureText("Partner-Deal", "Partner deal")).font(.caption).foregroundColor(AppColor.textSecondary)
                 }
                 Spacer()
-                if deal.plusOnly {
-                    Label("Plus", systemImage: "sparkles").font(.caption.weight(.bold)).foregroundColor(AppColor.onBrand)
-                        .padding(.horizontal, RVSpacing.s).padding(.vertical, 3)
-                        .background(AppColor.pulse, in: Capsule())
-                }
             }
             Text(deal.title).font(.title3.weight(.bold)).foregroundColor(AppColor.textPrimary)
             if !deal.description.isEmpty {

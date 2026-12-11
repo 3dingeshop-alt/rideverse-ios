@@ -31,11 +31,10 @@ struct GroupVoicePanel: View {
     private var plusHint: some View {
         let content = HStack(spacing: RVSpacing.m) {
             Image(systemName: "mic.slash").foregroundColor(AppColor.textSecondary)
-            Text(featureText("Voice Chat gibt es in Gruppen, deren Ersteller Plus hat.", "Voice chat is available in groups whose creator has Plus."))
+            Text(featureText("Voice Chat ist für diese Gruppe nicht verfügbar.", "Voice chat is not available for this group."))
                 .font(.footnote)
                 .foregroundColor(AppColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            PlusBadge()
         }
         .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s)
         .contentShape(Rectangle())

@@ -36,7 +36,7 @@ struct CommentStickerPicker: View {
         VStack(alignment:.leading,spacing:RVSpacing.s){
             Picker("Sticker",selection:$own){Text("GIPHY").tag(false);Text(featureText("Eigene","My stickers")).tag(true)}.pickerStyle(.segmented).disabled(busy)
             if own {
-                PhotosPicker(selection:$selected,matching:.images){Text(featureText("Bild als Sticker erstellen · Plus","Create sticker from photo · Plus")).font(.footnote)}.disabled(busy)
+                PhotosPicker(selection:$selected,matching:.images){Text(featureText("Bild als Sticker erstellen","Create sticker from photo")).font(.footnote)}.disabled(busy)
             }else{
                 HStack {TextField(featureText("Sticker suchen","Search stickers"),text:$query).textFieldStyle(.roundedBorder).onSubmit {Task{await load()}}
                     Button(featureText("Suchen","Search")){Task{await load()}}.disabled(busy)}

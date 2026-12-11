@@ -57,7 +57,7 @@ private struct RideDetailView: View {
             LabeledContent(featureText("Durchschnitt", "Average"),value:String(format:"%.1f km/h",ride.averageSpeedMps*3.6))
             LabeledContent(featureText("Höchstgeschwindigkeit", "Top speed"),value:String(format:"%.1f km/h",ride.maxSpeedMps*3.6))
             Text(featureText("Die Zusammenfassung bleibt auf deinem Gerät. Eine genaue Route wurde nicht gespeichert.", "This summary stays on your device. No detailed route was recorded.")).font(.footnote).foregroundColor(AppColor.textSecondary)
-            if auth.currentUser?.isPlus == true { ShareLink(item:csv) { Label(featureText("Fahrt als CSV teilen · Plus", "Share ride as CSV · Plus"),systemImage:"square.and.arrow.up") } }
+            ShareLink(item:csv) { Label(featureText("Fahrt als CSV teilen", "Share ride as CSV"),systemImage:"square.and.arrow.up") }
         }.navigationTitle(featureText("Fahrtdetails", "Ride details"))
     }
 }

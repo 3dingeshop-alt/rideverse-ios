@@ -23,7 +23,7 @@ struct GroupVoiceError: LocalizedError {
         switch reason {
         case "NOT_MEMBER": return featureText("Du bist nicht (mehr) Mitglied dieser Gruppe.", "You are no longer a member of this group.")
         case "VOICE_DISABLED", "VOICE_NOT_CONFIGURED": return featureText("Der Voice Chat ist bald verfügbar.", "Voice chat is coming soon.")
-        case "CREATOR_NOT_PLUS": return featureText("Voice Chat gibt es in Gruppen, deren Ersteller Plus hat.", "Voice chat is available in groups whose creator has Plus.")
+        case "CREATOR_NOT_PLUS": return featureText("Voice Chat ist für diese Gruppe nicht verfügbar.", "Voice chat is not available for this group.")
         case "RATE_LIMIT": return featureText("Zu viele Versuche. Bitte warte einen Moment.", "Too many attempts. Please wait a moment.")
         default: return featureText("Keine Verbindung zum Voice Chat. Bitte versuche es erneut.", "Could not reach voice chat. Please try again.")
         }

@@ -101,7 +101,7 @@ struct AiWishView: View {
                             .font(.headline).foregroundColor(AppColor.textPrimary)
                         if !result.reply.isEmpty { Text(result.reply).foregroundColor(AppColor.textPrimary) }
                         if result.pending {
-                            Text(featureText("Wir prüfen deinen Vorschlag persönlich. Wenn er uns hilft, bekommst du als Dankeschön Plus auf Zeit (ohne Kosten und ohne Abo) und eine Nachricht.", "We review your suggestion personally. If it helps us, you get time-limited Plus as a thank-you (no cost, no subscription) and a notification."))
+                            Text(featureText("Wir lesen deinen Vorschlag persönlich. Danke, dass du RideVerse besser machst.", "We read your suggestion personally. Thanks for helping make RideVerse better."))
                                 .font(.callout).foregroundColor(AppColor.accent)
                         }
                         Text(featureText("Nächster Versuch: ab \(day(result.nextAt))", "Next attempt: from \(day(result.nextAt))")).font(.footnote).foregroundColor(AppColor.textSecondary)
@@ -109,7 +109,7 @@ struct AiWishView: View {
                     .padding(RVSpacing.l).frame(maxWidth: .infinity, alignment: .leading)
                     .background(AppColor.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 } else {
-                    Text(featureText("Beschreibe möglichst genau, was dir in RideVerse fehlt, was nicht funktioniert oder was du wissen möchtest. Je klarer der Grund und der Nutzen, desto hilfreicher ist es für uns. Hilfreiche Vorschläge belohnen wir mit Plus auf Zeit.", "Describe as precisely as you can what RideVerse is missing, what does not work or what you want to know. The clearer the reason and benefit, the more helpful it is. Helpful suggestions earn you time-limited Plus."))
+                    Text(featureText("Beschreibe möglichst genau, was dir in RideVerse fehlt, was nicht funktioniert oder was du wissen möchtest. Je klarer der Grund und der Nutzen, desto hilfreicher ist es für uns.", "Describe as precisely as you can what RideVerse is missing, what does not work or what you want to know. The clearer the reason and benefit, the more helpful it is."))
                         .font(.subheadline).foregroundColor(AppColor.textSecondary)
                     if let status, !status.wishAvailable {
                         Text(status.available

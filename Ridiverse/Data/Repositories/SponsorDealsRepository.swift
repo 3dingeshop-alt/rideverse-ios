@@ -82,7 +82,7 @@ enum SponsorDealError {
     static func text(_ error: Error) -> String {
         let reason = ((error as NSError).userInfo[FunctionsErrorDetailsKey] as? [String: Any])?["reason"] as? String
         switch reason {
-        case "PLUS_REQUIRED": return featureText("Dieser Deal ist für Plus-Mitglieder.", "This deal is for Plus members.")
+        case "PLUS_REQUIRED": return featureText("Dieser Deal ist für dein Konto nicht verfügbar.", "This deal is not available for your account.")
         case "DEAL_INACTIVE": return featureText("Der Deal ist abgelaufen oder vergriffen.", "This deal has expired or is sold out.")
         case "DEAL_GONE": return featureText("Diesen Deal gibt es nicht mehr.", "This deal no longer exists.")
         case "TOO_MANY_DEALS": return featureText("Du hast schon die höchste Zahl aktiver Deals.", "You already have the maximum number of active deals.")
