@@ -100,6 +100,12 @@ struct ZweitaktView: View {
                         chip(ZweitaktStore.title(for: type), selected: store.filter == type) { store.filter = type }
                     }
                 }
+                if store.center != nil {
+                    // Zeitraum-Filter (Wunsch des Partners): erneutes Antippen hebt ihn wieder auf.
+                    ForEach(ZweitaktPeriod.allCases, id: \.self) { period in
+                        chip(period.title, selected: store.period == period) { store.period = store.period == period ? nil : period }
+                    }
+                }
             }
         }
     }
@@ -149,6 +155,19 @@ struct ZweitaktView: View {
             .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
     }
 
+    private func emptyWithAction(_ text: String, action title: String, perform: @escaping () -> Void) -> some View {
+        VStack(spacing: RVSpacing.m) {
+            Text(text).font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
+            Button(action: perform) {
+                Text(title).font(.footnote.weight(.semibold)).foregroundColor(AppColor.onBrand)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(AppColor.pulse, in: Capsule())
+            }
+            .buttonStyle(RVPressStyle(scale: 0.95))
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
+    }
+
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.footnote.weight(.semibold))
@@ -172,11 +191,16 @@ struct ZweitaktView: View {
                     .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                 Button(featureText("Erneut versuchen", "Try again")) { Task { await store.refresh(manual: true) } }.foregroundColor(AppColor.accent)
             }.frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
+        } else if store.visibleEvents.isEmpty && store.period != nil {
+            emptyWithAction(featureText("Keine Termine in diesem Zeitraum.", "No events in this period."),
+                            action: featureText("Zeitraum zurücksetzen", "Clear period")) { store.period = nil }
         } else if store.visibleEvents.isEmpty && store.center?.isAll == true {
             hint(featureText("Aktuell sind keine Termine eingetragen. Schau später wieder vorbei.", "No events are listed right now. Check back later."))
         } else if store.visibleEvents.isEmpty {
-            hint(featureText("Keine Termine in \(ZweitaktGeo.radiusKm) km um \(placeName). Wähle eine andere Region oder schau später wieder vorbei.",
-                             "No events within \(ZweitaktGeo.radiusKm) km of \(placeName). Choose another region or check back later."))
+            // Der Umkreis ist fest 100 km; „erweitern“ zeigt deshalb alle Termine in Deutschland.
+            emptyWithAction(featureText("Gerade keine Treffen in \(ZweitaktGeo.radiusKm) km um \(placeName).",
+                                        "No events within \(ZweitaktGeo.radiusKm) km of \(placeName) right now."),
+                            action: featureText("Umkreis erweitern", "Widen the area")) { store.chooseAll() }
         } else {
             LazyVStack(spacing: RVSpacing.s) {
                 ForEach(store.pagedEvents) { event in
@@ -204,7 +228,7 @@ struct ZweitaktView: View {
             .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.ort.isEmpty ? event.name : event.ort.uppercased())
-                    .font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(2).minimumScaleFactor(0.8)
                 Text(event.name + (store.distanceKm(event).map { " · ca. \($0) km" } ?? "")).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
             }
             Spacer(minLength: 0)
@@ -252,16 +276,33 @@ private struct ZweitaktMapView: View {
         span: MKCoordinateSpan(latitudeDelta: 9, longitudeDelta: 9))
     @State private var selected: ZweitaktEvent?
 
+    @State private var group: ZweitaktPinCluster?
+    @StateObject private var ownLocation = CurrentLocationOnce()
     private var pins: [ZweitaktEvent] { events.filter { $0.lat != nil && $0.lng != nil } }
+    /// Termine nahe beieinander erscheinen als Gruppe mit Zahl; beim Hineinzoomen lösen sie sich auf.
+    private var clusters: [ZweitaktPinCluster] {
+        ZweitaktClustering.clusters(pins, cellSize: ZweitaktClustering.cellSize(latitudeDelta: region.span.latitudeDelta))
+    }
 
     var body: some View {
-        Map(coordinateRegion: $region, annotationItems: pins) { event in
-            MapAnnotation(coordinate: CLLocationCoordinate2D(latitude: event.lat!, longitude: event.lng!)) {
-                Button { selected = event } label: {
-                    Image(systemName: "mappin.circle.fill")
-                        .font(.title2)
-                        .foregroundColor(AppColor.pulse)
-                        .background(Circle().fill(AppColor.onBrand).padding(2))
+        Map(coordinateRegion: $region, showsUserLocation: true, annotationItems: clusters) { cluster in
+            MapAnnotation(coordinate: CLLocationCoordinate2D(latitude: cluster.lat, longitude: cluster.lng)) {
+                if cluster.isGroup {
+                    Button { open(cluster) } label: {
+                        Text("\(cluster.events.count)")
+                            .font(.footnote.weight(.heavy)).foregroundColor(AppColor.onBrand)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(AppColor.pulse))
+                            .overlay(Circle().stroke(AppColor.onBrand, lineWidth: 2))
+                    }
+                    .accessibilityLabel(featureText("\(cluster.events.count) Termine", "\(cluster.events.count) events"))
+                } else if let event = cluster.events.first {
+                    Button { selected = event } label: {
+                        Image(systemName: "mappin.circle.fill")
+                            .font(.title2)
+                            .foregroundColor(AppColor.pulse)
+                            .background(Circle().fill(AppColor.onBrand).padding(2))
+                    }
                 }
             }
         }
@@ -270,7 +311,31 @@ private struct ZweitaktMapView: View {
             region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lng),
                                          span: MKCoordinateSpan(latitudeDelta: 4, longitudeDelta: 4))
         } }
+        .task { _ = await ownLocation.fetch() } // fragt die Standortfreigabe für den eigenen Punkt an
         .sheet(item: $selected) { event in NavigationStack { ZweitaktDetailView(event: event) } }
+        .sheet(item: $group) { cluster in
+            NavigationStack {
+                List(cluster.events) { event in
+                    NavigationLink(destination: ZweitaktDetailView(event: event)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(event.name).font(.headline)
+                            Text(event.dateText).font(.footnote).foregroundColor(AppColor.textSecondary)
+                        }
+                    }
+                }
+                .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+    }
+
+    /// Gruppe antippen: näher heranzoomen; ist schon fast alles aufgelöst (gleicher Ort), stattdessen die Termine der Gruppe zeigen.
+    private func open(_ cluster: ZweitaktPinCluster) {
+        guard region.span.latitudeDelta > 0.05 else { group = cluster; return }
+        withAnimation {
+            region = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: cluster.lat, longitude: cluster.lng),
+                span: MKCoordinateSpan(latitudeDelta: max(region.span.latitudeDelta / 3, 0.02), longitudeDelta: max(region.span.longitudeDelta / 3, 0.02)))
+        }
     }
 }
 
@@ -289,6 +354,7 @@ private extension Optional where Wrapped == ZweitaktCenter {
     @Published private(set) var refreshFailed = false
     @Published private(set) var center: ZweitaktCenter?
     @Published var filter: String? { didSet { resetPaging() } }
+    @Published var period: ZweitaktPeriod? { didSet { resetPaging() } }
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
 
@@ -317,7 +383,10 @@ private extension Optional where Wrapped == ZweitaktCenter {
 
     /// Nächster Termin zuerst; bei gleichem Zeitpunkt der näher gelegene.
     var visibleEvents: [ZweitaktEvent] {
-        let list = events.filter { filter == nil || $0.typ == filter }
+        let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
+        let list = events.filter { event in
+            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true)
+        }
         return list.sorted { a, b in
             let keyA = a.startDate + (a.startTime ?? "99:99"), keyB = b.startDate + (b.startTime ?? "99:99")
             if keyA != keyB { return keyA < keyB }
@@ -373,7 +442,7 @@ private extension Optional where Wrapped == ZweitaktCenter {
         center = next
         UserDefaults.standard.set(next.isAll ? "all" : "\(next.lat)|\(next.lng)|\(next.regionName ?? "")", forKey: Self.centerKey)
         restore(next)
-        refreshFailed = false; filter = nil; resetPaging()
+        refreshFailed = false; filter = nil; period = nil; resetPaging()
         Task { await refresh(manual: false) }
     }
 
@@ -448,7 +517,7 @@ struct ZweitaktDetailView: View {
                 VStack(alignment: .leading, spacing: RVSpacing.l) {
                     Text(event.name).font(.title2.weight(.heavy)).foregroundColor(AppColor.textPrimary)
                     RVGroup {
-                        info("calendar", event.dateText + (event.startTime.map { " · \($0) Uhr" } ?? ""))
+                        info("calendar", event.detailDateText)
                         RVDivider()
                         info("mappin.and.ellipse", place)
                         RVDivider()
@@ -461,6 +530,14 @@ struct ZweitaktDetailView: View {
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)
                     }
+                    if let page = ZweitaktFetcher.eventPageURL(eventId: event.id) {
+                        Link(destination: page) {
+                            Label(featureText("Eventseite öffnen", "Open event page"), systemImage: "arrow.up.right.square")
+                                .font(.headline).foregroundColor(AppColor.onBrand)
+                                .frame(maxWidth: .infinity).padding(.vertical, 14)
+                                .background(AppColor.pulse, in: Capsule())
+                        }
+                    }
                     if let calendar = ZweitaktFetcher.addToCalendarURL(eventId: event.id) {
                         Link(destination: calendar) {
                             Label("Zum Kalender hinzufügen", systemImage: "calendar.badge.plus")
@@ -472,9 +549,9 @@ struct ZweitaktDetailView: View {
                     if let url = routeURL {
                         Link(destination: url) {
                             Label("Route öffnen", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                                .font(.headline).foregroundColor(AppColor.onBrand)
+                                .font(.headline).foregroundColor(AppColor.accent)
                                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                .background(AppColor.pulse, in: Capsule())
+                                .background(AppColor.accentSoft, in: Capsule())
                         }
                     }
                     // V3: Teilen bringt dem Partner neue Besucher; der Text verlinkt immer auf den Zweitaktkalender.

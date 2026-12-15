@@ -191,11 +191,17 @@ enum ZweitaktFetcher {
         return components.url ?? endpoint
     }
 
-    /// Einzelner Termin als Datei zum Hinzufügen zum Kalender (https, öffnet im Browser die Kalender-Vorschau).
+    /// Einzelner Termin als Kalenderdatei des Partners (https, öffnet die Kalender-Vorschau). Sie enthält alle Angaben (Ort, Uhrzeit,
+    /// Eintritt) und wird beim Partner aktuell gehalten: Verschiebungen und Absagen ziehen im eingetragenen Termin mit.
     static func addToCalendarURL(eventId: String) -> URL? {
-        var components = URLComponents(string: calendarEndpoint)
-        components?.queryItems = [URLQueryItem(name: "id", value: eventId)]
-        return components?.url
+        guard let name = eventId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed), !name.isEmpty else { return nil }
+        return URL(string: "https://zweitaktkalender.com/events/\(name).ics")
+    }
+
+    /// Eigene Seite des Termins beim Partner (Fotos, Andrang, alle Angaben).
+    static func eventPageURL(eventId: String) -> URL? {
+        guard let name = eventId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed), !name.isEmpty else { return nil }
+        return URL(string: "https://zweitaktkalender.com/treffen/\(name)")
     }
 
     /// Formular des Partners zum Melden neuer Termine.
