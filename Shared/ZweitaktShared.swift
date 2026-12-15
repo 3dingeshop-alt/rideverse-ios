@@ -83,9 +83,10 @@ struct ZweitaktCenter: Equatable {
     static let all = ZweitaktCenter(lat: 0, lng: 0, regionName: nil, isAll: true)
 }
 
-/// Fester Umkreis von 100 km um die Zelle; keine Auswahl anderer Radien.
+/// Umkreis um die Zelle: Standard 100 km, wählbar aus `radiusOptions`.
 enum ZweitaktGeo {
     static let radiusKm = 100
+    static let radiusOptions = [25, 50, 100, 200, 300]
     /// Mittelpunkte der 16 Bundesländer (Landeshauptstädte, bereits auf dem 0,1-Grad-Raster).
     static let regionCenters: [(name: String, lat: Double, lng: Double)] = [
         ("Baden-Württemberg", 48.8, 9.2), ("Bayern", 48.1, 11.6), ("Berlin", 52.5, 13.4), ("Brandenburg", 52.4, 13.1),
@@ -125,7 +126,7 @@ enum ZweitaktGeo {
     }
 
     /// Termine im Umkreis von 100 km. Ohne eigene Koordinaten gilt der Mittelpunkt des Bundeslandes; ohne bekanntes Bundesland entfällt der Termin.
-    static func within(_ list: [ZweitaktEvent], of center: ZweitaktCenter) -> [ZweitaktEvent] {
+    static func within(_ list: [ZweitaktEvent], of center: ZweitaktCenter, radiusKm: Int = ZweitaktGeo.radiusKm) -> [ZweitaktEvent] {
         if center.isAll { return list }
         return list.filter { event in
             var point: (Double, Double)?

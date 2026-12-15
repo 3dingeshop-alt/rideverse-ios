@@ -31,6 +31,10 @@ enum ZweitaktClustering {
         .sorted { $0.id < $1.id }
     }
 
-    /// Kartenausschnitt in Grad Breite → Zellengröße: etwa acht Zellen über die Höhe der Karte.
-    static func cellSize(latitudeDelta: Double) -> Double { latitudeDelta / 8 }
+    /// Kartenausschnitt in Grad Breite → Zellengröße: etwa acht Zellen über die Höhe der Karte, auf Zweierpotenzen gerundet.
+    /// So ändern sich die Gruppen nur in Stufen und nicht bei jedem Bild des Zoomens (das hat die Karte flackern lassen).
+    static func cellSize(latitudeDelta: Double) -> Double {
+        guard latitudeDelta > 0 else { return 1 }
+        return pow(2, (log2(latitudeDelta / 8)).rounded(.up))
+    }
 }

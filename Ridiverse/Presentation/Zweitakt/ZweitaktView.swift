@@ -22,7 +22,7 @@ struct ZweitaktView: View {
                         headerCard
                         viewModePicker
                         statusHeader
-                        ZweitaktMapView(events: store.visibleEvents, center: store.center)
+                        ZweitaktMapView(events: store.mapEvents, center: store.center, radiusKm: store.radiusKm)
                     }
                     .padding(.horizontal, RVSpacing.l)
                     .padding(.top, RVSpacing.l)
@@ -93,6 +93,22 @@ struct ZweitaktView: View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(store.center == nil ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.surfaceElevated), in: Capsule())
                 }
+                if let center = store.center, !center.isAll {
+                    Menu {
+                        ForEach(ZweitaktGeo.radiusOptions, id: \.self) { km in
+                            Button("\(km) km") { store.radiusKm = km }
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(featureText("Umkreis \(store.radiusKm) km", "Radius \(store.radiusKm) km"))
+                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(AppColor.textPrimary)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(AppColor.surfaceElevated, in: Capsule())
+                    }
+                }
                 // V3: „Kalender abonnieren“ entfällt (Wunsch des Inhabers). Einzelne Termine lassen sich weiter im Termin eintragen und teilen.
                 if store.availableTypes.count > 1 {
                     chip(featureText("Alle Arten", "All types"), selected: store.filter == nil) { store.filter = nil }
@@ -113,8 +129,8 @@ struct ZweitaktView: View {
     private var regionTitle: String {
         guard let center = store.center else { return featureText("Region wählen", "Choose region") }
         if center.isAll { return featureText("Alle (ganz Deutschland)", "All (all of Germany)") }
-        if let name = center.regionName { return "\(ZweitaktGeo.radiusKm) km · \(name)" }
-        return featureText("\(ZweitaktGeo.radiusKm) km um dich", "\(ZweitaktGeo.radiusKm) km around you")
+        if let name = center.regionName { return "\(store.radiusKm) km · \(name)" }
+        return featureText("\(store.radiusKm) km um dich", "\(store.radiusKm) km around you")
     }
 
     private var placeName: String {
@@ -128,7 +144,7 @@ struct ZweitaktView: View {
         if store.center != nil {
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.center?.isAll == true ? featureText("NÄCHSTE TERMINE · GANZ DEUTSCHLAND", "UPCOMING · ALL OF GERMANY")
-                                                 : featureText("NÄCHSTE TERMINE · \(ZweitaktGeo.radiusKm) KM", "UPCOMING · \(ZweitaktGeo.radiusKm) KM"))
+                                                 : featureText("NÄCHSTE TERMINE · \(store.radiusKm) KM", "UPCOMING · \(store.radiusKm) KM"))
                     .font(.footnote.weight(.heavy)).tracking(1.2)
                     .foregroundColor(AppColor.accent)
                 if let fetchedAt = store.fetchedAt {
@@ -181,8 +197,8 @@ struct ZweitaktView: View {
     @ViewBuilder
     private var content: some View {
         if store.center == nil {
-            hint(featureText("Wähle deine Region oder erlaube den Standort. Dann zeigen wir dir Termine im Umkreis von \(ZweitaktGeo.radiusKm) km.",
-                             "Choose your region or allow your location. We will then show events within \(ZweitaktGeo.radiusKm) km."))
+            hint(featureText("Wähle deine Region oder erlaube den Standort. Dann zeigen wir dir Termine im Umkreis von \(store.radiusKm) km.",
+                             "Choose your region or allow your location. We will then show events within \(store.radiusKm) km."))
         } else if !store.hasSnapshot && store.isLoading {
             ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxxl)
         } else if !store.hasSnapshot {
@@ -197,10 +213,10 @@ struct ZweitaktView: View {
         } else if store.visibleEvents.isEmpty && store.center?.isAll == true {
             hint(featureText("Aktuell sind keine Termine eingetragen. Schau später wieder vorbei.", "No events are listed right now. Check back later."))
         } else if store.visibleEvents.isEmpty {
-            // Der Umkreis ist fest 100 km; „erweitern“ zeigt deshalb alle Termine in Deutschland.
-            emptyWithAction(featureText("Gerade keine Treffen in \(ZweitaktGeo.radiusKm) km um \(placeName).",
-                                        "No events within \(ZweitaktGeo.radiusKm) km of \(placeName) right now."),
-                            action: featureText("Umkreis erweitern", "Widen the area")) { store.chooseAll() }
+            // Nächstgrößerer Umkreis; ist der größte erreicht, zeigt „erweitern“ alle Termine in Deutschland.
+            emptyWithAction(featureText("Gerade keine Treffen in \(store.radiusKm) km um \(placeName).",
+                                        "No events within \(store.radiusKm) km of \(placeName) right now."),
+                            action: featureText("Umkreis erweitern", "Widen the area")) { store.widenRadius() }
         } else {
             LazyVStack(spacing: RVSpacing.s) {
                 ForEach(store.pagedEvents) { event in
@@ -271,6 +287,7 @@ struct ZweitaktView: View {
 private struct ZweitaktMapView: View {
     let events: [ZweitaktEvent]
     let center: ZweitaktCenter?
+    let radiusKm: Int
     @State private var region = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515),
         span: MKCoordinateSpan(latitudeDelta: 9, longitudeDelta: 9))
@@ -288,28 +305,33 @@ private struct ZweitaktMapView: View {
         Map(coordinateRegion: $region, showsUserLocation: true, annotationItems: clusters) { cluster in
             MapAnnotation(coordinate: CLLocationCoordinate2D(latitude: cluster.lat, longitude: cluster.lng)) {
                 if cluster.isGroup {
-                    Button { open(cluster) } label: {
-                        Text("\(cluster.events.count)")
-                            .font(.footnote.weight(.heavy)).foregroundColor(AppColor.onBrand)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(AppColor.pulse))
-                            .overlay(Circle().stroke(AppColor.onBrand, lineWidth: 2))
-                    }
-                    .accessibilityLabel(featureText("\(cluster.events.count) Termine", "\(cluster.events.count) events"))
+                    // Kein Button: Der würde Zoomen und Wischen auf der Zahl abfangen. Ein Tipp öffnet, Ziehen/Zoomen geht durch.
+                    Text("\(cluster.events.count)")
+                        .font(.footnote.weight(.heavy)).foregroundColor(AppColor.onBrand)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(AppColor.pulse))
+                        .overlay(Circle().stroke(AppColor.onBrand, lineWidth: 2))
+                        .contentShape(Circle())
+                        .onTapGesture { open(cluster) }
+                        .accessibilityLabel(featureText("\(cluster.events.count) Termine", "\(cluster.events.count) events"))
+                        .accessibilityAddTraits(.isButton)
                 } else if let event = cluster.events.first {
-                    Button { selected = event } label: {
-                        Image(systemName: "mappin.circle.fill")
-                            .font(.title2)
-                            .foregroundColor(AppColor.pulse)
-                            .background(Circle().fill(AppColor.onBrand).padding(2))
-                    }
+                    Image(systemName: "mappin.circle.fill")
+                        .font(.title2)
+                        .foregroundColor(AppColor.pulse)
+                        .background(Circle().fill(AppColor.onBrand).padding(2))
+                        .onTapGesture { selected = event }
+                        .accessibilityLabel(event.name)
+                        .accessibilityAddTraits(.isButton)
                 }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
-        .onAppear { if !center.isAllOrNil, let first = pins.first, let lat = first.lat, let lng = first.lng {
-            region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lng),
-                                         span: MKCoordinateSpan(latitudeDelta: 4, longitudeDelta: 4))
+        // Start: gewählte Region im gewählten Umkreis; herauszoomen zeigt alle Termine in Deutschland.
+        .onAppear { if let center, !center.isAll {
+            let span = max(Double(radiusKm) * 2.6 / 111, 0.5)
+            region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: center.lat, longitude: center.lng),
+                                         span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span))
         } }
         .task { _ = await ownLocation.fetch() } // fragt die Standortfreigabe für den eigenen Punkt an
         .sheet(item: $selected) { event in NavigationStack { ZweitaktDetailView(event: event) } }
@@ -339,10 +361,6 @@ private struct ZweitaktMapView: View {
     }
 }
 
-private extension Optional where Wrapped == ZweitaktCenter {
-    var isAllOrNil: Bool { self == nil || self?.isAll == true }
-}
-
 /// Lädt die Termine im festen Umkreis von 100 km um die gewählte Region oder den groben Standort. Zeigt zuerst den gespeicherten
 /// Stand (UserDefaults, je Zelle mit Zeitstempel) und lädt nur nach, wenn er abgelaufen ist (3 Stunden) oder per Ziehen zum
 /// Aktualisieren (höchstens alle 2 Minuten). Spiegel zu Android `ZweitaktViewModel`.
@@ -355,6 +373,10 @@ private extension Optional where Wrapped == ZweitaktCenter {
     @Published private(set) var center: ZweitaktCenter?
     @Published var filter: String? { didSet { resetPaging() } }
     @Published var period: ZweitaktPeriod? { didSet { resetPaging() } }
+    /// Gewählter Umkreis in km (Standard 100); die App lädt alle Termine und filtert selbst.
+    @Published var radiusKm: Int = ZweitaktStore.savedRadius() {
+        didSet { resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey) }
+    }
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
 
@@ -368,6 +390,13 @@ private extension Optional where Wrapped == ZweitaktCenter {
         var events: [ZweitaktEvent]
     }
     private static let centerKey = "zweitakt.center.v1"
+    private static let radiusKey = "zweitakt.radius.v1"
+    /// Alle Termine werden unter einem gemeinsamen Schlüssel gespeichert; der Umkreis wird erst beim Anzeigen angewandt.
+    private static let feedCenter = ZweitaktCenter.all
+    private static func savedRadius() -> Int {
+        let saved = UserDefaults.standard.integer(forKey: radiusKey)
+        return ZweitaktGeo.radiusOptions.contains(saved) ? saved : ZweitaktGeo.radiusKm
+    }
     private static let entryPrefix = "zweitakt.feed.v2."
     private static let orderKey = "zweitakt.feed.v2.order"
     private static let maxEntries = 6
@@ -376,7 +405,7 @@ private extension Optional where Wrapped == ZweitaktCenter {
         locator.onLocation = { [weak self] location in Task { @MainActor in self?.apply(location) } }
         UserDefaults.standard.removeObject(forKey: "zweitakt.feed.v1") // alter Speicher ohne Zeitstempel
         center = Self.savedCenter()
-        if let center { restore(center) }
+        if center != nil { restore(Self.feedCenter) }
     }
 
     var hasSnapshot: Bool { fetchedAt != nil }
@@ -384,7 +413,7 @@ private extension Optional where Wrapped == ZweitaktCenter {
     /// Nächster Termin zuerst; bei gleichem Zeitpunkt der näher gelegene.
     var visibleEvents: [ZweitaktEvent] {
         let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
-        let list = events.filter { event in
+        let list = radiusEvents.filter { event in
             (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true)
         }
         return list.sorted { a, b in
@@ -393,12 +422,28 @@ private extension Optional where Wrapped == ZweitaktCenter {
             return (distanceKm(a) ?? Int.max) < (distanceKm(b) ?? Int.max)
         }
     }
+    /// Termine im gewählten Umkreis (bei „Alle“ und ohne Auswahl alle).
+    private var radiusEvents: [ZweitaktEvent] {
+        guard let center, !center.isAll else { return events }
+        return ZweitaktGeo.within(events, of: center, radiusKm: radiusKm)
+    }
+    /// Karte: alle Termine (Art und Zeitraum gelten, der Umkreis nicht) – herauszoomen zeigt ganz Deutschland.
+    var mapEvents: [ZweitaktEvent] {
+        let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
+        return events.filter { event in
+            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true)
+        }
+    }
+    /// Nächstgrößerer Umkreis; ab dem größten alle Termine in Deutschland.
+    func widenRadius() {
+        if let next = ZweitaktGeo.radiusOptions.first(where: { $0 > radiusKm }) { radiusKm = next } else { chooseAll() }
+    }
     var pagedEvents: [ZweitaktEvent] { Array(visibleEvents.prefix(limit)) }
     var hiddenCount: Int { max(0, visibleEvents.count - limit) }
     func showMore() { limit += Self.pageSize }
     private func resetPaging() { limit = Self.pageSize }
     /// Arten-Filter nur, wenn es im Umkreis mehr als eine Art gibt.
-    var availableTypes: [String] { ["treffen", "ausfahrt", "cross", "festival"].filter { type in events.contains { $0.typ == type } } }
+    var availableTypes: [String] { ["treffen", "ausfahrt", "cross", "festival"].filter { type in radiusEvents.contains { $0.typ == type } } }
 
     static func title(for type: String) -> String {
         switch type {
@@ -441,7 +486,7 @@ private extension Optional where Wrapped == ZweitaktCenter {
         guard let next, next != center else { return }
         center = next
         UserDefaults.standard.set(next.isAll ? "all" : "\(next.lat)|\(next.lng)|\(next.regionName ?? "")", forKey: Self.centerKey)
-        restore(next)
+        restore(Self.feedCenter)
         refreshFailed = false; filter = nil; period = nil; resetPaging()
         Task { await refresh(manual: false) }
     }
@@ -450,7 +495,9 @@ private extension Optional where Wrapped == ZweitaktCenter {
 
     /// Automatisch nur bei abgelaufenem Stand, manuell (Ziehen zum Aktualisieren/„Erneut versuchen“) mit Mindestabstand.
     func refresh(manual: Bool) async {
-        guard let target = center, loadingKey != target.key else { return }
+        guard let region = center else { return }
+        let target = Self.feedCenter
+        guard loadingKey != target.key else { return }
         if manual { guard ZweitaktCachePolicy.canRefreshManually(fetchedAt) else { return } }
         else if ZweitaktCachePolicy.isFresh(fetchedAt) { return }
         loadingKey = target.key; isLoading = true
@@ -460,11 +507,11 @@ private extension Optional where Wrapped == ZweitaktCenter {
             let list = Self.upcoming(feed.events)
             let now = Date()
             save(CacheEntry(fetchedAt: now, events: list), for: target)
-            guard center?.key == target.key else { return }
+            guard center?.key == region.key else { return }
             events = list; fetchedAt = now; refreshFailed = false
             if let filter, !availableTypes.contains(filter) { self.filter = nil }
         } catch {
-            if center?.key == target.key { refreshFailed = true }
+            if center?.key == region.key { refreshFailed = true }
         }
     }
 
