@@ -83,6 +83,10 @@ struct ProfileMenuView: View {
 
                     RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))
                     RVGroup {
+                        NavigationLink { ClubsView() } label: {
+                            RVListRow(icon: "person.3", title: featureText("Clubs", "Clubs"), subtitle: featureText("Clubs finden, gründen und beitreten", "Find, found and join clubs"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         Link(destination: URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!) {
                             RVListRow(
                                 icon: "bubble.left.and.bubble.right",
