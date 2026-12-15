@@ -247,20 +247,11 @@ private struct ShortPage: View {
 
     /// „Diesen Sound verwenden“ (#73): nur für Videos, deren Autor die Wiederverwendung nicht ausgeschaltet hat.
     private var useSoundAction: (() -> Void)? {
-        guard case .video(let short) = item, short.allowSoundReuse, let videoUrl = URL(string: short.videoUrl) else { return nil }
+        guard case .video(let short) = item, short.allowSoundReuse else { return nil }
         return {
             Task {
-                do {
-                    let audio = try await VideoSoundExtractor.extractAudio(from: videoUrl)
-                    CreateRequest.shared.reuseSoundURL = audio
-                    CreateRequest.shared.reuseSoundTitle = short.caption.isEmpty ? "@\(short.authorUsername)" : short.caption
-                    CreateRequest.shared.reuseSoundSourceVideoId = short.id
-                    CreateRequest.shared.reuseSoundSourceUid = short.authorUid
-                    CreateRequest.shared.reuseSoundSourceUsername = short.authorUsername
-                    CreateRequest.shared.pending = true
-                } catch {
-                    vm.errorToast = featureText("Der Sound konnte nicht übernommen werden.", "This sound could not be used.")
-                }
+                do { try await VideoSoundExtractor.requestReuse(of: short) }
+                catch { vm.errorToast = featureText("Der Sound konnte nicht übernommen werden.", "This sound could not be used.") }
             }
         }
     }

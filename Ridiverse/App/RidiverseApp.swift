@@ -91,11 +91,14 @@ struct ConfigMissingView: View {
 @MainActor private struct IOSPresenceLifecycle: ViewModifier {
     let uid: String?
     let onDeviceRevoked: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content
             .task { update() }
             .onChange(of: uid) { _ in update() }
+            // Beim Zurückkehren in die App erneut anmelden: Ein abgemeldetes Gerät wird so sofort ausgeloggt.
+            .onChange(of: scenePhase) { phase in if phase == .active { update() } }
     }
     @MainActor private func update() {
         IOSOnlinePresence.shared.updateProfile(uid: uid)

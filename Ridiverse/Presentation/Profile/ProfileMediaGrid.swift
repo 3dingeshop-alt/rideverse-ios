@@ -201,6 +201,7 @@ struct ProfilePortraitVideoView: View {
                     onReport: { Task { await vm.reportContent(.video(video)) } },
                     onMore: { vm.setPreference(.video(video), more: true) },
                     onLess: { vm.setPreference(.video(video), more: false) },
+                    onUseSound: video.allowSoundReuse ? { Task { do { try await VideoSoundExtractor.requestReuse(of: video); dismiss() } catch { vm.errorToast = featureText("Der Sound konnte nicht übernommen werden.", "This sound could not be used.") } } } : nil,
                     allowSoundReuse: isOwn ? video.allowSoundReuse : nil,
                     onToggleSoundReuse: isOwn ? { Task { await vm.setAllowSoundReuse(video, allowed: !video.allowSoundReuse) } } : nil,
                     authorName: video.authorUsername

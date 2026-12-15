@@ -53,3 +53,25 @@ enum VideoSoundExtractor {
         return output
     }
 }
+
+extension VideoSoundExtractor {
+    /// „Diesen Sound verwenden“ (#73): holt die MP4-Fassung des Videos (AVAssetReader kann die Wiedergabeliste `.m3u8` nicht lesen,
+    /// die MP4 schon), löst den Ton heraus und übergibt ihn mit der Quelle an den Erstellen-Ablauf (`CreateRequest`).
+    @MainActor static func requestReuse(of short: ShortVideo) async throws {
+        guard short.allowSoundReuse else { throw ExtractError.notReadable }
+        let source: URL
+        var downloaded: URL?
+        if let mp4 = try? await VideoExport.download(short) { source = mp4; downloaded = mp4 }
+        else if let stream = URL(string: short.videoUrl) { source = stream }
+        else { throw ExtractError.notReadable }
+        defer { if let downloaded { try? FileManager.default.removeItem(at: downloaded) } }
+        let audio = try await extractAudio(from: source)
+        let request = CreateRequest.shared
+        request.reuseSoundURL = audio
+        request.reuseSoundTitle = short.caption.isEmpty ? "@\(short.authorUsername)" : short.caption
+        request.reuseSoundSourceVideoId = short.id
+        request.reuseSoundSourceUid = short.authorUid
+        request.reuseSoundSourceUsername = short.authorUsername
+        request.pending = true
+    }
+}

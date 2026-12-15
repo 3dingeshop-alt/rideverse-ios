@@ -53,7 +53,9 @@ struct DevicesView: View {
     }
 
     private func reload() async {
-        do { devices = try await DeviceSessionRepository.load(); error = nil } catch { self.error = featureText("Die Geräte konnten nicht geladen werden.", "Could not load the devices.") }
+        // Dieses Gerät zuerst anmelden, damit es sicher in der Liste steht (auch wenn die Anmeldung beim Start nicht geklappt hat).
+        _ = await DeviceSessions.register()
+        do { devices = try await DeviceSessionRepository.load(); error = nil } catch { self.error = featureText("Die Geräte konnten nicht geladen werden.", "Could not load the devices.") + " (\(error.localizedDescription))" }
         loading = false
     }
 

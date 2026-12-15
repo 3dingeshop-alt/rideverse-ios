@@ -168,6 +168,10 @@ struct SafetyView: View {
                             RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"))
                         }.buttonStyle(.plain)
                         RVDivider()
+                        NavigationLink { ClubsView() } label: {
+                            RVListRow(icon: "person.3", title: featureText("Clubs", "Clubs"), subtitle: featureText("Clubs finden, gründen und beitreten", "Find, found and join clubs"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { MobilityMapView() } label: {
                             RVListRow(icon: "fuelpump", title: featureText("In deiner Nähe", "Nearby"), subtitle: featureText("Tankstellen und Ladestationen", "Fuel and charging stations"))
                         }.buttonStyle(.plain)

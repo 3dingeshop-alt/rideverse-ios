@@ -25,10 +25,11 @@ private struct RideverseAppearanceModifier: ViewModifier {
     @AppStorage(AppearanceSetting.storageKey) private var raw = AppearanceSetting.system.rawValue
     /// Farbwelt (`RVPalette`): Bei einem Wechsel baut sich die Oberfläche neu auf, damit alle Farben neu aufgelöst werden.
     @AppStorage(RVPalette.storageKey) private var palette = RVPalette.aurora.rawValue
+    @AppStorage("rideverse.palette.customTick") private var customTick = 0
     func body(content: Content) -> some View {
         content
             .preferredColorScheme((AppearanceSetting(rawValue: raw) ?? .system).colorScheme)
-            .id(palette)
+            .id(palette + "-\(customTick)")
     }
 }
 

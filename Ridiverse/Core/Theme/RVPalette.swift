@@ -4,10 +4,30 @@ import SwiftUI
 /// Die Auswahl gilt gerätelokal (`@AppStorage`) und bestimmt Markenfarbe, Verlauf, Akzenttext, die Tönung der
 /// Flächen und das Leuchten im Hintergrund. Der Hintergrund selbst bleibt in allen Welten gleich (passt zur Startanimation).
 enum RVPalette: String, CaseIterable, Identifiable {
-    case aurora, nightfall, summer, autumn, winter, zweitakt
+    case aurora, nightfall, summer, autumn, winter, zweitakt, custom
 
     static let storageKey = "rideverse.palette"
     var id: String { rawValue }
+
+    // MARK: Eigene Farbwelt (eine Wunschfarbe, alles andere wird daraus abgeleitet)
+    static let customKey = "rideverse.palette.customBrand"
+    static var customBrand: UInt32 {
+        let saved = UserDefaults.standard.object(forKey: customKey) as? Int
+        return UInt32(truncatingIfNeeded: saved ?? 0xFF4A1C)
+    }
+    /// Mischt zwei Farben (Anteil `amount` der zweiten).
+    static func mix(_ a: UInt32, _ b: UInt32, _ amount: Double) -> UInt32 {
+        func part(_ shift: UInt32) -> UInt32 {
+            let x = Double((a >> shift) & 0xFF), y = Double((b >> shift) & 0xFF)
+            return UInt32((x + (y - x) * amount).rounded()) & 0xFF
+        }
+        return (part(16) << 16) | (part(8) << 8) | part(0)
+    }
+    /// Helligkeit 0…1 (für gut lesbare Schrift auf der Markenfarbe).
+    static func luminance(_ hex: UInt32) -> Double {
+        let r = Double((hex >> 16) & 0xFF) / 255, g = Double((hex >> 8) & 0xFF) / 255, b = Double(hex & 0xFF) / 255
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
 
     /// Aktuelle Auswahl – wird beim Auflösen dynamischer Farben gelesen.
     static var current: RVPalette {
@@ -22,6 +42,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return featureText("Herbst", "Autumn")
         case .winter: return "Winter"
         case .zweitakt: return "Zweitakt"
+        case .custom: return featureText("Eigene", "Custom")
         }
     }
 
@@ -33,6 +54,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xD9622B
         case .winter: return 0x56AEF2
         case .zweitakt: return 0xFF4A1C
+        case .custom: return Self.customBrand
         }
     }
     var brandDeep: UInt32 {
@@ -43,6 +65,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xB84A18
         case .winter: return 0x2F8AD4
         case .zweitakt: return 0xE03A10
+        case .custom: return Self.mix(Self.customBrand, 0x000000, 0.18)
         }
     }
     var brandEnd: UInt32 {
@@ -53,6 +76,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xE8A33D
         case .winter: return 0xA9DCFF
         case .zweitakt: return 0xFF7A3D
+        case .custom: return Self.mix(Self.customBrand, 0xFFFFFF, 0.35)
         }
     }
     var secondary: UInt32 {
@@ -63,6 +87,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x9BBF6A
         case .winter: return 0xC9E6FF
         case .zweitakt: return 0xFFB347
+        case .custom: return Self.mix(Self.customBrand, 0xFFFFFF, 0.55)
         }
     }
     /// Text/Symbole auf Markenflächen (Kontrast ≥ 4,5 : 1).
@@ -74,6 +99,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x2A1000
         case .winter: return 0x04202F
         case .zweitakt: return 0x1A0A00
+        case .custom: return Self.luminance(Self.customBrand) > 0.45 ? 0x111111 : 0xFFFFFF
         }
     }
     var accentDark: UInt32 {
@@ -84,6 +110,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xF2A56A
         case .winter: return 0x9AD4FF
         case .zweitakt: return 0xFF7A4D
+        case .custom: return Self.mix(Self.customBrand, 0xFFFFFF, 0.30)
         }
     }
     var accentLight: UInt32 {
@@ -94,6 +121,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x9A4414
         case .winter: return 0x1C6AA8
         case .zweitakt: return 0xB8330C
+        case .custom: return Self.mix(Self.customBrand, 0x000000, 0.35)
         }
     }
     var surfaceDark: UInt32 {
@@ -104,6 +132,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x17120F
         case .winter: return 0x0F151C
         case .zweitakt: return 0x151311
+        case .custom: return 0x121417
         }
     }
     var surfaceElevatedDark: UInt32 {
@@ -114,6 +143,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x211A15
         case .winter: return 0x17202B
         case .zweitakt: return 0x1F1B18
+        case .custom: return 0x1B1E22
         }
     }
     var surfaceRaisedDark: UInt32 {
@@ -124,6 +154,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x2C231C
         case .winter: return 0x212C3A
         case .zweitakt: return 0x29241F
+        case .custom: return 0x25292E
         }
     }
     /// Vorschaufarben für die Auswahl.
@@ -135,6 +166,7 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return [0xD9622B, 0xE8A33D, 0x9BBF6A]
         case .winter: return [0x56AEF2, 0xA9DCFF, 0x0F151C]
         case .zweitakt: return [0xFF4A1C, 0xFF7A3D, 0x151311]
+        case .custom: return [Self.customBrand, Self.mix(Self.customBrand, 0xFFFFFF, 0.35), 0x121417]
         }
     }
 }
@@ -170,6 +202,9 @@ struct RVGlassModifier: ViewModifier {
 /// Auswahl der Farbwelt: Kacheln in Reihen zu je drei (passt auf jede Breite) mit je drei Farbpunkten; die gewählte bekommt einen Rand in der Markenfarbe.
 struct RVPalettePicker: View {
     @AppStorage(RVPalette.storageKey) private var raw = RVPalette.aurora.rawValue
+    /// Zählt Änderungen der eigenen Farbe hoch, damit die Ansicht neu zeichnet.
+    @AppStorage("rideverse.palette.customTick") private var customTick = 0
+    @State private var pendingColor = Color(hex: RVPalette.customBrand)
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RVSpacing.s), count: 3), spacing: RVSpacing.s) {
@@ -201,7 +236,25 @@ struct RVPalettePicker: View {
                 .buttonStyle(RVPressStyle(scale: 0.95))
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             }
+            if raw == RVPalette.custom.rawValue {
+                VStack(spacing: RVSpacing.s) {
+                    ColorPicker(featureText("Deine Farbe", "Your color"), selection: $pendingColor, supportsOpacity: false)
+                        .font(.subheadline).foregroundColor(AppColor.textPrimary)
+                    Button(featureText("Farbe übernehmen", "Apply color"), action: applyCustomColor)
+                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
+                }
+                .gridCellColumns(3)
+            }
         }
         .padding(RVSpacing.m)
+    }
+
+    /// Speichert die gewählte Farbe; der Wechsel baut die Oberfläche neu auf (siehe `Appearance.swift`).
+    private func applyCustomColor() {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(pendingColor).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let hex = (Int(r * 255) << 16) | (Int(g * 255) << 8) | Int(b * 255)
+        UserDefaults.standard.set(hex, forKey: RVPalette.customKey)
+        customTick += 1
     }
 }
