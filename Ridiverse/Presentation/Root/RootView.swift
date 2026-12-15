@@ -4,7 +4,6 @@ enum AppTab: Hashable {
     case feed
     case safety
     case garage
-    case zweitakt
     case inbox
     case profile
 }
@@ -129,7 +128,7 @@ struct RootView: View {
             if url.scheme=="rideverse" {
                 switch url.host {
                 case "ride", "sos": selectedTab = .safety; return          // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
-                case "zweitakt": if showsZweitakt { selectedTab = .zweitakt }; return
+                case "zweitakt": if showsZweitakt { ProfileRouter.shared.pendingZweitakt = true; selectedTab = .profile }; return
                 case "repair": ProfileRouter.shared.pendingWorkshop = .repair; selectedTab = .profile; return
                 case "advent": if FeatureSwitch.advent { ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile }; return
                 case "invite": if FeatureSwitch.invite { inviteSheet = InviteSheetItem(code: "") }; return
@@ -193,7 +192,7 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             tabContent
             if !keyboardVisible && !tabBarVisibility.hidden {
-                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive, showsZweitakt: showsZweitakt)
+                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -231,8 +230,6 @@ struct RootView: View {
             page(.garage) { NavigationStack { WorkshopView() } }
             page(.inbox) { NavigationStack { ChatListView(asTab: true) } }
             page(.safety) { SafetyView().id(safetyNotifications.request) }
-            // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard), Feedback im ☰-Menü.
-            page(.zweitakt) { ZweitaktView() }
             page(.profile) { ProfileView() }
         }
         .onChange(of: selectedTab) { tab in
@@ -241,8 +238,6 @@ struct RootView: View {
             // müssen beim Verlassen des Tabs trotzdem sofort pausieren, insbesondere der Ton.
             if tab != .profile { NotificationCenter.default.post(name: .ridiversePauseVideos, object: nil) }
         }
-        // Ohne Simson gibt es keinen Zweitakt-Bereich: auf den Feed zurück, falls er gerade offen war.
-        .onChange(of: showsZweitakt) { shows in if !shows && selectedTab == .zweitakt { selectedTab = .feed } }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
         .tint(AppColor.accent)
