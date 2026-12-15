@@ -86,7 +86,9 @@ struct ProfileMenuView: View {
                         .pickerStyle(.segmented)
                         .padding(RVSpacing.m)
                         RVDivider()
-                        RVPalettePicker()
+                        NavigationLink { ColorWorldView() } label: {
+                            RVListRow(icon: "paintpalette", title: featureText("Farbwelt", "Color world"), subtitle: featureText("Vorschläge oder eigene Farbe", "Presets or your own color"))
+                        }.buttonStyle(.plain)
                     }
 
                     RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))

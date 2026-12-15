@@ -4,9 +4,13 @@ enum AppTab: Hashable {
     case feed
     case safety
     case garage
+    case zweitakt
     case inbox
     case profile
 }
+
+/// Merkt sich den offenen Tab über einen Neuaufbau der Oberfläche hinweg (nur im Speicher, nicht gespeichert).
+enum TabMemory { static var last: AppTab = .feed }
 
 /// Navigationsweiche: zuerst die Simson-Splash-Animation, dann je nach Anmeldestatus Login oder
 /// die Haupt-TabView (Feed, Garage, Reparatur, Shop, Profil).
@@ -23,7 +27,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashFinished = false
     @ObservedObject private var startup=StartupReadiness.shared
-    @State private var selectedTab: AppTab = .feed
+    /// Beim Farbwechsel baut sich die Oberfläche neu auf; der zuletzt offene Tab wird dabei wiederhergestellt.
+    @State private var selectedTab: AppTab = TabMemory.last
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
     @State private var adventIntroDismissed=false
@@ -128,7 +133,7 @@ struct RootView: View {
             if url.scheme=="rideverse" {
                 switch url.host {
                 case "ride", "sos": selectedTab = .safety; return          // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
-                case "zweitakt": if showsZweitakt { ProfileRouter.shared.pendingZweitakt = true; selectedTab = .profile }; return
+                case "zweitakt": if showsZweitakt { selectedTab = .zweitakt }; return
                 case "repair": ProfileRouter.shared.pendingWorkshop = .repair; selectedTab = .profile; return
                 case "advent": if FeatureSwitch.advent { ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile }; return
                 case "invite": if FeatureSwitch.invite { inviteSheet = InviteSheetItem(code: "") }; return
@@ -192,7 +197,7 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             tabContent
             if !keyboardVisible && !tabBarVisibility.hidden {
-                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive)
+                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive, showsZweitakt: showsZweitakt)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -209,7 +214,7 @@ struct RootView: View {
     /// Eigener Seitenwechsel statt `TabView`: Eine `TabView` mit mehr als fünf Seiten faltet den Rest in einen „Mehr“-Tab
     /// (mit Pfeil zurück und Liste Feedback/Zweitakt/Profil). Die Seiten werden beim ersten Besuch angelegt und bleiben
     /// danach im Hintergrund erhalten (Zustand, Scrollposition), unsichtbare Seiten nehmen keine Eingaben an.
-    @State private var visitedTabs: Set<AppTab> = [.feed]
+    @State private var visitedTabs: Set<AppTab> = [.feed, TabMemory.last]
 
     @ViewBuilder
     private func page<Content: View>(_ tab: AppTab, @ViewBuilder _ content: () -> Content) -> some View {
@@ -230,14 +235,19 @@ struct RootView: View {
             page(.garage) { NavigationStack { WorkshopView() } }
             page(.inbox) { NavigationStack { ChatListView(asTab: true) } }
             page(.safety) { SafetyView().id(safetyNotifications.request) }
+            // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard), Feedback im ☰-Menü.
+            page(.zweitakt) { ZweitaktView() }
             page(.profile) { ProfileView() }
         }
         .onChange(of: selectedTab) { tab in
             visitedTabs.insert(tab)
+            TabMemory.last = tab
             // Seiten bleiben für schnelle Tabwechsel im Speicher; laufende Profilvideos
             // müssen beim Verlassen des Tabs trotzdem sofort pausieren, insbesondere der Ton.
             if tab != .profile { NotificationCenter.default.post(name: .ridiversePauseVideos, object: nil) }
         }
+        // Ohne Simson gibt es keinen Zweitakt-Bereich: auf den Feed zurück, falls er gerade offen war.
+        .onChange(of: showsZweitakt) { shows in if !shows && selectedTab == .zweitakt { selectedTab = .feed } }
         .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
         .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
         .tint(AppColor.accent)

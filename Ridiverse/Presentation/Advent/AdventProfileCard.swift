@@ -7,8 +7,8 @@ import SwiftUI
     @Published var pendingAdvent = false
     /// Widget „Reparatur“: Werkstatt mit diesem Bereich öffnen.
     @Published var pendingWorkshop: WorkshopSection?
-    /// Widget „Zweitakt“: Zweitaktkalender aus den Schnellzugriffen im Profil öffnen.
-    @Published var pendingZweitakt = false
+    /// Nach einem Farbwechsel baut sich die Oberfläche neu auf: danach wieder die Seite „Farbwelt“ öffnen, statt im Profil zu landen.
+    @Published var reopenColorWorld = false
     /// Erneutes Tippen auf den Profil-Tab: zurück zum Profil.
     @Published var rootRequest = 0
 }

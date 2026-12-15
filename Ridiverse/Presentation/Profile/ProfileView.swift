@@ -23,6 +23,7 @@ struct ProfileView: View {
     @State private var usernameDraft = ""
     @State private var showAdvent = false
     @State private var showWorkshop = false
+    @State private var showColorWorld = false
     @State private var workshopSection = WorkshopSection.garage
     @ObservedObject private var router = ProfileRouter.shared
     @StateObject private var likeTotal = ProfileLikeTotal()
@@ -99,7 +100,8 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $showAdvent) { AdventView() }
             .navigationDestination(isPresented: $showWorkshop) { WorkshopView(section: workshopSection) }
-            .onAppear { consumeAdventRequest(); consumeWorkshopRequest() }
+            .navigationDestination(isPresented: $showColorWorld) { ColorWorldView() }
+            .onAppear { consumeAdventRequest(); consumeWorkshopRequest(); if router.reopenColorWorld { router.reopenColorWorld = false; showColorWorld = true } }
             .onChange(of: router.pendingWorkshop) { _ in consumeWorkshopRequest() }
             .onChange(of: router.rootRequest) { _ in showWorkshop = false; showAdvent = false }
             .onChange(of: router.pendingAdvent) { _ in consumeAdventRequest() }

@@ -39,6 +39,8 @@ extension EnvironmentValues {
 struct RideverseTabBar: View {
     @Binding var selection: AppTab
     let rideActive: Bool
+    /// Zweitaktkalender nur für Nutzer mit Simson.
+    var showsZweitakt: Bool = true
     @StateObject private var badge = ChatBadgeViewModel()
 
     private struct Item {
@@ -52,7 +54,8 @@ struct RideverseTabBar: View {
             Item(tab: .feed, title: featureText("Start", "Home"), icon: "house"),
             Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
             Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
-            // Aufgeräumt: nur noch die Dauerbrenner. Zweitakt, Deals und Werkstatt liegen als Schnellzugriffe im Profil.
+        // Der Zweitaktkalender (Partner) hat den Advent-Tab abgelöst; der Adventskalender liegt im eigenen Profil.
+        ] + (showsZweitakt ? [Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")] : []) + [
             Item(tab: .inbox, title: featureText("Postfach", "Inbox"), icon: "bubble.left"),
             Item(tab: .profile, title: "Profil", icon: "person.circle"),
         ]
