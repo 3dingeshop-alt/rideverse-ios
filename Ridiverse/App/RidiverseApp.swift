@@ -43,7 +43,7 @@ struct RidiverseApp: App {
                 RootView()
                     .environmentObject(authViewModel)
                     .tint(AppColor.accent)
-                    .modifier(IOSPresenceLifecycle(uid: authViewModel.currentUser?.isBanned == true || authViewModel.needsEmailVerification ? nil : authViewModel.currentUser?.uid))
+                    .modifier(IOSPresenceLifecycle(uid: authViewModel.currentUser?.isBanned == true || authViewModel.needsEmailVerification ? nil : authViewModel.currentUser?.uid, onDeviceRevoked: { authViewModel.logout() }))
             }
         }
     }
@@ -90,6 +90,7 @@ struct ConfigMissingView: View {
 /// Account changes are independent of tabs, sheets and full-screen editors.
 @MainActor private struct IOSPresenceLifecycle: ViewModifier {
     let uid: String?
+    let onDeviceRevoked: () -> Void
 
     func body(content: Content) -> some View {
         content
@@ -98,5 +99,7 @@ struct ConfigMissingView: View {
     }
     @MainActor private func update() {
         IOSOnlinePresence.shared.updateProfile(uid: uid)
+        // Gerät beim Server anmelden; wurde es in „Geräte & Sitzungen“ abgemeldet, meldet es sich hier selbst ab.
+        if uid != nil { Task { if await DeviceSessions.register() { onDeviceRevoked() } } }
     }
 }

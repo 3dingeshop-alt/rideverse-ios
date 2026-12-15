@@ -24,6 +24,14 @@ struct ProfileMenuView: View {
                         NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
                             RVListRow(icon: "pencil", title: featureText("Anzeigename ändern", "Change display name"), subtitle: featureText("Einmal alle 24 Stunden", "Once every 24 hours"))
                         }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { DevicesView() } label: {
+                            RVListRow(icon: "iphone", title: featureText("Geräte & Sitzungen", "Devices & sessions"), subtitle: featureText("Wo du angemeldet bist", "Where you are signed in"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
+                        NavigationLink { DataExportView() } label: {
+                            RVListRow(icon: "square.and.arrow.down", title: featureText("Daten exportieren", "Export data"), subtitle: featureText("Auszug deiner Daten als Datei", "Extract of your data as a file"))
+                        }.buttonStyle(.plain)
                         if PasswordAccount.exists {
                             RVDivider()
                             NavigationLink { ChangePasswordView() } label: {

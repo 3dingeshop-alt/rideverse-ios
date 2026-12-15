@@ -54,6 +54,12 @@ final class FeedViewModel: ObservableObject {
     @Published var followingOnly=false
     @Published var feedChromeQuiet = false
     @Published var selectedCategory: VehicleCategory?
+    /// Vom Nutzer gewählte Fahrzeugkategorien: Der Feed zeigt überwiegend diese, andere nur selten („Sonstiges“ zählt nicht als fremd).
+    private var chosenCategories: Set<VehicleCategory> = []
+    private func categoryBias(_ category: VehicleCategory) -> Double {
+        guard !chosenCategories.isEmpty, category != .other else { return 0 }
+        return chosenCategories.contains(category) ? 0.30 : -0.30
+    }
     @Published var blockedUids: Set<String> = []
     @Published var followingUids: Set<String> = []
     @Published var activity = ActivitySummary()
@@ -179,6 +185,7 @@ final class FeedViewModel: ObservableObject {
             score += engagement * 0.26
             score += affinity * 0.12
             score += authorAffinity * 0.12
+            score += categoryBias(item.vehicleCategory)
             if followingUids.contains(item.authorUid) { score += 0.12 }
             if likedAuthors.contains(item.authorUid) { score += 0.04 }
             if seen.contains(item.id) { score -= 0.30 }
@@ -225,6 +232,7 @@ final class FeedViewModel: ObservableObject {
             score += engagement * 0.22
             score += affinity * 0.12
             score += authorAffinity * 0.12
+            score += categoryBias(item.vehicleCategory)
             if followingUids.contains(item.authorUid) { score += 0.14 }
             score += Double.random(in: 0..<0.04)
             return (item, score)
@@ -303,6 +311,7 @@ final class FeedViewModel: ObservableObject {
 
     func load(user: User) async {
         currentUserUid = user.uid
+        chosenCategories = Set(user.vehicleCategories)
         currentUserRole = user.role
         isPlusUser = user.isPlus
         flushPendingLikes(uid: user.uid)

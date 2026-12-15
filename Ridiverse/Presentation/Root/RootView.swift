@@ -72,7 +72,7 @@ struct RootView: View {
             }
             if tutorialVisible {
                 ExperienceTutorial {
-                    if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-58-"+uid)}
+                    if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-61-"+uid)}
                     tutorialNeeded=false
                 }.zIndex(5)
             }
@@ -117,7 +117,7 @@ struct RootView: View {
         .task(id: auth.currentUser?.uid) {
             if !FeatureSwitch.advent { AdventReminders.cancelPending() }
             if auth.currentUser==nil{RideLiveActivity.end()}
-            tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-58-"+$0.uid) } ?? false
+            tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-61-"+$0.uid) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).

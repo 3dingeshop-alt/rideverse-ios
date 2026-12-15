@@ -37,6 +37,7 @@ struct ZweitaktView: View {
                             headerCard
                             poweredByRow
                             viewModePicker
+                            RVSearchField(placeholder: featureText("PLZ, Ort oder Treffen suchen", "Search postcode, place or event"), text: $store.searchText)
                             filterBar
                             statusHeader
                             content
@@ -234,6 +235,8 @@ struct ZweitaktView: View {
                     .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                 Button(featureText("Erneut versuchen", "Try again")) { Task { await store.refresh(manual: true) } }.foregroundColor(AppColor.accent)
             }.frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
+        } else if store.visibleEvents.isEmpty && !store.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+            hint(featureText("Kein Treffen zu dieser Suche gefunden.", "No event found for this search."))
         } else if store.visibleEvents.isEmpty && store.period != nil {
             emptyWithAction(featureText("Keine Termine in diesem Zeitraum.", "No events in this period."),
                             action: featureText("Zeitraum zurücksetzen", "Clear period")) { store.period = nil }
@@ -400,6 +403,8 @@ private struct ZweitaktMapView: View {
     @Published private(set) var center: ZweitaktCenter?
     @Published var filter: String? { didSet { resetPaging() } }
     @Published var period: ZweitaktPeriod? { didSet { resetPaging() } }
+    /// Suche nach Postleitzahl, Ort oder Name des Treffens; sucht in allen Terminen, unabhängig vom Umkreis.
+    @Published var searchText = "" { didSet { resetPaging() } }
     /// Gewählter Umkreis in km (Standard 100); die App lädt alle Termine und filtert selbst.
     @Published var radiusKm: Int = ZweitaktStore.savedRadius() {
         didSet { resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey) }
@@ -440,7 +445,9 @@ private struct ZweitaktMapView: View {
     /// Nächster Termin zuerst; bei gleichem Zeitpunkt der näher gelegene.
     var visibleEvents: [ZweitaktEvent] {
         let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
-        let list = radiusEvents.filter { event in
+        let needle = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        let base = needle.isEmpty ? radiusEvents : events.filter { $0.matches(search: needle) }
+        let list = base.filter { event in
             (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true)
         }
         return list.sorted { a, b in
@@ -668,5 +675,13 @@ struct ZweitaktDetailView: View {
             components?.queryItems = [URLQueryItem(name: "q", value: place.replacingOccurrences(of: "\n", with: ", "))]
         } else { return nil }
         return components?.url
+    }
+}
+
+private extension ZweitaktEvent {
+    /// Postleitzahl beginnt mit dem Suchtext; Name, Ort und Bundesland enthalten ihn.
+    func matches(search needle: String) -> Bool {
+        if needle.allSatisfy(\.isNumber) { return plz.hasPrefix(needle) }
+        return [name, ort, bundesland].contains { $0.lowercased().contains(needle) }
     }
 }
