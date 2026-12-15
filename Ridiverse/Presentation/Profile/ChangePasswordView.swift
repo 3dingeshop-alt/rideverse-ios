@@ -63,7 +63,7 @@ struct ChangePasswordView: View {
             current = ""; next = ""; repeated = ""
         } catch {
             done = false
-            let code = AuthErrorCode(_nsError: error as NSError).code
+            let code = AuthErrorCode.Code(rawValue: (error as NSError).code)
             switch code {
             case .wrongPassword, .invalidCredential: message = featureText("Das aktuelle Passwort stimmt nicht.", "The current password is wrong.")
             case .weakPassword: message = featureText("Das neue Passwort ist zu schwach.", "The new password is too weak.")
