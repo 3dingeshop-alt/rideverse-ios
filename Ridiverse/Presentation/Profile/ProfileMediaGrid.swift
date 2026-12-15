@@ -138,7 +138,7 @@ struct ContentDestinationView:View {
             (item.isVideo ? Color.black : AppColor.background).ignoresSafeArea()
             if let user=auth.currentUser,ready {
                 if vm.items.isEmpty {Text(featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")).foregroundColor(AppColor.textSecondary)}
-                else if item.isVideo, case .video(let video) = vm.items.first { ProfilePortraitVideoView(video: video) }
+                else if item.isVideo, case .video(let video) = vm.items.first { ProfilePortraitVideoView(video: video, user: user, vm: vm) }
                 else {PostListView(items:vm.posts,user:user,vm:vm,topInset:0,onAuthorTap:{author=$0})}
             } else {ProgressView().tint(AppColor.accent)}
         }.navigationTitle(item.isVideo ? "Video":featureText("Beitrag","Post")).navigationBarTitleDisplayMode(.inline).toolbar(.visible,for:.navigationBar)
@@ -162,7 +162,11 @@ struct ContentDestinationView:View {
 /// in eine eigene Querformatdarstellung wechseln zu lassen.
 struct ProfilePortraitVideoView: View {
     let video: ShortVideo
+    let user: User
+    @ObservedObject var vm: FeedViewModel
     @State private var active = true
+    @Environment(\.dismiss) private var dismiss
+    private var isOwn: Bool { video.authorUid == user.uid }
 
     var body: some View {
         GeometryReader { geometry in
@@ -183,6 +187,28 @@ struct ProfilePortraitVideoView: View {
         .ignoresSafeArea()
         .navigationTitle(featureText("Video", "Video"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Dreipunkt-Menü wie im Feed und wie bei Android: eigene Videos löschen, fremde melden/blockieren.
+            ToolbarItem(placement: .navigationBarTrailing) {
+                ItemMenu(
+                    isOwn: isOwn,
+                    canDelete: isOwn || user.role == .admin,
+                    canModerate: false,
+                    isModeratorHidden: video.isHiddenByModerator,
+                    onDelete: { Task { await vm.deleteItem(.video(video), user: user); dismiss() } },
+                    onModerate: { Task { await vm.setModeratorHidden(.video(video), hidden: !video.isHiddenByModerator, user: user) } },
+                    onBlock: { Task { await vm.blockUser(video.authorUid, user: user); dismiss() } },
+                    onReport: { Task { await vm.reportContent(.video(video)) } },
+                    onMore: { vm.setPreference(.video(video), more: true) },
+                    onLess: { vm.setPreference(.video(video), more: false) },
+                    allowSoundReuse: isOwn ? video.allowSoundReuse : nil,
+                    onToggleSoundReuse: isOwn ? { Task { await vm.setAllowSoundReuse(video, allowed: !video.allowSoundReuse) } } : nil,
+                    authorName: video.authorUsername
+                ) {
+                    Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundColor(.white)
+                }
+            }
+        }
         .onDisappear { active = false }
     }
 }

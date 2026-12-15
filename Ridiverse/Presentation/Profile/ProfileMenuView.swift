@@ -24,6 +24,12 @@ struct ProfileMenuView: View {
                         NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
                             RVListRow(icon: "pencil", title: featureText("Anzeigename ändern", "Change display name"), subtitle: featureText("Einmal alle 24 Stunden", "Once every 24 hours"))
                         }.buttonStyle(.plain)
+                        if PasswordAccount.exists {
+                            RVDivider()
+                            NavigationLink { ChangePasswordView() } label: {
+                                RVListRow(icon: "key", title: featureText("Passwort ändern", "Change password"), subtitle: featureText("Ohne erneute Anmeldung", "No need to sign in again"))
+                            }.buttonStyle(.plain)
+                        }
                         RVDivider()
                         NavigationLink { VehicleInterestsView() } label: {
                             RVListRow(icon: "scooter", title: featureText("Meine Fahrzeuge", "My vehicles"), subtitle: featureText("Interessen im Feed und Fahrzeuge in der Garage", "Feed interests and garage vehicles"))

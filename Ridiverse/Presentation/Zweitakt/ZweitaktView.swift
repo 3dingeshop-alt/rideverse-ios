@@ -10,8 +10,13 @@ enum ZweitaktViewMode: String, CaseIterable { case list, map }
 struct ZweitaktView: View {
     @StateObject private var store = ZweitaktStore()
     @State private var mode: ZweitaktViewMode = .list
-    // Kein Profil-Link in der Kopfzeile mehr (wieder entfernt, 10.12.): Paul.Zweitaktkalender
-    // wird im Zweitakt-Tab wie jeder andere Partner angezeigt, ohne Sonderverlinkung.
+    // Kopfzeile → offizielles Konto des Zweitaktkalenders (Wunsch des Inhabers, 15.12.). Die Nutzer-ID wird beim ersten Tippen
+    // über den Nutzernamen gefunden und danach auf dem Gerät gemerkt; ab dann öffnet das Profil ohne Suche.
+    @State private var partnerUid: String? = UserDefaults.standard.string(forKey: ZweitaktView.partnerUidKey)
+    @State private var showPartner = false
+    @State private var partnerLookupFailed = false
+    private static let partnerUidKey = "zweitakt.partnerUid.v1"
+    private static let partnerUsername = "paul.zweitaktkalender"
 
     var body: some View {
         NavigationStack {
@@ -45,6 +50,7 @@ struct ZweitaktView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ZweitaktEvent.self) { ZweitaktDetailView(event: $0) }
+            .navigationDestination(isPresented: $showPartner) { if let partnerUid { UserProfileView(uid: partnerUid) } }
         }
         .task { await store.onOpen() }
     }
@@ -58,7 +64,27 @@ struct ZweitaktView: View {
         .pickerStyle(.segmented)
     }
 
+    private func openPartner() async {
+        if partnerUid == nil {
+            let needle = Self.partnerUsername
+            if let match = try? await AdminRepository().searchUsers(usernamePrefix: needle, limit: 5)
+                .first(where: { $0.username.lowercased(with: Locale(identifier: "en_US_POSIX")) == needle }) {
+                partnerUid = match.uid
+                UserDefaults.standard.set(match.uid, forKey: Self.partnerUidKey)
+            }
+        }
+        if partnerUid != nil { showPartner = true } else { partnerLookupFailed = true }
+    }
+
     private var headerCard: some View {
+        Button { Task { await openPartner() } } label: { headerCardContent }
+            .buttonStyle(RVPressStyle(scale: 0.98))
+            .alert(featureText("Profil nicht gefunden", "Profile not found"), isPresented: $partnerLookupFailed) {
+                Button("OK", role: .cancel) {}
+            }
+    }
+
+    private var headerCardContent: some View {
         HStack(spacing: RVSpacing.l) {
             Image("ZweitaktIcon").resizable().scaledToFit().frame(width: 68, height: 68)
                 .accessibilityHidden(true)
@@ -67,6 +93,7 @@ struct ZweitaktView: View {
                 Text("Simson-Treffen in deiner Nähe").font(.subheadline).foregroundColor(AppColor.textSecondary)
             }
             Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
         }
         .padding(RVSpacing.l)
         .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
