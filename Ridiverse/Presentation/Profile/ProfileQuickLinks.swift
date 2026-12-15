@@ -17,6 +17,7 @@ struct ProfileQuickLinks: View {
                 if showsZweitakt {
                     Button { showZweitakt = true } label: { chip("calendar", "Zweitakt") }
                 }
+                NavigationLink { ClubsView() } label: { chip("person.3", "Clubs") }
                 NavigationLink { DealsView() } label: { chip("gift", "Deals") }
             }
             .buttonStyle(.plain)

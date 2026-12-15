@@ -353,8 +353,10 @@ final class FeedViewModel: ObservableObject {
     private var videosEnded = false
     private var postsEnded = false
     private var loadingMore = false
+    /// Profil-Wiedergabe: nur die Videos der Person, kein Nachladen aus dem Hauptfeed.
+    var allowsLoadMore = true
     func loadMore() {
-        guard !loadingMore, !isLoading, !items.isEmpty, (!videosEnded && videoCursor != nil) || (!postsEnded && postCursor != nil) else { return }
+        guard allowsLoadMore, !loadingMore, !isLoading, !items.isEmpty, (!videosEnded && videoCursor != nil) || (!postsEnded && postCursor != nil) else { return }
         loadingMore = true
         Task {
             defer { loadingMore = false }

@@ -132,16 +132,27 @@ struct ContentDestinationView:View {
     @State private var active=false
     @State private var ready=false
     @State private var author:String?
+    @Environment(\.dismiss) private var dismiss
+    /// Videos blenden die Tab-Leiste aus und laufen wie im Feed bildschirmfüllend.
+    @StateObject private var hidesTabBar:TabBarHider
     private let repository=FeedRepository()
+    init(item:FeedItem){self.item=item;_hidesTabBar=StateObject(wrappedValue:TabBarHider(active:item.isVideo))}
     var body:some View {
         ZStack {
             (item.isVideo ? Color.black : AppColor.background).ignoresSafeArea()
             if let user=auth.currentUser,ready {
                 if vm.items.isEmpty {Text(featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")).foregroundColor(AppColor.textSecondary)}
-                else if item.isVideo, case .video(let video) = vm.items.first { ProfilePortraitVideoView(video: video, user: user, vm: vm) }
+                // Eigene und fremde Profilvideos sehen exakt so aus wie im Feed (gleiche Seite, Aktionsleiste, Kommentare, Menü).
+                else if item.isVideo {
+                    ShortsPagerView(items:vm.videos,user:user,vm:vm,isFeedActive:active,onAuthorTap:{author=$0})
+                        .overlay(alignment:.topLeading){
+                            Button{dismiss()}label:{Image(systemName:"chevron.left").font(.body.weight(.semibold)).foregroundColor(.white).frame(width:40,height:40).background(Color.black.opacity(0.35),in:Circle())}
+                                .padding(.leading,RVSpacing.m).padding(.top,RVSpacing.s).accessibilityLabel(Text(featureText("Zurück","Back")))
+                        }
+                }
                 else {PostListView(items:vm.posts,user:user,vm:vm,topInset:0,onAuthorTap:{author=$0})}
             } else {ProgressView().tint(AppColor.accent)}
-        }.navigationTitle(item.isVideo ? "Video":featureText("Beitrag","Post")).navigationBarTitleDisplayMode(.inline).toolbar(.visible,for:.navigationBar)
+        }.navigationTitle(item.isVideo ? "Video":featureText("Beitrag","Post")).navigationBarTitleDisplayMode(.inline).toolbar(item.isVideo ? .hidden : .visible,for:.navigationBar)
         .onAppear {active=true}.onDisappear {active=false}
         .task {guard let user=auth.currentUser else{return};await vm.load(user:user)
             let fresh=vm.items.first(where:{$0.id==item.id})
@@ -150,7 +161,14 @@ struct ContentDestinationView:View {
                 if item.isVideo,let videos=try? await repository.getShortsByAuthor(uid:item.authorUid),let video=videos.first(where:{$0.id==item.id}){resolved = .video(video)}
                 if !item.isVideo,let posts=try? await repository.getPostsByAuthor(uid:item.authorUid),let post=posts.first(where:{$0.id==item.id}){resolved = .post(post)}
             }
-            vm.items=resolved.map{[$0]} ?? [];vm.selectedCategory=nil;vm.followingOnly=false;ready=true}
+            vm.allowsLoadMore=false
+            var list=resolved.map{[$0]} ?? []
+            // Videos: weitere Videos derselben Person zum Wischen, das angetippte steht vorn.
+            if item.isVideo,resolved != nil,let others=try? await repository.getShortsByAuthor(uid:item.authorUid){
+                list += others.filter{$0.id != item.id && !$0.isHiddenByModerator}.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}.map{FeedItem.video($0)}
+            }
+            vm.items=list;vm.selectedCategory=nil;vm.followingOnly=false;ready=true
+            if item.isVideo {vm.searchFocusId=item.id}}
         .navigationDestination(isPresented:Binding(get:{author != nil},set:{if !$0{author=nil}})){if let author {UserProfileView(uid:author)}}
         .sheet(item:$vm.commentsItem) {selected in if let user=auth.currentUser {CommentsSheet(item:selected,user:user,vm:vm,onAuthorTap:{uid in vm.closeComments();author=uid})}}
         .toast($vm.toast).toast($vm.errorToast,isError:true)
