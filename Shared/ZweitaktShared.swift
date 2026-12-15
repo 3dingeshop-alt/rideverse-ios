@@ -2,6 +2,14 @@ import Foundation
 
 /// Termine des Zweitaktkalenders (Partner). Gemeinsam für App und Widget; Spiegel zu Android `ZweitaktEvent.kt`.
 /// Daten kommen bevorzugt von unserem Zwischenspeicher (`zweitaktEvents`), nur ersatzweise direkt vom Partner.
+/// Ein vom Partner geprüftes Foto zu einem Treffen (nur Adressen auf zweitaktkalender.com).
+struct ZweitaktPhoto: Codable, Hashable {
+    let vorschauUrl: String
+    let url: String
+    var breite: Int? = nil
+    var hoehe: Int? = nil
+}
+
 struct ZweitaktEvent: Codable, Identifiable, Hashable {
     let id: String
     let name: String
@@ -20,6 +28,14 @@ struct ZweitaktEvent: Codable, Identifiable, Hashable {
     var camping: Bool
     var status: String             // bestaetigt | erwartet
     var beschreibung: String
+    // Neu (Partner, 15.12.2026): alle optional, damit ältere Serverstände und gespeicherte Antworten weiter lesbar bleiben.
+    var andrang: String? = nil         // wenig | mittel | viel; leer = unbekannt
+    var andrangLabel: String? = nil
+    var andrangText: String? = nil
+    var fotos: [ZweitaktPhoto]? = nil
+    var fotosAnzahl: Int? = nil
+    var eventUrl: String? = nil
+    var icsUrl: String? = nil
 
     private static let months = ["JAN", "FEB", "MÄR", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"]
 
@@ -57,6 +73,16 @@ struct ZweitaktEvent: Codable, Identifiable, Hashable {
         }
     }
     var statusTitle: String { status == "bestaetigt" ? "Bestätigt" : "Erwartet" }
+
+    /// Anzeige für den Andrang: Beschriftung des Partners, sonst eine eigene; nil, solange der Partner nichts angibt.
+    var crowdTitle: String? {
+        guard let andrang, ["wenig", "mittel", "viel"].contains(andrang) else { return nil }
+        if let label = andrangLabel, !label.isEmpty { return label }
+        return andrang == "viel" ? "Gut besucht" : (andrang == "mittel" ? "Mäßig besucht" : "Eher ruhig")
+    }
+    /// 1…3 gefüllte Punkte für wenig/mittel/viel.
+    var crowdLevel: Int { ["wenig": 1, "mittel": 2, "viel": 3][andrang ?? ""] ?? 0 }
+    var photoList: [ZweitaktPhoto] { fotos ?? [] }
 
     /// V3: Text zum Teilen eines Termins; verlinkt immer auf den Zweitaktkalender (Spiegel zu Android `shareText`).
     func shareText(pageURL: URL) -> String {
@@ -238,6 +264,17 @@ enum ZweitaktFetcher {
         let typ: String?, eintritt: String?, status: String?, beschreibung: String?
         let camping: Int?
         let preis: PartnerPrice?
+        let andrang: String?, andrang_label: String?, andrang_text: String?
+        let fotos: [PartnerPhoto]?
+        let fotos_anzahl: Int?
+        let url: String?, ics_url: String?
+    }
+    private struct PartnerPhoto: Decodable { let vorschau_url: String?, url: String?, breite: Int?, hoehe: Int? }
+    /// Nur https-Adressen auf zweitaktkalender.com werden angezeigt bzw. geladen.
+    static func trusted(_ value: String?) -> String? {
+        guard let value, let url = URL(string: value), url.scheme == "https", let host = url.host?.lowercased(),
+              host == "zweitaktkalender.com" || host.hasSuffix(".zweitaktkalender.com") else { return nil }
+        return value
     }
     /// Preis kann Zahl oder Text sein.
     private struct PartnerPrice: Decodable {
@@ -279,7 +316,15 @@ enum ZweitaktFetcher {
                 preis: item.preis?.text.isEmpty == false ? item.preis?.text : nil,
                 camping: (item.camping ?? 0) == 1,
                 status: item.status == "bestaetigt" ? "bestaetigt" : "erwartet",
-                beschreibung: item.beschreibung ?? ""
+                beschreibung: item.beschreibung ?? "",
+                andrang: ["wenig", "mittel", "viel"].contains(item.andrang ?? "") ? item.andrang : nil,
+                andrangLabel: item.andrang_label, andrangText: item.andrang_text,
+                fotos: (item.fotos ?? []).compactMap { photo in
+                    guard let url = trusted(photo.url) else { return nil }
+                    return ZweitaktPhoto(vorschauUrl: trusted(photo.vorschau_url) ?? url, url: url, breite: photo.breite, hoehe: photo.hoehe)
+                }.prefix(6).map { $0 },
+                fotosAnzahl: item.fotos_anzahl,
+                eventUrl: trusted(item.url), icsUrl: trusted(item.ics_url)
             )
         }
         .sorted { ($0.startDate + ($0.startTime ?? "99:99")) < ($1.startDate + ($1.startTime ?? "99:99")) }

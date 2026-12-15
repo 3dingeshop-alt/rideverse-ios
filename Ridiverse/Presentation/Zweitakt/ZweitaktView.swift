@@ -606,12 +606,17 @@ struct ZweitaktDetailView: View {
                         RVDivider()
                         info("ticket", event.admissionTitle)
                         if event.camping { RVDivider(); info("tent", "Camping möglich") }
+                        if let crowd = event.crowdTitle {
+                            RVDivider()
+                            crowdRow(crowd)
+                        }
                     }
                     .padding(.horizontal, -RVSpacing.l)
+                    if !event.photoList.isEmpty { photoStrip }
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)
                     }
-                    if let page = ZweitaktFetcher.eventPageURL(eventId: event.id) {
+                    if let page = event.eventUrl.flatMap(URL.init(string:)) ?? ZweitaktFetcher.eventPageURL(eventId: event.id) {
                         Link(destination: page) {
                             Label(featureText("Eventseite öffnen", "Open event page"), systemImage: "arrow.up.right.square")
                                 .font(.headline).foregroundColor(AppColor.onBrand)
@@ -619,7 +624,7 @@ struct ZweitaktDetailView: View {
                                 .background(AppColor.pulse, in: Capsule())
                         }
                     }
-                    if let calendar = ZweitaktFetcher.addToCalendarURL(eventId: event.id) {
+                    if let calendar = event.icsUrl.flatMap(URL.init(string:)) ?? ZweitaktFetcher.addToCalendarURL(eventId: event.id) {
                         Link(destination: calendar) {
                             Label("Zum Kalender hinzufügen", systemImage: "calendar.badge.plus")
                                 .font(.headline).foregroundColor(AppColor.accent)
@@ -655,6 +660,50 @@ struct ZweitaktDetailView: View {
 
     private var place: String {
         [event.adresse, [event.plz, event.ort].filter { !$0.isEmpty }.joined(separator: " "), event.bundesland].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    /// Andrang: drei Punkte, Beschriftung und – falls vorhanden – der Erfahrungswert des Partners.
+    private func crowdRow(_ title: String) -> some View {
+        HStack(alignment: .top, spacing: RVSpacing.m) {
+            Image(systemName: "person.3").foregroundColor(AppColor.accent).frame(width: 24)
+            VStack(alignment: .leading, spacing: RVSpacing.xs) {
+                HStack(spacing: RVSpacing.xs) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                    ForEach(1...3, id: \.self) { level in
+                        Circle().fill(level <= event.crowdLevel ? AppColor.accent : AppColor.separator).frame(width: 7, height: 7)
+                    }
+                }
+                if let detail = event.andrangText, !detail.isEmpty {
+                    Text(detail).font(.footnote).foregroundColor(AppColor.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(RVSpacing.l)
+    }
+
+    /// Fotos des Partners: waagerechter Streifen (Bilder werden zwischengespeichert), Tippen öffnet die Eventseite mit allen Bildern.
+    private var photoStrip: some View {
+        VStack(alignment: .leading, spacing: RVSpacing.s) {
+            Text(featureText("Fotos", "Photos") + ((event.fotosAnzahl ?? 0) > event.photoList.count ? " (\(event.fotosAnzahl ?? 0))" : ""))
+                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: RVSpacing.s) {
+                    ForEach(event.photoList, id: \.url) { photo in
+                        if let url = URL(string: photo.vorschauUrl) {
+                            CachedAsyncImage(url: url) { phase in
+                                if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceElevated }
+                            }
+                            .frame(width: 150, height: 112)
+                            .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                            .accessibilityHidden(true)
+                        }
+                    }
+                }
+            }
+            Text(featureText("Fotos vom Zweitaktkalender, vor Veröffentlichung geprüft.", "Photos from Zweitaktkalender, checked before publishing."))
+                .font(.caption).foregroundColor(AppColor.textSecondary)
+        }
     }
 
     private func info(_ symbol: String, _ text: String) -> some View {
