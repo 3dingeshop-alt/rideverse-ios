@@ -93,6 +93,10 @@ struct ProfileMenuView: View {
 
                     RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))
                     RVGroup {
+                        Link(destination: URL(string: "https://apps.apple.com/app/id6843670410?action=write-review")!) {
+                            RVListRow(icon: "star", title: featureText("App bewerten", "Rate the app"), subtitle: featureText("Im App Store", "In the App Store"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         Link(destination: URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!) {
                             RVListRow(
                                 icon: "bubble.left.and.bubble.right",

@@ -5,6 +5,7 @@ import FirebaseFunctions
 /// Der Server (`legal-consent.js`) speichert Fassung und Zeitpunkt; die App liest und bestätigt nur.
 struct LegalConsentState: Equatable {
     var currentVersion: String
+    var acceptedVersion: String?
     var required: Bool
     var emailUpdates: Bool
     var termsURL: URL?
@@ -12,6 +13,7 @@ struct LegalConsentState: Equatable {
 
     init(_ data: [String: Any]) {
         currentVersion = data["currentVersion"] as? String ?? ""
+        acceptedVersion = data["acceptedVersion"] as? String
         required = data["required"] as? Bool == true
         emailUpdates = data["emailUpdates"] as? Bool == true
         termsURL = (data["termsUrl"] as? String).flatMap(URL.init(string:))

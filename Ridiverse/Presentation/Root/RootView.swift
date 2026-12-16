@@ -31,6 +31,7 @@ struct RootView: View {
     @State private var selectedTab: AppTab = TabMemory.last
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
+    @State private var sosMailNoticeNeeded=false
     @State private var adventIntroDismissed=false
     /// Einführungsfenster zum Adventskalender: einmal je Konto (auch geräteübergreifend), erst nach dem Tutorial.
     private var adventIntroVisible:Bool { FeatureSwitch.advent && !adventIntroDismissed && auth.currentUser != nil && auth.currentUser?.adventIntroV2SeenAt == nil && !tutorialNeeded && splashFinished && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
@@ -43,6 +44,11 @@ struct RootView: View {
     @ObservedObject private var rideSafety = RideSafetyMonitor.shared
     @State private var tabBarHeight: CGFloat = 0
     @ObservedObject private var tabBarVisibility = TabBarVisibility.shared
+
+    private func dismissSosNotice() {
+        if let uid=auth.currentUser?.uid { UserDefaults.standard.set(true,forKey:SosMailNotice.key(uid)) }
+        sosMailNoticeNeeded=false
+    }
 
     var body: some View {
         ZStack {
@@ -79,6 +85,11 @@ struct RootView: View {
                     if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-61-"+uid)}
                     tutorialNeeded=false
                 }.zIndex(5)
+            }
+            // Einmalige Ankündigung zum Ende der SOS-E-Mails; nie über Zustimmung, Tutorial, Alarm oder Fahrt.
+            if sosMailNoticeNeeded && splashFinished && !tutorialNeeded && auth.currentUser != nil && !auth.needsEmailVerification && !legalConsent.mustAccept
+                && rideSafety.countdownEndsAt == nil && !rideMonitor.rideActive {
+                SosMailNoticeView(openContacts: { dismissSosNotice(); selectedTab = .safety }, done: { dismissSosNotice() }).zIndex(5)
             }
             if adventIntroVisible {
                 AdventIntroView {
@@ -122,6 +133,7 @@ struct RootView: View {
             if !FeatureSwitch.advent { AdventReminders.cancelPending() }
             if auth.currentUser==nil{RideLiveActivity.end()}
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-61-"+$0.uid) } ?? false
+            sosMailNoticeNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:SosMailNotice.key($0.uid)) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).

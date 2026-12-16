@@ -34,28 +34,33 @@ struct LegalConsentView: View {
     @State private var accepted = false
     @State private var emailUpdates = false
 
+    /// Wer schon einmal zugestimmt hat, sieht „aktualisiert“ statt der Erstbegrüßung.
+    private var isUpdate: Bool { model.state?.acceptedVersion != nil }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: RVSpacing.l) {
-                Image(systemName: "doc.text.magnifyingglass")
-                    .font(.largeTitle)
-                    .foregroundColor(AppColor.accent)
-                Text(featureText("Nutzungsbedingungen", "Terms of use"))
-                    .font(.title2.bold())
-                    .foregroundColor(AppColor.textPrimary)
-                Text(featureText("Bitte stimme den aktuellen Nutzungsbedingungen und der Datenschutzerklärung zu, um RideVerse weiter zu nutzen. RideVerse ist kostenlos und zeigt keine Werbung.", "Please accept the current terms of use and privacy policy to keep using RideVerse. RideVerse is free and shows no ads."))
-                    .font(.subheadline)
-                    .foregroundColor(AppColor.textSecondary)
-                Text(featureText("Wir dulden keine beleidigenden, bedrohlichen oder sonst unzulässigen Inhalte. Du kannst Beiträge und Profile melden sowie Nutzer blockieren; gemeldete Inhalte werden geprüft und bei Verstößen entfernt.", "Objectionable, abusive and threatening content is not tolerated. You can report posts and profiles and block users; reports are reviewed and violating content is removed."))
-                    .font(.footnote)
-                    .foregroundColor(AppColor.textSecondary)
-
-                HStack(spacing: RVSpacing.l) {
-                    if let url = model.state?.termsURL { Link(featureText("Nutzungsbedingungen lesen", "Read terms"), destination: url) }
-                    if let url = model.state?.privacyURL { Link(featureText("Datenschutz lesen", "Read privacy policy"), destination: url) }
+            VStack(spacing: RVSpacing.l) {
+                Image(systemName: isUpdate ? "sparkles" : "checkmark.shield.fill")
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundColor(AppColor.onBrand)
+                    .frame(width: 84, height: 84)
+                    .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
+                    .padding(.top, RVSpacing.xl)
+                VStack(spacing: RVSpacing.s) {
+                    Text(isUpdate ? featureText("Neue Bedingungen", "Updated terms") : featureText("Willkommen bei RideVerse", "Welcome to RideVerse"))
+                        .font(.title.bold()).foregroundColor(AppColor.textPrimary)
+                    Text(isUpdate ? featureText("Wir haben unsere Nutzungsbedingungen aktualisiert. Schau kurz rein und stimme zu, dann geht es weiter.", "We updated our terms of use. Take a quick look and accept to continue.")
+                                  : featureText("Kurz die Regeln, dann geht es los. RideVerse ist kostenlos und ohne Werbung.", "Just the rules and you are good to go. RideVerse is free and ad-free."))
+                        .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                 }
-                .font(.subheadline.weight(.semibold))
-                .tint(AppColor.accent)
+                .multilineTextAlignment(.center)
+
+                VStack(spacing: 0) {
+                    if let url = model.state?.termsURL { documentRow(url, "doc.text", featureText("Nutzungsbedingungen lesen", "Read terms")) }
+                    Divider().overlay(AppColor.separator)
+                    if let url = model.state?.privacyURL { documentRow(url, "lock.shield", featureText("Datenschutz lesen", "Read privacy policy")) }
+                }
+                .background(AppColor.surface, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 0) {
                     consentRow(isOn: $accepted,
@@ -66,28 +71,43 @@ struct LegalConsentView: View {
                                title: featureText("Ich möchte gelegentlich Feedback-Umfragen und Neuigkeiten per E-Mail erhalten.", "I'd like to occasionally receive feedback surveys and news by email."),
                                detail: featureText("Freiwillig · jederzeit in Privatsphäre änderbar", "Optional · change any time in Privacy"))
                 }
-                .padding(.horizontal, RVSpacing.m)
-                .background(AppColor.surface)
-                .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                .padding(.horizontal, RVSpacing.l)
+                .background(AppColor.surface, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
 
-                Text(featureText("Wichtige E-Mails zu deinem Konto, zur Sicherheit und zu SOS-Meldungen erhältst du unabhängig davon.", "You will still receive important emails about your account, security and SOS alerts."))
-                    .font(.footnote)
-                    .foregroundColor(AppColor.textSecondary)
-
-                if let error = model.error {
-                    Text(error).font(.footnote).foregroundColor(AppColor.error)
-                }
-
-                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Zustimmen und weiter", "Accept and continue")),
-                                       isLoading: model.busy, isEnabled: accepted) {
-                    Task { await model.accept(emailUpdates: emailUpdates) }
-                }
+                Text(featureText("Wir dulden keine beleidigenden, bedrohlichen oder sonst unzulässigen Inhalte. Du kannst Beiträge und Profile melden sowie Nutzer blockieren; gemeldete Inhalte werden geprüft und bei Verstößen entfernt, Konten können gesperrt werden.",
+                                 "We do not tolerate abusive, threatening or otherwise objectionable content. You can report posts and profiles and block users; reported content is reviewed and removed if it breaks the rules, and accounts can be suspended."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
+                Text(featureText("Wichtige E-Mails zu deinem Konto, zur Sicherheit und zu SOS-Meldungen erhältst du unabhängig davon.", "You will still receive important emails about your account, safety and SOS alerts."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
+                if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
             }
-            .padding(RVSpacing.xl)
+            .padding(.horizontal, RVSpacing.xl)
+            .padding(.bottom, RVSpacing.xl)
+        }
+        .safeAreaInset(edge: .bottom) {
+            RidiversePrimaryButton(title: LocalizedStringKey(featureText("Zustimmen und weiter", "Accept and continue")),
+                                   isLoading: model.busy, isEnabled: accepted) {
+                Task { await model.accept(emailUpdates: emailUpdates) }
+            }
+            .padding(.horizontal, RVSpacing.xl)
+            .padding(.vertical, RVSpacing.m)
+            .background(.ultraThinMaterial)
         }
         .background(RVBackdrop())
         .interactiveDismissDisabled()
         .onAppear { emailUpdates = model.state?.emailUpdates ?? false }
+    }
+
+    private func documentRow(_ url: URL, _ icon: String, _ title: String) -> some View {
+        Link(destination: url) {
+            HStack(spacing: RVSpacing.m) {
+                Image(systemName: icon).foregroundColor(AppColor.accent).frame(width: 24)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundColor(AppColor.textSecondary)
+            }
+            .padding(RVSpacing.l)
+        }
     }
 
     private func consentRow(isOn: Binding<Bool>, title: String, detail: String) -> some View {
