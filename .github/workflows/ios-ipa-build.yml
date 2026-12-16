@@ -86,7 +86,9 @@ jobs:
           cp -R "$APP_PATH" Payload/
           # Ohne Signatur schreibt Xcode die Berechtigungen (Anmeldung mit Apple, Push, Links) nicht in die App. Sideloadly liest sie
           # aber aus der App: ohne sie scheitert „Mit Apple fortfahren“ mit Fehler 1000. Deshalb hier pseudo-signieren (ldid).
-          brew install ldid
+          # Auf Intel-Macs meldet brew beim Abhängigkeits-Verlinken (openssl) einen Konflikt, obwohl ldid installiert wird.
+          brew install ldid || true
+          command -v ldid
           # Ein unsignierter Build erzeugt keine .xcent-Datei; XcodeGen legt die Berechtigungen aber als Ridiverse/Ridiverse.entitlements an.
           XCENT=$(find build -name "Ridiverse.app.xcent" | head -n 1)
           [ -z "$XCENT" ] && [ -f Ridiverse/Ridiverse.entitlements ] && XCENT=Ridiverse/Ridiverse.entitlements
