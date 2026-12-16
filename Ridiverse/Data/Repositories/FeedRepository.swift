@@ -102,6 +102,12 @@ final class FeedRepository {
         let docs=try await query.limit(to:limit).getDocuments().documents
         return docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
     }
+    /// Videos, die der Server für diese Stunde zum Mischen ausgewählt hat – auch ältere außerhalb der ersten Seite.
+    func getMixedVideos() async throws -> [FeedItem] {
+        let now=Int64(Date().timeIntervalSince1970*1_000)
+        let docs=try await db.collection("shorts").whereField("mixUntilEpochMillis",isGreaterThan:now).limit(to:20).getDocuments().documents
+        return docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
+    }
     func getPosts(limit:Int=30,before:Int64?=nil) async throws -> [FeedItem] {
         var query=db.collection("posts").order(by:"createdAtEpochMillis",descending:true)
         if let before {query=query.whereField("createdAtEpochMillis",isLessThan:before)}

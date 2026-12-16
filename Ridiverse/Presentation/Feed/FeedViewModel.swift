@@ -189,6 +189,7 @@ final class FeedViewModel: ObservableObject {
             if followingUids.contains(item.authorUid) { score += 0.12 }
             if likedAuthors.contains(item.authorUid) { score += 0.04 }
             if seen.contains(item.id) { score -= 0.30 }
+            if case .video(let short) = item, short.mixUntilEpochMillis > now { score += 0.22 } // stündliche Mischung vom Server
             score += Double.random(in: 0..<0.04) // etwas Abwechslung je Sitzung
             return (item, score)
         }
@@ -339,6 +340,7 @@ final class FeedViewModel: ObservableObject {
         videosEnded=false;postsEnded=false
         do {let page=try await feedRepo.getVideos();loaded += page;videoCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{videosEnded=true}}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
         do {let page=try await feedRepo.getPosts();loaded += page;postCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{postsEnded=true}}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
+        if let mixed=try? await feedRepo.getMixedVideos(){let known=Set(loaded.map{$0.id});loaded += mixed.filter{!known.contains($0.id)}}
         items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
         rankedVideoIds.removeAll();rankedPostIds.removeAll();_ = videos
         if let ownVideos=try? await feedRepo.getShortsByAuthor(uid:user.uid){ownVideos.filter{$0.processingStatus=="processing"}.forEach{monitorProcessing(shortId:$0.id)}}

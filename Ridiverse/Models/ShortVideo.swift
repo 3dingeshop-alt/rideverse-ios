@@ -51,6 +51,8 @@ struct ShortVideo: Identifiable, Equatable {
     var soundSourceVideoId: String?
     var soundSourceUid: String?
     var soundSourceUsername: String?
+    /// Nur vom Server gesetzt: rückt das Video bis zu diesem Zeitpunkt etwas nach oben (`functions/feed-mix.js`).
+    var mixUntilEpochMillis: Int64 = 0
 
     init(
         id: String = "",
@@ -147,6 +149,7 @@ struct ShortVideo: Identifiable, Equatable {
         self.soundSourceVideoId = data["soundSourceVideoId"] as? String
         self.soundSourceUid = data["soundSourceUid"] as? String
         self.soundSourceUsername = data["soundSourceUsername"] as? String
+        self.mixUntilEpochMillis = (data["mixUntilEpochMillis"] as? NSNumber)?.int64Value ?? 0
     }
 
     var asFirestoreData: [String: Any] {
