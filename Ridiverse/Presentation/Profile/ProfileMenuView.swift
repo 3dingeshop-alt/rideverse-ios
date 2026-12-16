@@ -10,6 +10,8 @@ struct ProfileMenuView: View {
     @State private var confirmDelete = false
     @State private var confirmLogout = false
     @State private var passwordReauthInput = ""
+    /// Nur gesetzt, wenn der Server das Prüfen erlaubt (Zweitaktkalender, Admin, offizielles Konto).
+    @State private var pendingEventVideos: [EventVideo]?
     /// Solange das Menü offen ist, bleibt die Tab-Leiste ausgeblendet (auch auf den Unterseiten).
     @StateObject private var hidesTabBar = TabBarHider()
 
@@ -118,9 +120,16 @@ struct ProfileMenuView: View {
                         }.buttonStyle(.plain)
                     }
 
-                    if user.canModerateReports {
+                    if user.canModerateReports || pendingEventVideos != nil {
                         RVSectionHeader(title: featureText("Verwaltung", "Administration"))
                         RVGroup {
+                            if let pending = pendingEventVideos {
+                                NavigationLink { EventVideoReviewView() } label: {
+                                    RVListRow(icon: "checkmark.seal", title: featureText("Videos prüfen", "Review videos"), subtitle: featureText("Zu Zweitakt-Treffen eingereicht: ", "Submitted for two-stroke events: ") + "\(pending.count)")
+                                }.buttonStyle(.plain)
+                                if user.canModerateReports { RVDivider() }
+                            }
+                            if user.canModerateReports {
                             NavigationLink { ModerationAssistantView() } label: {
                                 RVListRow(icon: "sparkles", title: featureText("KI-Vorprüfung", "AI review"), subtitle: featureText("Uploads, Meldungen und deine Korrekturen", "Uploads, reports and your corrections"))
                             }.buttonStyle(.plain)
@@ -150,6 +159,7 @@ struct ProfileMenuView: View {
                                     RVListRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich freischalten und verwalten", "Enable and manage safety features"))
                                 }.buttonStyle(.plain)
                             }
+                            }
                         }
                     }
 
@@ -168,6 +178,7 @@ struct ProfileMenuView: View {
             }
         }
         .background(RVBackdrop())
+        .task { pendingEventVideos = try? await EventVideoRepository().pending() }
         .navigationTitle(featureText("Menü", "Menu"))
         .navigationBarTitleDisplayMode(.inline)
         // Alert (mittig) statt Aktionsblatt: das Blatt erschien ganz oben am Bildschirmrand.

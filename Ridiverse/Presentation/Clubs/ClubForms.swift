@@ -22,6 +22,18 @@ struct ClubPhotoField: View {
     }
 }
 
+/// Kurzer Status, solange das Bild hochgeladen und vom Server durch die KI geprüft wird.
+struct ClubImageCheckStatus: View {
+    var body: some View {
+        HStack(spacing: RVSpacing.s) {
+            ProgressView().tint(AppColor.accent)
+            Text(featureText("Die KI prüft dein Bild …", "AI is checking your image …"))
+                .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct ClubPostComposer: View {
     let clubId: String
     @Environment(\.dismiss) private var dismiss
@@ -34,6 +46,7 @@ struct ClubPostComposer: View {
         Form {
             TextField(featureText("Was gibt's Neues?", "What's new?"), text: $text, axis: .vertical).lineLimit(3...10)
             ClubPhotoField(image: $image).listRowInsets(EdgeInsets())
+            if busy && image != nil { ClubImageCheckStatus() }
             if let error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
         }
         .navigationTitle(featureText("Neuer Beitrag", "New post"))
@@ -77,6 +90,7 @@ struct ClubVehicleForm: View {
             Text(featureText("Alle, die den Club öffnen, sehen diesen Eintrag. Achte darauf, dass kein Kennzeichen oder Wohnhaus erkennbar ist.",
                              "Everyone who opens the club can see this entry. Make sure no number plate or home is recognisable."))
                 .font(.footnote).foregroundColor(AppColor.textSecondary)
+            if busy && image != nil { ClubImageCheckStatus() }
             if let error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
         }
         .navigationTitle(featureText("Fahrzeug zeigen", "Show vehicle"))

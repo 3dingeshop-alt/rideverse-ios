@@ -12,6 +12,7 @@ import PhotosUI
     @Published var requested = false
     @Published var loading = true
     @Published var busy = false
+    @Published var checkingImage = false
     @Published var error: String?
     @Published var notice: String?
     @Published var gone = false
@@ -61,6 +62,8 @@ import PhotosUI
 
     func setImage(_ id: String, _ item: PhotosPickerItem, cover: Bool) async {
         guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+        checkingImage = true
+        defer { checkingImage = false }
         await run(id) {
             let url = try await self.repo.upload(image, maxSide: cover ? 1600 : 600)
             try await self.repo.setImages(id, logoUrl: cover ? nil : url, coverUrl: cover ? url : nil)
@@ -133,6 +136,7 @@ struct ClubDetailView: View {
             header(club)
             if !club.description.isEmpty { about(club.description) }
             actionButton(club)
+            if model.checkingImage { ClubImageCheckStatus() }
             if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
             if let notice = model.notice { Text(notice).font(.footnote).foregroundColor(AppColor.accent) }
             Picker("", selection: $tab) { ForEach(ClubTab.allCases) { entry in Text(entry.title).tag(entry) } }.pickerStyle(.segmented)
