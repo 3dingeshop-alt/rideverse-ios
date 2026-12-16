@@ -1,5 +1,6 @@
 import SwiftUI
 import FirebaseFunctions
+import FirebaseAuth
 
 @MainActor final class SuspensionNotice: ObservableObject {
     static let shared = SuspensionNotice()
@@ -9,14 +10,23 @@ import FirebaseFunctions
 struct SuspensionNoticeView: View {
     let user: User
     var body: some View {
-        VStack(spacing:RVSpacing.l) {
-            Image(systemName:"hand.raised.fill").font(.largeTitle).foregroundColor(AppColor.error)
-            Text(featureText("Dein Konto ist gesperrt", "Your account is suspended")).font(.title2.bold())
-            Text(user.banReason.isEmpty ? featureText("Bitte wende dich für eine Erklärung an die Moderation.", "Contact moderation for an explanation.") : user.banReason)
-            if user.banExpiresAtEpochMillis > 0 { Text(featureText("Vorgesehenes Ende: ", "Scheduled end: ") + Date(timeIntervalSince1970:Double(user.banExpiresAtEpochMillis)/1000).formatted(date:.abbreviated,time:.shortened)) }
-            Link(featureText("Überprüfung anfragen", "Request a review"),destination:URL(string:"mailto:cellystudioapps@gmail.com")!)
-            Button(featureText("Zur Anmeldung", "Back to sign-in")) { SuspensionNotice.shared.user = nil }
-        }.padding(RVSpacing.l).frame(maxWidth:.infinity,maxHeight:.infinity).background(RVBackdrop())
+        ScrollView {
+            VStack(alignment: .leading, spacing: RVSpacing.l) {
+                AccountStatusCard()
+                if user.banExpiresAtEpochMillis > 0 {
+                    Text(featureText("Vorgesehenes Ende: ", "Scheduled end: ") + Date(timeIntervalSince1970: Double(user.banExpiresAtEpochMillis) / 1000).formatted(date: .abbreviated, time: .shortened))
+                        .font(.footnote).foregroundColor(AppColor.textSecondary)
+                }
+                Link(featureText("Per E-Mail schreiben", "Contact by email"), destination: URL(string: "mailto:cellystudioapps@gmail.com")!)
+                Button(featureText("Zur Anmeldung", "Back to sign-in")) {
+                    try? Auth.auth().signOut()
+                    SuspensionNotice.shared.user = nil
+                }
+            }
+            .padding(RVSpacing.l)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RVBackdrop())
     }
 }
 struct SuspensionEditorView: View {

@@ -23,6 +23,10 @@ struct ProfileMenuView: View {
                     // Keine Funktion entfällt; nur Reihenfolge und Gruppierung sind neu.
                     RVSectionHeader(title: featureText("Konto", "Account"))
                     RVGroup {
+                        NavigationLink { AccountStatusView() } label: {
+                            RVListRow(icon: "checkmark.seal", title: featureText("Kontostatus", "Account status"), subtitle: featureText("Gut, mittel, schlecht oder gesperrt", "Good, fair, poor or blocked"))
+                        }.buttonStyle(.plain)
+                        RVDivider()
                         NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
                             RVListRow(icon: "pencil", title: featureText("Anzeigename ändern", "Change display name"), subtitle: featureText("Einmal alle 24 Stunden", "Once every 24 hours"))
                         }.buttonStyle(.plain)
@@ -138,6 +142,10 @@ struct ProfileMenuView: View {
                                 RVListRow(icon: "flag", title: featureText("Gemeldete Inhalte", "Reported content"), subtitle: featureText("Videos, Kommentare, Nachrichten und Profile prüfen", "Review videos, comments, messages and profiles"))
                             }.buttonStyle(.plain)
                             if user.role == .admin {
+                                RVDivider()
+                                NavigationLink { UnblockRequestsView() } label: {
+                                    RVListRow(icon: "lock.open", title: featureText("Freischaltanträge", "Unblock requests"), subtitle: featureText("Gesperrte Konten prüfen", "Review restricted accounts"))
+                                }.buttonStyle(.plain)
                                 RVDivider()
                                 NavigationLink { AiWishReviewView() } label: {
                                     RVListRow(icon: "lightbulb", title: featureText("Vorschläge prüfen", "Review suggestions"), subtitle: featureText("Community-Vorschläge prüfen und beantworten", "Review and answer community suggestions"))

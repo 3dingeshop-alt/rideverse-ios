@@ -67,6 +67,8 @@ struct RootView: View {
                     // Pflicht-Zustimmung zu Nutzungsbedingungen (neue Konten und neue Fassungen).
                     .legalConsentGate(uid: auth.currentUser?.uid, model: legalConsent)
                     // Bewertungsabfrage des Systems: erst nach Nutzung, selten, nie während einer Fahrt.
+                    // Schaltet den Kontostatus für dieses Konto frei; erst dann wertet die KI es.
+                    .task(id: auth.currentUser?.uid) { _ = try? await AccountStatusRepository().status() }
                     .task(id: auth.currentUser?.uid) { await StoreReviewPrompt.requestIfDue(isRiding: { rideMonitor.rideActive }) }
             } else {
                 LoginView()

@@ -98,7 +98,6 @@ final class AuthRepository {
         if user.isBanned {
             await SuspensionNotice.shared.show(user)
             await IOSOnlinePresence.shared.stopForSignOut()
-            try? auth.signOut()
             throw AuthRepositoryError.accountBanned
         }
         return user
@@ -112,7 +111,6 @@ final class AuthRepository {
         if user.isBanned {
             await SuspensionNotice.shared.show(user)
             await IOSOnlinePresence.shared.stopForSignOut()
-            try? auth.signOut()
             throw AuthRepositoryError.accountBanned
         }
         return user
@@ -187,7 +185,6 @@ final class AuthRepository {
         if user?.isBanned == true {
             if let user { await SuspensionNotice.shared.show(user) }
             await IOSOnlinePresence.shared.stopForSignOut()
-            try? auth.signOut()
             return nil
         }
         return user
@@ -211,7 +208,6 @@ final class AuthRepository {
                 if user.isBanned {
                     SuspensionNotice.shared.show(user)
                     await IOSOnlinePresence.shared.stopForSignOut()
-                    try? self.auth.signOut()
                     onChange(nil)
                 } else { onChange(user) }
             }

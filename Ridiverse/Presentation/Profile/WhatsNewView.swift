@@ -28,6 +28,8 @@ struct WhatsNewView: View {
                   text: featureText("In der Kamera siehst du jetzt, wie du längere Videos freischaltest.", "The camera now shows how to unlock longer videos.")),
             Entry(icon: "paintpalette", title: featureText("Eigene Farbwelt", "Your own color"),
                   text: featureText("Unter Menü → Darstellung.", "Under Menu → Appearance.")),
+            Entry(icon: "checkmark.seal", title: featureText("Kontostatus", "Account status"),
+                  text: featureText("Sieh, wie dein Konto steht, und beantrage bei Bedarf eine Prüfung.", "See where your account stands and ask for a review if needed.")),
             Entry(icon: "lock.shield", title: featureText("Konto", "Account"),
                   text: featureText("Passwort ändern, Geräte abmelden und deine Daten exportieren.", "Change your password, sign out devices and export your data.")),
         ]

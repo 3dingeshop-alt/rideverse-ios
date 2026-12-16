@@ -65,7 +65,7 @@ final class ClubRepository {
 
     func posts(of clubId: String) async throws -> [ClubPost] {
         let docs = try await db.collection("clubPosts").whereField("clubId", isEqualTo: clubId).getDocuments().documents
-        return docs.compactMap { ClubPost(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt }
+        return docs.filter { $0.data()["isHiddenByModerator"] as? Bool != true }.compactMap { ClubPost(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt }
     }
 
     func vehicles(of clubId: String) async throws -> [ClubVehicle] {
