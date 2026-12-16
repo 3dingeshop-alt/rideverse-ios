@@ -75,10 +75,9 @@ struct VideoSoundPicker: View {
         extractingId = sound.id; defer { extractingId = nil }
         preview.pause(); playingId = nil
         do {
-            guard let videoUrl = URL(string: sound.videoUrl) else { throw URLError(.badURL) }
-            let local = try await VideoSoundExtractor.extractAudio(from: videoUrl)
+            let local = try await VideoSoundExtractor.soundFile(videoUrl: sound.videoUrl)
             onSelect(local, sound.title, sound.id, sound.creatorUid, sound.creator)
             dismiss()
-        } catch { message = error.localizedDescription }
+        } catch { message = featureText("Der Sound konnte nicht übernommen werden.", "This sound could not be used.") }
     }
 }

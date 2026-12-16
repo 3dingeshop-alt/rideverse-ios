@@ -10,7 +10,7 @@ struct ProfileQuickLinks: View {
             HStack(spacing: RVSpacing.s) {
                 Button(action: onWorkshop) { chip("wrench.and.screwdriver", featureText("Werkstatt", "Workshop")) }
                 NavigationLink { ClubsView() } label: { chip("person.3", "Clubs") }
-                NavigationLink { ColorWorldView() } label: { chip("paintpalette", featureText("Farbwelt", "Colors")) }
+                NavigationLink { WhatsNewView() } label: { chip("sparkles", featureText("Neuerungen", "What's new")) }
                 NavigationLink { DealsView() } label: { chip("gift", "Deals") }
             }
             .buttonStyle(.plain)

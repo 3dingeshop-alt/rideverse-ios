@@ -52,7 +52,11 @@ enum VideoExport {
 
     /// MP4-Fassung des Videodienstes (gleiche Adresse wie die Wiedergabeliste, anderer Dateiname).
     static func download(_ short: ShortVideo) async throws -> URL {
-        guard let playlist = URL(string: short.videoUrl), playlist.lastPathComponent == "playlist.m3u8" else { throw Failure.unavailable }
+        try await download(videoUrl: short.videoUrl)
+    }
+
+    static func download(videoUrl: String) async throws -> URL {
+        guard let playlist = URL(string: videoUrl), playlist.lastPathComponent == "playlist.m3u8" else { throw Failure.unavailable }
         let base = playlist.deletingLastPathComponent()
         for name in ["play_720p.mp4", "play_480p.mp4", "play_360p.mp4"] {
             let (temporary, response) = try await URLSession.shared.download(from: base.appendingPathComponent(name))

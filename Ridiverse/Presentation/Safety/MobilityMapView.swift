@@ -9,6 +9,8 @@ struct MobilityStation:Identifiable {
     let address:String
     let coordinate:CLLocationCoordinate2D
     let detail:String
+    var prices:[String:Double]=[:]
+    var distance:Double=0
 }
 @MainActor final class MobilityViewModel:NSObject,ObservableObject,CLLocationManagerDelegate {
     @Published var stations:[MobilityStation]=[]
@@ -17,6 +19,14 @@ struct MobilityStation:Identifiable {
     @Published var attribution=""
     @Published var vehicle=""
     @Published var electric=true
+    @Published var fuelType="e5"
+    @Published var cheapestFirst=false
+    var hasPrices:Bool {!electric && stations.contains {!$0.prices.isEmpty}}
+    /// Nach Entfernung oder nach Preis der gewählten Sorte; Stationen ohne Preis stehen hinten.
+    var sorted:[MobilityStation] {
+        guard hasPrices && cheapestFirst else {return stations.sorted {$0.distance<$1.distance}}
+        return stations.sorted {($0.prices[fuelType] ?? .infinity,$0.distance)<($1.prices[fuelType] ?? .infinity,$1.distance)}
+    }
     @Published var searched=false
     @Published var region=MKCoordinateRegion(center:CLLocationCoordinate2D(latitude:51.1657,longitude:10.4515),span:MKCoordinateSpan(latitudeDelta:5,longitudeDelta:5))
     private let location=CLLocationManager()
@@ -57,17 +67,18 @@ struct MobilityStation:Identifiable {
                 let result=try await search.start();try Task.checkCancellation()
                 stations=result.mapItems.prefix(30).enumerated().map {index,item in
                     let mark=item.placemark
-                    return MobilityStation(id:"apple-\(index)",name:item.name ?? "Station",address:[mark.thoroughfare,mark.subThoroughfare,mark.postalCode,mark.locality].compactMap{$0}.joined(separator:" "),coordinate:mark.coordinate,detail:electric ? featureText("Anschluss und Zugang vor Ort prüfen.","Check connector compatibility and access.") : featureText("Aktuelle Kraftstoffpreise vor Ort prüfen.","Check current fuel prices at the station."))
-                }.sorted {CLLocation(latitude:$0.coordinate.latitude,longitude:$0.coordinate.longitude).distance(from:value)<CLLocation(latitude:$1.coordinate.latitude,longitude:$1.coordinate.longitude).distance(from:value)}
+                    return MobilityStation(id:"apple-\(index)",name:item.name ?? "Station",address:[mark.thoroughfare,mark.subThoroughfare,mark.postalCode,mark.locality].compactMap{$0}.joined(separator:" "),coordinate:mark.coordinate,detail:electric ? featureText("Anschluss und Zugang vor Ort prüfen.","Check connector compatibility and access.") : featureText("Aktuelle Kraftstoffpreise vor Ort prüfen.","Check current fuel prices at the station."),distance:CLLocation(latitude:mark.coordinate.latitude,longitude:mark.coordinate.longitude).distance(from:value))
+                }
                 region=request.region;attribution=featureText("Orte: Apple Karten · Keine Live-Preise oder Belegungszusage","Places: Apple Maps · No live prices or availability guarantee");searched=true
                 // Price/connector providers enrich results when configured. Their absence never blocks the native map.
-                if let result=try? await api.call("getMobilityStations",["latitude":value.coordinate.latitude,"longitude":value.coordinate.longitude]),result.featureBool("providerConfigured"),result.featureBool("electric")==electric {
+                if let result=try? await api.call("getMobilityStations",["latitude":value.coordinate.latitude,"longitude":value.coordinate.longitude,"kind":electric ? "charge" : "fuel"]),result.featureBool("providerConfigured"),result.featureBool("electric")==electric {
                     try Task.checkCancellation()
                     let enriched=result.featureRows("stations").compactMap {data->MobilityStation? in
                         guard let lat=data["latitude"] as? Double,let lon=data["longitude"] as? Double else {return nil}
                         let prices=data.featureRecord("prices")
                         let detail=prices.isEmpty ? (data["connections"] as? [String] ?? []).joined(separator:", ") : ["e5","e10","diesel"].compactMap {key->String? in guard let number=prices[key] as? NSNumber else {return nil};return "\(key.uppercased()): \(String(format:"%.3f €",number.doubleValue))"}.joined(separator:" · ")
-                        return MobilityStation(id:data.featureString("id"),name:data.featureString("name"),address:data.featureString("address"),coordinate:CLLocationCoordinate2D(latitude:lat,longitude:lon),detail:detail)
+                        let values=Dictionary(uniqueKeysWithValues:["e5","e10","diesel"].compactMap {key->(String,Double)? in (prices[key] as? NSNumber).map {(key,$0.doubleValue)}})
+                        return MobilityStation(id:data.featureString("id"),name:data.featureString("name"),address:data.featureString("address"),coordinate:CLLocationCoordinate2D(latitude:lat,longitude:lon),detail:detail,prices:values,distance:CLLocation(latitude:lat,longitude:lon).distance(from:value))
                     }
                     if !enriched.isEmpty {stations=enriched;attribution=result.featureString("attribution")}
                 }
@@ -89,8 +100,13 @@ struct MobilityMapView:View {
                 Map(coordinateRegion:$vm.region,annotationItems:vm.stations) {station in MapAnnotation(coordinate:station.coordinate) {Image(systemName:vm.electric ? "bolt.circle.fill":"fuelpump.circle.fill").font(.title).foregroundColor(AppColor.accent).padding(5).background(.black,in:Circle())}}.frame(height:340).clipShape(RoundedRectangle(cornerRadius:20))
                 Text(vm.attribution).font(.caption).foregroundColor(AppColor.textSecondary)
                 if vm.stations.isEmpty {Text(featureText("Keine Stationen in deiner Nähe gefunden.","No nearby stations found."))}
-                ForEach(vm.stations) {station in
+                if vm.hasPrices {
+                    Picker(featureText("Sortieren","Sort"),selection:$vm.cheapestFirst) {Text(featureText("Entfernung","Distance")).tag(false);Text(featureText("Günstigste","Cheapest")).tag(true)}.pickerStyle(.segmented)
+                    Picker(featureText("Kraftstoff","Fuel type"),selection:$vm.fuelType) {Text("E5").tag("e5");Text("E10").tag("e10");Text("Diesel").tag("diesel")}.pickerStyle(.segmented)
+                }
+                ForEach(vm.sorted) {station in
                     FeatureCard(title:station.name) {
+                        Text(String(format:"%.1f km",station.distance/1000)).font(.caption.weight(.bold)).foregroundColor(AppColor.accent)
                         Text(station.address).font(.subheadline).foregroundColor(AppColor.textSecondary)
                         Text(station.detail).font(.caption).foregroundColor(AppColor.textSecondary)
                         Button {let item=MKMapItem(placemark:MKPlacemark(coordinate:station.coordinate));item.name=station.name;item.openInMaps(launchOptions:nil)} label: {Label(featureText("In Karten öffnen","Open in Maps"),systemImage:"arrow.up.right")}.font(.subheadline.weight(.semibold)).frame(minHeight:40)

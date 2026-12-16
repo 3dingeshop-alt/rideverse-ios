@@ -241,8 +241,12 @@ struct CreatorAccessView: View {
                         Text(user.longVideoEligible ? featureText("Freigeschaltet", "Unlocked") : featureText("Noch nicht freigeschaltet", "Not unlocked yet")).font(.footnote).foregroundColor(AppColor.textSecondary)
                     }
                 }
-                Text(featureText("Bis zu 120 Sekunden werden automatisch freigeschaltet, wenn du mindestens 50 Follower, 100 Likes und 5 Videos hast und dein Konto mindestens 7 Tage alt ist.", "Up to 120 seconds unlock automatically with at least 50 followers, 100 likes, 5 videos and an account at least 7 days old."))
+                Text(featureText("Bis zu 120 Sekunden werden automatisch freigeschaltet, wenn du mindestens 50 Follower hast, deine Videos im Schnitt mindestens 10 Likes haben und dein Konto mindestens 7 Tage alt ist.", "Up to 120 seconds unlock automatically with at least 50 followers, an average of at least 10 likes per video and an account at least 7 days old."))
                     .font(.subheadline).foregroundColor(AppColor.textSecondary)
+                if !user.longVideoEligible {
+                    Text(featureText("Deine Follower: ", "Your followers: ") + "\(user.followerCount) / 50")
+                        .font(.subheadline.weight(.bold)).foregroundColor(AppColor.textPrimary)
+                }
             }
             .rvCard()
             .padding(RVSpacing.l)

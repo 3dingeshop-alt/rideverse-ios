@@ -41,6 +41,7 @@ struct CreateFlowView: View {
             case .camera:
                 CameraScreen(
                     isPlus: user.longVideoEligible || user.isPlus,
+                    user: user,
                     hasDraft: ComposerDraft.video(user.uid) != nil || ComposerDraft.image(user.uid) != nil,
                     soundURL: $soundURL,
                     soundTitle: $soundTitle,

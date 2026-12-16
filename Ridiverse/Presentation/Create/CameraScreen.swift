@@ -12,6 +12,7 @@ enum CaptureMode: Hashable {
 /// Erstellen-Kamera wie bei TikTok: Sound oben, Werkzeuge rechts, Dauer/Art über dem Auslöser, Galerie unten links.
 struct CameraScreen: View {
     let isPlus: Bool
+    let user: User
     let hasDraft: Bool
     @Binding var soundURL: URL?
     @Binding var soundTitle: String
@@ -35,11 +36,12 @@ struct CameraScreen: View {
     @State private var stickerOn = false
     @State private var showStickerNotice = false
     @State private var showSounds = false
+    @State private var showLongInfo = false
     @State private var player: AVAudioPlayer?
 
     private var modes: [(CaptureMode, String)] {
         var list: [(CaptureMode, String)] = []
-        if isPlus { list.append((.video(ShortVideo.plusMaxDurationSeconds), featureText("2 Min.", "2 min"))) }
+        list.append((.video(ShortVideo.plusMaxDurationSeconds), featureText("2 Min.", "2 min")))
         list.append((.video(ShortVideo.freeMaxDurationSeconds), featureText("30 Sek.", "30 s")))
         list.append((.video(15), featureText("15 Sek.", "15 s")))
         list.append((.photo, featureText("Foto", "Photo")))
@@ -82,6 +84,13 @@ struct CameraScreen: View {
                 soundURL = url; soundTitle = title
                 soundSourceVideoId = sourceVideoId; soundSourceUid = sourceUid; soundSourceUsername = sourceUsername
             }
+        }
+        .sheet(isPresented: $showLongInfo) {
+            NavigationStack {
+                CreatorAccessView(user: user)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { showLongInfo = false } } }
+            }
+            .presentationDetents([.medium])
         }
         .alert(featureText("Tempo im Video", "Speed in your video"), isPresented: $showStickerNotice) {
             Button(featureText("Verstanden", "Got it")) { stickerOn = true; tracker.start() }
@@ -156,7 +165,9 @@ struct CameraScreen: View {
                 ForEach(modes.indices, id: \.self) { index in
                     let item = modes[index]
                     Button {
-                        if item.0 == .text { onText() } else { mode = item.0 }
+                        if item.0 == .text { onText() }
+                        else if item.0 == .video(ShortVideo.plusMaxDurationSeconds) && !isPlus { showLongInfo = true }
+                        else { mode = item.0 }
                     } label: {
                         Text(item.1).font(.subheadline.weight(.bold))
                             .foregroundColor(mode == item.0 ? .black : .white)
