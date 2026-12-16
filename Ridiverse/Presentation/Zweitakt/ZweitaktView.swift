@@ -36,6 +36,7 @@ struct ZweitaktView: View {
                         VStack(alignment: .leading, spacing: RVSpacing.m) {
                             headerCard
                             poweredByRow
+                            ZweitaktReviewCard()
                             viewModePicker
                             RVSearchField(placeholder: featureText("PLZ, Ort oder Treffen suchen", "Search postcode, place or event"), text: $store.searchText)
                             filterBar
@@ -613,6 +614,7 @@ struct ZweitaktDetailView: View {
                     }
                     .padding(.horizontal, -RVSpacing.l)
                     if !event.photoList.isEmpty { photoStrip }
+                    ZweitaktVideoSection(eventId: event.id)
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)
                     }
