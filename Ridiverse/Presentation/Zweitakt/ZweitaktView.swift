@@ -277,6 +277,9 @@ struct ZweitaktView: View {
                 Text(event.ort.isEmpty ? event.name : event.ort.uppercased())
                     .font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(2).minimumScaleFactor(0.8)
                 Text(event.name + (store.distanceKm(event).map { " · ca. \($0) km" } ?? "")).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
+                if let crowd = event.crowdTitle {
+                    Label(crowd, systemImage: "person.3.fill").font(.caption.weight(.bold)).foregroundColor(AppColor.accent)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
