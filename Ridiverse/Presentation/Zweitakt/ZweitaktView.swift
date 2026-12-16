@@ -613,7 +613,10 @@ struct ZweitaktDetailView: View {
                         }
                     }
                     .padding(.horizontal, -RVSpacing.l)
-                    if !event.photoList.isEmpty { photoStrip }
+                    if event.photoList.isEmpty {
+                        Text(featureText("Für dieses Treffen gibt es noch keine Bilder.", "There are no photos for this event yet."))
+                            .font(.footnote).foregroundColor(AppColor.textSecondary)
+                    } else { photoStrip }
                     ZweitaktVideoSection(eventId: event.id)
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)

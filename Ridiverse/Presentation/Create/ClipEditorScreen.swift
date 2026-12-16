@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import Combine
 import UIKit
 import FirebaseAuth
 
@@ -40,6 +41,14 @@ struct ClipEditorScreen: View {
     @State private var textDraft = ""
     @State private var working = false
     @State private var message: String?
+    /// Mikrofonton des Videos: ohne Auswahl an, solange kein Sound gewählt ist (wie bisher).
+    @State private var micChoice: Bool?
+    @State private var micVolume = 1.0
+    @State private var soundVolume = 1.0
+    @State private var soundPlayer = AVPlayer()
+    @State private var showMix = false
+
+    private var micOn: Bool { micChoice ?? (soundURL == nil) }
 
     private var isVideo: Bool { if case .video = media { return true }; return false }
 
@@ -55,7 +64,18 @@ struct ClipEditorScreen: View {
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .task(id: media) { await prepare() }
-        .onDisappear { stopVoice(); player.pause(); removeLoop() }
+        .onDisappear { stopVoice(); player.pause(); soundPlayer.pause(); removeLoop() }
+        .onReceive(player.publisher(for: \.timeControlStatus)) { status in
+            if status == .playing && soundURL != nil { soundPlayer.play() } else { soundPlayer.pause() }
+        }
+        .onChange(of: soundURL) { _ in loadSound() }
+        .onChange(of: micChoice) { _ in applyVolumes() }
+        .onChange(of: micVolume) { _ in applyVolumes() }
+        .onChange(of: soundVolume) { _ in applyVolumes() }
+        .sheet(isPresented: $showMix) {
+            AudioMixSheet(micOn: Binding(get: { micOn }, set: { micChoice = $0 }), micVolume: $micVolume,
+                          soundVolume: $soundVolume, hasSound: soundURL != nil)
+        }
         .onChange(of: filter) { _ in applyFilter() }
         .sheet(isPresented: $showSounds, onDismiss: { player.play() }) {
             VideoSoundPicker { url, title, sourceVideoId, sourceUid, sourceUsername in
@@ -140,6 +160,7 @@ struct ClipEditorScreen: View {
             HStack(alignment: .top) {
                 Spacer()
                 VStack(spacing: RVSpacing.l) {
+                    if isVideo { CreateTool(icon: "slider.horizontal.3", title: featureText("Ton", "Audio")) { showMix = true } }
                     if isVideo { CreateTool(icon: "scissors", title: featureText("Schneiden", "Trim")) { stopVoice(); player.pause(); showTrim = true } }
                     CreateTool(icon: "textformat", title: "Text") { showText = true }
                     CreateTool(icon: "face.smiling", title: "Sticker") { player.pause(); showStickers = true }
@@ -303,13 +324,26 @@ struct ClipEditorScreen: View {
             if turned.height != 0 { aspect = abs(turned.width / turned.height) }
         }
         player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+        loadSound()
         applyFilter()
         removeLoop()
         loopObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem, queue: .main) { _ in
             player.seek(to: .zero)
+            soundPlayer.seek(to: .zero)
             player.play()
         }
         player.play()
+    }
+
+    private func loadSound() {
+        soundPlayer.replaceCurrentItem(with: soundURL.map { AVPlayerItem(url: $0) })
+        applyVolumes()
+        if soundURL != nil && player.timeControlStatus == .playing { soundPlayer.play() }
+    }
+
+    private func applyVolumes() {
+        player.volume = micOn ? Float(micVolume) : 0
+        soundPlayer.volume = Float(soundVolume)
     }
 
     private func removeLoop() {
@@ -335,6 +369,7 @@ struct ClipEditorScreen: View {
             let settings: [String: Any] = [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 1]
             let next = try AVAudioRecorder(url: url, settings: settings)
             player.isMuted = true
+            soundPlayer.isMuted = true
             await player.seek(to: .zero)
             player.play()
             next.record()
@@ -350,6 +385,7 @@ struct ClipEditorScreen: View {
         active.stop()
         recorder = nil
         player.isMuted = false
+        soundPlayer.isMuted = false
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
     }
 
@@ -363,9 +399,10 @@ struct ClipEditorScreen: View {
         case .video(let url):
             do {
                 var current = url
-                if filter != .none || soundURL != nil {
+                let mic = micOn ? micVolume : 0
+                if filter != .none || soundURL != nil || mic < 1 {
                     let seconds = try await AVURLAsset(url: url).load(.duration).seconds
-                    current = try await VideoEditor.export(url: url, edit: VideoEdit(start: 0, end: seconds, speed: 1, filter: filter, soundURL: soundURL))
+                    current = try await VideoEditor.export(url: url, edit: VideoEdit(start: 0, end: seconds, speed: 1, filter: filter, soundURL: soundURL, micVolume: mic, soundVolume: soundVolume))
                 }
                 return .video(try await OverlayRenderer.video(current, overlays: overlays, samples: samples, voice: voiceURL))
             } catch { return nil }

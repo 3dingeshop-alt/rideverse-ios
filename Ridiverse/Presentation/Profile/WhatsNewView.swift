@@ -22,6 +22,8 @@ struct WhatsNewView: View {
                                     "Submit your video to an event. It appears there after review.")),
             Entry(icon: "waveform", title: featureText("Sounds verwenden", "Reuse sounds"),
                   text: featureText("Den Ton eines freigegebenen Videos für dein eigenes nutzen.", "Use the sound of a shared video in your own.")),
+            Entry(icon: "slider.horizontal.3", title: featureText("Ton abmischen", "Mix audio"),
+                  text: featureText("Mikrofon an oder aus und getrennte Lautstärke für Mikrofon und Sound.", "Microphone on or off, with separate volume for microphone and sound.")),
             Entry(icon: "timer", title: featureText("2-Minuten-Videos", "2 minute videos"),
                   text: featureText("In der Kamera siehst du jetzt, wie du längere Videos freischaltest.", "The camera now shows how to unlock longer videos.")),
             Entry(icon: "paintpalette", title: featureText("Eigene Farbwelt", "Your own color"),

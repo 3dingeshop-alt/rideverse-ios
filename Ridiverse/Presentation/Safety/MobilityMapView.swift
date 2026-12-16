@@ -32,11 +32,13 @@ struct MobilityStation:Identifiable {
     private let location=CLLocationManager()
     private let api=SafetyViewModel()
     private var search:MKLocalSearch?
+    private var garageElectric:Bool?
     private var task:Task<Void,Never>?
     override init() {super.init();location.delegate=self;location.desiredAccuracy=kCLLocationAccuracyHundredMeters}
     func configure() async {
         guard let uid=Auth.auth().currentUser?.uid,let vehicles=try? await GarageRepository().getScooters(ownerUid:uid),let selected=vehicles.first(where:{$0.isSelected}) ?? vehicles.first else {return}
         electric = !["MOPED","SIMSON","CAR"].contains(selected.vehicleCategory.rawValue)
+        garageElectric=electric
         vehicle=selected.brand+" "+selected.model
     }
     func load() {
@@ -80,7 +82,8 @@ struct MobilityStation:Identifiable {
                         let values=Dictionary(uniqueKeysWithValues:["e5","e10","diesel"].compactMap {key->(String,Double)? in (prices[key] as? NSNumber).map {(key,$0.doubleValue)}})
                         return MobilityStation(id:data.featureString("id"),name:data.featureString("name"),address:data.featureString("address"),coordinate:CLLocationCoordinate2D(latitude:lat,longitude:lon),detail:detail,prices:values,distance:CLLocation(latitude:lat,longitude:lon).distance(from:value))
                     }
-                    if !enriched.isEmpty {stations=enriched;attribution=result.featureString("attribution")}
+                    // Ohne Preis-Anbieter bleibt alles wie bisher. Sobald der Server Preise liefert, schaltet die Ansicht ohne App-Update um.
+                    if !enriched.isEmpty && (electric==garageElectric || enriched.contains {!$0.prices.isEmpty}) {stations=enriched;attribution=result.featureString("attribution")}
                 }
             } catch is CancellationError {} catch {message=featureText("Die Kartensuche konnte nicht geladen werden. Bitte erneut versuchen.","Map search could not load. Please try again.")}
         }

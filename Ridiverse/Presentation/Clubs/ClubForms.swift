@@ -9,12 +9,14 @@ struct ClubPhotoField: View {
     var body: some View {
         PhotosPicker(selection: $pick, matching: .images) {
             ZStack {
-                AppColor.surfaceElevated
+                AppColor.accentSoft
                 if let image { Image(uiImage: image).resizable().scaledToFill() }
                 else { Label(featureText("Foto wählen", "Choose photo"), systemImage: "photo.badge.plus").foregroundColor(AppColor.accent) }
             }
-            .frame(height: 200).frame(maxWidth: .infinity)
+            .frame(height: 120).frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+            // Ein gewähltes Foto darf nicht über das Feld hinaus Tipps abfangen (sonst ist das Textfeld darüber blockiert).
+            .contentShape(Rectangle())
         }
         .onChange(of: pick) { item in
             Task { if let data = try? await item?.loadTransferable(type: Data.self) { image = UIImage(data: data) } }

@@ -53,6 +53,9 @@ struct VideoEdit {
     var speed: Double = 1
     var filter: VideoFilter = .none
     var soundURL: URL? = nil
+    /// Lautstärke des Videotons; ohne Angabe an, außer es ist ein Sound gewählt. 0 lässt die Spur weg.
+    var micVolume: Double? = nil
+    var soundVolume: Double = 1
 }
 
 /// Schalter für den Video-Editor im Erstellen-Dialog; aus, bis der Inhaber ihn freigibt.
@@ -71,14 +74,18 @@ enum VideoEditor {
         guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw VideoEditorError.exportFailed }
         try video.insertTimeRange(range, of: sourceVideo, at: .zero)
         video.preferredTransform = try await sourceVideo.load(.preferredTransform)
-        if edit.soundURL == nil, let sourceAudio = try await asset.loadTracks(withMediaType: .audio).first,
+        let micVolume = edit.micVolume ?? (edit.soundURL == nil ? 1 : 0)
+        var parameterList: [AVMutableAudioMixInputParameters] = []
+        if micVolume > 0, let sourceAudio = try await asset.loadTracks(withMediaType: .audio).first,
            let audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
             try audio.insertTimeRange(range, of: sourceAudio, at: .zero)
+            let parameters = AVMutableAudioMixInputParameters(track: audio)
+            parameters.setVolume(Float(micVolume), at: .zero)
+            parameterList.append(parameters)
         }
         if edit.speed != 1 {
             composition.scaleTimeRange(CMTimeRange(start: .zero, duration: range.duration), toDuration: CMTimeMultiplyByFloat64(range.duration, multiplier: 1 / edit.speed))
         }
-        var soundMix: AVAudioMix?
         if let soundURL=edit.soundURL {
             let musicAsset=AVURLAsset(url:soundURL)
             if let source=try await musicAsset.loadTracks(withMediaType:.audio).first,
@@ -92,8 +99,8 @@ enum VideoEditor {
                     try track.insertTimeRange(CMTimeRange(start:.zero,duration:part),of:source,at:cursor)
                     cursor = CMTimeAdd(cursor, part)
                 }
-                let parameters=AVMutableAudioMixInputParameters(track:track);parameters.setVolume(1,at:.zero)
-                let mix=AVMutableAudioMix();mix.inputParameters=[parameters];soundMix=mix
+                let parameters=AVMutableAudioMixInputParameters(track:track);parameters.setVolume(Float(edit.soundVolume),at:.zero)
+                parameterList.append(parameters)
             }
         }
         guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw VideoEditorError.exportFailed }
@@ -101,7 +108,11 @@ enum VideoEditor {
         session.outputURL = output
         session.outputFileType = .mp4
         session.videoComposition = edit.filter.composition(for: composition)
-        session.audioMix = soundMix
+        if !parameterList.isEmpty {
+            let mix = AVMutableAudioMix()
+            mix.inputParameters = parameterList
+            session.audioMix = mix
+        }
         await session.export()
         guard session.status == .completed else { throw VideoEditorError.exportFailed }
         return output
