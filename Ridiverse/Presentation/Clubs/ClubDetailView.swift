@@ -1,27 +1,34 @@
 import SwiftUI
+import PhotosUI
 
-/// Clubseite: Kopf mit Logo und Zahlen, Beitreten/Anfragen/Verlassen, Mitglieder, für den Gründer Anfragen und Löschen.
+/// Clubseite: Titelbild, Logo und Zahlen, Beitreten, darunter die Reiter Beiträge, Garage, Galerie und Mitglieder.
 @MainActor final class ClubDetailModel: ObservableObject {
     @Published var club: Club?
     @Published var members: [ClubMember] = []
     @Published var requests: [ClubMember] = []
+    @Published var posts: [ClubPost] = []
+    @Published var vehicles: [ClubVehicle] = []
     @Published var role: String?
     @Published var requested = false
     @Published var loading = true
     @Published var busy = false
     @Published var error: String?
+    @Published var notice: String?
     @Published var gone = false
     private let repo = ClubRepository()
     var isOwner: Bool { role == "OWNER" }
+    var isMember: Bool { role != nil }
+    var myUid: String? { repo.myUid }
 
     func load(_ id: String) async {
         do {
             guard let club = try await repo.club(id) else { gone = true; loading = false; return }
             self.club = club
-            async let loadedMembers = repo.members(of: id)
-            async let loadedMine = repo.mine()
-            members = try await loadedMembers
-            let state = try await loadedMine
+            let blocked = (try? await SocialRepository().getBlockedUids()) ?? []
+            members = try await repo.members(of: id)
+            posts = ((try? await repo.posts(of: id)) ?? []).filter { !blocked.contains($0.authorUid) }
+            vehicles = ((try? await repo.vehicles(of: id)) ?? []).filter { !blocked.contains($0.ownerUid) }
+            let state = try await repo.mine()
             role = state.roles[id]; requested = state.requested.contains(id)
             if role == "OWNER" { requests = (try? await repo.requests(for: id, ownerUid: club.ownerUid)) ?? [] } else { requests = [] }
         } catch { self.error = error.clubMessage }
@@ -39,42 +46,80 @@ import SwiftUI
     func leave(_ id: String) async { await run(id) { try await self.repo.leave(id) } }
     func decide(_ id: String, _ uid: String, accept: Bool) async { await run(id) { try await self.repo.decide(id, uid: uid, accept: accept) } }
     func remove(_ id: String, _ uid: String) async { await run(id) { try await self.repo.remove(id, uid: uid) } }
-    func delete(_ id: String) async { busy = true; do { try await repo.delete(id); gone = true } catch { self.error = error.clubMessage }; busy = false }
+    func deletePost(_ id: String, _ postId: String) async { await run(id) { try await self.repo.deletePost(postId) } }
+    func deleteVehicle(_ id: String, _ vehicleId: String) async { await run(id) { try await self.repo.removeVehicle(vehicleId) } }
+    func delete(_ id: String) async {
+        busy = true
+        do { try await repo.delete(id); gone = true } catch { self.error = error.clubMessage }
+        busy = false
+    }
+
+    func report(_ type: String, _ itemId: String) async {
+        do { try await repo.report(type: type, id: itemId); notice = featureText("Danke, wir prüfen das.", "Thanks, we will check it.") }
+        catch { self.error = error.clubMessage }
+    }
+
+    func setImage(_ id: String, _ item: PhotosPickerItem, cover: Bool) async {
+        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+        await run(id) {
+            let url = try await self.repo.upload(image, maxSide: cover ? 1600 : 600)
+            try await self.repo.setImages(id, logoUrl: cover ? nil : url, coverUrl: cover ? url : nil)
+        }
+    }
+}
+
+enum ClubTab: CaseIterable, Identifiable {
+    case posts, garage, gallery, members
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .posts: return featureText("Beiträge", "Posts")
+        case .garage: return featureText("Garage", "Garage")
+        case .gallery: return featureText("Galerie", "Gallery")
+        case .members: return featureText("Mitglieder", "Members")
+        }
+    }
 }
 
 struct ClubDetailView: View {
     let clubId: String
     @StateObject private var model = ClubDetailModel()
     @Environment(\.dismiss) private var dismiss
+    @State private var tab: ClubTab = .posts
+    @State private var expanded = false
     @State private var confirmLeave = false
     @State private var confirmDelete = false
+    @State private var logoPick: PhotosPickerItem?
+    @State private var coverPick: PhotosPickerItem?
+    @State private var pickingLogo = false
+    @State private var pickingCover = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
                 if let club = model.club {
-                    header(club)
-                    if !club.description.isEmpty { Text(club.description).font(.body).foregroundColor(AppColor.textPrimary) }
-                    actionButton(club)
-                    if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
-                    if model.isOwner && !model.requests.isEmpty { requestsSection(club) }
-                    membersSection(club)
-                    if model.isOwner { ownerSection }
+                    ClubImage(url: club.coverUrl) { ClubCoverPlaceholder() }.frame(height: 200)
+                    content(club).padding(.horizontal, RVSpacing.l)
                 } else if model.loading {
                     ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity).padding(.top, RVSpacing.xxxl)
                 } else {
                     Text(model.error ?? featureText("Dieser Club ist nicht mehr verfügbar.", "This club is no longer available."))
-                        .font(.subheadline).foregroundColor(AppColor.textSecondary)
+                        .font(.subheadline).foregroundColor(AppColor.textSecondary).padding(RVSpacing.l)
                 }
             }
-            .padding(RVSpacing.l)
+            .padding(.bottom, RVSpacing.xl)
         }
         .background(RVBackdrop())
         .navigationTitle(model.club?.name ?? "Club")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { menu } }
         .task { await model.load(clubId) }
         .refreshable { await model.load(clubId) }
-        .onChange(of: model.gone) { if $0 { dismiss() } }
+        .onChange(of: model.gone) { gone in if gone { dismiss() } }
+        .photosPicker(isPresented: $pickingLogo, selection: $logoPick, matching: .images)
+        .photosPicker(isPresented: $pickingCover, selection: $coverPick, matching: .images)
+        .onChange(of: logoPick) { item in if let item { Task { await model.setImage(clubId, item, cover: false); logoPick = nil } } }
+        .onChange(of: coverPick) { item in if let item { Task { await model.setImage(clubId, item, cover: true); coverPick = nil } } }
         .confirmationDialog(featureText("Club verlassen?", "Leave club?"), isPresented: $confirmLeave, titleVisibility: .visible) {
             Button(featureText("Verlassen", "Leave"), role: .destructive) { Task { await model.leave(clubId) } }
         }
@@ -83,28 +128,74 @@ struct ClubDetailView: View {
         }
     }
 
+    private func content(_ club: Club) -> some View {
+        VStack(alignment: .leading, spacing: RVSpacing.l) {
+            header(club)
+            if !club.description.isEmpty { about(club.description) }
+            actionButton(club)
+            if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
+            if let notice = model.notice { Text(notice).font(.footnote).foregroundColor(AppColor.accent) }
+            Picker("", selection: $tab) { ForEach(ClubTab.allCases) { entry in Text(entry.title).tag(entry) } }.pickerStyle(.segmented)
+            ClubTabContent(tab: tab, clubId: clubId, model: model)
+        }
+    }
+
+    @ViewBuilder private var menu: some View {
+        if model.isMember {
+            Menu {
+                if model.isOwner {
+                    Button { pickingLogo = true } label: { Label(featureText("Logo ändern", "Change logo"), systemImage: "person.crop.circle") }
+                    Button { pickingCover = true } label: { Label(featureText("Titelbild ändern", "Change cover"), systemImage: "photo") }
+                    Button(role: .destructive) { confirmDelete = true } label: { Label(featureText("Club löschen", "Delete club"), systemImage: "trash") }
+                } else {
+                    Button(role: .destructive) { confirmLeave = true } label: { Label(featureText("Club verlassen", "Leave club"), systemImage: "rectangle.portrait.and.arrow.right") }
+                }
+            } label: { Image(systemName: "ellipsis.circle").foregroundColor(AppColor.accent) }
+        }
+    }
+
     private func header(_ club: Club) -> some View {
-        HStack(spacing: RVSpacing.l) {
-            ClubLogo(club: club, size: 72)
+        HStack(alignment: .top, spacing: RVSpacing.l) {
+            ClubLogo(club: club, size: 88)
             VStack(alignment: .leading, spacing: 4) {
-                Text(club.name).font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary)
+                Text(club.name).font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(2)
                 Text([club.city, club.joinPolicy == .open ? featureText("Offen", "Open") : featureText("Auf Anfrage", "By request")].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.footnote).foregroundColor(AppColor.textSecondary)
-                Text(featureText("\(club.memberCount) Mitglieder", "\(club.memberCount) members")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                    .font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
+                HStack(spacing: RVSpacing.l) {
+                    stat(club.memberCount, featureText("Mitglieder", "Members"))
+                    stat(club.postCount, featureText("Beiträge", "Posts"))
+                    stat(club.points, featureText("Punkte", "Points"))
+                }
+                .padding(.top, 4)
             }
             Spacer(minLength: 0)
         }
     }
 
+    private func stat(_ value: Int, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(value)").font(.headline).foregroundColor(AppColor.textPrimary)
+            Text(label).font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(1)
+        }
+    }
+
+    private func about(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(text).font(.body).foregroundColor(AppColor.textPrimary).lineLimit(expanded ? nil : 4)
+            if text.count > 160 {
+                Button(expanded ? featureText("weniger", "less") : featureText("mehr", "more")) { expanded.toggle() }
+                    .font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
+            }
+        }
+    }
+
     @ViewBuilder private func actionButton(_ club: Club) -> some View {
-        if model.role == nil {
+        if !model.isMember {
             if model.requested {
                 bigButton(featureText("Anfrage zurückziehen", "Withdraw request"), filled: false) { Task { await model.cancelRequest(clubId) } }
             } else {
                 bigButton(club.joinPolicy == .open ? featureText("Beitreten", "Join") : featureText("Beitritt anfragen", "Request to join"), filled: true) { Task { await model.join(clubId) } }
             }
-        } else if !model.isOwner {
-            bigButton(featureText("Club verlassen", "Leave club"), filled: false) { confirmLeave = true }
         }
     }
 
@@ -113,58 +204,8 @@ struct ClubDetailView: View {
             Group { if model.busy { ProgressView().tint(filled ? AppColor.onBrand : AppColor.accent) } else { Text(title) } }
                 .font(.headline).foregroundColor(filled ? AppColor.onBrand : AppColor.accent)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(filled ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.accentSoft), in: Capsule())
+                .background(filled ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.accentSoft), in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
         }
         .disabled(model.busy)
-    }
-
-    private func requestsSection(_ club: Club) -> some View {
-        VStack(alignment: .leading, spacing: RVSpacing.s) {
-            Text(featureText("ANFRAGEN", "REQUESTS")).font(.footnote.weight(.heavy)).tracking(1.2).foregroundColor(AppColor.textSecondary)
-            RVGroup {
-                ForEach(Array(model.requests.enumerated()), id: \.element.id) { index, person in
-                    if index > 0 { RVDivider() }
-                    HStack(spacing: RVSpacing.m) {
-                        Text(person.title).font(.subheadline).foregroundColor(AppColor.textPrimary).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Button(featureText("Ablehnen", "Decline")) { Task { await model.decide(clubId, person.uid, accept: false) } }
-                            .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary)
-                        Button(featureText("Annehmen", "Accept")) { Task { await model.decide(clubId, person.uid, accept: true) } }
-                            .font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
-                    }
-                    .padding(RVSpacing.l)
-                }
-            }
-        }
-    }
-
-    private func membersSection(_ club: Club) -> some View {
-        VStack(alignment: .leading, spacing: RVSpacing.s) {
-            Text(featureText("MITGLIEDER", "MEMBERS")).font(.footnote.weight(.heavy)).tracking(1.2).foregroundColor(AppColor.textSecondary)
-            RVGroup {
-                ForEach(Array(model.members.enumerated()), id: \.element.id) { index, person in
-                    if index > 0 { RVDivider() }
-                    HStack(spacing: RVSpacing.m) {
-                        NavigationLink { UserProfileView(uid: person.uid) } label: {
-                            Text(person.title).font(.subheadline).foregroundColor(AppColor.textPrimary).lineLimit(1)
-                        }
-                        if person.isOwner { Text(featureText("Gründer", "Founder")).font(.caption.weight(.bold)).foregroundColor(AppColor.accent) }
-                        Spacer(minLength: 0)
-                        if model.isOwner && !person.isOwner {
-                            Button(featureText("Entfernen", "Remove")) { Task { await model.remove(clubId, person.uid) } }
-                                .font(.footnote.weight(.semibold)).foregroundColor(AppColor.error)
-                        }
-                    }
-                    .padding(RVSpacing.l)
-                }
-            }
-        }
-    }
-
-    private var ownerSection: some View {
-        Button(role: .destructive) { confirmDelete = true } label: {
-            Text(featureText("Club löschen", "Delete club")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.error)
-                .frame(maxWidth: .infinity).padding(.vertical, 12)
-        }
     }
 }

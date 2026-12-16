@@ -54,6 +54,10 @@ struct ClubsView: View {
     @StateObject private var model = ClubsViewModel()
     @State private var query = ""
     @State private var showCreate = false
+    @AppStorage("clubs.homeCity") private var homeCity = ""
+    @State private var editingCity = false
+    @State private var cityDraft = ""
+    @State private var nearby: [Club] = []
 
     var body: some View {
         ScrollView {
@@ -64,11 +68,13 @@ struct ClubsView: View {
                     if model.results.isEmpty {
                         Text(featureText("Kein Club gefunden.", "No club found.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                     }
-                    ForEach(model.results) { club in clubRow(club) }
+                    ForEach(model.results) { club in card(club, width: nil) }
                 } else {
-                    if !model.mine.isEmpty { section(featureText("Meine Clubs", "My clubs"), model.mine) }
-                    section(featureText("Beliebt", "Popular"), model.popular)
-                    section(featureText("Neu", "New"), model.newest)
+                    homeHint
+                    if !model.mine.isEmpty { row(featureText("Meine Clubs", "My clubs"), model.mine) }
+                    if !nearby.isEmpty { row(featureText("In deiner Nähe", "Near you"), nearby) }
+                    row(featureText("Beliebt", "Popular"), model.popular)
+                    row(featureText("Neu", "New"), model.newest)
                     if !model.loading && model.popular.isEmpty && model.newest.isEmpty && model.error == nil {
                         Text(featureText("Noch gibt es keine Clubs. Gründe den ersten!", "There are no clubs yet. Found the first one!"))
                             .font(.subheadline).foregroundColor(AppColor.textSecondary)
@@ -87,55 +93,63 @@ struct ClubsView: View {
             }
         }
         .sheet(isPresented: $showCreate, onDismiss: { Task { await model.load() } }) { NavigationStack { CreateClubView() } }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .alert(featureText("Heimatort", "Home town"), isPresented: $editingCity) {
+            TextField(featureText("Stadt", "City"), text: $cityDraft)
+            Button(featureText("Speichern", "Save")) { homeCity = cityDraft.trimmingCharacters(in: .whitespaces); Task { await loadNearby() } }
+            Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
+        }
+        .task { await model.load(); await loadNearby() }
+        .refreshable { await model.load(); await loadNearby() }
         .onChange(of: query) { text in Task { await model.search(text) } }
     }
 
-    private func section(_ title: String, _ clubs: [Club]) -> some View {
-        VStack(alignment: .leading, spacing: RVSpacing.s) {
-            Text(title.uppercased()).font(.footnote.weight(.heavy)).tracking(1.2).foregroundColor(AppColor.textSecondary)
-            ForEach(clubs) { club in clubRow(club) }
-        }
+    private func loadNearby() async {
+        let town = homeCity.lowercased()
+        guard town.count >= 2 else { nearby = []; return }
+        let found = (try? await ClubRepository().search(homeCity)) ?? []
+        nearby = found.filter { $0.city.lowercased().hasPrefix(town) }
     }
 
-    private func clubRow(_ club: Club) -> some View {
-        NavigationLink { ClubDetailView(clubId: club.id) } label: {
+    /// Der Heimatort bleibt nur auf diesem Gerät.
+    private var homeHint: some View {
+        Button { cityDraft = homeCity; editingCity = true } label: {
             HStack(spacing: RVSpacing.m) {
-                ClubLogo(club: club, size: 48)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(club.name).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(2).multilineTextAlignment(.leading)
-                    Text([club.city, featureText("\(club.memberCount) Mitglieder", "\(club.memberCount) members")].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
-                }
+                Image(systemName: "mappin.and.ellipse").foregroundColor(AppColor.accent)
+                Text(homeCity.isEmpty ? featureText("Heimatort setzen, um Clubs in deiner Nähe zu sehen", "Set your home town to see clubs near you")
+                                      : featureText("Heimatort: ", "Home town: ") + homeCity)
+                    .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                stateBadge(model.state(of: club))
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundColor(AppColor.textSecondary)
             }
-            .padding(RVSpacing.m)
-            .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+            .padding(RVSpacing.l)
+            .background(AppColor.surface, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
         }
         .buttonStyle(RVPressStyle(scale: 0.98))
     }
 
-    @ViewBuilder private func stateBadge(_ state: ClubJoinState) -> some View {
-        switch state {
-        case .member: Text(featureText("Mitglied", "Member")).font(.caption.weight(.bold)).foregroundColor(AppColor.accent)
-        case .requested: Text(featureText("Angefragt", "Requested")).font(.caption.weight(.bold)).foregroundColor(AppColor.textSecondary)
-        case .canJoin, .canRequest: Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
-        }
+    private func card(_ club: Club, width: CGFloat?) -> some View {
+        ClubCard(club: club, state: model.state(of: club), join: { Task { await model.join(club) } }, width: width)
     }
-}
 
-/// Rundes Logo mit Anfangsbuchstaben (Bilder gibt es erst in einer späteren Fassung).
-struct ClubLogo: View {
-    let club: Club
-    var size: CGFloat = 48
-    var body: some View {
-        Text(club.initials)
-            .font(.system(size: size * 0.38, weight: .heavy, design: .rounded))
-            .foregroundColor(AppColor.accent)
-            .frame(width: size, height: size)
-            .background(AppColor.accentSoft, in: Circle())
-            .accessibilityHidden(true)
+    @ViewBuilder private func row(_ title: String, _ clubs: [Club]) -> some View {
+        if !clubs.isEmpty {
+            VStack(alignment: .leading, spacing: RVSpacing.s) {
+                HStack {
+                    Text(title.uppercased()).font(.footnote.weight(.heavy)).tracking(1.2).foregroundColor(AppColor.textSecondary)
+                    Spacer()
+                    NavigationLink {
+                        ScrollView {
+                            LazyVStack(spacing: RVSpacing.l) { ForEach(clubs) { club in card(club, width: nil) } }.padding(RVSpacing.l)
+                        }
+                        .background(RVBackdrop()).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        Text(featureText("Alle", "All") + " ›").font(.subheadline.weight(.bold)).foregroundColor(AppColor.accent)
+                    }
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: RVSpacing.m) { ForEach(clubs) { club in card(club, width: 272) } }
+                }
+            }
+        }
     }
 }

@@ -1,7 +1,9 @@
 import Foundation
+import UIKit
 import FirebaseAuth
 import FirebaseFirestore
 import FirebaseFunctions
+import FirebaseStorage
 
 /// Clubs lesen (Firestore) und ändern (nur über Cloud Functions; der Server entscheidet über Rechte und Zähler).
 final class ClubRepository {
@@ -57,6 +59,51 @@ final class ClubRepository {
     func requests(for clubId: String, ownerUid: String) async throws -> [ClubMember] {
         let docs = try await db.collection("clubRequests").whereField("clubId", isEqualTo: clubId).whereField("ownerUid", isEqualTo: ownerUid).getDocuments().documents
         return docs.compactMap { ClubMember(data: $0.data()) }
+    }
+
+    // MARK: Inhalte
+
+    func posts(of clubId: String) async throws -> [ClubPost] {
+        let docs = try await db.collection("clubPosts").whereField("clubId", isEqualTo: clubId).getDocuments().documents
+        return docs.compactMap { ClubPost(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    func vehicles(of clubId: String) async throws -> [ClubVehicle] {
+        let docs = try await db.collection("clubVehicles").whereField("clubId", isEqualTo: clubId).getDocuments().documents
+        return docs.compactMap { ClubVehicle(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// Lädt ein Bild in den eigenen Club-Ordner und liefert die Adresse (der Server prüft den Ordner).
+    func upload(_ image: UIImage, maxSide: CGFloat = 1600) async throws -> String {
+        guard let uid = myUid else { throw URLError(.userAuthenticationRequired) }
+        let scale = min(1, maxSide / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat.default(); format.scale = 1
+        let jpeg = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        let ref = Storage.storage().reference().child("clubMedia/\(uid)/\(UUID().uuidString).jpg")
+        let metadata = StorageMetadata(); metadata.contentType = "image/jpeg"
+        _ = try await ref.putDataAsync(jpeg, metadata: metadata)
+        return try await ref.downloadURL().absoluteString
+    }
+
+    func createPost(_ clubId: String, text: String, imageUrl: String?) async throws {
+        _ = try await functions.httpsCallable("createClubPost").call(["clubId": clubId, "text": text, "imageUrl": imageUrl ?? ""])
+    }
+    func deletePost(_ id: String) async throws { _ = try await functions.httpsCallable("deleteClubPost").call(["postId": id]) }
+    func addVehicle(_ clubId: String, name: String, year: Int?, imageUrl: String?) async throws {
+        var data: [String: Any] = ["clubId": clubId, "name": name, "imageUrl": imageUrl ?? ""]
+        if let year { data["year"] = year }
+        _ = try await functions.httpsCallable("addClubVehicle").call(data)
+    }
+    func removeVehicle(_ id: String) async throws { _ = try await functions.httpsCallable("removeClubVehicle").call(["vehicleId": id]) }
+    func setImages(_ clubId: String, logoUrl: String? = nil, coverUrl: String? = nil) async throws {
+        var data: [String: Any] = ["clubId": clubId]
+        if let logoUrl { data["logoUrl"] = logoUrl }
+        if let coverUrl { data["coverUrl"] = coverUrl }
+        _ = try await functions.httpsCallable("setClubImages").call(data)
+    }
+    func report(type: String, id: String) async throws {
+        _ = try await functions.httpsCallable("submitContentReport").call(["targetType": type, "targetId": id, "reason": "Club-Inhalt gemeldet"])
     }
 
     private func clubs(_ query: Query) async throws -> [Club] {
