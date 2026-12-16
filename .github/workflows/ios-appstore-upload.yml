@@ -21,7 +21,7 @@ on:
 
 jobs:
   upload:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       TEAM_ID: X78VGW63WJ
