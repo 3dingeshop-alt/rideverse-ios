@@ -500,7 +500,7 @@ private struct ZweitaktMapView: View {
 
     // MARK: Auswahl
 
-    /// Beim Öffnen des Tabs: gespeicherten Stand zeigen, nur bei Ablauf nachladen. Eine selbst gewählte Region bleibt bestehen;
+    /// Beim Öffnen des Tabs: gespeicherten Stand sofort zeigen und im Hintergrund nachladen (höchstens alle 2 Minuten). Eine selbst gewählte Region bleibt bestehen;
     /// nur Standort-Nutzer (oder noch keine Auswahl) bekommen – einmal je Start – eine frische, gerundete Zelle.
     func onOpen() async {
         if center?.regionName == nil, center?.isAll != true, !locationRequested { locationRequested = true; locator.start() }
@@ -531,13 +531,12 @@ private struct ZweitaktMapView: View {
 
     // MARK: Laden
 
-    /// Automatisch nur bei abgelaufenem Stand, manuell (Ziehen zum Aktualisieren/„Erneut versuchen“) mit Mindestabstand.
+    /// Automatisch und manuell (Ziehen zum Aktualisieren/„Erneut versuchen“) mit demselben Mindestabstand.
     func refresh(manual: Bool) async {
         guard let region = center else { return }
         let target = Self.feedCenter
         guard loadingKey != target.key else { return }
-        if manual { guard ZweitaktCachePolicy.canRefreshManually(fetchedAt) else { return } }
-        else if ZweitaktCachePolicy.isFresh(fetchedAt) { return }
+        guard ZweitaktCachePolicy.canRefreshManually(fetchedAt) else { return }
         loadingKey = target.key; isLoading = true
         defer { if loadingKey == target.key { loadingKey = nil; isLoading = false } }
         do {
