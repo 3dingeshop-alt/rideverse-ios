@@ -13,16 +13,11 @@ struct CostsView: View {
                 FeatureCard(title: featureText("Bisher zusammengekommen", "Raised so far")) {
                     Text(total.map(money) ?? "…").font(.largeTitle.weight(.black)).foregroundColor(AppColor.accent)
                 }
-                FeatureCard(title: featureText("Serverkosten von gestern", "Yesterday's server costs")) {
-                    if costs.isEmpty {
-                        Text(featureText("Die Kosten werden noch nicht automatisch erfasst.", "Costs are not recorded automatically yet."))
-                            .font(.subheadline).foregroundColor(AppColor.textSecondary)
-                    } else {
-                        line("Firebase", costs.featureNumber("firebaseCents"))
-                        line(featureText("Videoserver", "Video server"), costs.featureNumber("videoCents"))
-                        Text(costs.featureString("date")).font(.caption).foregroundColor(AppColor.textSecondary)
-                    }
-                }
+                costCard(featureText("Serverkosten von gestern", "Yesterday's server costs"), firebase: "firebaseCents", video: "videoCents")
+                costCard(featureText("Serverkosten insgesamt bisher", "Server costs so far"), firebase: "firebaseTotalCents", video: "videoTotalCents")
+                Text(featureText("Wird täglich um 9 Uhr aktualisiert. Firebase in Euro, der Videoserver rechnet in US-Dollar ab. „–“ heißt: noch keine Daten.",
+                                 "Updated daily at 9 am. Firebase in euros, the video server bills in US dollars. “–” means no data yet."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
             }.padding(RVSpacing.xl)
         }
         .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
@@ -37,8 +32,16 @@ struct CostsView: View {
         .toast($message)
     }
 
-    private func money(_ cents: Double) -> String { (cents / 100).formatted(.currency(code: "EUR")) }
-    private func line(_ title: String, _ cents: Double) -> some View {
-        HStack { Text(title); Spacer(); Text(money(cents)).monospacedDigit() }
+    private func money(_ cents: Double, _ currency: String = "EUR") -> String { (cents / 100).formatted(.currency(code: currency)) }
+
+    private func costCard(_ title: String, firebase: String, video: String) -> some View {
+        FeatureCard(title: title) {
+            line("Firebase", firebase, "EUR")
+            line(featureText("Videoserver", "Video server"), video, "USD")
+        }
+    }
+
+    private func line(_ title: String, _ key: String, _ currency: String) -> some View {
+        HStack { Text(title); Spacer(); Text(costs[key] == nil ? "–" : money(costs.featureNumber(key), currency)).monospacedDigit() }
     }
 }
