@@ -41,7 +41,6 @@ struct RideverseTabBar: View {
     let rideActive: Bool
     /// Zweitaktkalender nur für Nutzer mit Simson.
     var showsZweitakt: Bool = true
-    @StateObject private var badge = ChatBadgeViewModel()
 
     private struct Item {
         let tab: AppTab
@@ -49,14 +48,13 @@ struct RideverseTabBar: View {
         let icon: String
     }
 
+    /// Start · Karte · (+) · Zweitakt · Profil. Ohne Klassiker-Fahrzeug steht die Garage an Stelle des Zweitaktkalenders.
     private var items: [Item] {
         [
             Item(tab: .feed, title: featureText("Start", "Home"), icon: "house"),
-            Item(tab: .safety, title: featureText("Fahrt", "Ride"), icon: "cross.case"),
-            Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
-        // Der Zweitaktkalender (Partner) hat den Advent-Tab abgelöst; der Adventskalender liegt im eigenen Profil.
-        ] + (showsZweitakt ? [Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")] : []) + [
-            Item(tab: .inbox, title: featureText("Postfach", "Inbox"), icon: "bubble.left"),
+            Item(tab: .map, title: featureText("Karte", "Map"), icon: "map"),
+            showsZweitakt ? Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")
+                : Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
             Item(tab: .profile, title: "Profil", icon: "person.circle"),
         ]
     }
@@ -68,8 +66,8 @@ struct RideverseTabBar: View {
                     title: item.title,
                     icon: item.icon,
                     selected: selection == item.tab,
-                    showDot: item.tab == .safety && rideActive,
-                    badge: item.tab == .inbox ? badge.count : 0
+                    showDot: item.tab == .map && rideActive,
+                    badge: 0
                 ) {
                     // Erneutes Tippen auf „Profil“ führt aus der Werkstatt zurück zum Profil.
                     if item.tab == .profile && selection == .profile { ProfileRouter.shared.rootRequest += 1 }
@@ -91,7 +89,6 @@ struct RideverseTabBar: View {
         .overlay(alignment: .top) { Rectangle().fill(AppColor.separator).frame(height: 0.5) }
         // Höhe der Leiste melden: der Video-Feed läuft unter ihr weiter und hält seine Bedienelemente darüber frei.
         .background(GeometryReader { Color.clear.preference(key: RVTabBarHeightPreference.self, value: $0.size.height) })
-        .onAppear { badge.start() }
     }
 
     /// Erstellen: schlichter Rahmen mit Plus.

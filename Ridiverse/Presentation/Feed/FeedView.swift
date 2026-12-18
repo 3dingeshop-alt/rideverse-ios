@@ -23,6 +23,9 @@ struct FeedView: View {
 
     /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
     var onOpenOwnProfile: () -> Void = {}
+    /// Postfach oben rechts (seit die untere Leiste „Karte“ hat).
+    var onOpenInbox: () -> Void = {}
+    @StateObject private var chatBadge = ChatBadgeViewModel()
     var isActive: Bool = true
 
     @State private var tab: FeedTab = .shorts
@@ -233,6 +236,16 @@ struct FeedView: View {
                 Button {tab = .feed;vm.followingOnly=false} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
                 Spacer(minLength:0)
                 Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
+                Button { onOpenInbox() } label: {
+                    Image(systemName:"bubble.left").font(.title3).frame(width:34,height:40)
+                        .overlay(alignment:.topTrailing) {
+                            if chatBadge.count > 0 {
+                                Text(chatBadge.count > 9 ? "9+" : "\(chatBadge.count)").font(.caption2.weight(.bold)).foregroundColor(.white)
+                                    .padding(.horizontal, RVSpacing.xs).background(AppColor.heart, in: Capsule())
+                            }
+                        }
+                }.accessibilityLabel(featureText("Postfach","Inbox"))
+                    .onAppear { chatBadge.start() }
             }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
             HStack {
                 Menu {

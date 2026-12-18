@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 
 /// „Meine Fahrten“: Strecke, Dauer, Durchschnitts- und Höchstgeschwindigkeit der letzten Fahrten. Daten bleiben auf dem Gerät.
 /// Gleiche Inhalte wie Android `RideLogScreen`.
@@ -50,13 +51,17 @@ private struct RideDetailView: View {
     }
     var body: some View {
         List {
+            if ride.route.count > 1 {
+                RVMapView(route: ride.route.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) })
+                    .frame(height: 240).listRowInsets(EdgeInsets())
+            }
             LabeledContent(featureText("Start", "Start"),value:ride.startedAt.formatted(date:.abbreviated,time:.shortened))
             LabeledContent(featureText("Ende", "End"),value:ride.startedAt.addingTimeInterval(ride.durationSeconds).formatted(date:.abbreviated,time:.shortened))
             LabeledContent(featureText("Dauer", "Duration"),value:String(format:"%.1f min",ride.durationSeconds/60))
             LabeledContent(featureText("Strecke", "Distance"),value:String(format:"%.2f km",ride.distanceMeters/1000))
             LabeledContent(featureText("Durchschnitt", "Average"),value:String(format:"%.1f km/h",ride.averageSpeedMps*3.6))
             LabeledContent(featureText("Höchstgeschwindigkeit", "Top speed"),value:String(format:"%.1f km/h",ride.maxSpeedMps*3.6))
-            Text(featureText("Die Zusammenfassung bleibt auf deinem Gerät. Eine genaue Route wurde nicht gespeichert.", "This summary stays on your device. No detailed route was recorded.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+            Text(ride.route.count > 1 ? featureText("Strecke und Zusammenfassung bleiben auf deinem Gerät.", "Route and summary stay on your device.") : featureText("Die Zusammenfassung bleibt auf deinem Gerät. Eine genaue Route wurde nicht gespeichert.", "This summary stays on your device. No detailed route was recorded.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             ShareLink(item:csv) { Label(featureText("Fahrt als CSV teilen", "Share ride as CSV"),systemImage:"square.and.arrow.up") }
         }.navigationTitle(featureText("Fahrtdetails", "Ride details"))
     }

@@ -1,0 +1,273 @@
+import SwiftUI
+import CoreLocation
+import FirebaseFunctions
+
+/// Club-Chat, Ausfahrten und Einladen per QR (Server: `club-social.js`). Alles läuft über Server-Funktionen.
+@MainActor final class ClubSocialModel: ObservableObject {
+    @Published var messages: [[String: Any]] = []
+    @Published var rides: [[String: Any]] = []
+    @Published var error: String?
+    @Published var busy = false
+    let clubId: String
+    private let functions = Functions.functions(region: "europe-west3")
+    init(clubId: String) { self.clubId = clubId }
+
+    @discardableResult func call(_ name: String, _ values: [String: Any] = [:]) async throws -> [String: Any] {
+        var data = values
+        data["clubId"] = clubId
+        return try await functions.httpsCallable(name).call(data).data as? [String: Any] ?? [:]
+    }
+
+    @discardableResult func perform(_ action: () async throws -> Void) async -> Bool {
+        busy = true; defer { busy = false }
+        do { try await action(); error = nil; return true } catch { self.error = error.localizedDescription; return false }
+    }
+
+    func loadMessages() async {
+        do { messages = try await call("listClubMessages").featureRows("messages") } catch { self.error = error.localizedDescription }
+    }
+
+    func loadRides() async {
+        do { rides = try await call("listClubRides").featureRows("rides") } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct ClubChatView: View {
+    @StateObject private var model: ClubSocialModel
+    let myUid: String?
+    let isOwner: Bool
+    @State private var draft = ""
+    @Environment(\.rvTabBarHeight) private var tabBarHeight
+    @StateObject private var tabBarHider = TabBarHider()
+
+    init(clubId: String, myUid: String?, isOwner: Bool) {
+        _model = StateObject(wrappedValue: ClubSocialModel(clubId: clubId))
+        self.myUid = myUid
+        self.isOwner = isOwner
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: RVSpacing.s) {
+                        if model.messages.isEmpty {
+                            Text(featureText("Noch keine Nachrichten. Schreib die erste.", "No messages yet. Write the first one."))
+                                .font(.subheadline).foregroundColor(AppColor.textSecondary).padding(RVSpacing.xxl)
+                        }
+                        ForEach(model.messages, id: \.featureIdentity) { message in bubble(message).id(message.featureString("id")) }
+                    }.padding(RVSpacing.l)
+                }
+                .onChange(of: model.messages.last?.featureString("id")) { id in if let id { proxy.scrollTo(id, anchor: .bottom) } }
+            }
+            if let error = model.error { Text(error).font(.caption).foregroundColor(AppColor.error).padding(.horizontal, RVSpacing.l) }
+            HStack(spacing: RVSpacing.s) {
+                TextField(featureText("Nachricht an den Club", "Message the club"), text: $draft, axis: .vertical)
+                    .lineLimit(1...4).padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+                    .background(AppColor.fieldGlass, in: RoundedRectangle(cornerRadius: RVRadius.l))
+                RVIconButton(icon: "paperplane.fill", label: featureText("Senden", "Send")) { send() }
+                    .disabled(model.busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }.padding(RVSpacing.m)
+        }
+        .background(AppColor.background.ignoresSafeArea()).foregroundColor(AppColor.textPrimary)
+        .navigationTitle(featureText("Club-Chat", "Club chat")).navigationBarTitleDisplayMode(.inline)
+        .task {
+            while !Task.isCancelled {
+                await model.loadMessages()
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
+    }
+
+    private func send() {
+        let text = draft
+        Task {
+            if await model.perform({ try await model.call("postClubMessage", ["text": text]) }) {
+                draft = ""
+                await model.loadMessages()
+            }
+        }
+    }
+
+    private func bubble(_ message: [String: Any]) -> some View {
+        let mine = message.featureString("authorUid") == myUid
+        return HStack {
+            if mine { Spacer(minLength: RVSpacing.xxxl) }
+            VStack(alignment: .leading, spacing: 2) {
+                if !mine { Text(message.featureString("authorName")).font(.caption.weight(.bold)).foregroundColor(AppColor.accent) }
+                Text(message.featureString("text")).font(.body)
+                Text(Date(timeIntervalSince1970: message.featureNumber("at") / 1000).formatted(date: .omitted, time: .shortened))
+                    .font(.caption2).foregroundColor(AppColor.textSecondary)
+            }
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+            .background(mine ? AppColor.accentSoft : AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+            .contextMenu {
+                if mine || isOwner {
+                    Button(role: .destructive) {
+                        Task { await model.perform { try await model.call("deleteClubMessage", ["messageId": message.featureString("id")]) }; await model.loadMessages() }
+                    } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }
+                }
+                if !mine {
+                    Button { Task { await report(message) } } label: { Label(featureText("Melden", "Report"), systemImage: "flag") }
+                }
+            }
+            if !mine { Spacer(minLength: RVSpacing.xxxl) }
+        }
+    }
+
+    private func report(_ message: [String: Any]) async {
+        let sent = await model.perform {
+            _ = try await Functions.functions(region: "europe-west3").httpsCallable("submitContentReport").call([
+                "targetType": "clubMessage", "targetId": message.featureString("id"), "parentId": model.clubId, "reason": "Club-Nachricht gemeldet"])
+        }
+        if sent { model.error = featureText("Danke, wir prüfen das.", "Thanks, we will check it.") }
+    }
+}
+
+struct ClubRidesView: View {
+    @StateObject private var model: ClubSocialModel
+    let myUid: String?
+    let isOwner: Bool
+    @State private var creating = false
+
+    init(clubId: String, myUid: String?, isOwner: Bool) {
+        _model = StateObject(wrappedValue: ClubSocialModel(clubId: clubId))
+        self.myUid = myUid
+        self.isOwner = isOwner
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: RVSpacing.m) {
+                Button { creating = true } label: { Label(featureText("Ausfahrt planen", "Plan a ride"), systemImage: "plus") }
+                    .buttonStyle(SafetyPrimaryStyle())
+                if model.rides.isEmpty {
+                    Text(featureText("Noch keine Ausfahrt geplant.", "No ride planned yet.")).font(.subheadline).foregroundColor(AppColor.textSecondary).padding(RVSpacing.xl)
+                }
+                ForEach(model.rides, id: \.featureIdentity) { ride in card(ride) }
+                if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
+            }.padding(RVSpacing.l)
+        }
+        .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
+        .navigationTitle(featureText("Ausfahrten", "Rides")).navigationBarTitleDisplayMode(.inline)
+        .task { await model.loadRides() }
+        .refreshable { await model.loadRides() }
+        .sheet(isPresented: $creating, onDismiss: { Task { await model.loadRides() } }) { ClubRideEditor(model: model) }
+    }
+
+    private func card(_ ride: [String: Any]) -> some View {
+        let going = ride.featureBool("iAmGoing")
+        let count = Int(ride.featureNumber("going"))
+        return FeatureCard(title: ride.featureString("title")) {
+            Label(Date(timeIntervalSince1970: ride.featureNumber("startsAt") / 1000).formatted(date: .complete, time: .shortened), systemImage: "calendar").font(.subheadline)
+            Label(ride.featureString("place"), systemImage: "mappin.and.ellipse").font(.subheadline)
+            if !ride.featureString("note").isEmpty { Text(ride.featureString("note")).font(.footnote).foregroundColor(AppColor.textSecondary) }
+            HStack {
+                Text(featureText("\(count) dabei", "\(count) going")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
+                Spacer()
+                Button(going ? featureText("Doch nicht", "Cancel") : featureText("Ich komme", "I'm in")) {
+                    Task { await model.perform { try await model.call("answerClubRide", ["rideId": ride.featureString("id"), "going": !going]) }; await model.loadRides() }
+                }.font(.subheadline.weight(.bold)).disabled(model.busy)
+                if ride.featureString("creatorUid") == myUid || isOwner {
+                    Button(role: .destructive) {
+                        Task { await model.perform { try await model.call("deleteClubRide", ["rideId": ride.featureString("id")]) }; await model.loadRides() }
+                    } label: { Image(systemName: "trash") }.accessibilityLabel(featureText("Ausfahrt löschen", "Delete ride"))
+                }
+            }
+        }
+    }
+}
+
+private struct ClubRideEditor: View {
+    @ObservedObject var model: ClubSocialModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var place = ""
+    @State private var note = ""
+    @State private var startsAt = Date().addingTimeInterval(86400)
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(featureText("Titel, z. B. Feierabendrunde", "Title, e.g. evening ride"), text: $title)
+                TextField(featureText("Treffpunkt (Adresse oder Ort)", "Meeting point (address or place)"), text: $place)
+                DatePicker(featureText("Wann", "When"), selection: $startsAt, in: Date()...)
+                TextField(featureText("Hinweis (optional)", "Note (optional)"), text: $note, axis: .vertical).lineLimit(2...4)
+                if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
+            }
+            .navigationTitle(featureText("Ausfahrt planen", "Plan a ride")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(featureText("Abbrechen", "Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(featureText("Anlegen", "Create")) { Task { await create() } }.disabled(model.busy || title.count < 3 || place.count < 2)
+                }
+            }
+        }
+    }
+
+    private func create() async {
+        var data: [String: Any] = ["title": title, "place": place, "note": note, "startsAt": startsAt.timeIntervalSince1970 * 1000]
+        // Treffpunkt auf der Karte zeigen, wenn Apple die Adresse findet.
+        if let found = try? await CLGeocoder().geocodeAddressString(place).first?.location {
+            data["latitude"] = found.coordinate.latitude
+            data["longitude"] = found.coordinate.longitude
+        }
+        if await model.perform({ try await model.call("createClubRide", data) }) { dismiss() }
+    }
+}
+
+/// Einladen per QR-Code oder Link: Die Person öffnet damit die Clubseite und tippt auf Beitreten.
+struct ClubInviteView: View {
+    let clubId: String
+    let name: String
+    private var link: String { "rideverse://club?id=" + clubId }
+
+    var body: some View {
+        VStack(spacing: RVSpacing.l) {
+            Text(featureText("Mit der iPhone-Kamera scannen und in RideVerse beitreten.", "Scan with the iPhone camera and join in RideVerse."))
+                .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
+            if let image = QRCode.image(link) {
+                Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 240, height: 240)
+                    .padding(RVSpacing.l).background(Color.white, in: RoundedRectangle(cornerRadius: RVRadius.m))
+                ShareLink(item: Image(uiImage: image), preview: SharePreview(name, image: Image(uiImage: image))) {
+                    Label(featureText("QR-Code teilen", "Share QR code"), systemImage: "square.and.arrow.up")
+                }.buttonStyle(SafetyPrimaryStyle())
+            }
+            Spacer()
+        }
+        .padding(RVSpacing.xl)
+        .background(AppColor.background.ignoresSafeArea()).foregroundColor(AppColor.textPrimary)
+        .navigationTitle(featureText("Einladen", "Invite")).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// `rideverse://club?id=…` öffnet die Clubseite.
+@MainActor final class ClubLinkRouter: ObservableObject {
+    static let shared = ClubLinkRouter()
+    @Published var clubId: String?
+}
+
+/// Die drei Einstiege auf der Clubseite (nur für Mitglieder).
+struct ClubSocialLinks: View {
+    let clubId: String
+    let name: String
+    let myUid: String?
+    let isOwner: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            NavigationLink { ClubChatView(clubId: clubId, myUid: myUid, isOwner: isOwner) } label: {
+                RVListRow(icon: "bubble.left.and.bubble.right", title: featureText("Club-Chat", "Club chat"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { ClubRidesView(clubId: clubId, myUid: myUid, isOwner: isOwner) } label: {
+                RVListRow(icon: "flag", title: featureText("Ausfahrten", "Rides"), subtitle: featureText("Planen, zusagen, auf der Karte sehen", "Plan, join, see on the map"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { ClubInviteView(clubId: clubId, name: name) } label: {
+                RVListRow(icon: "qrcode", title: featureText("Einladen", "Invite"), subtitle: featureText("Per QR-Code", "With a QR code"))
+            }.buttonStyle(.plain)
+        }
+        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+    }
+}

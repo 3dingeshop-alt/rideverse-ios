@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         // Initialisiert den SOS-Monitor früh, damit der Abbrechen-Knopf der Live-Aktivität sofort wirkt.
         Task { @MainActor in _ = RideSafetyMonitor.shared }
+        // Automatischer Standort: auch nach einem Start im Hintergrund (großer Ortswechsel) wieder anmelden.
+        Task { @MainActor in LiveShare.shared.restore() }
         Messaging.messaging().delegate = self
 
         // Berechtigung abfragen (System-Dialog erscheint einmalig) – erst danach kann überhaupt
@@ -102,6 +104,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             guard data["recipientUid"] as? String == Auth.auth().currentUser?.uid else {completionHandler();return}
             Task { @MainActor in
                 if let id=data["incidentId"] as? String {ReceivedSafetyRouter.shared.open(id)}
+                else if data["type"] as? String == "safety_contact_request" {SafetyContactRouter.shared.open()}
+                else if data["type"] as? String == "safety_contact_accepted" {SafetyNotificationRouter.shared.open()}
                 else if let id=data["shortId"] as? String {ContentLinkRouter.shared.open(kind:"video",id:id)}
                 else if let id=data["postId"] as? String {ContentLinkRouter.shared.open(kind:"post",id:id)}
                 else if data["conversationId"] != nil,let uid=data["senderUid"] as? String {ContentLinkRouter.shared.open(kind:"chat",id:uid)}

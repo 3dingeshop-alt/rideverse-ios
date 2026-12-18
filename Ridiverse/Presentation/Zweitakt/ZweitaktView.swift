@@ -250,8 +250,12 @@ struct ZweitaktView: View {
                             action: featureText("Umkreis erweitern", "Widen the area")) { store.widenRadius() }
         } else {
             LazyVStack(spacing: RVSpacing.s) {
-                ForEach(store.pagedEvents) { event in
-                    NavigationLink(value: event) { row(event) }.buttonStyle(RVPressStyle(scale: 0.98))
+                ForEach(ZweitaktMonth.group(store.pagedEvents)) { month in
+                    RVSectionHeader(title: month.title).padding(.horizontal, -RVSpacing.l)
+                    ForEach(month.events) { event in
+                        NavigationLink(value: event) { ZweitaktEventRow(event: event, distanceKm: store.distanceKm(event)) }
+                            .buttonStyle(RVPressStyle(scale: 0.98))
+                    }
                 }
                 if store.hiddenCount > 0 {
                     Button { store.showMore() } label: {
@@ -262,32 +266,6 @@ struct ZweitaktView: View {
                 }
             }
         }
-    }
-
-    private func row(_ event: ZweitaktEvent) -> some View {
-        HStack(spacing: RVSpacing.l) {
-            VStack(spacing: 0) {
-                Text(event.dayNumber).font(.system(size: 28, weight: .heavy, design: .rounded))
-                Text(event.monthShort).font(.caption.weight(.heavy)).tracking(1)
-            }
-            .foregroundColor(AppColor.onBrand)
-            .frame(width: 66, height: 66)
-            .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.ort.isEmpty ? event.name : event.ort.uppercased())
-                    .font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(2).minimumScaleFactor(0.8)
-                Text(event.name + (store.distanceKm(event).map { " · ca. \($0) km" } ?? "")).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
-                if let crowd = event.crowdTitle {
-                    Label(crowd, systemImage: "person.3.fill").font(.caption.weight(.bold)).foregroundColor(AppColor.accent)
-                }
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
-        }
-        .padding(RVSpacing.m)
-        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.glassBorder, lineWidth: 0.5))
-        .contentShape(Rectangle())
     }
 
     /// Quellenangabe („Powered by“) und „Event melden“ direkt unter dem Kopf, damit beides ohne Scrollen antippbar ist.
@@ -599,6 +577,7 @@ struct ZweitaktDetailView: View {
             RVBackdrop()
             ScrollView {
                 VStack(alignment: .leading, spacing: RVSpacing.l) {
+                    hero
                     Text(event.name).font(.title2.weight(.heavy)).foregroundColor(AppColor.textPrimary)
                     RVGroup {
                         info("calendar", event.detailDateText)
@@ -663,6 +642,31 @@ struct ZweitaktDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(EventOrganizerMenu(event: event))
+    }
+
+    /// Erstes Foto groß mit Datumskachel; ohne Foto nur die Kachel.
+    private var hero: some View {
+        ZStack(alignment: .bottomLeading) {
+            if let photo = event.photoList.first, let url = URL(string: photo.url) {
+                CachedAsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceElevated }
+                }
+                .frame(maxWidth: .infinity).frame(height: 190).clipped()
+                .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                .accessibilityHidden(true)
+            }
+            HStack(spacing: RVSpacing.s) {
+                VStack(spacing: 0) {
+                    Text(event.dayNumber).font(.system(size: 28, weight: .heavy, design: .rounded))
+                    Text(event.monthShort).font(.caption.weight(.heavy))
+                }
+                .foregroundColor(AppColor.onBrand).frame(width: 66, height: 66)
+                .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                if let soon = ZweitaktCountdown.text(startDate: event.startDate) { RVBadge(text: soon) }
+            }
+            .padding(event.photoList.isEmpty ? 0 : RVSpacing.m)
+        }
     }
 
     private var place: String {

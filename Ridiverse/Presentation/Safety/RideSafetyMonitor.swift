@@ -14,7 +14,11 @@ import FirebaseFunctions
 
 @MainActor final class RideSafetyMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = RideSafetyMonitor()
-    enum Mode: Equatable { case ride, automatic, alert }
+    /// `record`: nur aufzeichnen – keine Sturzerkennung, kein SOS.
+    enum Mode: Equatable { case ride, record, automatic, alert }
+    @Published var recordOnly = false
+    private var route: [[Double]] = []
+    private var routePoint: CLLocation?
     @Published var status = ""
     @Published var hasAlert = false
     /// Ende des Countdowns (Wandzeit) für das Vollbild mit großer Abbrechen-Schaltfläche; nil = kein Countdown.
@@ -38,7 +42,7 @@ import FirebaseFunctions
     private var distance = 0.0
     private var rideStartedAt = Date()
     private var maxSpeed = 0.0
-    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0;status=featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.","Ride active – location stays on this device.");RideTouchLock.shared.relock() }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
+    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0;status=featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.","Ride active – location stays on this device.") }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false
@@ -111,7 +115,8 @@ import FirebaseFunctions
             if mode == .automatic && location.authorizationStatus != .authorizedAlways {
                 pendingMode = mode; location.requestAlwaysAuthorization(); status = featureText("Automatische Fahrterkennung benötigt die bewusst erteilte Hintergrundfreigabe.", "Automatic ride detection requires explicit background permission."); return
             }
-            if mode == .ride && rideId == nil {
+            if (mode == .ride || mode == .record) && rideId == nil {
+                recordOnly = mode == .record; route = []; routePoint = nil
                 rideId = "local-" + UUID().uuidString; rideAutomatic = false; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
             }
             if mode == .automatic { watching = true }
@@ -162,10 +167,17 @@ import FirebaseFunctions
                 if seconds >= 1, seconds <= 30, meters / seconds >= 1, meters / seconds <= 55, value.horizontalAccuracy <= 30, previous.horizontalAccuracy <= 30 { distance += meters; movingSeconds += seconds }
             }
             previous = value
+            // Routenpunkte mit Abstand, damit auch lange Fahrten klein bleiben.
+            if value.horizontalAccuracy <= 40, routePoint.map({ value.distance(from: $0) >= 25 }) ?? true {
+                routePoint = value
+                route.append([value.coordinate.latitude, value.coordinate.longitude])
+                if route.count > 1200 { route = route.enumerated().filter { $0.offset % 2 == 0 }.map { $0.element } }
+            }
         }
         let capturedAt = ProcessInfo.processInfo.systemUptime + value.timestamp.timeIntervalSinceNow
         let auto = recognition.fix(at: capturedAt, speed: value.speed, accuracy: value.horizontalAccuracy, learnedAverage: learnedAverage)
         if watching && automaticAllowed && rideId == nil && auto && !requesting {
+            recordOnly = false; route = []; routePoint = nil
             rideId = "local-" + UUID().uuidString; rideAutomatic = true; lastMoving = ProcessInfo.processInfo.systemUptime; recognition = RideRecognition(); distance = 0; movingSeconds = 0; previous = nil
         }
         if timer == nil { startTimer() }
@@ -192,7 +204,7 @@ import FirebaseFunctions
         status = featureText("SOS läuft – Übermittlung wird gestartet. Jetzt abbrechen, wenn es dir gut geht.", "SOS running – submitting now. Cancel if you are safe.")
         let content = UNMutableNotificationContent(); content.title = "RideVerse SOS"; content.body = automatic
             ? featureText("Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 30 seconds to cancel. Open RideVerse and tap I am safe.")
-            : featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default
+            : featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default; content.interruptionLevel = .timeSensitive
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil))
         SOSLiveActivity.sync(endsAt: countdownEndsAt, isFall: automatic)
         startTimer()
@@ -296,7 +308,7 @@ import FirebaseFunctions
         } else if rideId != nil && rideAutomatic && now - lastMoving > 600 {
             // Fahrtende: automatisch gestartete Fahrt, seit 10 Minuten keine Bewegung.
             await finish(keepWatching:watching && automaticAllowed)
-        } else if rideId != nil && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
+        } else if rideId != nil && !recordOnly && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
         publishRideCheck(now: now)
         RideLiveActivity.update(speed:rideCheck?.speedKmh,status:status,active:rideId != nil || watching)
         SOSLiveActivity.sync(endsAt: countdownEndsAt, isFall: countdownIsFall)
@@ -310,14 +322,14 @@ import FirebaseFunctions
                                         accuracyMeters: value.horizontalAccuracy, capturedAt: value.timestamp)
         }
         OfflineSOS.shared.updateAlert(due: localAlert && ProcessInfo.processInfo.systemUptime >= dispatchAt && delivery != "CONFIRMED",
-                                      automatic: countdownIsFall, location: fix, riding: rideId != nil)
+                                      automatic: countdownIsFall, location: fix, riding: rideId != nil && !recordOnly)
     }
 
     private func publishRideCheck(now: TimeInterval) {
         guard rideId != nil else { if rideCheck != nil { rideCheck = nil }; return }
         let fresh = latest.flatMap { abs($0.timestamp.timeIntervalSinceNow) <= 10 && $0.speed >= 0 ? $0 : nil }
         rideCheck = RideCheck(
-            fallActive: fallDetectionEnabled && motionAvailable,
+            fallActive: !recordOnly && fallDetectionEnabled && motionAvailable,
             reason: !motionAvailable ? .noSensor : !fallOptIn ? .optInOff : !fallDetectionEnabled ? .globallyOff : nil,
             speedKmh: fresh.map { $0.speed * 3.6 },
             accuracyMeters: latest?.horizontalAccuracy,
@@ -341,8 +353,8 @@ import FirebaseFunctions
     }
     func finish(keepWatching:Bool=false) async {
         if localAlert { await cancelAlert() }
-        if rideId != nil { RideLog.add(RideRecord(startedAt: rideStartedAt, durationSeconds: movingSeconds, distanceMeters: distance, maxSpeedMps: maxSpeed)) }
-        if rideId != nil { LocalRideSettings.learn(seconds:movingSeconds,meters:distance) }
+        if rideId != nil { RideLog.add(RideRecord(startedAt: rideStartedAt, durationSeconds: movingSeconds, distanceMeters: distance, maxSpeedMps: maxSpeed, route: route)) }
+        if rideId != nil && !recordOnly { LocalRideSettings.learn(seconds:movingSeconds,meters:distance) }
         if keepWatching {
             rideId=nil;rideCheck=nil;previous=nil;recognition=RideRecognition();distance=0;movingSeconds=0
             status=featureText("Automatischer Start bereit · wartet auf Fahrt","Automatic start ready · waiting for a ride")
@@ -351,7 +363,8 @@ import FirebaseFunctions
     }
     func disableAutomatic() { watching = false; if rideId == nil && !localAlert { stopLocal() } }
     func stopLocal() {
-        RideLiveActivity.end();RideTouchLock.shared.relock()
+        RideLiveActivity.end()
+        recordOnly = false; route = []; routePoint = nil
         CountdownAudio.shared.stop(key:"caller")
         timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
         recognition = RideRecognition()

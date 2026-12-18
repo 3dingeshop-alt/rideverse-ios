@@ -1,0 +1,177 @@
+import SwiftUI
+import MapKit
+import CoreLocation
+import FirebaseFunctions
+
+/// Daten der Karte: Freunde (live), Club-Mitglieder, öffentliche Fahrer (verzögert) und Club-Ausfahrten.
+@MainActor final class MapHomeModel: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var pins: [RVMapPin] = []
+    @Published var located = false
+    @Published var message: String?
+    private let functions = Functions.functions(region: "europe-west3")
+    private let manager = CLLocationManager()
+    private var here: CLLocationCoordinate2D?
+
+    override init() { super.init(); manager.delegate = self; manager.desiredAccuracy = kCLLocationAccuracyHundredMeters }
+
+    func locate() {
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .authorizedAlways, .authorizedWhenInUse: manager.requestLocation()
+        default: break
+        }
+    }
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in self.locate() }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let value = locations.last else { return }
+        Task { @MainActor in
+            self.here = value.coordinate
+            self.located = true
+            await self.load()
+        }
+    }
+
+    private func call(_ name: String, _ data: [String: Any] = [:]) async -> [String: Any] {
+        (try? await functions.httpsCallable(name).call(data).data as? [String: Any]) ?? [:]
+    }
+
+    private func coordinate(_ row: [String: Any]) -> CLLocationCoordinate2D? {
+        guard let lat = (row["latitude"] as? NSNumber)?.doubleValue, let lon = (row["longitude"] as? NSNumber)?.doubleValue else { return nil }
+        return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+    }
+
+    private func clock(_ millis: Double) -> String {
+        Date(timeIntervalSince1970: millis / 1000).formatted(date: .omitted, time: .shortened)
+    }
+
+    func load() async {
+        var request: [String: Any] = [:]
+        if let here { request = ["latitude": here.latitude, "longitude": here.longitude] }
+        async let friendData = call("getFriendLocations")
+        async let riderData = call("getMapRiders", request)
+        async let rideData = call("listMyClubRides")
+        let (friends, riders, rides) = await (friendData, riderData, rideData)
+        var result: [RVMapPin] = []
+        var seen = Set<String>()
+        for row in friends.featureRows("friends") {
+            guard let point = coordinate(row) else { continue }
+            seen.insert(row.featureString("uid"))
+            result.append(RVMapPin(id: "friend-" + row.featureString("uid"), coordinate: point, title: "@" + row.featureString("username"),
+                                   subtitle: featureText("Freund · ", "Friend · ") + clock(row.featureNumber("capturedAt")), symbol: "person.fill", tint: .systemGreen))
+        }
+        for row in riders.featureRows("riders") {
+            guard let point = coordinate(row), !seen.contains(row.featureString("uid")) else { continue }
+            let club = row.featureString("kind") == "club"
+            result.append(RVMapPin(id: "rider-" + row.featureString("uid"), coordinate: point, title: "@" + row.featureString("username"),
+                                   subtitle: (club ? "Club · " : featureText("verzögert · ", "delayed · ")) + clock(row.featureNumber("capturedAt")),
+                                   symbol: club ? "person.3.fill" : "figure.outdoor.cycle", tint: club ? .systemPurple : .systemBlue))
+        }
+        for row in rides.featureRows("rides") {
+            guard let point = coordinate(row) else { continue }
+            let start = Date(timeIntervalSince1970: row.featureNumber("startsAt") / 1000).formatted(date: .abbreviated, time: .shortened)
+            result.append(RVMapPin(id: "ride-" + row.featureString("id"), coordinate: point, title: row.featureString("title"),
+                                   subtitle: row.featureString("clubName") + " · " + start, symbol: "flag.fill", tint: .systemOrange))
+        }
+        pins = result
+    }
+}
+
+/// Tab „Karte“: alles rund ums Unterwegssein an einem Ort.
+struct MapHomeView: View {
+    var isActive: Bool
+    /// Steigt bei Push, Widget oder E-Mail-Hinweis: dann öffnet sich der SOS-Bildschirm.
+    var sosRequest: Int
+    @StateObject private var model = MapHomeModel()
+    @ObservedObject private var share = LiveShare.shared
+    @ObservedObject private var ride = RideSafetyMonitor.shared
+    @State private var recenter = 0
+    @State private var showSOS = false
+    @State private var handledRequest = 0
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ZStack(alignment: .topTrailing) {
+                    RVMapView(pins: model.pins, zoneCenter: share.zone, zoneRadius: share.zone == nil ? 0 : share.zoneRadius,
+                              showsUser: true, recenterToken: recenter)
+                    VStack(spacing: RVSpacing.s) {
+                        RVIconButton(icon: "location.fill", label: featureText("Zu meinem Standort", "Go to my location")) { model.locate(); recenter += 1 }
+                        RVIconButton(icon: "arrow.clockwise", label: featureText("Aktualisieren", "Refresh")) { Task { await model.load() } }
+                    }.padding(RVSpacing.m)
+                }
+                .frame(minHeight: 240)
+                ScrollView {
+                    VStack(spacing: RVSpacing.m) {
+                        sharingRow
+                        NavigationLink { SafetyView() } label: {
+                            Label("SOS", systemImage: "cross.case.fill").font(.title3.weight(.black)).foregroundColor(.white)
+                                .frame(maxWidth: .infinity, minHeight: 56)
+                                .background(AppColor.signalGradient, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
+                        }.buttonStyle(RVPressStyle()).padding(.horizontal, RVSpacing.l)
+                        RideStartButtons().padding(.horizontal, RVSpacing.l)
+                        if ride.rideActive && !ride.status.isEmpty {
+                            Text(ride.status).font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
+                        }
+                        links
+                    }.padding(.vertical, RVSpacing.m)
+                }
+                .frame(maxHeight: 330)
+            }
+            .background(AppColor.background.ignoresSafeArea())
+            .navigationTitle(featureText("Karte", "Map")).navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $showSOS) { SafetyView() }
+        }
+        .onAppear { share.restore(); model.locate(); openRequested() }
+        .onChange(of: sosRequest) { _ in openRequested() }
+        .task(id: isActive) {
+            guard isActive else { return }
+            while !Task.isCancelled {
+                await model.load()
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+            }
+        }
+    }
+
+    private func openRequested() {
+        guard sosRequest != handledRequest else { return }
+        handledRequest = sosRequest
+        showSOS = true
+    }
+
+    private var sharingRow: some View {
+        RVGroup {
+            NavigationLink { LiveShareSettingsView() } label: {
+                RVListRow(icon: share.enabled ? "location.circle.fill" : "location.slash", title: featureText("Standort beim Fahren", "Location while riding"),
+                          subtitle: sharingText, tint: share.enabled ? AppColor.success : AppColor.textSecondary)
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private var sharingText: String {
+        guard share.enabled else { return featureText("Aus – niemand sieht dich", "Off – nobody sees you") }
+        let names = [share.friends ? featureText("Freunde", "Friends") : nil, share.club ? "Clubs" : nil, share.everyone ? featureText("Alle", "Everyone") : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+        if share.needsAlways { return featureText("„Standort: Immer“ fehlt", "“Location: Always” missing") }
+        if share.insideZone { return featureText("In deiner Zone – nichts wird gesendet", "Inside your zone – nothing is sent") }
+        return (share.sending ? featureText("Gerade sichtbar für ", "Visible now to ") : featureText("Bereit für ", "Ready for ")) + names
+    }
+
+    private var links: some View {
+        RVGroup {
+            row("person.3", "Clubs", featureText("Chat, Ausfahrten, Mitglieder", "Chat, rides, members")) { ClubsView() }
+            RVDivider()
+            row("person.2", featureText("Freunde", "Friends"), featureText("Anfragen und einmalig teilen", "Requests and one-off sharing")) { FriendsMapView() }
+            RVDivider()
+            row("fuelpump", featureText("Tankstellen", "Fuel stations"), featureText("Preise und Empfehlung", "Prices and recommendation")) { FuelStationsView() }
+            RVDivider()
+            row("chart.xyaxis.line", featureText("Meine Fahrten", "My rides"), featureText("Strecke, Route, Tempo", "Distance, route, speed")) { RideLogView() }
+        }
+    }
+
+    private func row<Destination: View>(_ icon: String, _ title: String, _ subtitle: String, @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink { destination() } label: { RVListRow(icon: icon, title: title, subtitle: subtitle) }.buttonStyle(.plain)
+    }
+}

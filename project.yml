@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.14.1"
-    CURRENT_PROJECT_VERSION: "124"
+    MARKETING_VERSION: "0.15.0"
+    CURRENT_PROJECT_VERSION: "125"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -65,8 +65,8 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
-        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort f\u00FCr eine bewusst gestartete Fahrt, die Karte, eine ausdr\u00FCcklich aktivierte private Standortfreigabe und um dir im Zweitaktkalender Termine in deiner N\u00E4he vorzuschlagen."
-        NSLocationAlwaysAndWhenInUseUsageDescription: "Nur mit deiner ausdr\u00FCcklichen Freigabe nutzt RideVerse den Standort im Hintergrund f\u00FCr Fahrterkennung und aktive private Sicherheitsmeldungen."
+        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort f\u00FCr Fahrten, die Karte, Tankstellen, eine von dir eingeschaltete Standortfreigabe und Termine in deiner N\u00E4he."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Nur wenn du es einschaltest, erkennt RideVerse im Hintergrund deine Fahrt und zeigt deinen Standort au\u00DFerhalb deiner privaten Zone den Personen, die du ausgew\u00E4hlt hast. Auch f\u00FCr Fahrterkennung und SOS."
         NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren w\u00E4hrend aktivierter Fahrten zur Fahrterkennung und zur Erkennung m\u00F6glicher St\u00FCrze."
         NSMicrophoneUsageDescription: "RideVerse nutzt dein Mikrofon nur beim Aufnehmen eigener Videos und im Voice Chat einer Gruppe."
         NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem m\u00F6glichen Sturz einen h\u00F6rbaren Systemalarm anzeigen."
@@ -85,6 +85,7 @@ targets:
       path: Ridiverse/Ridiverse.entitlements
       properties:
         aps-environment: development
+        com.apple.developer.usernotifications.time-sensitive: true
         com.apple.developer.applesignin:
           - Default
         com.apple.developer.associated-domains:

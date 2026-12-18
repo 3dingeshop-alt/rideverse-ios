@@ -66,7 +66,6 @@ import FirebaseAuth
 struct CommunityGarageBackgroundsView: View {
     @ObservedObject var model:CommunityGarageBackgrounds
     let uploadMode:Bool
-    let hasPlus:Bool
     @Environment(\.dismiss) private var dismiss
     @State private var item:PhotosPickerItem?
     @State private var bytes:Data?
@@ -97,7 +96,7 @@ struct CommunityGarageBackgroundsView: View {
                                 BackgroundThumbnail(row:row)
                                 Text(row.featureString("title")).font(.headline)
                                 if row.featureString("status")=="PUBLIC" {
-                                    Button(hasPlus ? featureText("Herunterladen & verwenden","Download & use") : featureText("Noch nicht verfügbar","Not available yet")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy || !hasPlus)
+                                    Button(featureText("Herunterladen & verwenden","Download & use")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy)
                                 }else{
                                     Text(statusText(row.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary)
                                     if model.canReview && row.featureString("status")=="REVIEW" {

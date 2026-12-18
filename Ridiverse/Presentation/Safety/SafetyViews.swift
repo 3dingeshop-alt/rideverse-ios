@@ -121,69 +121,61 @@ struct SafetyPrimaryStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
     }
 }
-private struct SafetyMenuRow: View {
-    let icon:String
-    let title:String
-    let subtitle:String
-    var body:some View {
-        HStack(spacing:14) {
-            Image(systemName:icon).font(.title3).foregroundColor(AppColor.accent).frame(width:42,height:46)
-            VStack(alignment:.leading,spacing:4) { HStack {Text(title).font(.headline).foregroundColor(AppColor.textPrimary)};Text(subtitle).font(.caption).foregroundColor(AppColor.textSecondary) }
-            Spacer(minLength:8);Image(systemName:"chevron.right").font(.caption.weight(.bold)).foregroundColor(AppColor.textSecondary)
-        }.padding(14).background(AppColor.surface,in:RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous)).overlay(RoundedRectangle(cornerRadius:RVRadius.l,style:.continuous).stroke(AppColor.separator,lineWidth:0.5))
-    }
-}
+/// SOS-Bildschirm (von der Karte aus geöffnet): Auslöser, Fahrt starten bzw. nur aufzeichnen, Einrichten.
 struct SafetyView: View {
-    @EnvironmentObject private var auth: AuthViewModel
     @StateObject private var vm = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
     var body:some View {
-        NavigationStack {
-            ScrollView { VStack(alignment:.leading,spacing:22) {
-                if !vm.safety.featureRecord("incident").isEmpty {
-                    NavigationLink {SafetyRideView(vm:vm)} label:{Label(featureText("Aktive Sicherheitsmeldung öffnen","Open active safety alert"),systemImage:"exclamationmark.circle").font(.headline).foregroundColor(AppColor.error).frame(maxWidth:.infinity,alignment:.leading).padding(16).background(AppColor.surface,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
+        ScrollView { VStack(alignment:.leading,spacing:RVSpacing.xl) {
+            if !vm.safety.featureRecord("incident").isEmpty {
+                NavigationLink {SafetyRideView(vm:vm)} label:{Label(featureText("Aktive Sicherheitsmeldung öffnen","Open active safety alert"),systemImage:"exclamationmark.circle").font(.headline).foregroundColor(AppColor.error).frame(maxWidth:.infinity,alignment:.leading).rvCard()}.buttonStyle(.plain)
+            }
+            RideStatusCard()
+            SafetySOSCard(vm:vm)
+            RideStartButtons()
+            NavigationLink { SafetySetupView(vm:vm) } label: { Text(featureText("SOS einrichten","Set up SOS")).font(.headline).frame(maxWidth:.infinity,minHeight:44) }
+            VStack(spacing: 0) {
+                RVGroup {
+                    NavigationLink { SafetyRideView(vm: vm) } label: {
+                        RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Sturzerkennung, Sturztest, automatischer Start", "Fall detection, fall test, automatic start"))
+                    }.buttonStyle(.plain)
+                    RVDivider()
+                    NavigationLink { RideLogView() } label: {
+                        RVListRow(icon: "chart.xyaxis.line", title: featureText("Meine Fahrten", "My rides"), subtitle: featureText("Strecke, Dauer und Geschwindigkeit", "Distance, duration and speed"))
+                    }.buttonStyle(.plain)
                 }
-                // SOS-Startseite: ein großer Auslöser, darunter „Einrichten“. Fahrt, Freunde-Karte und Karte liegen im ☰-Menü des Profils.
-                RideStatusCard()
-                SafetySOSCard(vm:vm)
-                NavigationLink { SafetyPermissionsView() } label: { Label(featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"),systemImage:"checkmark.shield").font(.subheadline) }
-                // Direkter Fahrtstart ohne Umweg über das Menü; nur wenn die Einwilligung schon gespeichert ist, sonst über „Fahrt & Sicherheit“.
-                if vm.safety.featureBool("consentAccepted") && vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains(where:{$0.featureString("status")=="CONFIRMED"}) && vm.safety.featureRecord("incident").isEmpty && !ride.rideActive {
-                    Button(featureText("Fahrt starten","Start ride")) { Task {await RideSafetyMonitor.shared.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle())
-                }
-                NavigationLink { SafetyPassView(vm:vm) } label: { Text(featureText("Einrichten","Set up")).font(.headline).frame(maxWidth:.infinity,minHeight:52).foregroundColor(AppColor.onBrand).background(AppColor.pulse,in:RoundedRectangle(cornerRadius:RVRadius.m+2,style:.continuous)) }.buttonStyle(.plain)
-                // Unterwegs-Bereiche liegen hier beim SOS (nicht mehr im Profilmenü).
-                VStack(spacing: 0) {
-                    RVSectionHeader(title: featureText("Unterwegs", "On the road"))
-                    RVGroup {
-                        NavigationLink { SafetyRideView(vm: vm) } label: {
-                            RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Fahrt starten, Sturzerkennung, Sturztest", "Start a ride, fall detection, fall test"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { RideLogView() } label: {
-                            RVListRow(icon: "chart.xyaxis.line", title: featureText("Meine Fahrten", "My rides"), subtitle: featureText("Strecke, Dauer und Geschwindigkeit", "Distance, duration and speed"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { FriendsMapView() } label: {
-                            RVListRow(icon: "person.2", title: featureText("Freunde-Karte", "Friends map"), subtitle: featureText("Standort zeitlich begrenzt mit Freunden teilen", "Share your location with friends for a limited time"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { ClubsView() } label: {
-                            RVListRow(icon: "person.3", title: featureText("Clubs", "Clubs"), subtitle: featureText("Clubs finden, gründen und beitreten", "Find, found and join clubs"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { MobilityMapView() } label: {
-                            RVListRow(icon: "fuelpump", title: featureText("In deiner Nähe", "Nearby"), subtitle: featureText("Tankstellen und Ladestationen", "Fuel and charging stations"))
-                        }.buttonStyle(.plain)
-                    }
-                }
-                Text(featureText("Kein Ersatz für 112. Erkennung und E-Mail-Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and email delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
-                legalLinks(vm.postal)
-            }.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
-            .navigationTitle(featureText("Fahrt & Sicherheit","Ride & safety")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
-            .task {AlarmAttention.prepareFlash();await vm.refresh();while !Task.isCancelled {try? await Task.sleep(nanoseconds:5_000_000_000);if !vm.safety.featureRecord("incident").isEmpty {await vm.refresh()}}}.refreshable { await vm.refresh() }.toast($vm.message)
+            }.padding(.horizontal, -RVSpacing.l)
+            Text(featureText("Kein Ersatz für 112. Erkennung und Zustellung sind nicht garantiert.","Not a replacement for emergency services. Detection and delivery are not guaranteed.")).font(.caption).foregroundColor(AppColor.textSecondary)
+            legalLinks(vm.postal)
+        }.padding(RVSpacing.xl) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
+        .navigationTitle("SOS").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
+        .task {AlarmAttention.prepareFlash();await vm.refresh();while !Task.isCancelled {try? await Task.sleep(nanoseconds:5_000_000_000);if !vm.safety.featureRecord("incident").isEmpty {await vm.refresh()}}}.refreshable { await vm.refresh() }.toast($vm.message)
+    }
+}
 
+/// „Fahrt starten“ (mit Sturzerkennung und SOS) und „Nur aufzeichnen“.
+struct RideStartButtons: View {
+    @ObservedObject private var ride = RideSafetyMonitor.shared
+    var body: some View {
+        VStack(spacing: RVSpacing.s) {
+            if ride.rideActive {
+                Button(featureText("Fahrt beenden", "Finish ride")) { Task { await ride.finish() } }.buttonStyle(SafetyPrimaryStyle())
+                if ride.recordOnly {
+                    Text(featureText("Es wird nur aufgezeichnet – ohne Sturzerkennung.", "Recording only – no fall detection."))
+                        .font(.caption).foregroundColor(AppColor.textSecondary)
+                }
+            } else {
+                HStack(spacing: RVSpacing.s) {
+                    Button { Task { await ride.begin(mode: .ride) } } label: { Label(featureText("Fahrt starten", "Start ride"), systemImage: "play.fill") }
+                        .buttonStyle(SafetyPrimaryStyle())
+                    Button { Task { await ride.begin(mode: .record) } } label: {
+                        Label(featureText("Nur aufzeichnen", "Record only"), systemImage: "record.circle")
+                            .font(.headline).foregroundColor(AppColor.textPrimary).frame(maxWidth: .infinity, minHeight: 52)
+                            .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
+                    }.buttonStyle(RVPressStyle())
+                }
+            }
         }
     }
 }
@@ -212,7 +204,7 @@ VStack(spacing:14) {
             .confirmationDialog(featureText("SOS jetzt auslösen?","Trigger SOS now?"),isPresented:$confirmSos,titleVisibility:.visible) {
                 Button(featureText("SOS auslösen","Trigger SOS"),role:.destructive) { startSos() }
                 Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
-            } message: { Text(featureText("Es startet ein Countdown von 60 Sekunden. Danach werden deine bestätigten Notfallkontakte per E-Mail und, falls verfügbar, in ihrer App alarmiert.","A 60-second countdown starts. Afterwards your confirmed emergency contacts are alerted by email and, where available, in their app.")) }
+            } message: { Text(featureText("Es startet ein Countdown von 60 Sekunden. Danach werden deine bestätigten Notfallkontakte in ihrer App alarmiert.","A 60-second countdown starts. Afterwards your confirmed emergency contacts are alerted in their app.")) }
             .confirmationDialog(featureText("Private Sicherheitsmeldung erlauben?","Allow private safety alerts?"),isPresented:$confirmConsent,titleVisibility:.visible) {
                 Button(featureText("Einwilligen und SOS starten","Consent and start SOS")) {Task {await vm.perform {_=try await vm.call("saveSafetyPreferences",["autoOptIn":vm.safety.featureBool("autoOptIn"),"consentVersion":"safety-de-v2"]);try await vm.refreshNow();await ride.begin(mode:.alert)}}}
                 Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
@@ -220,58 +212,18 @@ VStack(spacing:14) {
     }
     private var canStart:Bool { relay.canStartOffline || (vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" }) }
     private var setupHint:String {
-        if !vm.safety.featureBool("enabled") { return featureText("SOS wird gerade eingerichtet. Deinen Notfallpass findest du in der Übersicht.","SOS is being set up. Find your safety pass in the overview.") }
-        if !vm.safety.featureBool("profileReady") { return featureText("Vervollständige zuerst deinen Notfallpass.","First complete your safety pass.") }
-        return featureText("Füge im Notfallpass mindestens einen bestätigten Kontakt hinzu.","Add at least one confirmed contact in your safety pass.")
-    }
-}
-private struct SafetyPassView:View {
-    @ObservedObject var vm:SafetyViewModel
-    @State private var email=""
-    @State private var first=""
-    @State private var last=""
-    @State private var guardianEmail=""
-    var body:some View {
-        ScrollView { VStack(alignment:.leading,spacing:20) {
-            FeatureCard(title:featureText("Dein Name","Your name")) {
-                Text(featureText("Damit deine Kontakte wissen, von wem ein SOS kommt. Keine Postanschrift und kein Briefcode nötig.","So your contacts know who sent an SOS. No postal address or letter code needed.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
-                if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") {
-                    Text(featureText("Für den Notfallbereich ist zuerst die Zustimmung einer sorgeberechtigten Person nötig.","A legal guardian must approve the safety feature first."))
-                    TextField(featureText("E-Mail der sorgeberechtigten Person","Guardian email"),text:$guardianEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                    Button(featureText("Zustimmung anfragen","Request consent")) {Task {await vm.perform {_=try await vm.call("inviteSafetyGuardian",["email":guardianEmail]);vm.message=featureText("Einladung gesendet.","Invitation sent.")}}}.disabled(vm.busy || !guardianEmail.contains("@"))
-                } else {
-                    TextField(featureText("Vorname","First name"),text:$first).textContentType(.givenName).textFieldStyle(.roundedBorder)
-                    TextField(featureText("Nachname","Last name"),text:$last).textContentType(.familyName).textFieldStyle(.roundedBorder)
-                    Button(featureText("Name speichern","Save name")) {Task {await vm.perform {_=try await vm.call("saveSafetyPass",["firstName":first,"lastName":last]);try await vm.refreshNow()}}}.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || first.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || last.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                }
-            }
-            FeatureCard(title:featureText("Deine Notfallkontakte","Your emergency contacts")) {
-                Text(featureText("Bis zu drei Personen. Sie bestätigen deine Einladung per E-Mail und brauchen kein Konto. Dabei können sie zusätzlich WhatsApp-Meldungen an ihre Handynummer einschalten.","Up to three people. They accept your email invitation and do not need an account. They can also turn on WhatsApp alerts to their mobile number.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
-                ForEach(vm.safety.featureRows("contacts"),id:\.featureIdentity) { contact in
-                    HStack { VStack(alignment:.leading,spacing:4) { Text(contact.featureString("email"));Text(featureStatus(contact.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary)
-                        // WhatsApp schaltet der Kontakt selbst auf seiner Bestätigungsseite frei (eigene Nummer, eigene Zustimmung).
-                        if contact.featureBool("whatsapp") { Label(featureText("Auch per WhatsApp","Also via WhatsApp")+" "+contact.featureString("whatsappPhone"),systemImage:"message.fill").font(.caption).foregroundColor(AppColor.accent) } };Spacer();Button(role:.destructive) { Task { await vm.remove(contact.featureString("id")) } } label: { Image(systemName:"trash").padding(10) } }
-                }
-                TextField(featureText("E-Mail-Adresse","Email address"),text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
-                Button(featureText("Kontakt einladen","Invite contact")) { let recipient=email;Task { await vm.invite(recipient);if vm.message==nil {email=""} } }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !email.contains("@") || vm.safety.featureRows("contacts").count>=3 || !vm.safety.featureBool("profileReady"))
-            }
-            FeatureCard(title:featureText("SOS von Kontakten empfangen","Receive contact SOS alerts")) {
-                Toggle(featureText("Akustische SOS-Warnungen erlauben","Allow audible SOS alerts"),isOn:Binding(get:{vm.safety.featureBool("receiveEmergencyAlarms")},set:{value in Task {await vm.perform {_=try await vm.call("saveEmergencyAlertPreference",["enabled":value]);try await vm.refreshNow()}}})).disabled(vm.busy).tint(AppColor.accent)
-                Text(featureText("Nur wenn du als bestätigter Notfallkontakt hinterlegt bist. iPhone-Pushs benötigen eine von Apple unterstützte Push-Signierung. Eine E-Mail allein kann dein Handy nicht klingeln lassen.","Only for people who added you as a confirmed emergency contact. iPhone pushes require Apple-supported push signing. Email alone cannot make your phone ring.")).font(.caption).foregroundColor(AppColor.textSecondary)
-                PushReadinessView()
-            }
-            OfflineSOSCard()
-            legalLinks(vm.postal)
-        }.onAppear {first=vm.safety.featureString("firstName");last=vm.safety.featureString("lastName")}.padding(20) }.background(RVBackdrop()).foregroundColor(AppColor.textPrimary).navigationTitle(featureText("Notfallpass","Safety pass")).navigationBarTitleDisplayMode(.inline).toast($vm.message)
+        if !vm.safety.featureBool("enabled") { return featureText("SOS wird gerade eingerichtet. Bitte versuche es gleich noch einmal.","SOS is being set up. Please try again in a moment.") }
+        if !vm.safety.featureBool("profileReady") { return featureText("Tippe zuerst auf „SOS einrichten“.","Tap “Set up SOS” first.") }
+        return featureText("Verknüpfe unter „SOS einrichten“ mindestens einen Kontakt.","Link at least one contact under “Set up SOS”.")
     }
 }
 struct SafetyRideView:View {
     private var startHint: String? {
         if vm.safety.isEmpty { return featureText("Sicherheitsstatus wird geladen …", "Loading safety status …") }
         if !vm.safety.featureBool("enabled") { return featureText("Der Sicherheitsbereich ist momentan nicht verfügbar.", "Safety features are currently unavailable.") }
-        if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") { return featureText("Die Zustimmung deiner sorgeberechtigten Person fehlt noch. Prüfe die Einladung im Notfallpass.", "Your guardian's consent is still missing. Check the invitation in your safety pass.") }
-        if !vm.safety.featureBool("profileReady") { return featureText("Speichere Vorname und Nachname im Notfallpass.", "Save your first and last name in your safety pass.") }
-        if !vm.safety.featureRows("contacts").contains(where: { $0.featureString("status") == "CONFIRMED" }) { return featureText("Dein Notfallkontakt muss die Einladung per E-Mail bestätigen. Hinzufügen allein reicht noch nicht.", "Your emergency contact must confirm the email invitation. Adding a contact alone is not enough.") }
+        if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") { return featureText("Die Zustimmung deiner sorgeberechtigten Person fehlt noch. Prüfe die Einladung unter „SOS einrichten“.", "Your guardian's consent is still missing. Check the invitation in your safety pass.") }
+        if !vm.safety.featureBool("profileReady") { return featureText("Speichere Vorname und Nachname unter „SOS einrichten“.", "Save your first and last name in your safety pass.") }
+        if !vm.safety.featureRows("contacts").contains(where: { $0.featureString("status") == "CONFIRMED" }) { return featureText("Dein Notfallkontakt muss die Anfrage noch annehmen. Hinzufügen allein reicht noch nicht.", "Your emergency contact still has to accept. Adding a contact alone is not enough.") }
         if !consent { return featureText("Erlaube Standort und Bewegung für diese Fahrt.", "Allow location and motion for this ride.") }
         return nil
     }
@@ -287,9 +239,7 @@ struct SafetyRideView:View {
             FeatureCard(title:featureText("Deine Fahrt","Your ride")) {
                 Text(featureText("Standort und Bewegung bleiben während der normalen Fahrt auf deinem Gerät. Erst eine Sicherheitsmeldung teilt die letzte Position.","Location and motion stay on your device during an ordinary ride. Only a safety alert shares the latest position.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
                 Text(featureText("Fahren funktioniert auch ohne eingerichtetes SOS und ohne Serververbindung.","Rides work without SOS setup and without a server connection.")).font(.footnote).foregroundColor(AppColor.textSecondary)
-                RideLockSetting()
-                Button(featureText("Fahrt starten","Start ride")) { Task {await ride.begin(mode:.ride)} }.buttonStyle(SafetyPrimaryStyle()).disabled(ride.rideActive)
-                Button(featureText("Fahrt beenden","Finish ride")) {Task {await ride.finish()}}.frame(maxWidth:.infinity,minHeight:44)
+                RideStartButtons()
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
             }
             FeatureCard(title:featureText("Sturzerkennung","Fall detection")) {
@@ -318,7 +268,7 @@ struct SafetyRideView:View {
     }
 }
 extension Dictionary where Key==String,Value==Any { var featureIdentity:String {featureString("id")} }
-@ViewBuilder private func legalLinks(_ state:[String:Any])->some View {
+@ViewBuilder func legalLinks(_ state:[String:Any])->some View {
     HStack(spacing:22) {
         if let url=URL(string:state.featureString("privacyUrl")),url.scheme=="https" { Link(featureText("Datenschutz","Privacy"),destination:url) }
         if let url=URL(string:state.featureString("termsUrl")),url.scheme=="https" { Link(featureText("Nutzungsbedingungen","Terms"),destination:url) }

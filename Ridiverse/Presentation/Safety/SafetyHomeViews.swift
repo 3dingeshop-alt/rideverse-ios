@@ -302,7 +302,7 @@ struct FriendsMapView: View {
         }
         .background(AppColor.background)
         .foregroundColor(AppColor.textPrimary)
-        .navigationTitle(featureText("Freunde-Karte", "Friends map"))
+        .navigationTitle(featureText("Freunde", "Friends"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load() }
         .task {

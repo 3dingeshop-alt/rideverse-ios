@@ -136,6 +136,7 @@ struct ClubDetailView: View {
             header(club)
             if !club.description.isEmpty { about(club.description) }
             actionButton(club)
+            if model.isMember { ClubSocialLinks(clubId: clubId, name: club.name, myUid: model.myUid, isOwner: model.isOwner) }
             if model.checkingImage { ClubImageCheckStatus() }
             if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
             if let notice = model.notice { Text(notice).font(.footnote).foregroundColor(AppColor.accent) }

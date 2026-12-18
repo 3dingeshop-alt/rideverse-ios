@@ -113,13 +113,13 @@ struct GarageView: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            GarageBackdrop(photoUrl: (auth.currentUser?.isPlus==true ? backgrounds.selectedURL : nil) ?? activeScooter?.photoUrl)
+            GarageBackdrop(photoUrl: backgrounds.selectedURL ?? activeScooter?.photoUrl)
 
             VStack(alignment: .leading, spacing: RVSpacing.m) {
                 HStack(alignment: .center) {
                     Spacer()
-                    NavigationLink { MobilityMapView() } label: {
-                        Label(featureText("Tankstellen & Ladepunkte", "Fuel & charging map"), systemImage: "fuelpump.fill")
+                    NavigationLink { FuelStationsView() } label: {
+                        Label(featureText("Tankstellen", "Fuel stations"), systemImage: "fuelpump.fill")
                             .font(.footnote.weight(.semibold))
                             .foregroundColor(AppColor.textPrimary)
                             .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
@@ -163,7 +163,7 @@ struct GarageView: View {
             Button(featureText("Hintergrund hochladen","Upload background")){uploadBackground=true;showBackgrounds=true}
             Button(featureText("Hintergrund herunterladen","Download background")){uploadBackground=false;showBackgrounds=true}
         }
-        .sheet(isPresented:$showBackgrounds){CommunityGarageBackgroundsView(model:backgrounds,uploadMode:uploadBackground,hasPlus:auth.currentUser?.isPlus==true)}
+        .sheet(isPresented:$showBackgrounds){CommunityGarageBackgroundsView(model:backgrounds,uploadMode:uploadBackground)}
         .sheet(isPresented: $showAdd) {
             if let user = auth.currentUser {
                 AddScooterSheet(models: vm.models, defaultCategory: user.vehicleCategories.first ?? .eScooter) { scooter, photo in

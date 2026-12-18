@@ -2,7 +2,7 @@ import SwiftUI
 
 enum AppTab: Hashable {
     case feed
-    case safety
+    case map
     case garage
     case zweitakt
     case inbox
@@ -16,8 +16,6 @@ enum TabMemory { static var last: AppTab = .feed }
 /// die Haupt-TabView (Feed, Garage, Reparatur, Shop, Profil).
 struct RootView: View {
     @ObservedObject private var rideMonitor = RideSafetyMonitor.shared
-    @ObservedObject private var rainLock=RideTouchLock.shared
-    private var rainLocked:Bool {rainLock.enabled && !rainLock.unlocked && rideMonitor.rideActive}
     @EnvironmentObject var auth: AuthViewModel
     @Environment(\.openURL) private var openURL
     @State private var pendingInviteCode: String?
@@ -32,6 +30,9 @@ struct RootView: View {
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
     @State private var sosMailNoticeNeeded=false
+    @State private var sosRequest = 0
+    @ObservedObject private var contactRouter = SafetyContactRouter.shared
+    @ObservedObject private var clubLink = ClubLinkRouter.shared
     @State private var adventIntroDismissed=false
     /// Einführungsfenster zum Adventskalender: einmal je Konto (auch geräteübergreifend), erst nach dem Tutorial.
     private var adventIntroVisible:Bool { FeatureSwitch.advent && !adventIntroDismissed && auth.currentUser != nil && auth.currentUser?.adventIntroV2SeenAt == nil && !tutorialNeeded && splashFinished && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
@@ -44,6 +45,11 @@ struct RootView: View {
     @ObservedObject private var rideSafety = RideSafetyMonitor.shared
     @State private var tabBarHeight: CGFloat = 0
     @ObservedObject private var tabBarVisibility = TabBarVisibility.shared
+
+    private func openSOS() {
+        selectedTab = .map
+        sosRequest += 1
+    }
 
     private func dismissSosNotice() {
         if let uid=auth.currentUser?.uid { UserDefaults.standard.set(true,forKey:SosMailNotice.key(uid)) }
@@ -79,9 +85,6 @@ struct RootView: View {
                 }.zIndex(4)
             }
             if let suspended = suspension.user { SuspensionNoticeView(user:suspended).zIndex(20) }
-            if rainLocked && auth.currentUser != nil && suspension.user==nil && !legalConsent.mustAccept && !rideSafety.hasAlert && receivedSafety.incidentId==nil {
-                RideLockView{rainLock.unlock();selectedTab = .safety}.zIndex(6)
-            }
             if tutorialVisible {
                 ExperienceTutorial {
                     if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:"experience-61-"+uid)}
@@ -91,7 +94,7 @@ struct RootView: View {
             // Einmalige Ankündigung zum Ende der SOS-E-Mails; nie über Zustimmung, Tutorial, Alarm oder Fahrt.
             if sosMailNoticeNeeded && splashFinished && !tutorialNeeded && auth.currentUser != nil && !auth.needsEmailVerification && !legalConsent.mustAccept
                 && rideSafety.countdownEndsAt == nil && !rideMonitor.rideActive {
-                SosMailNoticeView(openContacts: { dismissSosNotice(); selectedTab = .safety }, done: { dismissSosNotice() }).zIndex(5)
+                SosMailNoticeView(openContacts: { dismissSosNotice(); openSOS() }, done: { dismissSosNotice() }).zIndex(5)
             }
             if adventIntroVisible {
                 AdventIntroView {
@@ -111,9 +114,23 @@ struct RootView: View {
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
             if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh(); if FeatureSwitch.advent { await AdventSeason.shared.refresh() } } }
-            else { rainLock.relock();SafetyInbox.shared.stop() }
+            else { SafetyInbox.shared.stop() }
         }
         .rideverseAppearance()
+        .sheet(isPresented: Binding(get: { clubLink.clubId != nil && auth.currentUser != nil }, set: { if !$0 { clubLink.clubId = nil } })) {
+            if let id = clubLink.clubId {
+                NavigationStack {
+                    ClubDetailView(clubId: id)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { clubLink.clubId = nil } } }
+                }
+            }
+        }
+        .sheet(isPresented: Binding(get: { contactRouter.presented && auth.currentUser != nil }, set: { contactRouter.presented = $0 })) {
+            NavigationStack {
+                SafetyContactInboxView(initialCode: contactRouter.code)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { contactRouter.presented = false } } }
+            }
+        }
         .fullScreenCover(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil && rideSafety.countdownEndsAt == nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
             if let id=receivedSafety.incidentId {ReceivedSafetyAlertView(incidentId:id)}
         }
@@ -126,11 +143,10 @@ struct RootView: View {
         .onChange(of:receivedSafety.incidentId){id in if id != nil {splashFinished=true}}
         .onChange(of:rideSafety.countdownEndsAt){date in if date != nil {splashFinished=true}}
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
-        .onChange(of: safetyNotifications.request) { _ in splashFinished=true;selectedTab = .safety }
+        .onChange(of: safetyNotifications.request) { _ in splashFinished=true;openSOS() }
         // Der Advent-Tab ist dem Zweitaktkalender gewichen: Advent-Pushes öffnen den Kalender im eigenen Profil.
         // 09.12.2026: Adventskalender aus der App entfernt – eine evtl. noch zugestellte alte Push-Benachrichtigung tut nichts mehr.
         .onChange(of: adventNotifications.request) { _ in if FeatureSwitch.advent { splashFinished=true;ProfileRouter.shared.pendingAdvent=true;selectedTab = .profile } }
-        .onChange(of:rideMonitor.rideActive){_ in rainLock.relock()}
         .task(id: auth.currentUser?.uid) {
             if !FeatureSwitch.advent { AdventReminders.cancelPending() }
             if auth.currentUser==nil{RideLiveActivity.end()}
@@ -146,7 +162,14 @@ struct RootView: View {
         .onOpenURL { url in
             if url.scheme=="rideverse" {
                 switch url.host {
-                case "ride", "sos": selectedTab = .safety; return          // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
+                case "ride": selectedTab = .map; return                  // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
+                case "sos": openSOS(); return
+                case "club":
+                    clubLink.clubId = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
+                        .flatMap { $0.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil ? $0 : nil }
+                    return
+                case "safety-contact":
+                    contactRouter.open(code: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "code" }?.value ?? ""); return
                 case "zweitakt": if showsZweitakt { selectedTab = .zweitakt }; return
                 case "repair": ProfileRouter.shared.pendingWorkshop = .repair; selectedTab = .profile; return
                 case "advent": if FeatureSwitch.advent { ProfileRouter.shared.pendingAdvent = true; selectedTab = .profile }; return
@@ -245,10 +268,10 @@ struct RootView: View {
 
     private var tabContent: some View {
         ZStack {
-            page(.feed) { FeedView(onOpenOwnProfile: { selectedTab = .profile }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible && !rainLocked) }
+            page(.feed) { FeedView(onOpenOwnProfile: { selectedTab = .profile }, onOpenInbox: { selectedTab = .inbox }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible) }
             page(.garage) { NavigationStack { WorkshopView() } }
             page(.inbox) { NavigationStack { ChatListView(asTab: true) } }
-            page(.safety) { SafetyView().id(safetyNotifications.request) }
+            page(.map) { MapHomeView(isActive: selectedTab == .map, sosRequest: sosRequest) }
             // Zweitaktkalender (Partner); der Adventskalender liegt im eigenen Profil (AdventProfileCard), Feedback im ☰-Menü.
             page(.zweitakt) { ZweitaktView() }
             page(.profile) { ProfileView() }
@@ -262,8 +285,11 @@ struct RootView: View {
         }
         // Ohne Simson gibt es keinen Zweitakt-Bereich: auf den Feed zurück, falls er gerade offen war.
         .onChange(of: showsZweitakt) { shows in if !shows && selectedTab == .zweitakt { selectedTab = .feed } }
-        .onChange(of: auth.currentUser?.uid) { _ in RideSafetyMonitor.shared.stopLocal() }
-        .onAppear { if safetyNotifications.request > 0 { selectedTab = .safety } }
+        .onChange(of: auth.currentUser?.uid) { uid in
+            RideSafetyMonitor.shared.stopLocal()
+            if uid == nil { LiveShare.shared.suspend() } else { LiveShare.shared.restore() }
+        }
+        .onAppear { if safetyNotifications.request > 0 && sosRequest == 0 { openSOS() } }
         .tint(AppColor.accent)
     }
 }
