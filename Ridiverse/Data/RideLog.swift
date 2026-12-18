@@ -22,7 +22,7 @@ enum RideLog {
             let base = "\(Int64(ride.startedAt.timeIntervalSince1970 * 1000))|\(ride.durationSeconds)|\(ride.distanceMeters)|\(ride.maxSpeedMps)"
             guard !ride.route.isEmpty else { return base }
             return base + "|" + ride.route.map { String(format: "%.5f,%.5f", locale: Locale(identifier: "en_US_POSIX"), $0[0], $0[1]) }.joined(separator: ";")
-        }
+        }.joined(separator: "\n")
     }
 
     static func decode(_ text: String) -> [RideRecord] {
