@@ -74,32 +74,48 @@ struct AvatarEffectView: View {
             .shadow(color: AppColor.accent.opacity(0.5 + 0.4 * sin(time * 3)), radius: size * 0.12)
     }
 
+    // Rechnungen in eigenen Schritten mit festen Typen: Als ein Ausdruck prüft Swift sie zu langsam.
     private func orbit(_ time: Double, colors: [Color], count: Int) -> some View {
-        ForEach(0..<count, id: \.self) { index in
-            let angle = time * 2 + Double(index) * 2 * .pi / Double(count)
-            Circle().fill(colors[index % colors.count]).frame(width: size * 0.11, height: size * 0.11)
-                .shadow(color: colors[0], radius: 4)
-                .offset(x: cos(angle) * size * 0.58, y: sin(angle) * size * 0.58)
-        }
+        ForEach(0..<count, id: \.self) { index in orbitDot(index, time: time, colors: colors, count: count) }
+    }
+
+    private func orbitDot(_ index: Int, time: Double, colors: [Color], count: Int) -> some View {
+        let step: Double = 2 * Double.pi / Double(count)
+        let angle: Double = time * 2 + Double(index) * step
+        let radius: CGFloat = size * 0.58
+        let dot: CGFloat = size * 0.11
+        let x: CGFloat = CGFloat(cos(angle)) * radius
+        let y: CGFloat = CGFloat(sin(angle)) * radius
+        return Circle().fill(colors[index % colors.count]).frame(width: dot, height: dot)
+            .shadow(color: colors[0], radius: 4).offset(x: x, y: y)
     }
 
     private func sparks(_ time: Double, colors: [Color]) -> some View {
-        ForEach(0..<9, id: \.self) { index in
-            let phase = (time * 0.7 + Double(index) * 0.137).truncatingRemainder(dividingBy: 1)
-            let angle = Double(index) * 0.698 + time * 0.3
-            Image(systemName: "sparkle").font(.system(size: size * 0.16)).foregroundColor(colors[index % colors.count])
-                .opacity(1 - phase)
-                .offset(x: cos(angle) * size * (0.48 + phase * 0.25), y: sin(angle) * size * (0.48 + phase * 0.25))
-        }
+        ForEach(0..<9, id: \.self) { index in spark(index, time: time, colors: colors) }
+    }
+
+    private func spark(_ index: Int, time: Double, colors: [Color]) -> some View {
+        let shifted: Double = time * 0.7 + Double(index) * 0.137
+        let phase: Double = shifted.truncatingRemainder(dividingBy: 1)
+        let angle: Double = Double(index) * 0.698 + time * 0.3
+        let radius: CGFloat = size * CGFloat(0.48 + phase * 0.25)
+        let x: CGFloat = CGFloat(cos(angle)) * radius
+        let y: CGFloat = CGFloat(sin(angle)) * radius
+        return Image(systemName: "sparkle").font(.system(size: size * 0.16))
+            .foregroundColor(colors[index % colors.count]).opacity(1 - phase).offset(x: x, y: y)
     }
 
     private func speed(_ time: Double) -> some View {
-        ForEach(0..<3, id: \.self) { index in
-            Circle().trim(from: 0, to: 0.22)
-                .stroke(index == 1 ? Color.white : AppColor.accent, style: StrokeStyle(lineWidth: max(2, size * 0.04), lineCap: .round))
-                .frame(width: size * (1.08 + Double(index) * 0.08), height: size * (1.08 + Double(index) * 0.08))
-                .rotationEffect(.degrees(time * (260 - Double(index) * 50) + Double(index) * 120))
-        }
+        ForEach(0..<3, id: \.self) { index in speedArc(index, time: time) }
+    }
+
+    private func speedArc(_ index: Int, time: Double) -> some View {
+        let color: Color = index == 1 ? Color.white : AppColor.accent
+        let stroke = StrokeStyle(lineWidth: max(2, size * 0.04), lineCap: .round)
+        let diameter: CGFloat = size * CGFloat(1.08 + Double(index) * 0.08)
+        let degrees: Double = time * (260 - Double(index) * 50) + Double(index) * 120
+        return Circle().trim(from: 0, to: 0.22).stroke(color, style: stroke)
+            .frame(width: diameter, height: diameter).rotationEffect(.degrees(degrees))
     }
 
     private func newYear(_ time: Double) -> some View {
