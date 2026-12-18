@@ -11,7 +11,7 @@ struct CostsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
                 FeatureCard(title: featureText("Bisher zusammengekommen", "Raised so far")) {
-                    Text(total.map(money) ?? "…").font(.largeTitle.weight(.black)).foregroundColor(AppColor.accent)
+                    Text(total.map { money($0) } ?? "…").font(.largeTitle.weight(.black)).foregroundColor(AppColor.accent)
                 }
                 costCard(featureText("Serverkosten von gestern", "Yesterday's server costs"), firebase: "firebaseCents", video: "videoCents")
                 costCard(featureText("Serverkosten insgesamt bisher", "Server costs so far"), firebase: "firebaseTotalCents", video: "videoTotalCents")
