@@ -8,12 +8,16 @@ name: Build iOS IPA
 # Console, iOS-App mit Bundle-ID com.scootverse.app).
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Apple-Silicon-Runner"
+        default: macos-26
   push:
     branches: [ main, master ]
 
 jobs:
   build-ios:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - name: Repository auschecken
