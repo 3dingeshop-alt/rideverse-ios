@@ -6,6 +6,8 @@ struct AuthorAvatar: View {
     let avatarUrl: String?
     let username: String
     var size: CGFloat = 40
+    /// Mit UID wird die gewählte Profil-Animation über dem Rahmen gezeigt.
+    var uid: String? = nil
 
     var body: some View {
         ZStack {
@@ -26,6 +28,7 @@ struct AuthorAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .overlay { if let uid { AvatarEffectOverlay(uid: uid, size: size) } }
     }
 
     private var initial: some View {

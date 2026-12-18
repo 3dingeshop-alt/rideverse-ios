@@ -86,9 +86,11 @@ struct MapHomeView: View {
     var sosRequest: Int
     @StateObject private var model = MapHomeModel()
     @ObservedObject private var share = LiveShare.shared
+    @StateObject private var safety = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
     @State private var recenter = 0
     @State private var showSOS = false
+    @State private var showSetup = false
     @State private var handledRequest = 0
 
     var body: some View {
@@ -103,28 +105,34 @@ struct MapHomeView: View {
                     }.padding(RVSpacing.m)
                 }
                 .frame(minHeight: 240)
+                // Die Bedienfläche liegt weich über der Karte statt hart darunter.
                 ScrollView {
                     VStack(spacing: RVSpacing.m) {
-                        sharingRow
-                        NavigationLink { SafetyView() } label: {
-                            Label("SOS", systemImage: "cross.case.fill").font(.title3.weight(.black)).foregroundColor(.white)
-                                .frame(maxWidth: .infinity, minHeight: 56)
-                                .background(AppColor.signalGradient, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
-                        }.buttonStyle(RVPressStyle()).padding(.horizontal, RVSpacing.l)
+                        SOSButton(safety: safety.safety) {
+                            Task { await ride.begin(mode: .alert) }
+                            showSOS = true
+                        }.padding(.horizontal, RVSpacing.l)
+                        setupRow
                         RideStartButtons().padding(.horizontal, RVSpacing.l)
                         if ride.rideActive && !ride.status.isEmpty {
                             Text(ride.status).font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
                         }
+                        sharingRow
                         links
-                    }.padding(.vertical, RVSpacing.m)
+                    }.padding(.vertical, RVSpacing.l)
                 }
-                .frame(maxHeight: 330)
+                .frame(maxHeight: 380)
+                .background(AppColor.background)
+                .clipShape(RoundedRectangle(cornerRadius: RVRadius.l * 1.5, style: .continuous))
+                .shadow(color: .black.opacity(0.25), radius: 12, y: -4)
+                .padding(.top, -RVSpacing.xl)
             }
             .background(AppColor.background.ignoresSafeArea())
             .navigationTitle(featureText("Karte", "Map")).navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $showSOS) { SafetyView() }
+            .navigationDestination(isPresented: $showSetup) { SafetySetupView(vm: safety) }
         }
-        .onAppear { share.restore(); model.locate(); openRequested() }
+        .onAppear { share.restore(); model.locate(); openRequested(); Task { await safety.refresh() } }
         .onChange(of: sosRequest) { _ in openRequested() }
         .task(id: isActive) {
             guard isActive else { return }
@@ -139,6 +147,17 @@ struct MapHomeView: View {
         guard sosRequest != handledRequest else { return }
         handledRequest = sosRequest
         showSOS = true
+    }
+
+    private var setupRow: some View {
+        RVGroup {
+            Button { showSetup = true } label: {
+                RVListRow(icon: "checkmark.shield", title: featureText("SOS einrichten", "Set up SOS"),
+                          subtitle: SOSButton.ready(safety.safety) ? featureText("Eingerichtet – Kontakte verwalten", "Set up – manage contacts")
+                                                                  : featureText("Noch nicht fertig", "Not finished yet"),
+                          tint: SOSButton.ready(safety.safety) ? AppColor.success : AppColor.warning)
+            }.buttonStyle(.plain)
+        }
     }
 
     private var sharingRow: some View {

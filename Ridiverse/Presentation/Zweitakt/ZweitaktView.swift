@@ -642,7 +642,7 @@ struct ZweitaktDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .modifier(EventOrganizerMenu(event: event))
+        .modifier(EventFlyerButton(event: event))
     }
 
     /// Erstes Foto groß mit Datumskachel; ohne Foto nur die Kachel.

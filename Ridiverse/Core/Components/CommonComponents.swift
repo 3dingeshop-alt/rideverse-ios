@@ -137,7 +137,7 @@ struct VehicleCategoryMultiSelectRow: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(VehicleCategory.allCases) { category in
+                ForEach(VehicleCategory.allCases.filter { $0 != .other }) { category in
                     VehicleCategoryChip(category: category, isSelected: selected.contains(category)) {
                         if selected.contains(category) {
                             selected.remove(category)

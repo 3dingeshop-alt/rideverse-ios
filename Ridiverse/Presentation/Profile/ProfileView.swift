@@ -60,7 +60,7 @@ struct ProfileView: View {
                                 .frame(height: user.bannerUrl == nil ? 110 + Self.topInset : 150 + Self.topInset)
                                 .ignoresSafeArea(edges: .top)
                             header(user)
-                            ProfileQuickLinks(user: user) { workshopSection = .garage; showWorkshop = true }
+                            ProfileQuickLinks(user: user, likes: likeTotal.display(localSum: ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount })) { workshopSection = .garage; showWorkshop = true }
                             if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
                             ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
                         }
@@ -180,7 +180,7 @@ struct ProfileView: View {
             // Tippen auf das Profilbild öffnet ein Menü (neues Foto wählen / entfernen) statt direkt den
             // Fotoauswähler zu öffnen oder einen kleinen, schwer zu findenden "..."-Knopf zu brauchen.
             Button { showAvatarActions = true } label: {
-                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 84)
+                AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 84, uid: user.uid)
                     .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "pencil").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)

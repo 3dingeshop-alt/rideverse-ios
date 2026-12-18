@@ -101,8 +101,9 @@ struct ClubDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
                 if let club = model.club {
-                    ClubImage(url: club.coverUrl) { ClubCoverPlaceholder() }.frame(height: 200)
-                    content(club).padding(.horizontal, RVSpacing.l)
+                    ClubImage(url: club.coverUrl) { ClubCoverPlaceholder() }.frame(height: 220)
+                        .overlay(LinearGradient(colors: [.clear, AppColor.background], startPoint: .center, endPoint: .bottom))
+                    content(club).padding(.horizontal, RVSpacing.l).padding(.top, -(RVSpacing.xxxl + RVSpacing.l))
                 } else if model.loading {
                     ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity).padding(.top, RVSpacing.xxxl)
                 } else {
@@ -115,7 +116,15 @@ struct ClubDetailView: View {
         .background(RVBackdrop())
         .navigationTitle(model.club?.name ?? "Club")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { menu } }
+        .toolbar {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if let link = URL(string: "https://cellystudio.de/rideverse/share/club/" + clubId) {
+                    ShareLink(item: link, message: Text(model.club?.name ?? "Club")) { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel(featureText("Club teilen", "Share club"))
+                }
+                menu
+            }
+        }
         .task { await model.load(clubId) }
         .refreshable { await model.load(clubId) }
         .onChange(of: model.gone) { gone in if gone { dismiss() } }
@@ -160,25 +169,24 @@ struct ClubDetailView: View {
     }
 
     private func header(_ club: Club) -> some View {
-        HStack(alignment: .top, spacing: RVSpacing.l) {
-            ClubLogo(club: club, size: 88)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(club.name).font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(2)
-                Text([club.city, club.joinPolicy == .open ? featureText("Offen", "Open") : featureText("Auf Anfrage", "By request")].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
-                HStack(spacing: RVSpacing.l) {
-                    stat(club.memberCount, featureText("Mitglieder", "Members"))
-                    stat(club.postCount, featureText("Beiträge", "Posts"))
-                    stat(club.points, featureText("Punkte", "Points"))
-                }
-                .padding(.top, 4)
+        VStack(spacing: RVSpacing.s) {
+            ClubLogo(club: club, size: 104).overlay(Circle().stroke(AppColor.pulse, lineWidth: 3))
+            Text(club.name).font(.title2.weight(.black)).foregroundColor(AppColor.textPrimary).multilineTextAlignment(.center).lineLimit(2)
+            Text([club.city, club.joinPolicy == .open ? featureText("Offen", "Open") : featureText("Auf Anfrage", "By request")].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
+            HStack(spacing: 0) {
+                stat(club.memberCount, featureText("Mitglieder", "Members")).frame(maxWidth: .infinity)
+                stat(club.postCount, featureText("Beiträge", "Posts")).frame(maxWidth: .infinity)
+                stat(club.points, featureText("Punkte", "Points")).frame(maxWidth: .infinity)
             }
-            Spacer(minLength: 0)
+            .padding(.vertical, RVSpacing.m)
+            .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func stat(_ value: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
             Text("\(value)").font(.headline).foregroundColor(AppColor.textPrimary)
             Text(label).font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(1)
         }

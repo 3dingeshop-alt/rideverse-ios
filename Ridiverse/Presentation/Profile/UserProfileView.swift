@@ -181,7 +181,7 @@ struct UserProfileView: View {
     private func header(_ user: User) -> some View {
         let isOther = user.uid != session.currentUser?.uid
         return VStack(spacing: RVSpacing.m) {
-            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 80)
+            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 80, uid: user.uid)
                 .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
             VStack(spacing: RVSpacing.xs) {
                 UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)

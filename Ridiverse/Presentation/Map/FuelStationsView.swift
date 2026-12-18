@@ -155,7 +155,7 @@ struct FuelStationsView: View {
         HStack(spacing: RVSpacing.m) {
             VStack(alignment: .leading, spacing: 2) {
                 if recommended { RVBadge(text: featureText("Empfehlung", "Recommended")) }
-                Text(station.name).font(.body.weight(.semibold)).lineLimit(1)
+                Text(station.name).font(.body.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
                 Text(station.address).font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
                 HStack(spacing: RVSpacing.s) {
                     Text(String(format: "%.1f km", station.distance / 1000))
@@ -166,18 +166,9 @@ struct FuelStationsView: View {
                 }.font(.caption)
             }
             Spacer(minLength: RVSpacing.s)
-            if let price = station.prices[vm.fuel] {
-                Text(priceText(price)).font(.title2.weight(.bold).monospacedDigit()).foregroundColor(recommended ? AppColor.accent : AppColor.textPrimary)
-            } else {
-                Text("–").font(.title2).foregroundColor(AppColor.textSecondary)
-            }
+            PriceBoard(price: station.prices[vm.fuel], highlighted: recommended)
         }
         .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m).contentShape(Rectangle())
-    }
-
-    private func priceText(_ price: Double) -> String {
-        let text = String(format: "%.3f €", price)
-        return Locale.current.decimalSeparator == "," ? text.replacingOccurrences(of: ".", with: ",") : text
     }
 
     private func open(_ station: FuelStation) {

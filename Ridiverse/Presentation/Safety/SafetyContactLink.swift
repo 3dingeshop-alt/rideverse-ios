@@ -32,16 +32,16 @@ struct SafetyContactCodeView: View {
 
     private var link: String { "rideverse://safety-contact?code=" + code }
     private var shareText: String {
-        featureText("Sei mein Notfallkontakt in RideVerse. Öffne in der App: Karte → SOS → Einrichten → „Code eingeben“ und füge diesen Code ein: ",
-                    "Be my emergency contact in RideVerse. In the app open: Map → SOS → Set up → “Enter code” and paste this code: ") + code
+        featureText("Sei mein Notfallkontakt in RideVerse. Öffne in der App: Karte → SOS einrichten → „Code eingeben“ und füge diesen Code ein: ",
+                    "Be my emergency contact in RideVerse. In the app open: Map → Set up SOS → “Enter code” and paste this code: ") + code
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: RVSpacing.l) {
-                    Text(featureText("Die Person braucht RideVerse. Sie scannt diesen Code mit der iPhone-Kamera und tippt auf „Annehmen“.",
-                                     "The person needs RideVerse. They scan this code with the iPhone camera and tap “Accept”."))
+                    Text(featureText("Die Person braucht RideVerse. Sie scannt diesen Code (in RideVerse oder mit der Kamera) und tippt auf „Annehmen“. Ihr seid dann gegenseitig Notfallkontakt.",
+                                     "The person needs RideVerse. They scan this code (in RideVerse or with the camera) and tap “Accept”. You then become each other's emergency contact."))
                         .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                     if code.isEmpty {
                         ProgressView().tint(AppColor.accent).frame(height: 240)
@@ -64,7 +64,7 @@ struct SafetyContactCodeView: View {
             .background(AppColor.background.ignoresSafeArea())
             .navigationTitle(featureText("Kontakt verknüpfen", "Link contact")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Fertig", "Done")) { dismiss() } } }
-            .task { await vm.perform { code = try await vm.call("createSafetyContactRequest").featureString("code") } }
+            .task { await vm.perform { code = try await vm.call("createSafetyContactRequest", ["mutual": true]).featureString("code") } }
             .toast($vm.message)
         }
     }
@@ -118,7 +118,7 @@ struct SafetyFriendPickerView: View {
     private func ask(_ person: FriendPerson) async {
         var sent = false
         await vm.perform {
-            _ = try await vm.call("createSafetyContactRequest", ["uid": person.uid])
+            _ = try await vm.call("createSafetyContactRequest", ["uid": person.uid, "mutual": true])
             try await vm.refreshNow()
             sent = true
         }
@@ -132,6 +132,9 @@ struct SafetyContactInboxView: View {
     @StateObject private var vm = SafetyViewModel()
     @State private var code = ""
     @State private var codeOwner = ""
+    @State private var codeMutual = false
+    @State private var mutual = true
+    @State private var scanning = false
     @State private var requests: [[String: Any]] = []
     @State private var owners: [[String: Any]] = []
 
@@ -141,9 +144,12 @@ struct SafetyContactInboxView: View {
                 ForEach(requests, id: \.featureIdentity) { request in
                     FeatureCard(title: request.featureString("ownerName")) {
                         Text(explanation).font(.subheadline).foregroundColor(AppColor.textSecondary)
+                        if request.featureBool("mutual") { mutualToggle }
                         answerButtons(["requestId": request.featureString("id")])
                     }
                 }
+                Button { scanning = true } label: { Label(featureText("QR-Code scannen", "Scan QR code"), systemImage: "qrcode.viewfinder") }
+                    .buttonStyle(SafetyPrimaryStyle())
                 FeatureCard(title: featureText("Code eingeben", "Enter code")) {
                     TextField(featureText("Code aus der Einladung", "Code from the invitation"), text: $code)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
@@ -154,6 +160,7 @@ struct SafetyContactInboxView: View {
                     } else {
                         Text(codeOwner + featureText(" möchte dich als Notfallkontakt eintragen.", " wants to add you as an emergency contact.")).font(.headline)
                         Text(explanation).font(.subheadline).foregroundColor(AppColor.textSecondary)
+                        if codeMutual { mutualToggle }
                         answerButtons(["code": code.trimmingCharacters(in: .whitespaces)])
                     }
                 }
@@ -178,7 +185,18 @@ struct SafetyContactInboxView: View {
         .navigationTitle(featureText("Notfallkontakt sein", "Be an emergency contact")).navigationBarTitleDisplayMode(.inline)
         .task { if code.isEmpty { code = initialCode }; await load(); if !initialCode.isEmpty { await preview() } }
         .refreshable { await load() }
+        .sheet(isPresented: $scanning) {
+            QRScannerSheet(hint: featureText("Halte die Kamera auf den Code der anderen Person.", "Point the camera at the other person's code.")) { value in
+                code = URLComponents(string: value)?.queryItems?.first { $0.name == "code" }?.value ?? value
+                Task { await preview() }
+            }
+        }
         .toast($vm.message)
+    }
+
+    private var mutualToggle: some View {
+        Toggle(featureText("Die Person auch als meinen Notfallkontakt eintragen", "Also add this person as my emergency contact"), isOn: $mutual)
+            .font(.subheadline).tint(AppColor.accent)
     }
 
     private var explanation: String {
@@ -194,12 +212,16 @@ struct SafetyContactInboxView: View {
     }
 
     private func preview() async {
-        await vm.perform { codeOwner = try await vm.call("answerSafetyContactRequest", ["code": code.trimmingCharacters(in: .whitespaces), "preview": true]).featureString("ownerName") }
+        await vm.perform {
+            let result = try await vm.call("answerSafetyContactRequest", ["code": code.trimmingCharacters(in: .whitespaces), "preview": true])
+            codeOwner = result.featureString("ownerName"); codeMutual = result.featureBool("mutual")
+        }
     }
 
     private func answer(_ key: [String: Any], accept: Bool) async {
         var data = key
         data["accept"] = accept
+        data["mutual"] = mutual
         await vm.perform {
             _ = try await vm.call("answerSafetyContactRequest", data)
             code = ""; codeOwner = ""

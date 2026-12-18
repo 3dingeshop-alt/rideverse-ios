@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// SOS einrichten auf einer Seite: Name → Kontakt verknüpfen → Benachrichtigungen.
+/// SOS einrichten auf einer Seite: Zustimmen → Kontakt verknüpfen → Benachrichtigungen. Der Name ist freiwillig.
 /// Neue Kontakte entstehen nur noch per App; bestehende E-Mail-Kontakte bleiben gültig und sind als auslaufend markiert.
 struct SafetySetupView: View {
     @ObservedObject var vm: SafetyViewModel
@@ -10,21 +10,25 @@ struct SafetySetupView: View {
     @State private var guardianEmail = ""
     @State private var showCode = false
     @State private var showFriends = false
+    @State private var agreed = false
+    @State private var showScanner = false
 
     private var contacts: [[String: Any]] { vm.safety.featureRows("contacts") }
-    private var nameSaved: Bool { vm.safety.featureBool("profileReady") }
+    private var ready: Bool { vm.safety.featureBool("profileReady") }
+    private var consented: Bool { vm.safety.featureBool("consentAccepted") }
     private var confirmed: Bool { contacts.contains { $0.featureString("status") == "CONFIRMED" } }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
-                if nameSaved && confirmed {
+                if ready && consented && confirmed {
                     Label(featureText("SOS ist eingerichtet.", "SOS is set up."), systemImage: "checkmark.seal.fill")
                         .font(.headline).foregroundColor(AppColor.success)
                 }
-                nameCard
+                consentCard
                 contactsCard
                 alertsCard
+                nameCard
                 NavigationLink { SafetyContactInboxView() } label: {
                     Label(featureText("Selbst Notfallkontakt sein / Code eingeben", "Be a contact yourself / enter code"), systemImage: "person.crop.circle.badge.checkmark")
                         .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
@@ -39,6 +43,12 @@ struct SafetySetupView: View {
         .refreshable { await vm.refresh() }
         .sheet(isPresented: $showCode, onDismiss: { Task { await vm.refresh() } }) { SafetyContactCodeView(vm: vm) }
         .sheet(isPresented: $showFriends) { SafetyFriendPickerView(vm: vm) }
+        .sheet(isPresented: $showScanner) {
+            QRScannerSheet(hint: featureText("Code der anderen Person scannen", "Scan the other person's code")) { value in
+                if let code = URLComponents(string: value)?.queryItems?.first(where: { $0.name == "code" })?.value { SafetyContactRouter.shared.open(code: code) }
+                else { vm.message = featureText("Das ist kein RideVerse-Kontaktcode.", "This is not a RideVerse contact code.") }
+            }
+        }
         .toast($vm.message)
     }
 
@@ -51,8 +61,33 @@ struct SafetySetupView: View {
         if parts.count >= 2 { first = parts.dropLast().joined(separator: " "); last = parts.last ?? "" }
     }
 
+    private var consentCard: some View {
+        FeatureCard(title: featureText("1. Zustimmen", "1. Agree")) {
+            if consented {
+                Label(featureText("Du hast zugestimmt. Ein Tipp auf SOS löst sofort aus.", "You agreed. One tap on SOS triggers immediately."), systemImage: "checkmark.circle.fill")
+                    .font(.footnote).foregroundColor(AppColor.success)
+            } else {
+                Text(featureText("Ich willige ausdrücklich ein, dass RideVerse meine Sicherheitsmeldung, mögliche Sturzhinweise, meinen Namen und die letzte Position für bis zu 120 Minuten an meine bestätigten Kontakte weitergibt. Ich kann die Freigabe beenden.",
+                                 "I explicitly consent to RideVerse sharing my safety alert, possible fall indication, name and latest location with my confirmed contacts for up to 120 minutes. I can stop sharing."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
+                Toggle(featureText("Ich bin einverstanden", "I agree"), isOn: $agreed).tint(AppColor.accent)
+                Button(featureText("Weiter", "Continue")) { Task { await accept() } }.buttonStyle(SafetyPrimaryStyle()).disabled(!agreed || vm.busy)
+            }
+        }
+    }
+
+    /// Zustimmung speichern; das Klingeln bei SOS der Kontakte und das SOS ohne Empfang sind damit gleich an.
+    private func accept() async {
+        await vm.perform {
+            _ = try await vm.call("saveSafetyPreferences", ["consentVersion": "safety-de-v2"])
+            _ = try await vm.call("saveEmergencyAlertPreference", ["enabled": true])
+            try await vm.refreshNow()
+        }
+        if OfflineSOS.shared.enabled { await OfflineSOS.shared.setSending(true) }
+    }
+
     private var nameCard: some View {
-        FeatureCard(title: featureText("1. Dein Name", "1. Your name")) {
+        FeatureCard(title: featureText("Dein Name (freiwillig)", "Your name (optional)")) {
             if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") {
                 Text(featureText("Für den Notfallbereich ist zuerst die Zustimmung einer sorgeberechtigten Person nötig.", "A legal guardian must approve the safety feature first."))
                 TextField(featureText("E-Mail der sorgeberechtigten Person", "Guardian email"), text: $guardianEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
@@ -60,10 +95,10 @@ struct SafetySetupView: View {
                     Task { await vm.perform { _ = try await vm.call("inviteSafetyGuardian", ["email": guardianEmail]); vm.message = featureText("Einladung gesendet.", "Invitation sent.") } }
                 }.disabled(vm.busy || !guardianEmail.contains("@"))
             } else {
-                Text(featureText("Damit deine Kontakte wissen, von wem das SOS kommt.", "So your contacts know who sent the SOS.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                Text(featureText("Ohne Angabe sehen deine Kontakte deinen Anzeigenamen.", "Without it your contacts see your display name.")).font(.footnote).foregroundColor(AppColor.textSecondary)
                 TextField(featureText("Vorname", "First name"), text: $first).textContentType(.givenName).textFieldStyle(.roundedBorder)
                 TextField(featureText("Nachname", "Last name"), text: $last).textContentType(.familyName).textFieldStyle(.roundedBorder)
-                if first != vm.safety.featureString("firstName") || last != vm.safety.featureString("lastName") || !nameSaved {
+                if first != vm.safety.featureString("firstName") || last != vm.safety.featureString("lastName") {
                     Button(featureText("Name speichern", "Save name")) {
                         Task { await vm.perform { _ = try await vm.call("saveSafetyPass", ["firstName": first, "lastName": last]); try await vm.refreshNow() } }
                     }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || first.trimmingCharacters(in: .whitespaces).isEmpty || last.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -93,13 +128,14 @@ struct SafetySetupView: View {
                         .accessibilityLabel(featureText("Kontakt entfernen", "Remove contact"))
                 }
             }
-            if nameSaved {
-                Button { showFriends = true } label: { Label(featureText("Freund auswählen", "Choose a friend"), systemImage: "person.badge.plus") }.buttonStyle(SafetyPrimaryStyle())
-                Button { showCode = true } label: { Label(featureText("QR-Code oder Code zeigen", "Show QR code or code"), systemImage: "qrcode").frame(maxWidth: .infinity, minHeight: 44) }
-                Text(featureText("Die Person braucht RideVerse und tippt auf „Annehmen“. Fertig.", "The person needs RideVerse and taps “Accept”. Done."))
+            if ready && consented {
+                Button { showScanner = true } label: { Label(featureText("QR-Code der anderen Person scannen", "Scan their QR code"), systemImage: "qrcode.viewfinder") }.buttonStyle(SafetyPrimaryStyle())
+                Button { showFriends = true } label: { Label(featureText("Freund auswählen", "Choose a friend"), systemImage: "person.badge.plus").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { showCode = true } label: { Label(featureText("Meinen QR-Code zeigen", "Show my QR code"), systemImage: "qrcode").frame(maxWidth: .infinity, minHeight: 44) }
+                Text(featureText("Die Person braucht RideVerse und tippt auf „Annehmen“. Dann seid ihr gegenseitig Notfallkontakt.", "The person needs RideVerse and taps “Accept”. Then you are each other's contact."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary)
             } else {
-                Text(featureText("Speichere zuerst deinen Namen.", "Save your name first.")).font(.footnote).foregroundColor(AppColor.textSecondary)
+                Text(featureText("Stimme zuerst oben zu.", "Agree above first.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
         }
     }

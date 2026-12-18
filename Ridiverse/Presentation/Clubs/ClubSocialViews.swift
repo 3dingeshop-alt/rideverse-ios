@@ -220,7 +220,7 @@ private struct ClubRideEditor: View {
 struct ClubInviteView: View {
     let clubId: String
     let name: String
-    private var link: String { "rideverse://club?id=" + clubId }
+    private var link: String { "https://cellystudio.de/rideverse/share/club/" + clubId }
 
     var body: some View {
         VStack(spacing: RVSpacing.l) {
@@ -229,9 +229,10 @@ struct ClubInviteView: View {
             if let image = QRCode.image(link) {
                 Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 240, height: 240)
                     .padding(RVSpacing.l).background(Color.white, in: RoundedRectangle(cornerRadius: RVRadius.m))
-                ShareLink(item: Image(uiImage: image), preview: SharePreview(name, image: Image(uiImage: image))) {
-                    Label(featureText("QR-Code teilen", "Share QR code"), systemImage: "square.and.arrow.up")
-                }.buttonStyle(SafetyPrimaryStyle())
+                if let url = URL(string: link) {
+                    ShareLink(item: url, message: Text(name)) { Label(featureText("Club-Link teilen", "Share club link"), systemImage: "square.and.arrow.up") }
+                        .buttonStyle(SafetyPrimaryStyle())
+                }
             }
             Spacer()
         }
@@ -265,7 +266,7 @@ struct ClubSocialLinks: View {
             }.buttonStyle(.plain)
             RVDivider()
             NavigationLink { ClubInviteView(clubId: clubId, name: name) } label: {
-                RVListRow(icon: "qrcode", title: featureText("Einladen", "Invite"), subtitle: featureText("Per QR-Code", "With a QR code"))
+                RVListRow(icon: "qrcode", title: featureText("Einladen", "Invite"), subtitle: featureText("QR-Code oder Link", "QR code or link"))
             }.buttonStyle(.plain)
         }
         .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))

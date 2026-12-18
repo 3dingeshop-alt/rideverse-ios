@@ -116,7 +116,10 @@ enum OverlayRenderer {
             videoComposition.renderSize = size
             videoComposition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(frameRate > 0 ? frameRate.rounded() : 30))
             videoComposition.instructions = [instruction]
-            videoComposition.animationTool = animationTool(size: size, overlays: overlays, samples: samples, duration: CMTimeGetSeconds(duration))
+            let badges = await MainActor.run { () -> [(CGImage?, CGPoint)] in
+                samples.map { (RideStickerLook.shared.image($0, videoWidth: size.width), RideStickerLook.shared.position) }
+            }
+            videoComposition.animationTool = animationTool(size: size, overlays: overlays, samples: samples, badges: badges, duration: CMTimeGetSeconds(duration))
             export.videoComposition = videoComposition
         }
         await export.export()
@@ -140,7 +143,7 @@ enum OverlayRenderer {
         return layer
     }
 
-    private static func animationTool(size: CGSize, overlays: [CreateOverlay], samples: [RideStickerSample], duration: Double) -> AVVideoCompositionCoreAnimationTool {
+    private static func animationTool(size: CGSize, overlays: [CreateOverlay], samples: [RideStickerSample], badges: [(CGImage?, CGPoint)], duration: Double) -> AVVideoCompositionCoreAnimationTool {
         let parent = CALayer()
         let video = CALayer()
         parent.frame = CGRect(origin: .zero, size: size)
@@ -179,7 +182,12 @@ enum OverlayRenderer {
             let start = sample.time
             let end = index + 1 < samples.count ? samples[index + 1].time : duration
             guard end > start, start < duration else { continue }
-            let layer = textLayer(sample.label, fontSize: size.width * 0.055, center: CGPoint(x: size.width / 2, y: size.height * 0.2), width: size.width * 0.9)
+            guard index < badges.count, let badge = badges[index].0 else { continue }
+            let layer = CALayer()
+            let position = badges[index].1
+            let box = CGSize(width: CGFloat(badge.width), height: CGFloat(badge.height))
+            layer.contents = badge
+            layer.frame = CGRect(x: position.x * size.width - box.width / 2, y: (1 - position.y) * size.height - box.height / 2, width: box.width, height: box.height)
             layer.opacity = 0
             let visible = CABasicAnimation(keyPath: "opacity")
             visible.fromValue = 1

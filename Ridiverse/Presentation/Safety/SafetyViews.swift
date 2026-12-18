@@ -183,38 +183,41 @@ struct RideStartButtons: View {
 private struct SafetySOSCard:View {
     @ObservedObject var vm:SafetyViewModel
     @ObservedObject private var ride = RideSafetyMonitor.shared
-    @ObservedObject private var relay = OfflineSOS.shared
-    @State private var confirmConsent=false
-    /// Antippen statt Halten: SOS erst nach ausdrücklicher Bestätigung.
-    @State private var confirmSos=false
-    private func startSos() { if vm.safety.featureBool("consentAccepted") || relay.canStartOffline {Task {await ride.begin(mode:.alert)}} else {confirmConsent=true} }
     private func cancelSos() { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
     var body:some View {
-VStack(spacing:14) {
-                    if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
-                        SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
-                        CaretakerStatusView(incident:vm.safety.featureRecord("incident"))
-                        Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { cancelSos() }.buttonStyle(SafetyPrimaryStyle())
-                    } else {
-                        SosHoldButton(enabled:canStart, onTrigger:{ startSos() }, onTapToConfirm:{ confirmSos=true })
-                        Text(featureText("SOS teilt deinen verfügbaren Standort sofort mit bestätigten Notfallkontakten. Abbrechen beendet die Freigabe.","SOS shares your available location with confirmed emergency contacts immediately. Cancel to stop sharing.")).font(.footnote).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
-                        if !canStart { Text(setupHint).font(.caption).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center) }
-                    }
-                }
-            .confirmationDialog(featureText("SOS jetzt auslösen?","Trigger SOS now?"),isPresented:$confirmSos,titleVisibility:.visible) {
-                Button(featureText("SOS auslösen","Trigger SOS"),role:.destructive) { startSos() }
-                Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
-            } message: { Text(featureText("Es startet ein Countdown von 60 Sekunden. Danach werden deine bestätigten Notfallkontakte in ihrer App alarmiert.","A 60-second countdown starts. Afterwards your confirmed emergency contacts are alerted in their app.")) }
-            .confirmationDialog(featureText("Private Sicherheitsmeldung erlauben?","Allow private safety alerts?"),isPresented:$confirmConsent,titleVisibility:.visible) {
-                Button(featureText("Einwilligen und SOS starten","Consent and start SOS")) {Task {await vm.perform {_=try await vm.call("saveSafetyPreferences",["autoOptIn":vm.safety.featureBool("autoOptIn"),"consentVersion":"safety-de-v2"]);try await vm.refreshNow();await ride.begin(mode:.alert)}}}
-                Button(featureText("Abbrechen","Cancel"),role:.cancel) {}
-            } message: {Text(featureText("Ich willige ausdrücklich ein, dass RideVerse meine Sicherheitsmeldung, mögliche Sturzhinweise, meinen Namen und die letzte Position für bis zu 120 Minuten an meine bestätigten Kontakte weitergibt. Ich kann die Freigabe beenden.","I explicitly consent to RideVerse sharing my safety alert, possible fall indication, name and latest location with my confirmed contacts for up to 120 minutes. I can stop sharing."))}
+        VStack(spacing:14) {
+            if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
+                SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
+                CaretakerStatusView(incident:vm.safety.featureRecord("incident"))
+                Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { cancelSos() }.buttonStyle(SafetyPrimaryStyle())
+            } else {
+                SOSButton(safety: vm.safety) { Task { await ride.begin(mode: .alert) } }
+            }
+        }
     }
-    private var canStart:Bool { relay.canStartOffline || (vm.safety.featureBool("enabled") && vm.safety.featureBool("profileReady") && vm.safety.featureRows("contacts").contains { $0.featureString("status")=="CONFIRMED" }) }
-    private var setupHint:String {
-        if !vm.safety.featureBool("enabled") { return featureText("SOS wird gerade eingerichtet. Bitte versuche es gleich noch einmal.","SOS is being set up. Please try again in a moment.") }
-        if !vm.safety.featureBool("profileReady") { return featureText("Tippe zuerst auf „SOS einrichten“.","Tap “Set up SOS” first.") }
-        return featureText("Verknüpfe unter „SOS einrichten“ mindestens einen Kontakt.","Link at least one contact under “Set up SOS”.")
+}
+/// Ein Tipp löst aus: Countdown (abbrechbar), dann werden die Kontakte alarmiert. Ohne Einrichtung führt der Knopf dorthin.
+struct SOSButton: View {
+    let safety: [String: Any]
+    var onTrigger: () -> Void
+    @ObservedObject private var relay = OfflineSOS.shared
+    static func ready(_ safety: [String: Any]) -> Bool {
+        safety.featureBool("enabled") && safety.featureBool("profileReady") && safety.featureBool("consentAccepted")
+            && safety.featureRows("contacts").contains { $0.featureString("status") == "CONFIRMED" }
+    }
+    private var ready: Bool { relay.canStartOffline || Self.ready(safety) }
+    var body: some View {
+        VStack(spacing: RVSpacing.s) {
+            Button(action: onTrigger) {
+                Label("SOS", systemImage: "cross.case.fill").font(.title.weight(.black)).foregroundColor(.white)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(AppColor.signalGradient, in: RoundedRectangle(cornerRadius: RVRadius.m + 2, style: .continuous))
+                    .opacity(ready ? 1 : 0.4)
+            }.buttonStyle(RVPressStyle()).disabled(!ready)
+            Text(ready ? featureText("Ein Tipp startet 60 Sekunden Countdown. Du kannst abbrechen.", "One tap starts a 60 second countdown. You can cancel.")
+                       : featureText("SOS ist noch nicht eingerichtet.", "SOS is not set up yet."))
+                .font(.caption).foregroundColor(AppColor.textSecondary)
+        }
     }
 }
 struct SafetyRideView:View {

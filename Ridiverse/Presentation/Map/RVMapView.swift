@@ -62,7 +62,7 @@ struct RVMapView: UIViewRepresentable {
         if state.recenterToken != recenterToken {
             state.recenterToken = recenterToken
             if let target = center ?? map.userLocation.location?.coordinate {
-                map.setRegion(MKCoordinateRegion(center: target, latitudinalMeters: 3000, longitudinalMeters: 3000), animated: true)
+                map.setRegion(MKCoordinateRegion(center: target, latitudinalMeters: 700, longitudinalMeters: 700), animated: true)
             }
         }
     }
@@ -79,7 +79,15 @@ struct RVMapView: UIViewRepresentable {
         var pins: [RVMapPin] = []
         var overlayKey = ""
         var recenterToken = 0
+        var zoomed = false
         var onCenterChange: ((CLLocationCoordinate2D) -> Void)?
+
+        /// Beim ersten Standort nah heranfahren (außer eine Strecke wird gezeigt).
+        func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
+            guard !zoomed, let here = userLocation.location?.coordinate, !mapView.overlays.contains(where: { $0 is MKPolyline }) else { return }
+            zoomed = true
+            mapView.setRegion(MKCoordinateRegion(center: here, latitudinalMeters: 700, longitudinalMeters: 700), animated: true)
+        }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard let pin = annotation as? Pin else { return nil }

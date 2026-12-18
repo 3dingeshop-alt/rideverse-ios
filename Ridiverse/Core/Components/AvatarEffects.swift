@@ -1,0 +1,179 @@
+import SwiftUI
+import FirebaseFirestore
+import FirebaseFunctions
+
+/// Animationen über dem Profilrahmen. Welche jemand trägt, steht in `users/{uid}.avatarEffect` (schreibt nur der Server).
+enum AvatarEffect: String, CaseIterable, Identifiable {
+    case glow, orbit, sparks, speed, newyear2627
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .glow: return featureText("Leuchtring", "Glow ring")
+        case .orbit: return "Orbit"
+        case .sparks: return featureText("Funken", "Sparks")
+        case .speed: return "Speed"
+        case .newyear2627: return "2026 → 2027"
+        }
+    }
+}
+
+/// Einmal je Konto laden, damit Listen und Videos nicht ständig nachfragen.
+@MainActor final class AvatarEffectStore: ObservableObject {
+    static let shared = AvatarEffectStore()
+    @Published private var effects: [String: String] = [:]
+    private var requested = Set<String>()
+
+    func effect(_ uid: String) -> AvatarEffect? { effects[uid].flatMap(AvatarEffect.init) }
+    func set(_ uid: String, _ value: String) { effects[uid] = value; requested.insert(uid) }
+    func load(_ uid: String) async {
+        guard !uid.isEmpty, requested.insert(uid).inserted else { return }
+        let doc = try? await Firestore.firestore().collection("users").document(uid).getDocument()
+        effects[uid] = doc?.data()?["avatarEffect"] as? String ?? ""
+    }
+}
+
+struct AvatarEffectOverlay: View {
+    let uid: String
+    let size: CGFloat
+    @ObservedObject private var store = AvatarEffectStore.shared
+
+    var body: some View {
+        Group {
+            if let effect = store.effect(uid) { AvatarEffectView(effect: effect, size: size) }
+        }
+        .allowsHitTesting(false)
+        .task(id: uid) { await store.load(uid) }
+    }
+}
+
+struct AvatarEffectView: View {
+    let effect: AvatarEffect
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                switch effect {
+                case .glow: glow(time)
+                case .orbit: orbit(time, colors: [AppColor.accent, .white], count: 3)
+                case .sparks: sparks(time, colors: [.yellow, .orange])
+                case .speed: speed(time)
+                case .newyear2627: newYear(time)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func glow(_ time: Double) -> some View {
+        Circle().stroke(AngularGradient(colors: [AppColor.accent, .purple, .pink, AppColor.accent], center: .center), lineWidth: max(2, size * 0.06))
+            .frame(width: size * 1.12, height: size * 1.12)
+            .rotationEffect(.degrees(time * 90))
+            .shadow(color: AppColor.accent.opacity(0.5 + 0.4 * sin(time * 3)), radius: size * 0.12)
+    }
+
+    private func orbit(_ time: Double, colors: [Color], count: Int) -> some View {
+        ForEach(0..<count, id: \.self) { index in
+            let angle = time * 2 + Double(index) * 2 * .pi / Double(count)
+            Circle().fill(colors[index % colors.count]).frame(width: size * 0.11, height: size * 0.11)
+                .shadow(color: colors[0], radius: 4)
+                .offset(x: cos(angle) * size * 0.58, y: sin(angle) * size * 0.58)
+        }
+    }
+
+    private func sparks(_ time: Double, colors: [Color]) -> some View {
+        ForEach(0..<9, id: \.self) { index in
+            let phase = (time * 0.7 + Double(index) * 0.137).truncatingRemainder(dividingBy: 1)
+            let angle = Double(index) * 0.698 + time * 0.3
+            Image(systemName: "sparkle").font(.system(size: size * 0.16)).foregroundColor(colors[index % colors.count])
+                .opacity(1 - phase)
+                .offset(x: cos(angle) * size * (0.48 + phase * 0.25), y: sin(angle) * size * (0.48 + phase * 0.25))
+        }
+    }
+
+    private func speed(_ time: Double) -> some View {
+        ForEach(0..<3, id: \.self) { index in
+            Circle().trim(from: 0, to: 0.22)
+                .stroke(index == 1 ? Color.white : AppColor.accent, style: StrokeStyle(lineWidth: max(2, size * 0.04), lineCap: .round))
+                .frame(width: size * (1.08 + Double(index) * 0.08), height: size * (1.08 + Double(index) * 0.08))
+                .rotationEffect(.degrees(time * (260 - Double(index) * 50) + Double(index) * 120))
+        }
+    }
+
+    private func newYear(_ time: Double) -> some View {
+        ZStack {
+            Circle().stroke(AngularGradient(colors: [.yellow, .orange, .white, .yellow], center: .center), lineWidth: max(2, size * 0.07))
+                .frame(width: size * 1.14, height: size * 1.14).rotationEffect(.degrees(time * 60))
+            sparks(time, colors: [.yellow, .white, .pink])
+            Text(Int(time / 2) % 2 == 0 ? "26→27" : "2027").font(.system(size: max(8, size * 0.15), weight: .black))
+                .foregroundColor(.black).padding(.horizontal, 5).padding(.vertical, 1)
+                .background(Color.yellow, in: Capsule())
+                .offset(y: size * 0.58)
+        }
+    }
+}
+
+/// Auswahl im Profil: freigeschaltete Animationen an- und ausschalten.
+struct AvatarEffectPickerView: View {
+    let uid: String
+    let username: String
+    let avatarUrl: String?
+    @State private var unlocked: [String] = []
+    @State private var active = ""
+    @State private var message: String?
+    private let functions = Functions.functions(region: "europe-west3")
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: RVSpacing.l) {
+                ZStack {
+                    AuthorAvatar(avatarUrl: avatarUrl, username: username, size: 110)
+                    if let effect = AvatarEffect(rawValue: active) { AvatarEffectView(effect: effect, size: 110) }
+                }.padding(.vertical, RVSpacing.xl)
+                RVGroup {
+                    row("", featureText("Keine Animation", "No animation"), locked: false)
+                    ForEach(AvatarEffect.allCases) { effect in
+                        RVDivider()
+                        row(effect.rawValue, effect.title, locked: !unlocked.contains(effect.rawValue))
+                    }
+                }
+                Text(featureText("„2026 → 2027“ bekommt nur, wer zwischen dem 31.12. um 20 Uhr und dem 1.1. um 4 Uhr die App geöffnet hat.",
+                                 "“2026 → 2027” is only for people who opened the app between 8 pm on 31 Dec and 4 am on 1 Jan."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
+            }.padding(.vertical, RVSpacing.l)
+        }
+        .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
+        .navigationTitle(featureText("Profil-Animation", "Profile animation")).navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .toast($message)
+    }
+
+    private func row(_ id: String, _ title: String, locked: Bool) -> some View {
+        Button { Task { await choose(id) } } label: {
+            HStack {
+                Text(title).foregroundColor(locked ? AppColor.textSecondary : AppColor.textPrimary)
+                Spacer()
+                if locked { Image(systemName: "lock.fill").foregroundColor(AppColor.textSecondary) }
+                else if active == id { Image(systemName: "checkmark").foregroundColor(AppColor.accent) }
+            }.padding(RVSpacing.l).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(locked)
+    }
+
+    private func load() async {
+        do {
+            let data = try await functions.httpsCallable("getAvatarEffects").call().data as? [String: Any] ?? [:]
+            unlocked = data["unlocked"] as? [String] ?? []
+            active = data["active"] as? String ?? ""
+        } catch { message = error.localizedDescription }
+    }
+
+    private func choose(_ id: String) async {
+        do {
+            _ = try await functions.httpsCallable("setAvatarEffect").call(["effect": id])
+            active = id
+            AvatarEffectStore.shared.set(uid, id)
+        } catch { message = error.localizedDescription }
+    }
+}

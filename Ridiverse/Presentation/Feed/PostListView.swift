@@ -74,7 +74,7 @@ private struct PostCard: View {
                     onAuthorTap(post.authorUid)
                 } label: {
                     HStack(spacing: 10) {
-                        AuthorAvatar(avatarUrl: post.authorAvatarUrl, username: post.authorUsername, size: 38)
+                        AuthorAvatar(avatarUrl: post.authorAvatarUrl, username: post.authorUsername, size: 38, uid: post.authorUid)
                         UsernameLabel(username: post.authorUsername, isVerified: post.authorIsVerified, font: .subheadline.weight(.bold),uid: post.authorUid, showHandle: true)
                     }
                 }
@@ -152,7 +152,7 @@ private struct PostCard: View {
                         Text("\(post.commentCount)").foregroundColor(AppColor.textSecondary)
                     }
                 }
-                ShareLink(item: "Schau dir diesen Beitrag auf Rideverse an: @\(post.authorUsername)\nhttps://cellystudio.de/rideverse/share/post/\(post.id)") {
+                ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/post/\(post.id)")!, message: Text("@\(post.authorUsername) · RideVerse")) {
                     Image(systemName: "square.and.arrow.up").foregroundColor(AppColor.textPrimary)
                 }
                 Spacer()

@@ -34,6 +34,7 @@ struct ClipEditorScreen: View {
     @State private var showSounds = false
     @State private var showText = false
     @State private var showStickers = false
+    @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var selected: UUID?
     @State private var baseScale: CGFloat?
     @State private var baseRotation: Double?
@@ -137,8 +138,14 @@ struct ClipEditorScreen: View {
                 }
                 if loadingSticker { ProgressView().tint(.white).position(x: frame.midX, y: frame.midY) }
                 if let first = samples.first {
+                    // Antippen wechselt die Ausführung, Ziehen verschiebt.
                     RideStickerBadge(sample: samples.last ?? first)
-                        .position(x: frame.midX, y: frame.minY + frame.height * 0.8)
+                        .position(x: frame.minX + frame.width * tempoLook.position.x, y: frame.minY + frame.height * tempoLook.position.y)
+                        .onTapGesture { tempoLook.next() }
+                        .gesture(DragGesture(coordinateSpace: .named("canvas")).onChanged { value in
+                            tempoLook.position = CGPoint(x: min(1, max(0, (value.location.x - frame.minX) / max(1, frame.width))),
+                                                         y: min(1, max(0, (value.location.y - frame.minY) / max(1, frame.height))))
+                        })
                 }
             }
             .coordinateSpace(name: "canvas")

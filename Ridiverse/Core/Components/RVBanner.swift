@@ -28,6 +28,8 @@ struct RVBannerImage: View {
                         if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
                     }
                     .rvEdgeFeather()
+                    // Das scharfe Bild liegt unter der Dynamic Island: ganz sichtbar statt herangezoomt.
+                    .padding(.top, DeviceSafeArea.top)
                 }
             }
             .clipped()

@@ -28,7 +28,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     /// kompatiblen Basis-Kategorien geschrieben, damit ältere App-Versionen sie weiter laden.
     static let classicGroup: [VehicleCategory] = [.simson, .zuendapp, .hercules, .kreidler, .honda, .moped]
     static let electricGroup: [VehicleCategory] = [.eScooter, .eBike, .eMotorcycle]
-    static let otherGroup: [VehicleCategory] = [.car, .other]
+    static let otherGroup: [VehicleCategory] = [.car]
     var isClassic: Bool { Self.classicGroup.contains(self) }
     /// Ältere Apps sehen OTHER (Auto) bzw. SIMSON (Klassiker-Marken); neue Apps lesen die echte
     /// Marke aus `vehicleCategoryDetail`.
@@ -72,7 +72,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
 
     var groupLabel: String {
         if isClassic { return featureText("Klassiker", "Classics") }
-        if Self.otherGroup.contains(self) { return featureText("Sonstige", "Other") }
+        if self == .other || Self.otherGroup.contains(self) { return featureText("Sonstige", "Other") }
         return featureText("Elektrisch", "Electric")
     }
 }

@@ -292,7 +292,7 @@ private struct ShortPage: View {
                 Button {
                     onAuthorTap(item.authorUid)
                 } label: {
-                    AuthorAvatar(avatarUrl: item.authorAvatarUrl, username: item.authorUsername, size: 46)
+                    AuthorAvatar(avatarUrl: item.authorAvatarUrl, username: item.authorUsername, size: 46, uid: item.authorUid)
                         .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
                 }
                 if !isOwn {
@@ -319,7 +319,7 @@ private struct ShortPage: View {
 
             if isOwn, case .video(let short) = item { VideoSaveButton(short: short) }
 
-            ShareLink(item: "Schau dir dieses Video auf Rideverse an: @\(item.authorUsername)\nhttps://cellystudio.de/rideverse/share/video/\(item.id)") {
+            ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/video/\(item.id)")!, message: Text("@\(item.authorUsername) · RideVerse")) {
                 RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)
             }
             .simultaneousGesture(TapGesture().onEnded { vm.recordShare(item) })

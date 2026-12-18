@@ -55,7 +55,7 @@ import FirebaseFunctions
         friends = store.bool(forKey: key("friends"))
         club = store.bool(forKey: key("club"))
         everyone = store.bool(forKey: key("everyone"))
-        zoneRadius = max(200, store.object(forKey: key("radius")) as? Double ?? 500)
+        zoneRadius = max(100, store.object(forKey: key("radius")) as? Double ?? 500)
         if let lat = store.object(forKey: key("lat")) as? Double, let lon = store.object(forKey: key("lon")) as? Double {
             zone = CLLocationCoordinate2D(latitude: lat, longitude: lon)
         } else { zone = nil }
@@ -64,7 +64,7 @@ import FirebaseFunctions
 
     func setZone(_ center: CLLocationCoordinate2D, radius: Double) {
         zone = center
-        zoneRadius = min(2000, max(200, radius))
+        zoneRadius = min(2000, max(100, radius))
         UserDefaults.standard.set(center.latitude, forKey: key("lat"))
         UserDefaults.standard.set(center.longitude, forKey: key("lon"))
         UserDefaults.standard.set(zoneRadius, forKey: key("radius"))

@@ -75,14 +75,79 @@ final class RideStickerTracker: NSObject, ObservableObject, CLLocationManagerDel
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 }
 
-/// Darstellung des Stickers in Kamera und Bearbeitung.
+/// Ausführungen unseres Tempo-Stickers.
+enum RideStickerStyle: String, CaseIterable {
+    case classic, tacho, neon, digital
+}
+
+/// Gewählte Ausführung und Lage (0…1 von links oben); Vorschau und fertiges Video benutzen dieselben Werte.
+@MainActor final class RideStickerLook: ObservableObject {
+    static let shared = RideStickerLook()
+    @Published var style = RideStickerStyle(rawValue: UserDefaults.standard.string(forKey: "rideverse.tempoSticker") ?? "") ?? .classic {
+        didSet { UserDefaults.standard.set(style.rawValue, forKey: "rideverse.tempoSticker") }
+    }
+    @Published var position = CGPoint(x: 0.5, y: 0.8)
+
+    func next() {
+        let all = RideStickerStyle.allCases
+        style = all[((all.firstIndex(of: style) ?? 0) + 1) % all.count]
+    }
+
+    /// Der Sticker als Bild, passend zur Videobreite.
+    func image(_ sample: RideStickerSample, videoWidth: CGFloat) -> CGImage? {
+        let renderer = ImageRenderer(content: RideStickerArt(sample: sample, style: style).padding(8))
+        renderer.scale = videoWidth / 390
+        return renderer.cgImage
+    }
+}
+
+/// Feste Farben: Der Sticker liegt auf dem Video, nicht auf der App-Oberfläche.
+struct RideStickerArt: View {
+    let sample: RideStickerSample
+    let style: RideStickerStyle
+
+    private var kmText: String { String(format: "%.2f km", sample.km) }
+
+    var body: some View {
+        switch style {
+        case .classic:
+            Label(sample.label, systemImage: "speedometer").font(.headline.monospacedDigit()).foregroundColor(.white)
+                .padding(.horizontal, 16).padding(.vertical, 8).background(Color.black.opacity(0.55), in: Capsule())
+        case .tacho:
+            ZStack {
+                Circle().fill(Color.black.opacity(0.65))
+                Circle().trim(from: 0, to: 0.75).stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(135)).padding(8)
+                Circle().trim(from: 0, to: 0.75 * min(1, CGFloat(sample.kmh) / 80)).stroke(Color.orange, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(135)).padding(8)
+                VStack(spacing: 0) {
+                    Text("\(sample.kmh)").font(.system(size: 36, weight: .black, design: .rounded).monospacedDigit())
+                    Text("km/h").font(.system(size: 11, weight: .bold))
+                    Text(kmText).font(.system(size: 10, weight: .semibold)).opacity(0.8)
+                }.foregroundColor(.white)
+            }.frame(width: 118, height: 118)
+        case .neon:
+            VStack(spacing: 0) {
+                Text("\(sample.kmh)").font(.system(size: 58, weight: .black).italic().monospacedDigit())
+                Text("km/h  " + kmText).font(.system(size: 13, weight: .heavy))
+            }
+            .foregroundColor(.white).shadow(color: .cyan, radius: 8).shadow(color: .pink, radius: 14)
+        case .digital:
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(String(format: "%03d", sample.kmh)).font(.system(size: 34, weight: .bold, design: .monospaced))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("km/h").font(.system(size: 11, weight: .bold, design: .monospaced))
+                    Text(kmText).font(.system(size: 11, design: .monospaced))
+                }
+            }
+            .foregroundColor(Color(red: 0.45, green: 1.0, blue: 0.55))
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Color(red: 0.03, green: 0.07, blue: 0.04), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+}
+
+/// Sticker in Kamera und Bearbeitung.
 struct RideStickerBadge: View {
     let sample: RideStickerSample
-    var body: some View {
-        Label(sample.label, systemImage: "speedometer")
-            .font(.headline.monospacedDigit())
-            .foregroundColor(.white)
-            .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s)
-            .background(Color.black.opacity(0.55), in: Capsule())
-    }
+    @ObservedObject private var look = RideStickerLook.shared
+    var body: some View { RideStickerArt(sample: sample, style: look.style) }
 }

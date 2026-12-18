@@ -17,7 +17,8 @@ struct LiveShareSettingsView: View {
                                      "Move the map until your home is in the centre. Nothing is sent inside the zone. It stays on this iPhone only."))
                         .font(.footnote).foregroundColor(AppColor.textSecondary)
                     ZStack {
-                        RVMapView(zoneCenter: share.zone, zoneRadius: share.zone == nil ? 0 : radius, showsUser: true,
+                        // Der Kreis folgt der Kartenmitte, damit man die Zone schon vor dem Festlegen sieht.
+                        RVMapView(zoneCenter: mapCenter ?? share.zone, zoneRadius: radius, showsUser: true,
                                   recenterToken: recenter, center: share.zone, onCenterChange: { mapCenter = $0 })
                         Image(systemName: "plus").font(.title2.weight(.bold)).foregroundColor(AppColor.accent).allowsHitTesting(false)
                     }
@@ -27,7 +28,7 @@ struct LiveShareSettingsView: View {
                         Spacer()
                         Text(String(format: "%.0f m", radius)).font(.subheadline.monospacedDigit())
                     }
-                    Slider(value: $radius, in: 200...2000, step: 100).tint(AppColor.accent)
+                    Slider(value: $radius, in: 100...2000, step: 50).tint(AppColor.accent)
                         .onChange(of: radius) { value in if let zone = share.zone { share.setZone(zone, radius: value) } }
                     Button(share.zone == nil ? featureText("Zone hier festlegen", "Set zone here") : featureText("Zone hierher verschieben", "Move zone here")) {
                         if let mapCenter { share.setZone(mapCenter, radius: radius); RVHaptic.light() }
