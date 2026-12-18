@@ -57,6 +57,7 @@ struct VideoSoundPicker: View {
     private func togglePreview(_ sound: VideoSound) {
         if playingId == sound.id { preview.pause(); playingId = nil; return }
         guard let url = URL(string: sound.videoUrl) else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
         preview.replaceCurrentItem(with: AVPlayerItem(url: url))
         preview.play()
         playingId = sound.id

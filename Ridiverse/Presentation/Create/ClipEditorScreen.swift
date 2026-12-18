@@ -34,6 +34,7 @@ struct ClipEditorScreen: View {
     @State private var showSounds = false
     @State private var showText = false
     @State private var showStickers = false
+    @State private var showTempoStyles = false
     @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var selected: UUID?
     @State private var baseScale: CGFloat?
@@ -103,6 +104,9 @@ struct ClipEditorScreen: View {
             }
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) { textDraft = "" }
         }
+        .sheet(isPresented: $showTempoStyles) {
+            RideStickerSheet(active: true, onPick: {}, onOff: { samples = [] })
+        }
         .sheet(isPresented: $showStickers, onDismiss: { player.play() }) {
             // Dieselben Sticker wie in den Kommentaren (GIPHY und eigene).
             CommentStickerPicker { sticker in
@@ -138,10 +142,10 @@ struct ClipEditorScreen: View {
                 }
                 if loadingSticker { ProgressView().tint(.white).position(x: frame.midX, y: frame.midY) }
                 if let first = samples.first {
-                    // Antippen wechselt die Ausführung, Ziehen verschiebt.
+                    // Antippen öffnet die Ausführungen, Ziehen verschiebt.
                     RideStickerBadge(sample: samples.last ?? first)
                         .position(x: frame.minX + frame.width * tempoLook.position.x, y: frame.minY + frame.height * tempoLook.position.y)
-                        .onTapGesture { tempoLook.next() }
+                        .onTapGesture { showTempoStyles = true }
                         .gesture(DragGesture(coordinateSpace: .named("canvas")).onChanged { value in
                             tempoLook.position = CGPoint(x: min(1, max(0, (value.location.x - frame.minX) / max(1, frame.width))),
                                                          y: min(1, max(0, (value.location.y - frame.minY) / max(1, frame.height))))

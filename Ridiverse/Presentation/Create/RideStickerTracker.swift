@@ -77,7 +77,17 @@ final class RideStickerTracker: NSObject, ObservableObject, CLLocationManagerDel
 
 /// Ausführungen unseres Tempo-Stickers.
 enum RideStickerStyle: String, CaseIterable {
-    case classic, tacho, neon, digital
+    case classic, tacho, neon, digital, schild, balken
+    var title: String {
+        switch self {
+        case .classic: return featureText("Schlicht", "Simple")
+        case .tacho: return featureText("Tacho", "Gauge")
+        case .neon: return "Neon"
+        case .digital: return "Digital"
+        case .schild: return featureText("Schild", "Road sign")
+        case .balken: return featureText("Balken", "Bar")
+        }
+    }
 }
 
 /// Gewählte Ausführung und Lage (0…1 von links oben); Vorschau und fertiges Video benutzen dieselben Werte.
@@ -87,11 +97,6 @@ enum RideStickerStyle: String, CaseIterable {
         didSet { UserDefaults.standard.set(style.rawValue, forKey: "rideverse.tempoSticker") }
     }
     @Published var position = CGPoint(x: 0.5, y: 0.8)
-
-    func next() {
-        let all = RideStickerStyle.allCases
-        style = all[((all.firstIndex(of: style) ?? 0) + 1) % all.count]
-    }
 
     /// Der Sticker als Bild, passend zur Videobreite.
     func image(_ sample: RideStickerSample, videoWidth: CGFloat) -> CGImage? {
@@ -141,6 +146,34 @@ struct RideStickerArt: View {
             .foregroundColor(Color(red: 0.45, green: 1.0, blue: 0.55))
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(Color(red: 0.03, green: 0.07, blue: 0.04), in: RoundedRectangle(cornerRadius: 8))
+        case .schild:
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().fill(Color.white)
+                    Circle().stroke(Color.red, lineWidth: 10).padding(5)
+                    Text("\(sample.kmh)").font(.system(size: 36, weight: .black).monospacedDigit()).foregroundColor(.black)
+                }.frame(width: 96, height: 96)
+                Text(kmText).font(.system(size: 12, weight: .heavy)).foregroundColor(.black)
+                    .padding(.horizontal, 8).padding(.vertical, 2).background(Color.white, in: Capsule())
+            }
+        case .balken:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(sample.kmh)").font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
+                    Text("km/h").font(.system(size: 12, weight: .bold))
+                    Spacer(minLength: 0)
+                    Text(kmText).font(.system(size: 12, weight: .semibold))
+                }
+                HStack(spacing: 3) {
+                    ForEach(0..<12, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(sample.kmh > index * 6 ? (index < 8 ? Color.green : Color.orange) : Color.white.opacity(0.25))
+                            .frame(height: 8 + CGFloat(index))
+                    }
+                }
+            }
+            .foregroundColor(.white).frame(width: 190)
+            .padding(12).background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
         }
     }
 }
@@ -150,4 +183,46 @@ struct RideStickerBadge: View {
     let sample: RideStickerSample
     @ObservedObject private var look = RideStickerLook.shared
     var body: some View { RideStickerArt(sample: sample, style: look.style) }
+}
+
+/// Auswahlfenster beim Tippen auf „Tempo“.
+struct RideStickerSheet: View {
+    let active: Bool
+    let onPick: () -> Void
+    let onOff: () -> Void
+    @ObservedObject private var look = RideStickerLook.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: RVSpacing.m), GridItem(.flexible())], spacing: RVSpacing.m) {
+                    ForEach(RideStickerStyle.allCases, id: \.self) { style in
+                        Button {
+                            look.style = style
+                            onPick()
+                            dismiss()
+                        } label: {
+                            VStack(spacing: RVSpacing.s) {
+                                // Fester dunkler Grund: Die Sticker liegen später auf dem Video.
+                                RideStickerArt(sample: RideStickerSample(time: 0, kmh: 42, km: 3.2), style: style)
+                                    .scaleEffect(0.75).frame(maxWidth: .infinity).frame(height: 110)
+                                    .background(Color(white: 0.25), in: RoundedRectangle(cornerRadius: RVRadius.m))
+                                    .overlay(RoundedRectangle(cornerRadius: RVRadius.m).stroke(active && look.style == style ? AppColor.accent : .clear, lineWidth: 3))
+                                Text(style.title).font(.footnote.weight(.bold)).foregroundColor(AppColor.textPrimary)
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(RVSpacing.l)
+                if active {
+                    Button(featureText("Tempo ausschalten", "Turn speed off"), role: .destructive) { onOff(); dismiss() }
+                        .padding(.bottom, RVSpacing.l)
+                }
+            }
+            .background(RVBackdrop())
+            .navigationTitle(featureText("Tempo-Sticker", "Speed sticker")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
 }

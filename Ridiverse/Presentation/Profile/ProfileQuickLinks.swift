@@ -14,7 +14,6 @@ struct ProfileQuickLinks: View {
                 NavigationLink { AvatarEffectPickerView(uid: user.uid, username: user.username, avatarUrl: user.avatarUrl) } label: { chip("wand.and.stars", featureText("Animation", "Animation")) }
                 NavigationLink { ClubsView() } label: { chip("person.3", "Clubs") }
                 NavigationLink { WhatsNewView() } label: { chip("sparkles", featureText("Neuerungen", "What's new")) }
-                NavigationLink { DealsView() } label: { chip("gift", "Deals") }
                 NavigationLink { CostsView() } label: { chip("eurosign.circle", featureText("Kosten", "Costs")) }
                 NavigationLink { DeviceTransferView() } label: { chip("iphone.and.arrow.forward", featureText("Handy wechseln", "Switch phone")) }
             }

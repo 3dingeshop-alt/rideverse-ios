@@ -48,15 +48,15 @@ struct RideverseTabBar: View {
         let icon: String
     }
 
-    /// Start · Karte · (+) · Zweitakt · Profil. Ohne Klassiker-Fahrzeug steht die Garage an Stelle des Zweitaktkalenders.
+    /// Start · Karte · (+) · Garage · (Zweitakt) · Profil. Garage (mit Reparatur) ist immer da.
     private var items: [Item] {
         [
             Item(tab: .feed, title: featureText("Start", "Home"), icon: "house"),
             Item(tab: .map, title: featureText("Karte", "Map"), icon: "map"),
-            showsZweitakt ? Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")
-                : Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
-            Item(tab: .profile, title: "Profil", icon: "person.circle"),
+            Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
         ]
+        + (showsZweitakt ? [Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")] : [])
+        + [Item(tab: .profile, title: "Profil", icon: "person.circle")]
     }
 
     var body: some View {

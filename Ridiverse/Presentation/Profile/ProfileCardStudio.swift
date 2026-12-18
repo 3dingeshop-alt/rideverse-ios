@@ -59,10 +59,17 @@ struct ProfileCardStudio: View {
     }
 
     private func makeVideo() async {
-        guard let image = PhotoSaver.render(card) else { return }
         busy = true; defer { busy = false }
+        let animated = card
         do {
-            let file = try await PhoneVideoRenderer.render(image: image, sound: sound)
+            let film = animated
+            let file = try await PhoneVideoRenderer.render(sound: sound) { time in
+                var frame = film
+                frame.time = time
+                let renderer = ImageRenderer(content: frame)
+                renderer.scale = PhoneVideoRenderer.size.width / ProfileCard.size.width
+                return renderer.cgImage
+            }
             let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
             guard status == .authorized || status == .limited else { message = featureText("Erlaube in den Einstellungen das Speichern in Fotos.", "Allow saving to Photos in Settings."); return }
             try await PHPhotoLibrary.shared().performChanges { _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file) }
@@ -91,6 +98,8 @@ struct ProfileCard: View {
     let following: Int64
     let likes: Int64
     let avatar: UIImage?
+    /// Sekunden im Video; `nil` ist das fertige Standbild.
+    var time: Double? = nil
     static let size = CGSize(width: 360, height: 640)
 
     private var colors: [Color] {
@@ -106,18 +115,46 @@ struct ProfileCard: View {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             VStack(spacing: 18) {
                 Text(headline).font(.system(size: 38, weight: .black)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.6)
-                picture
-                Text(name).font(.system(size: 26, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.5)
-                Text("@" + username).font(.system(size: 18, weight: .semibold)).opacity(0.85)
-                if style == .stats {
-                    HStack(spacing: 24) { number(followers, "Follower"); number(following, featureText("Gefolgt", "Following")); number(likes, "Likes") }
+                    .opacity(step(1.0, 0.5)).scaleEffect(0.7 + 0.3 * step(1.0, 0.5))
+                // Das Profilbild fällt von oben herein und federt nach.
+                picture.offset(y: drop)
+                Group {
+                    Text(name).font(.system(size: 26, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text("@" + username).font(.system(size: 18, weight: .semibold)).opacity(0.85)
+                }.opacity(step(1.3, 0.5))
+                // Im Video zählen die Zahlen in jeder Variante hoch.
+                if style == .stats || time != nil {
+                    HStack(spacing: 24) { number(counted(followers), "Follower"); number(counted(following), featureText("Gefolgt", "Following")); number(counted(likes), "Likes") }
+                        .opacity(step(1.6, 0.4))
                 }
                 Text("RideVerse").font(.system(size: 22, weight: .black)).padding(.horizontal, 18).padding(.vertical, 8)
                     .background(Color.white.opacity(0.18), in: Capsule())
+                    .opacity(step(2.0, 0.5))
             }
             .foregroundColor(.white).padding(28)
         }
         .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    /// 0…1: wie weit ein Teil ab `start` eingeblendet ist.
+    private func step(_ start: Double, _ length: Double) -> Double {
+        guard let time else { return 1 }
+        return min(1, max(0, (time - start) / length))
+    }
+
+    private var drop: CGFloat {
+        guard let time else { return 0 }
+        let t = min(1, time / 1.2)
+        let bounce: Double
+        if t < 0.55 { bounce = (t / 0.55) * (t / 0.55) }
+        else if t < 0.82 { let x = (t - 0.685) / 0.135; bounce = 1 - 0.14 * (1 - x * x) }
+        else { let x = (t - 0.91) / 0.09; bounce = 1 - 0.04 * (1 - x * x) }
+        return CGFloat(-(1 - bounce) * 520)
+    }
+
+    private func counted(_ value: Int64) -> Int64 {
+        let part = step(1.8, 2.0)
+        return Int64((Double(value) * (1 - pow(1 - part, 3))).rounded())
     }
 
     private var headline: String {

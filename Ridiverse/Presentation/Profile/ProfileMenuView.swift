@@ -52,10 +52,6 @@ struct ProfileMenuView: View {
                         NavigationLink { WorkshopView() } label: {
                             RVListRow(icon: "wrench.and.screwdriver", title: featureText("Werkstatt", "Workshop"), subtitle: featureText("Garage und Reparatur", "Garage and repair"))
                         }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { DealsView() } label: {
-                            RVListRow(icon: "gift", title: featureText("Partner-Deals", "Partner deals"), subtitle: featureText("Rabattcodes und Vorteile unserer Partner", "Discount codes and perks from our partners"))
-                        }.buttonStyle(.plain)
                         // Kein Spendenlink unter iOS: App Store Richtlinie 3.1.1 erlaubt Zahlungen nur per In-App-Kauf.
                     }
 

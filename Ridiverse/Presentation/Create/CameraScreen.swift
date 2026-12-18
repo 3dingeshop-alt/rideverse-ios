@@ -35,6 +35,7 @@ struct CameraScreen: View {
     @State private var countdownTask: Task<Void, Never>?
     @State private var stickerOn = false
     @State private var showStickerNotice = false
+    @State private var showStickerStyles = false
     @State private var showSounds = false
     @State private var showLongInfo = false
     @State private var player: AVAudioPlayer?
@@ -79,6 +80,9 @@ struct CameraScreen: View {
         .onChange(of: scenePhase) { phase in
             if phase == .background { camera.stopRecording() }
         }
+        .sheet(isPresented: $showStickerStyles) {
+            RideStickerSheet(active: stickerOn, onPick: { stickerOn = true; tracker.start() }, onOff: { stickerOn = false; tracker.stop() })
+        }
         .sheet(isPresented: $showSounds) {
             VideoSoundPicker { url, title, sourceVideoId, sourceUid, sourceUsername in
                 soundURL = url; soundTitle = title
@@ -93,7 +97,7 @@ struct CameraScreen: View {
             .presentationDetents([.medium])
         }
         .alert(featureText("Tempo im Video", "Speed in your video"), isPresented: $showStickerNotice) {
-            Button(featureText("Verstanden", "Got it")) { stickerOn = true; tracker.start() }
+            Button(featureText("Verstanden", "Got it")) { showStickerStyles = true }
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
         } message: {
             Text(featureText("Halte dich an die Verkehrsregeln und bediene das Handy nicht während der Fahrt.", "Obey traffic laws and do not operate your phone while riding."))
@@ -132,7 +136,7 @@ struct CameraScreen: View {
                     CreateTool(icon: camera.torchOn ? "bolt.fill" : "bolt.slash", title: featureText("Blitz", "Flash")) { camera.toggleTorch() }
                     CreateTool(icon: "timer", title: delay == 0 ? featureText("Timer", "Timer") : "\(delay) s") { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0 }
                     CreateTool(icon: "speedometer", title: featureText("Tempo", "Speed"), active: stickerOn) {
-                        if stickerOn { stickerOn = false; tracker.stop() } else { showStickerNotice = true }
+                        if stickerOn { showStickerStyles = true } else { showStickerNotice = true }
                     }
                 }
                 .disabled(camera.isRecording)
