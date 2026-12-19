@@ -108,21 +108,7 @@ private struct PostCard: View {
                 }
             }
 
-            if post.type == .image, let imageUrl = post.imageUrl, let url = URL(string: imageUrl) {
-                // .fit: das ganze Bild bleibt sichtbar, Seitenverhältnis bleibt erhalten, die Höhe passt
-                // sich dem Bild an (Hoch-/Quer-/Quadratformat), das Layout wird nicht breiter.
-                CachedAsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().aspectRatio(contentMode: .fit)
-                    default:
-                        Rectangle().fill(AppColor.surfaceElevated).frame(height: 220)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: 520)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
+            if post.type == .image { PostMediaCarousel(post: post) }
 
             if !post.text.isEmpty {
                 Text(post.text)

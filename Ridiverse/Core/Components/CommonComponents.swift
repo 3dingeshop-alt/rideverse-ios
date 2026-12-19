@@ -156,12 +156,15 @@ struct VehicleCategoryMultiSelectRow: View {
 /// Gemeinsam genutzt von der Einzelauswahl und allen Filter-Menüs in der App.
 @ViewBuilder
 func vehicleCategoryMenuGroups(onSelect: @escaping (VehicleCategory) -> Void) -> some View {
-    ForEach([VehicleCategory.electricGroup, VehicleCategory.classicGroup, VehicleCategory.otherGroup], id: \.self) { group in
+    ForEach([VehicleCategory.electricGroup, VehicleCategory.classicGroup], id: \.self) { group in
         Menu(group.first?.groupLabel ?? "") {
             ForEach(group) { category in
                 Button(category.localizedLabel) { onSelect(category) }
             }
         }
+    }
+    ForEach(VehicleCategory.otherGroup) { category in
+        Button(category.localizedLabel) { onSelect(category) }
     }
 }
 

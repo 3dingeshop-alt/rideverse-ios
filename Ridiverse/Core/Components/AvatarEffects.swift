@@ -20,15 +20,25 @@ enum AvatarEffect: String, CaseIterable, Identifiable {
 /// Einmal je Konto laden, damit Listen und Videos nicht ständig nachfragen.
 @MainActor final class AvatarEffectStore: ObservableObject {
     static let shared = AvatarEffectStore()
-    @Published private var effects: [String: String] = [:]
+    private static let key = "rideverse.avatarEffects"
+    /// Zuletzt bekannte Auswahl je Konto, damit sie direkt nach dem App-Start wieder da ist.
+    @Published private var effects: [String: String] = UserDefaults.standard.dictionary(forKey: "rideverse.avatarEffects") as? [String: String] ?? [:] {
+        didSet { UserDefaults.standard.set(effects, forKey: Self.key) }
+    }
     private var requested = Set<String>()
 
     func effect(_ uid: String) -> AvatarEffect? { effects[uid].flatMap(AvatarEffect.init) }
+    func value(_ uid: String) -> String { effects[uid] ?? "" }
     func set(_ uid: String, _ value: String) { effects[uid] = value; requested.insert(uid) }
     func load(_ uid: String) async {
         guard !uid.isEmpty, requested.insert(uid).inserted else { return }
-        let doc = try? await Firestore.firestore().collection("users").document(uid).getDocument()
-        effects[uid] = doc?.data()?["avatarEffect"] as? String ?? ""
+        // Fehlschlag (kein Netz, Anmeldung noch nicht fertig): beim nächsten Anzeigen erneut versuchen.
+        guard let doc = try? await Firestore.firestore().collection("users").document(uid).getDocument(), let data = doc.data() else {
+            requested.remove(uid)
+            return
+        }
+        let value = data["avatarEffect"] as? String ?? ""
+        if effects[uid] != value { effects[uid] = value }
     }
 }
 
@@ -178,10 +188,14 @@ struct AvatarEffectPickerView: View {
     }
 
     private func load() async {
+        // Die freien Animationen gehen ohne Server; nur 2026/27 schaltet er frei.
+        active = AvatarEffectStore.shared.value(uid)
+        unlocked = AvatarEffect.allCases.filter { $0 != .newyear2627 }.map(\.rawValue)
         do {
             let data = try await functions.httpsCallable("getAvatarEffects").call().data as? [String: Any] ?? [:]
-            unlocked = data["unlocked"] as? [String] ?? []
-            active = data["active"] as? String ?? ""
+            unlocked = data["unlocked"] as? [String] ?? unlocked
+            active = data["active"] as? String ?? active
+            AvatarEffectStore.shared.set(uid, active)
         } catch { message = error.localizedDescription }
     }
 

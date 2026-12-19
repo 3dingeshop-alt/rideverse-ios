@@ -38,17 +38,22 @@ struct LiveShareSettingsView: View {
                     Toggle(isOn: Binding(get: { share.friends }, set: { share.set(friends: $0, club: share.club, everyone: share.everyone) })) {
                         label(featureText("Freunde", "Friends"), featureText("Live, nur bestätigte Freunde", "Live, confirmed friends only"))
                     }
+                    if share.zone == nil {
+                        Text(featureText("Für „Meine Clubs“ und „Alle“ brauchst du zuerst eine private Zone.", "“My clubs” and “Everyone” need a private zone first."))
+                            .font(.caption).foregroundColor(AppColor.textSecondary)
+                    }
                     Toggle(isOn: Binding(get: { share.club }, set: { share.set(friends: share.friends, club: $0, everyone: share.everyone) })) {
                         label(featureText("Meine Clubs", "My clubs"), featureText("Live, nur Mitglieder", "Live, members only"))
                     }
+                    .disabled(share.zone == nil)
                     Toggle(isOn: Binding(get: { share.everyone }, set: { value in
                         if value { confirmEveryone = true } else { share.set(friends: share.friends, club: share.club, everyone: false) }
                     })) {
                         label(featureText("Alle", "Everyone"), featureText("Verzögert und unregelmäßig, erst ab 18", "Delayed and irregular, 18+ only"))
                     }
+                    .disabled(share.zone == nil)
                 }
                 .tint(AppColor.accent)
-                .disabled(share.zone == nil)
                 if share.needsAlways {
                     VStack(alignment: .leading, spacing: RVSpacing.s) {
                         Text(featureText("Damit das im Hintergrund klappt, braucht RideVerse „Standort: Immer“.", "To work in the background RideVerse needs “Location: Always”."))

@@ -79,7 +79,8 @@ struct CreateFlowView: View {
             case .publish:
                 CreatePostSheet(vm: vm, defaultCategory: defaultCategory, preset: preset,
                                 onBackToEditor: { stage = (preset == nil || preset == .text) ? .camera : .editor },
-                                soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername)
+                                soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername,
+                                soundFile: soundURL, soundTitle: soundTitle)
             }
         }
         .rideverseAppearance()

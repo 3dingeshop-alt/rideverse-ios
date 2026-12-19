@@ -1,98 +1,191 @@
 import SwiftUI
 import FirebaseFirestore
 
-/// Suche als durchscheinendes Glas-Sheet mit schlankem Suchfeld (keine große schwarze Fläche).
-/// Android: `FeedSearchSheet`.
+/// Suche wie bei TikTok: Verlauf und Vorschläge, danach Reiter „Top / Videos / Nutzer“ mit zweispaltigem Raster.
+/// Android folgt mit dem nächsten Android-Umbau.
 struct FeedSearchView: View {
+    var suggestions: [String] = []
     let onUser: (String) -> Void
     let onItem: (FeedItem) -> Void
     @Environment(\.dismiss) private var dismiss
+    @StateObject private var history = SearchHistory()
     @State private var query = ""
-    @State private var rows: [[String: Any]] = []
+    @State private var submitted = ""
+    @State private var rows: [SearchHit] = []
+    @State private var tab = SearchTab.top
     @State private var busy = false
+    @State private var showAllHistory = false
     @State private var message: String?
+    @FocusState private var focused: Bool
     private let api = SafetyViewModel()
 
+    private enum SearchTab: CaseIterable, Identifiable {
+        case top, videos, users
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .top: return "Top"
+            case .videos: return "Videos"
+            case .users: return featureText("Nutzer", "Users")
+            }
+        }
+    }
+
+    /// Ergebnisse gelten nur, solange der Suchbegriff im Feld unverändert ist.
+    private var showsResults: Bool { !submitted.isEmpty && submitted == query }
+
     var body: some View {
-        VStack(spacing: RVSpacing.m) {
-            ZStack {
-                Text(featureText("Suche", "Search")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                HStack {
-                    Spacer()
-                    Button(featureText("Schließen", "Close")) { dismiss() }
-                        .font(.subheadline).foregroundColor(AppColor.accent)
-                }
-            }
-            .padding(.top, RVSpacing.l)
-            RVSearchField(placeholder: featureText("Titel, Text, Hashtag oder Nutzername", "Title, text, hashtag or username"), text: $query)
-            if busy { ProgressView().tint(AppColor.accent) }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(rows, id: \.searchIdentity) { row in
-                        Button {
-                            if row.featureString("collection") == "users" { onUser(row.featureString("id")); dismiss() }
-                            else { Task { await open(row) } }
-                        } label: { resultRow(row) }
-                        .buttonStyle(.plain)
-                        .disabled(busy)
-                        Rectangle().fill(AppColor.separator).frame(height: 0.5).padding(.leading, 48)
-                    }
-                    if query.trimmingCharacters(in: .whitespaces).count >= 2 && rows.isEmpty && !busy && message == nil {
-                        Text(featureText("Keine Treffer.", "No results.")).font(.subheadline).foregroundColor(AppColor.textSecondary).padding(.top, RVSpacing.l)
-                    }
-                }
-            }
-            .scrollDismissesKeyboard(.interactively)
+        VStack(spacing: 0) {
+            bar
+            if showsResults { results } else { start }
         }
-        .padding(.horizontal, RVSpacing.l)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        // Durchscheinend wie früher: Sheet-Hintergrund klar, nur ein zarter Glasschleier über dem Feed.
-        .background(.ultraThinMaterial.opacity(0.55))
-        .modifier(ClearSheetBackground())
+        .background(AppColor.background.ignoresSafeArea())
+        .foregroundColor(AppColor.textPrimary)
         .rideverseAppearance()
-        .task(id: query) {
-            guard query.trimmingCharacters(in: .whitespaces).count >= 2 else { rows = []; return }
-            do {
-                try await Task.sleep(nanoseconds: 400_000_000); try Task.checkCancellation(); busy = true; defer { busy = false }
-                let response = try await api.call("searchCommunityFeed", ["query": String(query.prefix(80))]); try Task.checkCancellation()
-                rows = response.featureRows("results")
-            } catch is CancellationError {} catch { message = featureText(error.localizedDescription, "Search is unavailable. The new server version and search index are required.") }
-        }
+        .onAppear { focused = true }
         .toast($message, isError: true)
     }
 
-    private func resultRow(_ row: [String: Any]) -> some View {
-        HStack(spacing: RVSpacing.m) {
-            Image(systemName: resultSymbol(row.featureString("collection")))
-                .font(.system(size: 15, weight: .semibold)).foregroundColor(AppColor.accent)
-                .frame(width: 36, height: 36).background(AppColor.fieldGlass, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.featureString("title")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(2)
-                Text("@\(row.featureString("username")) · \(resultKind(row.featureString("collection")))").font(.caption).foregroundColor(AppColor.textSecondary)
+    private var bar: some View {
+        HStack(spacing: RVSpacing.s) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left").font(.headline).frame(width: 32, height: 36).contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
+            .accessibilityLabel(featureText("Zurück", "Back"))
+            HStack(spacing: RVSpacing.s) {
+                Image(systemName: "magnifyingglass").foregroundColor(AppColor.textSecondary)
+                TextField(featureText("Suchen", "Search"), text: $query)
+                    .focused($focused).submitLabel(.search).autocorrectionDisabled()
+                    .onSubmit { search(query) }
+                if !query.isEmpty {
+                    Button { query = ""; submitted = ""; focused = true } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary)
+                    }.accessibilityLabel(featureText("Eingabe löschen", "Clear"))
+                }
+            }
+            .font(.subheadline)
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+            .background(AppColor.surfaceElevated, in: Capsule())
+            Button(featureText("Suchen", "Search")) { search(query) }
+                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
+                .disabled(query.trimmingCharacters(in: .whitespaces).count < 2)
         }
-        .padding(.vertical, RVSpacing.s)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
     }
-    private func resultSymbol(_ collection: String) -> String { collection == "users" ? "person.fill" : collection == "shorts" ? "play.fill" : "text.bubble.fill" }
-    private func resultKind(_ collection: String) -> String { collection == "users" ? featureText("Fahrer", "Rider") : collection == "shorts" ? "Video" : featureText("Beitrag", "Post") }
-    private func open(_ row: [String: Any]) async {
+
+    private var start: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(showAllHistory ? history.entries : Array(history.entries.prefix(6)), id: \.self) { entry in
+                    HStack(spacing: RVSpacing.m) {
+                        Button { search(entry) } label: {
+                            HStack(spacing: RVSpacing.m) {
+                                Image(systemName: "clock").foregroundColor(AppColor.textSecondary)
+                                Text(entry).lineLimit(2)
+                                Spacer(minLength: 0)
+                            }.contentShape(Rectangle())
+                        }
+                        Button { history.remove(entry) } label: {
+                            Image(systemName: "xmark").font(.caption).foregroundColor(AppColor.textSecondary)
+                                .frame(width: 32, height: 32).contentShape(Rectangle())
+                        }.accessibilityLabel(featureText("Aus dem Verlauf entfernen", "Remove from history"))
+                    }
+                    .padding(.vertical, RVSpacing.xs)
+                }
+                if history.entries.count > 6 {
+                    Button(showAllHistory ? featureText("Weniger anzeigen", "Show less") : featureText("Mehr anzeigen", "Show more")) { showAllHistory.toggle() }
+                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.s)
+                }
+                if !suggestions.isEmpty {
+                    if !history.entries.isEmpty { RVDivider().padding(.vertical, RVSpacing.s) }
+                    Text(featureText("Vielleicht gefällt dir", "You may like")).font(.subheadline.weight(.bold)).padding(.vertical, RVSpacing.s)
+                    ForEach(suggestions, id: \.self) { word in
+                        Button { search(word) } label: {
+                            HStack(spacing: RVSpacing.m) {
+                                Circle().fill(AppColor.accent).frame(width: 6, height: 6)
+                                Text(word).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }.padding(.vertical, RVSpacing.s).contentShape(Rectangle())
+                        }
+                    }
+                }
+            }
+            .font(.subheadline)
+            .buttonStyle(.plain)
+            .padding(.horizontal, RVSpacing.l)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var results: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(SearchTab.allCases) { value in
+                    Button { tab = value } label: {
+                        VStack(spacing: RVSpacing.xs) {
+                            Text(value.title).font(.subheadline.weight(tab == value ? .bold : .regular))
+                                .foregroundColor(tab == value ? AppColor.textPrimary : AppColor.textSecondary)
+                            Rectangle().fill(tab == value ? AppColor.accent : .clear).frame(height: 2)
+                        }.frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            RVDivider()
+            ScrollView {
+                let users = rows.filter { $0.collection == "users" }
+                let content = rows.filter { $0.collection != "users" && (tab != .videos || $0.collection == "shorts") }
+                LazyVStack(spacing: 0) {
+                    if busy { ProgressView().tint(AppColor.accent).padding(RVSpacing.xl) }
+                    if tab != .videos {
+                        ForEach(tab == .top ? Array(users.prefix(3)) : users) { hit in
+                            Button { onUser(hit.sourceId); dismiss() } label: { SearchUserRow(hit: hit) }.buttonStyle(.plain)
+                        }
+                    }
+                    if tab != .users {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: RVSpacing.xs, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: RVSpacing.m) {
+                            ForEach(content) { hit in
+                                Button { Task { await open(hit) } } label: { SearchGridCell(hit: hit) }
+                                    .buttonStyle(.plain).disabled(busy)
+                            }
+                        }
+                        .padding(RVSpacing.xs)
+                    }
+                    let empty = tab == .users ? users.isEmpty : tab == .videos ? content.isEmpty : rows.isEmpty
+                    if empty && !busy {
+                        Text(featureText("Keine Treffer.", "No results.")).font(.subheadline).foregroundColor(AppColor.textSecondary).padding(.top, RVSpacing.xl)
+                    }
+                }
+            }
+        }
+    }
+
+    private func search(_ raw: String) {
+        let value = String(raw.trimmingCharacters(in: .whitespaces).prefix(80))
+        guard value.count >= 2 else { return }
+        query = value; submitted = value; focused = false; rows = []; tab = .top
+        history.add(value)
+        busy = true
+        Task {
+            defer { if submitted == value { busy = false } }
+            do {
+                let response = try await api.call("searchCommunityFeed", ["query": value])
+                if submitted == value { rows = response.featureRows("results").map(SearchHit.init) }
+            } catch {
+                if submitted == value { message = error.localizedDescription }
+            }
+        }
+    }
+
+    private func open(_ hit: SearchHit) async {
         busy = true; defer { busy = false }
         do {
-            let collection = row.featureString("collection")
-            guard ["shorts", "posts"].contains(collection) else { return }
-            let doc = try await Firestore.firestore().collection(collection).document(row.featureString("id")).getDocument()
+            guard ["shorts", "posts"].contains(hit.collection) else { return }
+            let doc = try await Firestore.firestore().collection(hit.collection).document(hit.sourceId).getDocument()
             guard let data = doc.data(), data["isHiddenByModerator"] as? Bool != true else { return }
-            let item: FeedItem = collection == "shorts" ? .video(ShortVideo(id: doc.documentID, data: data)) : .post(Post(id: doc.documentID, data: data))
+            let item: FeedItem = hit.collection == "shorts" ? .video(ShortVideo(id: doc.documentID, data: data)) : .post(Post(id: doc.documentID, data: data))
             onItem(item); dismiss()
         } catch { message = error.localizedDescription }
     }
 }
-private struct ClearSheetBackground: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 16.4, *) { content.presentationBackground(.clear).presentationCornerRadius(RVRadius.xl) } else { content }
-    }
-}
-private extension Dictionary where Key == String, Value == Any { var searchIdentity: String { featureString("collection") + ":" + featureString("id") } }

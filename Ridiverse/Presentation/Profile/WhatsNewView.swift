@@ -11,24 +11,20 @@ struct WhatsNewView: View {
 
     private var entries: [Entry] {
         [
-            Entry(icon: "map", title: featureText("Neue Karte", "New map"),
-                  text: featureText("Freunde, Clubs und Ausfahrten auf einen Blick, mit privater Zone.", "Friends, clubs and rides at a glance, with a private zone.")),
-            Entry(icon: "cross.case", title: featureText("SOS einfacher", "Simpler SOS"),
-                  text: featureText("Ein Tipp löst aus. Kontakte per QR-Code, gegenseitig.", "One tap triggers. Link contacts by QR code, both ways.")),
-            Entry(icon: "record.circle", title: featureText("Nur aufzeichnen", "Record only"),
-                  text: featureText("Fahrt mit Strecke und Route speichern.", "Save distance and route of a ride.")),
-            Entry(icon: "photo.on.rectangle.angled", title: featureText("Flyer und Profilbilder", "Flyers and profile cards"),
-                  text: featureText("Flyer zum Treffen und Karten von deinem Profil, auch als Video vom iPhone.", "Event flyers and cards of your profile, also as video made on your iPhone.")),
-            Entry(icon: "wand.and.stars", title: featureText("Profil-Animationen", "Profile animations"),
-                  text: featureText("Animationen über deinem Profilrahmen.", "Animations on top of your profile frame.")),
-            Entry(icon: "person.3", title: featureText("Clubs", "Clubs"),
-                  text: featureText("Chat, Ausfahrten und teilbarer Link.", "Chat, rides and a shareable link.")),
+            Entry(icon: "magnifyingglass", title: featureText("Neue Suche", "New search"),
+                  text: featureText("Verlauf, Vorschläge und Reiter für Videos und Nutzer.", "History, suggestions and tabs for videos and users.")),
+            Entry(icon: "photo.on.rectangle.angled", title: featureText("Fotos zum Wischen", "Swipeable photos"),
+                  text: featureText("Bis zu zehn Fotos je Beitrag, auf Wunsch mit Sound.", "Up to ten photos per post, with sound if you like.")),
+            Entry(icon: "lock", title: featureText("Nur ich", "Only me"),
+                  text: featureText("Beiträge, die auf deinem iPhone bleiben.", "Posts that stay on your iPhone.")),
+            Entry(icon: "square.and.arrow.up", title: featureText("Veröffentlichen neu", "New publish screen"),
+                  text: featureText("Aufgeräumt, mit Sichtbarkeit und Entwürfen.", "Tidied up, with visibility and drafts.")),
+            Entry(icon: "location", title: featureText("Standort für Freunde", "Location for friends"),
+                  text: featureText("Geht jetzt auch ohne private Zone.", "Now works without a private zone.")),
+            Entry(icon: "calendar", title: featureText("Treffen-Fotos", "Event photos"),
+                  text: featureText("Antippen und groß ansehen.", "Tap to view large.")),
             Entry(icon: "speedometer", title: featureText("Tempo-Sticker", "Speed stickers"),
-                  text: featureText("Vier Ausführungen, frei verschiebbar.", "Four styles, drag them anywhere.")),
-            Entry(icon: "fuelpump", title: featureText("Tankstellen", "Fuel stations"),
-                  text: featureText("Preise wie an der Tafel, mit Empfehlung.", "Board-style prices with a recommendation.")),
-            Entry(icon: "iphone.and.arrow.forward", title: featureText("Handy wechseln", "Switch phone"),
-                  text: featureText("Fahrten und Einstellungen per Code mitnehmen.", "Move rides and settings with a code.")),
+                  text: featureText("Schon in der Kamera verschiebbar.", "Movable right in the camera.")),
         ]
     }
 

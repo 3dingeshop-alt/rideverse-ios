@@ -32,6 +32,14 @@ struct FeedView: View {
     @State private var headerHeight: CGFloat = 0
     @State private var chatUid:String?
     @State private var openUid: String?
+    /// Vorschläge für die Suche: die häufigsten Hashtags der geladenen Videos.
+    private var searchSuggestions: [String] {
+        var count: [String: Int] = [:]
+        for case .video(let video) in vm.items {
+            for tag in video.hashtags where tag.count >= 2 { count[tag.lowercased(), default: 0] += 1 }
+        }
+        return Array(count.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(6).map(\.key))
+    }
     @State private var showSearch = false
     @State private var showCreate = false
     @State private var showShowcase = false
@@ -70,8 +78,8 @@ struct FeedView: View {
                 uploadOverlay
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSearch) {
-                FeedSearchView(onUser: { uid in openUid = uid }, onItem: { item in
+            .fullScreenCover(isPresented: $showSearch) {
+                FeedSearchView(suggestions: searchSuggestions, onUser: { uid in openUid = uid }, onItem: { item in
                     vm.includeSearchItem(item)
                     tab = item.isVideo ? .shorts : .feed
                 })

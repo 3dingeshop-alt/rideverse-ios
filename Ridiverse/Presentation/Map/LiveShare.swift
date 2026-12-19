@@ -58,7 +58,10 @@ import FirebaseFunctions
         zoneRadius = max(100, store.object(forKey: key("radius")) as? Double ?? 500)
         if let lat = store.object(forKey: key("lat")) as? Double, let lon = store.object(forKey: key("lon")) as? Double {
             zone = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-        } else { zone = nil }
+        } else {
+            zone = nil
+            club = false; everyone = false
+        }
         apply()
     }
 
@@ -70,9 +73,9 @@ import FirebaseFunctions
         UserDefaults.standard.set(zoneRadius, forKey: key("radius"))
     }
 
-    /// Ohne Schutzzone lässt sich nichts einschalten.
+    /// „Meine Clubs“ und „Alle“ gehen nur mit Schutzzone, Freunde auch ohne.
     func set(friends: Bool, club: Bool, everyone: Bool) {
-        guard zone != nil || !(friends || club || everyone) else {
+        guard zone != nil || !(club || everyone) else {
             message = featureText("Lege zuerst deine private Zone fest.", "Set your private zone first."); return
         }
         self.friends = friends; self.club = club; self.everyone = everyone
@@ -163,6 +166,7 @@ import FirebaseFunctions
             return
         }
         if now - lastMoving > 300 { endTracking(); return }
+        insideZone = false
         // Schutzzone: nichts senden und eine laufende Freigabe sofort beenden. Die Ungenauigkeit zählt zugunsten der Zone.
         if let zone {
             let distance = value.distance(from: CLLocation(latitude: zone.latitude, longitude: zone.longitude))

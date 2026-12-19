@@ -572,6 +572,9 @@ private struct ZweitaktMapView: View {
 struct ZweitaktDetailView: View {
     let event: ZweitaktEvent
 
+    @State private var photoStart: PhotoStart?
+    private struct PhotoStart: Identifiable { let id: Int }
+
     var body: some View {
         ZStack {
             RVBackdrop()
@@ -597,7 +600,11 @@ struct ZweitaktDetailView: View {
                     if event.photoList.isEmpty {
                         Text(featureText("Für dieses Treffen gibt es noch keine Bilder.", "There are no photos for this event yet."))
                             .font(.footnote).foregroundColor(AppColor.textSecondary)
-                    } else { photoStrip }
+                    } else {
+                        photoStrip.fullScreenCover(item: $photoStart) { start in
+                            ZweitaktPhotoViewer(urls: event.photoList.map(\.url), index: start.id)
+                        }
+                    }
                     ZweitaktVideoSection(eventId: event.id)
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)
@@ -700,14 +707,17 @@ struct ZweitaktDetailView: View {
                 .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: RVSpacing.s) {
-                    ForEach(event.photoList, id: \.url) { photo in
+                    ForEach(Array(event.photoList.enumerated()), id: \.offset) { offset, photo in
                         if let url = URL(string: photo.vorschauUrl) {
                             CachedAsyncImage(url: url) { phase in
                                 if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceElevated }
                             }
                             .frame(width: 150, height: 112)
                             .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
-                            .accessibilityHidden(true)
+                            .contentShape(Rectangle())
+                            .onTapGesture { photoStart = PhotoStart(id: offset) }
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityLabel(featureText("Foto groß ansehen", "View photo"))
                         }
                     }
                 }

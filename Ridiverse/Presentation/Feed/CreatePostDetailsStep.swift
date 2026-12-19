@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// Schritt 2 des Erstellen-Ablaufs: Vorschau, Titel mit Zähler, Fahrzeugkategorie, Kontingent und „Veröffentlichen“.
 /// Zeigt nur an; Kontingent, Plus und Sponsor-Freigabe entscheidet der Server.
@@ -6,7 +7,10 @@ struct CreatePostDetailsStep: View {
     @ObservedObject var flow: UploadFlowModel
     @ObservedObject var vm: FeedViewModel
     @EnvironmentObject var auth: AuthViewModel
+    @Environment(\.dismiss) private var dismiss
     @State private var showEditor = false
+    @State private var showSounds = false
+    @State private var morePhotos: [PhotosPickerItem] = []
 
     private var uploadRunning: Bool {
         if case .working = vm.uploadState { return true }
@@ -16,28 +20,41 @@ struct CreatePostDetailsStep: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: RVSpacing.l) {
-                    preview
-                    if flow.kind == .video {
-                        editButton
+                VStack(alignment: .leading, spacing: RVSpacing.m) {
+                    mediaStrip
+                    captionEditor
+                    chips
+                    RVDivider()
+                    if flow.kind == .video { editButton }
+                    if flow.kind == .image { soundRow }
+                    categoryEditor
+                    RVDivider()
+                    visibilityRow
+                    if flow.kind == .video && !flow.onlyMe {
                         sponsorToggle
                         soundReuseToggle
                         quotaPanel
+                        videoHints
                     }
-                    categoryEditor
-                    captionEditor
                     if let error = flow.errorText { Text(error).font(.footnote).foregroundColor(AppColor.error) }
-                    if flow.kind == .video { videoHints }
                 }
                 .padding(RVSpacing.l)
             }
             VStack(spacing: RVSpacing.xs) {
-                if uploadRunning {
+                if uploadRunning && !flow.onlyMe {
                     Text(featureText("Ein anderer Upload läuft noch. Bitte warte, bis er fertig ist.", "Another upload is still running. Please wait until it finishes."))
                         .font(.footnote).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                 }
-                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Veröffentlichen", "Publish")), isEnabled: flow.canSubmit && !uploadRunning) {
-                    if let user = auth.currentUser { flow.submit(feed: vm, user: user) }
+                HStack(spacing: RVSpacing.m) {
+                    RidiverseSecondaryButton(title: LocalizedStringKey(featureText("Entwürfe", "Drafts"))) {
+                        flow.saveCaption(uid: auth.currentUser?.uid)
+                        dismiss()
+                    }
+                    RidiversePrimaryButton(title: LocalizedStringKey(flow.onlyMe ? featureText("Speichern", "Save") : featureText("Veröffentlichen", "Publish")),
+                                           isEnabled: flow.canSubmit && (flow.onlyMe || !uploadRunning)) {
+                        if let user = auth.currentUser { flow.submit(feed: vm, user: user) }
+                        if flow.savedPrivately { RVHaptic.success(); dismiss() }
+                    }
                 }
             }
             .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
@@ -51,6 +68,119 @@ struct CreatePostDetailsStep: View {
                 })
             }
         }
+        .sheet(isPresented: $showSounds) {
+            VideoSoundPicker { url, title, _, _, creator in
+                flow.soundFile = url
+                flow.soundTitle = creator.isEmpty ? title : title + " · @" + creator
+            }
+        }
+        .onChange(of: morePhotos) { items in
+            guard !items.isEmpty else { return }
+            Task { await add(items) }
+        }
+    }
+
+    // MARK: Fotos, Ton, Sichtbarkeit
+
+    @ViewBuilder
+    private var mediaStrip: some View {
+        if flow.kind == .image {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: RVSpacing.s) {
+                    ForEach(Array(([flow.pickedImageData].compactMap { $0 } + flow.extraImages).enumerated()), id: \.offset) { offset, data in
+                        if let image = UIImage(data: data) {
+                            Image(uiImage: image).resizable().scaledToFill()
+                                .frame(width: 100, height: 132).clipped()
+                                .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    if offset > 0 {
+                                        Button { flow.extraImages.remove(at: offset - 1) } label: {
+                                            Image(systemName: "xmark.circle.fill").font(.title3).foregroundColor(.white).shadow(radius: 2)
+                                        }
+                                        .padding(RVSpacing.xs)
+                                        .accessibilityLabel(featureText("Foto entfernen", "Remove photo"))
+                                    }
+                                }
+                        }
+                    }
+                    if flow.extraImages.count < 9 {
+                        PhotosPicker(selection: $morePhotos, maxSelectionCount: 9 - flow.extraImages.count, matching: .images) {
+                            Image(systemName: "plus").font(.title2).foregroundColor(AppColor.textSecondary)
+                                .frame(width: 100, height: 132)
+                                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                        }
+                        .accessibilityLabel(featureText("Weitere Fotos hinzufügen", "Add more photos"))
+                    }
+                }
+            }
+        } else {
+            preview
+        }
+    }
+
+    private func add(_ items: [PhotosPickerItem]) async {
+        defer { morePhotos = [] }
+        for item in items where flow.extraImages.count < 9 {
+            if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data),
+               let small = CreatePostSheet.downscaledJPEG(image, maxDimension: 1600) {
+                flow.extraImages.append(small)
+            }
+        }
+    }
+
+    private var chips: some View {
+        HStack(spacing: RVSpacing.s) {
+            chip("number") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "#" : " #" }
+            chip("at") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "@" : " @" }
+        }
+    }
+
+    private func chip(_ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                .frame(width: 36, height: 36)
+                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+        }.buttonStyle(.plain)
+    }
+
+    private var soundRow: some View {
+        HStack(spacing: RVSpacing.m) {
+            Button { showSounds = true } label: {
+                row("music.note", flow.soundFile == nil ? featureText("Sound hinzufügen", "Add sound") : flow.soundTitle, detail: "")
+            }.buttonStyle(.plain)
+            if flow.soundFile != nil {
+                Button { flow.soundFile = nil; flow.soundTitle = "" } label: {
+                    Image(systemName: "xmark").foregroundColor(AppColor.textSecondary).frame(width: 32, height: 32)
+                }.accessibilityLabel(featureText("Sound entfernen", "Remove sound"))
+            }
+        }
+    }
+
+    private var visibilityRow: some View {
+        Menu {
+            Button(featureText("Alle", "Everyone")) { flow.onlyMe = false }
+            Button(featureText("Nur ich (bleibt auf diesem iPhone)", "Only me (stays on this iPhone)")) { flow.onlyMe = true }
+        } label: {
+            row(flow.onlyMe ? "lock" : "globe",
+                flow.onlyMe ? featureText("Nur du kannst diesen Beitrag sehen", "Only you can see this post")
+                            : featureText("Alle können diesen Beitrag sehen", "Everyone can see this post"),
+                detail: flow.onlyMe ? featureText("Wird nicht hochgeladen.", "Is not uploaded.") : "")
+        }
+    }
+
+    private func row(_ icon: String, _ title: String, detail: String) -> some View {
+        HStack(spacing: RVSpacing.m) {
+            Image(systemName: icon).frame(width: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                if !detail.isEmpty { Text(detail).font(.caption).foregroundColor(AppColor.textSecondary) }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption).foregroundColor(AppColor.textSecondary)
+        }
+        .foregroundColor(AppColor.textPrimary)
+        .padding(.vertical, RVSpacing.s)
+        .contentShape(Rectangle())
     }
 
     // MARK: Vorschau
@@ -59,10 +189,6 @@ struct CreatePostDetailsStep: View {
     private var preview: some View {
         if flow.kind == .video, let url = flow.pickedVideoURL {
             PickedVideoPreview(url: url)
-        } else if flow.kind == .image, let data = flow.pickedImageData, let image = UIImage(data: data) {
-            Image(uiImage: image).resizable().scaledToFill()
-                .frame(maxWidth: .infinity).frame(height: 220).clipped()
-                .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
         }
     }
 

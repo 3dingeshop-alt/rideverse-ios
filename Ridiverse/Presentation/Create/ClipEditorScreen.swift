@@ -144,12 +144,13 @@ struct ClipEditorScreen: View {
                 if let first = samples.first {
                     // Antippen öffnet die Ausführungen, Ziehen verschiebt.
                     RideStickerBadge(sample: samples.last ?? first)
-                        .position(x: frame.minX + frame.width * tempoLook.position.x, y: frame.minY + frame.height * tempoLook.position.y)
+                        .contentShape(Rectangle())
                         .onTapGesture { showTempoStyles = true }
-                        .gesture(DragGesture(coordinateSpace: .named("canvas")).onChanged { value in
+                        .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("canvas")).onChanged { value in
                             tempoLook.position = CGPoint(x: min(1, max(0, (value.location.x - frame.minX) / max(1, frame.width))),
                                                          y: min(1, max(0, (value.location.y - frame.minY) / max(1, frame.height))))
                         })
+                        .position(x: frame.minX + frame.width * tempoLook.position.x, y: frame.minY + frame.height * tempoLook.position.y)
                 }
             }
             .coordinateSpace(name: "canvas")

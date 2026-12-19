@@ -6,6 +6,7 @@ import FirebaseFunctions
 
 enum AuthRepositoryError: LocalizedError {
     case profileNotFound
+    case emailTaken
     case invalidServerResponse
     case accountBanned
     case tooYoung(minAge: Int)
@@ -16,6 +17,7 @@ enum AuthRepositoryError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .profileNotFound: return "Nutzerprofil nicht gefunden."
+        case .emailTaken: return featureText("Zu dieser E-Mail gibt es schon ein Konto. Melde dich an (auch mit Google oder Apple möglich) oder setze das Passwort zurück.", "There is already an account for this email. Sign in (Google or Apple work too) or reset the password.")
         case .invalidServerResponse: return "Ungültige Serverantwort. Bitte versuche es erneut."
         case .accountBanned: return "Dieses Konto wurde gesperrt."
         case .tooYoung(let minAge): return "Registrierung erst ab \(minAge) Jahren möglich."
@@ -66,7 +68,18 @@ final class AuthRepository {
             throw AuthRepositoryError.usernameTaken
         }
 
-        let result = try await auth.createUser(withEmail: email, password: password)
+        let result: AuthDataResult
+        do {
+            result = try await auth.createUser(withEmail: email, password: password)
+        } catch let error as NSError where error.code == AuthErrorCode.emailAlreadyInUse.rawValue {
+            // Frueherer Versuch brach nach der Kontoanlage ab: mit demselben Passwort hier weitermachen.
+            guard let existing = try? await auth.signIn(withEmail: email, password: password) else { throw AuthRepositoryError.emailTaken }
+            if try await fetchUser(uid: existing.user.uid, healAdminRole: false) != nil {
+                try? auth.signOut()
+                throw AuthRepositoryError.emailTaken
+            }
+            result = existing
+        }
         let uid = result.user.uid
 
         let user = User(
@@ -84,7 +97,8 @@ final class AuthRepository {
         do {
             try await createUserProfile(username: cleanUsername, birthDateEpochDay: birthDateEpochDay, vehicleCategories: vehicleCategories)
         } catch {
-            if isUsernameTaken(error) { try? await result.user.delete() }
+            // Gerätesperre (code 8) oder vergebener Name: kein leeres Konto zurücklassen.
+            if isUsernameTaken(error) || (error as NSError).code == FunctionsErrorCode.resourceExhausted.rawValue { try? await result.user.delete() }
             throw error
         }
         return user
@@ -199,12 +213,15 @@ final class AuthRepository {
         let document = db.collection("users").document(uid)
         var profile: [String: Any]?
         var privateData: [String: Any]?
+        var profileFromCache = true
         // Firestore ruft beide Beobachter nacheinander auf dem Hauptthread auf.
         let publish = { [weak self] in
             guard let data = profile else { return }
             let user = User(uid: uid, data: data.merging(privateData ?? [:]) { _, own in own })
+            let cached = profileFromCache
             Task { @MainActor in
                 guard let self, self.currentUserId == uid else { return }
+                if user.isBanned && cached { return }
                 if user.isBanned {
                     SuspensionNotice.shared.show(user)
                     await IOSOnlinePresence.shared.stopForSignOut()
@@ -212,8 +229,10 @@ final class AuthRepository {
                 } else { onChange(user) }
             }
         }
-        let main = document.addSnapshotListener { snapshot, error in
+        // includeMetadataChanges: sonst kommt bei unveränderten Daten keine Bestätigung vom Server nach dem Zwischenspeicher.
+        let main = document.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
             guard error == nil, let data = snapshot?.data() else { return }
+            profileFromCache = snapshot?.metadata.isFromCache ?? true
             profile = data
             publish()
         }
@@ -269,6 +288,7 @@ final class AuthRepository {
     private func createUserProfile(username: String, birthDateEpochDay: Int64, vehicleCategories: [VehicleCategory]) async throws {
         do {
             _ = try await functions.httpsCallable("createUserProfile").call([
+                "deviceKey": DeviceIdentity.key,
                 "username": username,
                 "birthDateEpochDay": birthDateEpochDay,
                 "vehicleCategories": vehicleCategories.map(\.rawValue),
@@ -461,6 +481,15 @@ final class AuthRepository {
             data.merge(own) { _, value in value }
         }
         var user = User(uid: uid, data: data)
+        // Eine Sperre zählt nur, wenn der Server sie jetzt bestätigt; ohne Netz entscheiden weiter die Serverregeln.
+        if user.isBanned && snapshot.metadata.isFromCache {
+            if let fresh = try? await docRef.getDocument(source: .server).data() {
+                data.merge(fresh) { _, value in value }
+                user = User(uid: uid, data: data)
+            } else {
+                user.isBanned = false
+            }
+        }
 
         if healAdminRole {
             let shouldBeAdmin = isAdminEmail(auth.currentUser?.email ?? "")

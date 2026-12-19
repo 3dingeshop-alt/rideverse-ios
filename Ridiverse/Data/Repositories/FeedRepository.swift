@@ -231,7 +231,10 @@ final class FeedRepository {
         vehicleCategory: VehicleCategory,
         type: PostType,
         text: String,
-        imageJpegData: Data?
+        imageJpegData: Data?,
+        extraImages: [Data] = [],
+        soundFile: URL? = nil,
+        soundTitle: String = ""
     ) async throws -> Post {
         let postId = UUID().uuidString
         var post = Post(
@@ -254,8 +257,31 @@ final class FeedRepository {
                 let metadata = StorageMetadata()
                 metadata.contentType = "image/jpeg"
                 _ = try await ref.putDataAsync(imageJpegData, metadata: metadata)
-                post.imageUrl = try await ref.downloadURL().absoluteString
-                try await db.collection("posts").document(postId).updateData(["imageUrl": post.imageUrl ?? ""])
+                let first = try await ref.downloadURL().absoluteString
+                post.imageUrl = first
+                var update: [String: Any] = ["imageUrl": first]
+                if !extraImages.isEmpty {
+                    var all = [first]
+                    for (index, data) in extraImages.prefix(9).enumerated() {
+                        let extra = storage.reference().child("posts/\(postId)/image_\(index + 1).jpg")
+                        _ = try await extra.putDataAsync(data, metadata: metadata)
+                        all.append(try await extra.downloadURL().absoluteString)
+                    }
+                    post.imageUrls = all
+                    update["imageUrls"] = all
+                }
+                if let soundFile {
+                    let sound = storage.reference().child("posts/\(postId)/sound.m4a")
+                    let audio = StorageMetadata()
+                    audio.contentType = "audio/mp4"
+                    _ = try await sound.putFileAsync(from: soundFile, metadata: audio)
+                    post.soundUrl = try await sound.downloadURL().absoluteString
+                    post.soundTitle = String(soundTitle.prefix(80))
+                    update["soundUrl"] = post.soundUrl ?? ""
+                    update["soundTitle"] = post.soundTitle ?? ""
+                }
+                // Alles auf einmal, damit die serverseitige Prüfung genau einmal mit allen Bildern läuft.
+                try await db.collection("posts").document(postId).updateData(update)
             }
         } catch {
             try? await db.collection("posts").document(postId).delete()

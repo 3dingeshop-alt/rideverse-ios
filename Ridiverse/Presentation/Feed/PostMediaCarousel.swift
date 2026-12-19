@@ -1,0 +1,122 @@
+import SwiftUI
+import AVKit
+
+/// Höchstens ein Foto-Sound gleichzeitig; „stumm“ gilt für alle Fotobeiträge.
+@MainActor final class PhotoSoundPlayer: ObservableObject {
+    static let shared = PhotoSoundPlayer()
+    @Published private(set) var current = ""
+    @Published var muted = UserDefaults.standard.bool(forKey: "rideverse.photoSoundMuted") {
+        didSet { UserDefaults.standard.set(muted, forKey: "rideverse.photoSoundMuted"); player.isMuted = muted }
+    }
+    private let player = AVPlayer()
+    private var loop: NSObjectProtocol?
+
+    func play(_ id: String, _ url: URL) {
+        guard current != id else { return }
+        stop(current)
+        current = id
+        let item = AVPlayerItem(url: url)
+        player.replaceCurrentItem(with: item)
+        player.isMuted = muted
+        loop = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak player = self.player] _ in
+            player?.seek(to: .zero); player?.play()
+        }
+        player.play()
+    }
+
+    func stop(_ id: String) {
+        guard current == id, !id.isEmpty else { return }
+        player.pause(); player.replaceCurrentItem(with: nil); current = ""
+        if let loop { NotificationCenter.default.removeObserver(loop) }
+        loop = nil
+    }
+}
+
+/// Fotos eines Beitrags zum Wischen (wie bei TikTok), auf Wunsch mit Sound.
+struct PostMediaCarousel: View {
+    let post: Post
+    @ObservedObject private var sound = PhotoSoundPlayer.shared
+    @State private var index = 0
+    @State private var ratio: CGFloat = 4.0 / 5.0
+
+    private var urls: [URL] {
+        (post.imageUrls.isEmpty ? [post.imageUrl].compactMap { $0 } : post.imageUrls).compactMap(URL.init(string:))
+    }
+
+    var body: some View {
+        if urls.count == 1 && post.soundUrl == nil {
+            single(urls[0])
+        } else if !urls.isEmpty {
+            VStack(spacing: RVSpacing.xs) {
+                // Die leere Fläche gibt die Größe vor, damit breite Bilder die Liste nicht verbreitern.
+                Color.clear
+                    .aspectRatio(ratio, contentMode: .fit)
+                    .frame(maxHeight: 520)
+                    .overlay {
+                        TabView(selection: $index) {
+                            ForEach(Array(urls.enumerated()), id: \.offset) { offset, url in
+                                CachedAsyncImage(url: url) { phase in
+                                    if let image = phase.image { image.resizable().scaledToFit() } else { AppColor.surfaceElevated }
+                                }.tag(offset)
+                            }
+                        }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                    }
+                    .background(AppColor.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                    .overlay(alignment: .topTrailing) {
+                        if urls.count > 1 {
+                            Text("\(index + 1)/\(urls.count)").font(.caption.weight(.semibold).monospacedDigit()).foregroundColor(.white)
+                                .padding(.horizontal, RVSpacing.s).padding(.vertical, RVSpacing.xs)
+                                .background(Color.black.opacity(0.55), in: Capsule()).padding(RVSpacing.s)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if post.soundUrl != nil {
+                            Button { toggle() } label: {
+                                Image(systemName: sound.current == post.id && !sound.muted ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                                    .foregroundColor(.white).frame(width: 36, height: 36).background(Color.black.opacity(0.55), in: Circle())
+                            }
+                            .buttonStyle(.plain).padding(RVSpacing.s)
+                            .accessibilityLabel(featureText("Ton an oder aus", "Sound on or off"))
+                        }
+                    }
+                if urls.count > 1 {
+                    HStack(spacing: RVSpacing.xs) {
+                        ForEach(urls.indices, id: \.self) { dot in
+                            Circle().fill(dot == index ? AppColor.accent : AppColor.separator).frame(width: 6, height: 6)
+                        }
+                    }.accessibilityHidden(true)
+                }
+                if let title = post.soundTitle, post.soundUrl != nil {
+                    Label(title, systemImage: "music.note").font(.caption).foregroundColor(AppColor.textSecondary)
+                        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .onAppear { start() }
+            .onDisappear { sound.stop(post.id) }
+        }
+    }
+
+    private func single(_ url: URL) -> some View {
+        // .fit: das ganze Bild bleibt sichtbar, die Höhe passt sich dem Bild an.
+        CachedAsyncImage(url: url) { phase in
+            switch phase {
+            case .success(let image): image.resizable().aspectRatio(contentMode: .fit)
+            default: Rectangle().fill(AppColor.surfaceElevated).frame(height: 220)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(maxHeight: 520)
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+    }
+
+    private func start() {
+        if let value = post.soundUrl, let url = URL(string: value) { sound.play(post.id, url) }
+    }
+
+    private func toggle() {
+        if sound.current != post.id { sound.muted = false; start() }
+        else { sound.muted.toggle() }
+    }
+}

@@ -36,6 +36,7 @@ struct CameraScreen: View {
     @State private var stickerOn = false
     @State private var showStickerNotice = false
     @State private var showStickerStyles = false
+    @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var showSounds = false
     @State private var showLongInfo = false
     @State private var player: AVAudioPlayer?
@@ -79,6 +80,20 @@ struct CameraScreen: View {
         .onDisappear { countdownTask?.cancel(); player?.stop(); camera.stop(); tracker.stop() }
         .onChange(of: scenePhase) { phase in
             if phase == .background { camera.stopRecording() }
+        }
+        .overlay {
+            if stickerOn && !tracker.denied {
+                GeometryReader { geo in
+                    RideStickerBadge(sample: tracker.current)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(coordinateSpace: .named("tempoCamera")).onChanged { value in
+                            tempoLook.position = CGPoint(x: min(1, max(0, value.location.x / max(1, geo.size.width))),
+                                                         y: min(1, max(0, value.location.y / max(1, geo.size.height))))
+                        })
+                        .position(x: geo.size.width * tempoLook.position.x, y: geo.size.height * tempoLook.position.y)
+                }
+                .coordinateSpace(name: "tempoCamera")
+            }
         }
         .sheet(isPresented: $showStickerStyles) {
             RideStickerSheet(active: stickerOn, onPick: { stickerOn = true; tracker.start() }, onOff: { stickerOn = false; tracker.stop() })
@@ -145,8 +160,6 @@ struct CameraScreen: View {
             if stickerOn {
                 if tracker.denied {
                     Text(featureText("Ohne Standortberechtigung kein Tempo.", "No speed without location access.")).font(.footnote).foregroundColor(.white)
-                } else {
-                    RideStickerBadge(sample: tracker.current)
                 }
             }
             if soundURL != nil {

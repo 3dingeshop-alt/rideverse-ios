@@ -125,9 +125,23 @@ final class AuthViewModel: ObservableObject {
                 attachListenerIfNeeded()
                 await syncFcmTokenIfNeeded()
             }
+        } catch AuthRepositoryError.profileNotFound {
+            // Konto ohne Profil (abgebrochene Registrierung): Profil jetzt fertigstellen.
+            profileName = ""
+            profileCompletionProvider = "E-Mail"
+            needsProfileCompletion = true
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// „Konto existiert schon“ (andere Anmeldeart) auf Deutsch statt der englischen Firebase-Meldung.
+    private func signInMessage(_ error: Error) -> String {
+        if (error as NSError).code == AuthErrorCode.accountExistsWithDifferentCredential.rawValue {
+            return featureText("Zu dieser E-Mail gibt es schon ein Konto mit einer anderen Anmeldeart. Melde dich so an wie beim ersten Mal (Google oder E-Mail und Passwort).",
+                               "There is already an account for this email with another sign-in method. Sign in the way you did first (Google or email and password).")
+        }
+        return error.localizedDescription
     }
 
     func signInWithGoogle(presenting viewController: UIViewController) {
@@ -170,7 +184,7 @@ final class AuthViewModel: ObservableObject {
                         self.needsProfileCompletion = true
                     }
                 } catch {
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = self.signInMessage(error)
                 }
             }
         }
@@ -221,7 +235,7 @@ final class AuthViewModel: ObservableObject {
                         needsProfileCompletion = true
                     }
                 } catch {
-                    errorMessage = error.localizedDescription
+                    errorMessage = signInMessage(error)
                 }
             }
         }
@@ -236,15 +250,20 @@ final class AuthViewModel: ObservableObject {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            currentUser = try await repository.completeGoogleRegistration(
+            let user = try await repository.completeGoogleRegistration(
                 username: username,
                 birthDateEpochDay: birthDateEpochDay,
                 vehicleCategories: vehicleCategories
             )
-            needsProfileCompletion = false
-            attachListenerIfNeeded()
-            await syncFcmTokenIfNeeded()
             await acceptCurrentLegalTerms()
+            needsProfileCompletion = false
+            if await repository.needsEmailVerification() {
+                needsEmailVerification = true
+            } else {
+                currentUser = user
+                attachListenerIfNeeded()
+                await syncFcmTokenIfNeeded()
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -459,6 +478,7 @@ final class AuthViewModel: ObservableObject {
                 try await repository.deleteAccount(uid: uid)
             }
             ComposerDraft.clear(uid)
+            PrivatePostStore.deleteAll(uid: uid)
             CountdownAudio.shared.stopAll()
             userListener?.remove()
             userListener = nil

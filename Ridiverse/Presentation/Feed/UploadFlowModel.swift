@@ -24,6 +24,12 @@ final class UploadFlowModel: ObservableObject {
     let soundSourceVideoId: String?
     let soundSourceUid: String?
     let soundSourceUsername: String?
+    /// „Nur ich“: bleibt auf dem Gerät, ohne Kontingent und ohne Server.
+    @Published var onlyMe = false
+    @Published var extraImages: [Data] = []
+    @Published var soundFile: URL?
+    @Published var soundTitle = ""
+    @Published var savedPrivately = false
 
     /// Der Entwurf wurde schon geladen (nicht bei jedem Schritt neu lesen).
     private var draftLoaded = false
@@ -45,6 +51,7 @@ final class UploadFlowModel: ObservableObject {
 
     /// Alle Bedingungen für „Veröffentlichen“ (ohne laufenden Upload; den prüft die Ansicht über den `FeedViewModel`).
     var canSubmit: Bool {
+        if onlyMe { return canLeaveSelection }
         guard canLeaveSelection, UploadFlowLogic.captionIsValid(kind: kind, caption: caption) else { return false }
         guard kind == .video else { return true }
         if isSponsorUpload { return sponsor.canUpload }
@@ -144,6 +151,18 @@ final class UploadFlowModel: ObservableObject {
         let text = UploadFlowLogic.trimmed(caption)
         let category = self.category
         errorText = nil
+        if onlyMe {
+            do {
+                try PrivatePostStore.save(uid: user.uid, caption: text, video: kind == .video ? pickedVideoURL : nil,
+                    images: kind == .image ? [pickedImageData].compactMap { $0 } + extraImages : [],
+                    sound: kind == .image ? soundFile : nil)
+                ComposerDraft.clear(user.uid)
+                savedPrivately = true
+            } catch {
+                errorText = featureText("Speichern auf dem Gerät fehlgeschlagen: ", "Saving on this device failed: ") + error.localizedDescription
+            }
+            return
+        }
         switch kind {
         case .video:
             guard let url = pickedVideoURL else { return }
@@ -159,7 +178,8 @@ final class UploadFlowModel: ObservableObject {
         case .image:
             let data = pickedImageData
             feed.uploadState = .working(featureText("Wird vorbereitet …", "Preparing …"))
-            Task { await feed.createPost(category: category, type: .image, text: text, imageJpegData: data, user: user) }
+            Task { await feed.createPost(category: category, type: .image, text: text, imageJpegData: data, user: user,
+                extraImages: extraImages, soundFile: soundFile, soundTitle: soundTitle) }
         case .text:
             feed.uploadState = .working(featureText("Wird vorbereitet …", "Preparing …"))
             Task { await feed.createPost(category: category, type: .text, text: text, imageJpegData: nil, user: user) }

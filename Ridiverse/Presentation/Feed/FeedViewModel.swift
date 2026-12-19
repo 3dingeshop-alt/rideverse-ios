@@ -931,7 +931,8 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
-    func createPost(category: VehicleCategory, type: PostType, text: String, imageJpegData: Data?, user: User) async {
+    func createPost(category: VehicleCategory, type: PostType, text: String, imageJpegData: Data?, user: User,
+                    extraImages: [Data] = [], soundFile: URL? = nil, soundTitle: String = "") async {
         lastUploadWasVideo = false
         uploadState = .working("Beitrag wird veröffentlicht …")
         do {
@@ -940,7 +941,10 @@ final class FeedViewModel: ObservableObject {
                 vehicleCategory: category,
                 type: type,
                 text: text,
-                imageJpegData: imageJpegData
+                imageJpegData: imageJpegData,
+                extraImages: extraImages,
+                soundFile: soundFile,
+                soundTitle: soundTitle
             )
             items.insert(.post(post), at: 0)
             ComposerDraft.clear(user.uid)

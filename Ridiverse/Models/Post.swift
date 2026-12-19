@@ -11,6 +11,10 @@ struct Post: Identifiable, Equatable {
     var type: PostType
     var text: String
     var imageUrl: String?
+    /// Mehrere Fotos zum Wischen; `imageUrl` bleibt das erste, damit ältere App-Versionen es weiter zeigen.
+    var imageUrls: [String] = []
+    var soundUrl: String?
+    var soundTitle: String?
     var likeCount: Int
     var commentCount: Int
     var openReportCount: Int
@@ -66,6 +70,9 @@ struct Post: Identifiable, Equatable {
         self.type = PostType(rawValue: data["type"] as? String ?? "") ?? .text
         self.text = data["text"] as? String ?? ""
         self.imageUrl = data["imageUrl"] as? String
+        self.imageUrls = data["imageUrls"] as? [String] ?? []
+        self.soundUrl = data["soundUrl"] as? String
+        self.soundTitle = data["soundTitle"] as? String
         self.likeCount = (data["likeCount"] as? NSNumber)?.intValue ?? 0
         self.commentCount = (data["commentCount"] as? NSNumber)?.intValue ?? 0
         self.openReportCount = (data["openReportCount"] as? NSNumber)?.intValue ?? 0

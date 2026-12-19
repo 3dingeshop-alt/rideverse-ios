@@ -16,20 +16,8 @@ struct RVBannerImage: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .overlay {
-                ZStack {
-                    CachedAsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill().blur(radius: 26, opaque: true).overlay(Color.black.opacity(0.25))
-                        } else {
-                            AppColor.surface
-                        }
-                    }
-                    CachedAsyncImage(url: url) { phase in
-                        if let image = phase.image { image.resizable().scaledToFit() } else { Color.clear }
-                    }
-                    .rvEdgeFeather()
-                    // Das scharfe Bild liegt unter der Dynamic Island: ganz sichtbar statt herangezoomt.
-                    .padding(.top, DeviceSafeArea.top)
+                CachedAsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surface }
                 }
             }
             .clipped()

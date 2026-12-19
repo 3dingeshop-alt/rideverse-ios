@@ -72,7 +72,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
 
     var groupLabel: String {
         if isClassic { return featureText("Klassiker", "Classics") }
-        if self == .other || Self.otherGroup.contains(self) { return featureText("Sonstige", "Other") }
+        if self == .other || Self.otherGroup.contains(self) { return localizedLabel }
         return featureText("Elektrisch", "Electric")
     }
 }

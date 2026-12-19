@@ -27,12 +27,17 @@ struct CreatePostSheet: View {
     @ObservedObject var vm: FeedViewModel
     @StateObject private var flow: UploadFlowModel
     private let preset: UploadPreset?
+    private let soundFile: URL?
+    private let soundTitle: String
     /// „Zurück“ im Beschreibungs-Schritt führt zur Kamera bzw. Bearbeitung statt zur alten Auswahl.
     private let onBackToEditor: (() -> Void)?
 
     init(vm: FeedViewModel, defaultCategory: VehicleCategory, preset: UploadPreset? = nil, onBackToEditor: (() -> Void)? = nil,
-        soundSourceVideoId: String? = nil, soundSourceUid: String? = nil, soundSourceUsername: String? = nil) {
+        soundSourceVideoId: String? = nil, soundSourceUid: String? = nil, soundSourceUsername: String? = nil,
+        soundFile: URL? = nil, soundTitle: String = "") {
         self.vm = vm
+        self.soundFile = soundFile
+        self.soundTitle = soundTitle
         self.preset = preset
         self.onBackToEditor = onBackToEditor
         _flow = StateObject(wrappedValue: UploadFlowModel(defaultCategory: defaultCategory,
@@ -59,6 +64,7 @@ struct CreatePostSheet: View {
         .rideverseAppearance()
         .task {
             if let preset { flow.apply(preset, uid: auth.currentUser?.uid) }
+            if flow.kind == .image, let soundFile { flow.soundFile = soundFile; flow.soundTitle = soundTitle }
             await flow.loadDraftAndAllowance(uid: auth.currentUser?.uid)
             // Entwurf aus der Kamera: direkt zur Beschreibung.
             if preset == nil && onBackToEditor != nil && flow.step == .select && flow.canLeaveSelection {

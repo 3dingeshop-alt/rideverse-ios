@@ -10,8 +10,8 @@ struct ProfileQuickLinks: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
                 Button(action: onWorkshop) { chip("wrench.and.screwdriver", featureText("Werkstatt", "Workshop")) }
-                NavigationLink { ProfileCardStudio(user: user, likes: likes) } label: { chip("chart.bar", featureText("Meine Zahlen", "My numbers")) }
                 NavigationLink { AvatarEffectPickerView(uid: user.uid, username: user.username, avatarUrl: user.avatarUrl) } label: { chip("wand.and.stars", featureText("Animation", "Animation")) }
+                NavigationLink { PrivatePostsView(uid: user.uid) } label: { chip("lock", featureText("Nur ich", "Only me")) }
                 NavigationLink { ClubsView() } label: { chip("person.3", "Clubs") }
                 NavigationLink { WhatsNewView() } label: { chip("sparkles", featureText("Neuerungen", "What's new")) }
                 NavigationLink { CostsView() } label: { chip("eurosign.circle", featureText("Kosten", "Costs")) }

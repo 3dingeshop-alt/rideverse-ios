@@ -132,7 +132,7 @@ private struct ModerationCaseView: View {
                         Button(featureText("Inhalt freigeben", "Release content")) { decide("approve") }
                         Button(featureText("Unsichtbar zurückhalten", "Keep hidden")) { decide("hold") }
                         Button(featureText("Kein Verstoß · Fall schließen", "No violation · Close case")) { decide("dismiss") }
-                        if row["kind"] as? String == "upload" {
+                        if ["upload", "content"].contains(row["kind"] as? String ?? "") {
                             Button(featureText("Löschen", "Delete"), role: .destructive) { decide("delete") }
                         }
                     }.disabled(model.busy)

@@ -69,7 +69,7 @@ struct GoogleProfileCompletionView: View {
                                     birthDateEpochDay: birthDateEpochDay,
                                     vehicleCategories: Array(selectedCategories)
                                 )
-                                if authViewModel.currentUser != nil { dismiss() }
+                                if authViewModel.currentUser != nil || authViewModel.needsEmailVerification { dismiss() }
                             }
                         }
                     }
