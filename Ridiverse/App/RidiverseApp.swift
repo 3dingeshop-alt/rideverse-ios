@@ -57,7 +57,8 @@ struct RidiverseApp: App {
 
         let navAppearance = UINavigationBarAppearance()
         navAppearance.configureWithTransparentBackground()
-        navAppearance.titleTextAttributes = [.foregroundColor: UIColor.white]
+        // Systemfarbe statt Weiß: im hellen Modus sonst unsichtbare Überschriften.
+        navAppearance.titleTextAttributes = [.foregroundColor: UIColor.label]
         UINavigationBar.appearance().standardAppearance = navAppearance
         UINavigationBar.appearance().scrollEdgeAppearance = navAppearance
     }

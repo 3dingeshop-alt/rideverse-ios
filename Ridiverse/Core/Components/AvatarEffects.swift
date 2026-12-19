@@ -136,7 +136,7 @@ struct AvatarEffectView: View {
             Text(Int(time / 2) % 2 == 0 ? "26→27" : "2027").font(.system(size: max(8, size * 0.15), weight: .black))
                 .foregroundColor(.black).padding(.horizontal, 5).padding(.vertical, 1)
                 .background(Color.yellow, in: Capsule())
-                .offset(y: size * 0.58)
+                .offset(y: -size * 0.58) // oben: unten sitzt das Plus zum Folgen
         }
     }
 }
