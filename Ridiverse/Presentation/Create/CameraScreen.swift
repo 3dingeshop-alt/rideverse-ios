@@ -36,6 +36,7 @@ struct CameraScreen: View {
     @State private var stickerOn = false
     @State private var showStickerNotice = false
     @State private var showStickerStyles = false
+    @State private var askRemoveTempo = false
     @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var showSounds = false
     @State private var showLongInfo = false
@@ -86,6 +87,7 @@ struct CameraScreen: View {
                 GeometryReader { geo in
                     RideStickerBadge(sample: tracker.current)
                         .contentShape(Rectangle())
+                        .onTapGesture { if !camera.isRecording { askRemoveTempo = true } }
                         .gesture(DragGesture(coordinateSpace: .named("tempoCamera")).onChanged { value in
                             tempoLook.position = CGPoint(x: min(1, max(0, value.location.x / max(1, geo.size.width))),
                                                          y: min(1, max(0, value.location.y / max(1, geo.size.height))))
@@ -94,6 +96,10 @@ struct CameraScreen: View {
                 }
                 .coordinateSpace(name: "tempoCamera")
             }
+        }
+        .confirmationDialog(featureText("Tempo-Sticker", "Speed sticker"), isPresented: $askRemoveTempo, titleVisibility: .visible) {
+            Button(featureText("Sticker löschen", "Delete sticker"), role: .destructive) { stickerOn = false; tracker.stop() }
+            Button(featureText("Anderes Design", "Change style")) { showStickerStyles = true }
         }
         .sheet(isPresented: $showStickerStyles) {
             RideStickerSheet(active: stickerOn, onPick: { stickerOn = true; tracker.start() }, onOff: { stickerOn = false; tracker.stop() })

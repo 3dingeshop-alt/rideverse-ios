@@ -98,7 +98,7 @@ struct MapHomeView: View {
             VStack(spacing: 0) {
                 ZStack(alignment: .topTrailing) {
                     RVMapView(pins: model.pins, zoneCenter: share.zone, zoneRadius: share.zone == nil ? 0 : share.zoneRadius,
-                              showsUser: true, recenterToken: recenter)
+                              showsUser: true, recenterToken: recenter, bottomInset: RVSpacing.xl + RVSpacing.s)
                         .ignoresSafeArea(edges: .top)
                     VStack(spacing: RVSpacing.s) {
                         RVIconButton(icon: "location.fill", label: featureText("Zu meinem Standort", "Go to my location")) { model.locate(); recenter += 1 }

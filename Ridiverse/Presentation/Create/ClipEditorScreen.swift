@@ -35,6 +35,7 @@ struct ClipEditorScreen: View {
     @State private var showText = false
     @State private var showStickers = false
     @State private var showTempoStyles = false
+    @State private var askRemoveTempo = false
     @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var selected: UUID?
     @State private var baseScale: CGFloat?
@@ -104,6 +105,10 @@ struct ClipEditorScreen: View {
             }
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) { textDraft = "" }
         }
+        .confirmationDialog(featureText("Tempo-Sticker", "Speed sticker"), isPresented: $askRemoveTempo, titleVisibility: .visible) {
+            Button(featureText("Sticker löschen", "Delete sticker"), role: .destructive) { samples = [] }
+            Button(featureText("Anderes Design", "Change style")) { showTempoStyles = true }
+        }
         .sheet(isPresented: $showTempoStyles) {
             RideStickerSheet(active: true, onPick: {}, onOff: { samples = [] })
         }
@@ -145,7 +150,7 @@ struct ClipEditorScreen: View {
                     // Antippen öffnet die Ausführungen, Ziehen verschiebt.
                     RideStickerBadge(sample: samples.last ?? first)
                         .contentShape(Rectangle())
-                        .onTapGesture { showTempoStyles = true }
+                        .onTapGesture { askRemoveTempo = true }
                         .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("canvas")).onChanged { value in
                             tempoLook.position = CGPoint(x: min(1, max(0, (value.location.x - frame.minX) / max(1, frame.width))),
                                                          y: min(1, max(0, (value.location.y - frame.minY) / max(1, frame.height))))

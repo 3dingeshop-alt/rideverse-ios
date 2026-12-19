@@ -205,9 +205,14 @@ struct RideStickerSheet: View {
                         } label: {
                             VStack(spacing: RVSpacing.s) {
                                 // Fester dunkler Grund: Die Sticker liegen später auf dem Video.
-                                RideStickerArt(sample: RideStickerSample(time: 0, kmh: 42, km: 3.2), style: style)
-                                    .scaleEffect(0.75).frame(maxWidth: .infinity).frame(height: 110)
-                                    .background(Color(white: 0.25), in: RoundedRectangle(cornerRadius: RVRadius.m))
+                                // Die Fläche bestimmt die Größe; der Sticker liegt nur darauf und kann die Spalte nicht verbreitern.
+                                Color(white: 0.25)
+                                    .frame(height: 110)
+                                    .overlay {
+                                        RideStickerArt(sample: RideStickerSample(time: 0, kmh: 42, km: 3.2), style: style)
+                                            .fixedSize().scaleEffect(0.7)
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.m))
                                     .overlay(RoundedRectangle(cornerRadius: RVRadius.m).stroke(active && look.style == style ? AppColor.accent : .clear, lineWidth: 3))
                                 Text(style.title).font(.footnote.weight(.bold)).foregroundColor(AppColor.textPrimary)
                             }

@@ -27,6 +27,8 @@ struct RVMapView: UIViewRepresentable {
     var center: CLLocationCoordinate2D?
     /// Kartenmitte nach dem Verschieben – für das Festlegen der Schutzzone.
     var onCenterChange: ((CLLocationCoordinate2D) -> Void)?
+    /// So weit verdeckt etwas den unteren Kartenrand; Apples Kartenzeichen rückt darüber.
+    var bottomInset: CGFloat = 0
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -43,6 +45,7 @@ struct RVMapView: UIViewRepresentable {
         let state = context.coordinator
         state.onCenterChange = onCenterChange
         map.showsUserLocation = showsUser
+        map.layoutMargins = UIEdgeInsets(top: 8, left: 8, bottom: bottomInset, right: 8)
         if state.pins != pins {
             state.pins = pins
             map.removeAnnotations(map.annotations.filter { $0 is Pin })
