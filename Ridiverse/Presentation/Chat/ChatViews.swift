@@ -48,6 +48,7 @@ struct ChatListView: View {
             AppColor.background.ignoresSafeArea()
             VStack(spacing: RVSpacing.s) {
                 if asTab { InboxStoryRow() }
+                ActivityInboxRow().padding(.horizontal, RVSpacing.l)
                 RVSearchField(placeholder: featureText("Suchen", "Search"), text: $query)
                     .padding(.horizontal, RVSpacing.l)
                 RVFilterBar(options: [

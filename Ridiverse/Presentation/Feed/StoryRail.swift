@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 import FirebaseAuth
 
 @MainActor final class StoryStore: ObservableObject {
@@ -14,19 +13,6 @@ import FirebaseAuth
             guard !Task.isCancelled else { return }
             stories = rows
         } catch { /* A temporary Story failure must not block the community feed. */ }
-    }
-    func publish(_ item: PhotosPickerItem) async {
-        guard !busy, let expectedUid = Auth.auth().currentUser?.uid else { return }; busy = true; defer { busy = false }
-        do {
-            guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { throw StoryError.invalidImage }
-            let scale = min(1, 1600 / max(image.size.width, image.size.height))
-            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-            let format = UIGraphicsImageRendererFormat(); format.scale = 1
-            let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-            guard let jpeg = resized.jpegData(compressionQuality: 0.8), jpeg.count <= 4 * 1024 * 1024 else { throw StoryError.invalidImage }
-            try await repository.publish(jpeg, expectedUid: expectedUid)
-            await refresh()
-        } catch { self.error = featureText("Story konnte nicht veröffentlicht werden. Prüfe die Verbindung und dein Tageslimit (10).", "Could not publish story. Check your connection and daily limit (10).") }
     }
     func delete(_ story: RideStory) async {
         guard !busy else { return }; busy = true; defer { busy = false }
@@ -47,41 +33,45 @@ import FirebaseAuth
         let next = index + direction
         selected = live.indices.contains(next) ? live[next] : nil
     }
-    private enum StoryError: Error { case invalidImage }
 }
 
-/// V14: Story-Reihe im Postfach – zuerst „Deine Story“ zum Hochladen, danach die Storys der anderen (24 Stunden).
-/// Spiegel zu Android `InboxStoryRow`.
+/// Story-Reihe im Postfach als hochkante Karten: zuerst „Deine Story“ (öffnet die Kamera, dort „Deine Story“ wählen),
+/// danach die Storys der anderen (24 Stunden).
 struct InboxStoryRow: View {
     @StateObject private var store = StoryStore()
-    @State private var image: PhotosPickerItem?
-    private let circle = RVSpacing.xxxl * 2
+    @StateObject private var feed = FeedViewModel()
+    @EnvironmentObject private var auth: AuthViewModel
+    @State private var creating = false
+    private let cardWidth = RVSpacing.xxxl * 3
+    private let cardHeight = RVSpacing.xxxl * 5
     private var uid: String { Auth.auth().currentUser?.uid ?? "" }
     private var active: [RideStory] { store.stories.filter { $0.expires > Date().timeIntervalSince1970 * 1000 } }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: RVSpacing.m) {
-                PhotosPicker(selection: $image, matching: .images) {
-                    column(featureText("Deine Story", "Your story")) {
-                        ZStack {
-                            Circle().fill(AppColor.surfaceElevated)
-                            if store.busy { ProgressView().tint(AppColor.textPrimary) }
-                            else { Image(systemName: "plus").font(.title3).foregroundColor(AppColor.textPrimary) }
+            HStack(spacing: RVSpacing.s) {
+                Button { creating = true } label: {
+                    card {
+                        AppColor.surfaceElevated
+                    } footer: {
+                        VStack(spacing: RVSpacing.s) {
+                            Image(systemName: "plus.circle.fill").font(.title).foregroundColor(AppColor.accent)
+                            Text(featureText("Deine Story", "Your story")).font(.caption.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                         }
                     }
-                }
-                .disabled(store.busy)
+                }.buttonStyle(.plain)
                 ForEach(active) { story in
                     Button { store.selected = story } label: {
-                        column(story.name) {
-                            CachedAsyncImage(url: URL(string: story.avatar ?? story.image)) { phase in
+                        card {
+                            CachedAsyncImage(url: URL(string: story.image)) { phase in
                                 if let image = phase.image { image.resizable().scaledToFill() }
-                                else { Circle().fill(AppColor.surfaceElevated) }
+                                else { AppColor.surfaceElevated }
                             }
-                            .clipShape(Circle())
-                            .padding(RVSpacing.xs)
-                            .overlay(Circle().stroke(AppColor.brandGradient, lineWidth: 2))
+                        } footer: {
+                            VStack(spacing: RVSpacing.xs) {
+                                AuthorAvatar(avatarUrl: story.avatar, username: story.name, size: 32, uid: story.uid)
+                                Text(story.name).font(.caption2.weight(.semibold)).foregroundColor(.white).lineLimit(1)
+                            }
                         }
                     }
                     .buttonStyle(.plain)
@@ -89,7 +79,6 @@ struct InboxStoryRow: View {
                 }
             }
             .padding(.horizontal, RVSpacing.l)
-            // Der Ring ragt über den Kreis hinaus.
             .padding(.vertical, RVSpacing.xs)
         }
         .task(id: uid) {
@@ -99,19 +88,23 @@ struct InboxStoryRow: View {
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { break }
             }
         }
-        .onChange(of: image) { item in if let item { Task { await store.publish(item); image = nil } } }
+        .fullScreenCover(isPresented: $creating, onDismiss: { Task { await store.refresh() } }) {
+            if let user = auth.currentUser { CreateFlowView(vm: feed, user: user) }
+        }
         .fullScreenCover(item: $store.selected) { story in StoryViewer(story: story, uid: uid, store: store) }
         .alert(featureText("Story", "Story"), isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("OK") { store.error = nil }
         } message: { Text(store.error ?? "") }
     }
 
-    private func column<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(spacing: RVSpacing.xs) {
-            content().frame(width: circle, height: circle)
-            Text(label).font(.caption2).foregroundColor(AppColor.textSecondary).lineLimit(1)
-        }
-        .frame(width: circle + RVSpacing.s)
+    /// Die leere Fläche bestimmt die Größe; das Bild liegt nur darauf und kann die Karte nicht verbreitern.
+    private func card<Background: View, Footer: View>(@ViewBuilder _ background: () -> Background, @ViewBuilder footer: () -> Footer) -> some View {
+        Color.clear
+            .frame(width: cardWidth, height: cardHeight)
+            .overlay { background() }
+            .overlay(alignment: .bottom) { footer().padding(RVSpacing.s) }
+            .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+            .contentShape(Rectangle())
     }
 }
 

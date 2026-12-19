@@ -23,6 +23,7 @@ struct CreatePostDetailsStep: View {
                 VStack(alignment: .leading, spacing: RVSpacing.m) {
                     mediaStrip
                     captionEditor
+                    MentionSuggestions(text: $flow.caption)
                     chips
                     RVDivider()
                     if flow.kind == .video { editButton }

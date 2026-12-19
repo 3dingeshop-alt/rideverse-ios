@@ -87,6 +87,7 @@ struct CommentsSheet: View {
                     }.disabled(isSending)
                 }.padding(.horizontal,RVSpacing.l)
             }
+            MentionSuggestions(text: $draft).padding(.horizontal, RVSpacing.l)
             HStack(spacing: 10) {
                 TextField("Kommentar schreiben …", text: $draft)
                     .disabled(isSending)
