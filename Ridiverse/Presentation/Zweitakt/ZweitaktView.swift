@@ -634,6 +634,7 @@ struct ZweitaktDetailView: View {
                         }
                     }
                     .padding(.horizontal, -RVSpacing.l)
+                    if !event.weatherDays.isEmpty { ZweitaktWeatherSection(days: event.weatherDays) }
                     if event.photoList.isEmpty {
                         Text(featureText("Für dieses Treffen gibt es noch keine Bilder.", "There are no photos for this event yet."))
                             .font(.footnote).foregroundColor(AppColor.textSecondary)

@@ -10,6 +10,17 @@ struct ZweitaktPhoto: Codable, Hashable {
     var hoehe: Int? = nil
 }
 
+/// Wettervorhersage eines Tages zum Treffen (Partner, Quelle Open-Meteo.com; kommt über unseren Server).
+struct ZweitaktWeatherDay: Codable, Hashable {
+    let tag: String          // JJJJ-MM-TT
+    let max: Int
+    let min: Int
+    var regen: Int? = nil    // Regenwahrscheinlichkeit in %
+    var wind: Int? = nil     // km/h
+    var text: String = ""
+    var symbol: String = "wolke"
+}
+
 struct ZweitaktEvent: Codable, Identifiable, Hashable {
     let id: String
     let name: String
@@ -36,6 +47,14 @@ struct ZweitaktEvent: Codable, Identifiable, Hashable {
     var fotosAnzahl: Int? = nil
     var eventUrl: String? = nil
     var icsUrl: String? = nil
+    /// Wetter (Partner, 20.12.2026): nur für kommende Treffen, sonst nil; ältere Serverstände liefern es nicht.
+    var wetter: [ZweitaktWeatherDay]? = nil
+
+    /// Vorhersage ab heute (gespeicherte Antworten können älter sein).
+    var weatherDays: [ZweitaktWeatherDay] {
+        let today = ZweitaktFetcher.todayISO()
+        return (wetter ?? []).filter { $0.tag >= today }
+    }
 
     private static let months = ["JAN", "FEB", "MÄR", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"]
 

@@ -70,6 +70,7 @@ struct ZweitaktEventRow: View {
                 Text(event.name).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
                 HStack(spacing: RVSpacing.s) {
                     if let distanceKm { Text("ca. \(distanceKm) km") }
+                    if let day = event.weatherDays.first { ZweitaktWeatherChip(day: day) }
                     if let crowd = event.crowdTitle { Label(crowd, systemImage: "person.3.fill").foregroundColor(AppColor.accent) }
                 }
                 .font(.caption).foregroundColor(AppColor.textSecondary)
