@@ -11,15 +11,18 @@ struct PriceBoard: View {
         return (String(digits.dropLast()), String(digits.suffix(1)))
     }
 
+    private var tint: Color { highlighted ? Color(red: 0.45, green: 1.0, blue: 0.55) : Color(red: 1.0, green: 0.78, blue: 0.25) }
+
     var body: some View {
         let digits = parts
         HStack(alignment: .top, spacing: 1) {
-            Text(digits.0).font(.system(size: 26, weight: .bold, design: .monospaced))
-            Text(digits.1).font(.system(size: 15, weight: .bold, design: .monospaced))
+            // Wie an der Tankstelle: Ziffern aus Segmenten, die letzte Stelle klein und hochgestellt.
+            SevenSegmentText(text: digits.0, height: 26, color: tint)
+            SevenSegmentText(text: digits.1, height: 15, color: tint)
             Text("€").font(.system(size: 14, weight: .semibold)).padding(.leading, 2).padding(.top, 10)
         }
         // Anzeigetafel: bewusst feste Farben, unabhängig vom App-Design.
-        .foregroundColor(highlighted ? Color(red: 0.45, green: 1.0, blue: 0.55) : Color(red: 1.0, green: 0.78, blue: 0.25))
+        .foregroundColor(tint)
         .padding(.horizontal, RVSpacing.s).padding(.vertical, RVSpacing.xs)
         .background(Color(red: 0.05, green: 0.06, blue: 0.07), in: RoundedRectangle(cornerRadius: RVRadius.s))
         .accessibilityElement(children: .ignore)

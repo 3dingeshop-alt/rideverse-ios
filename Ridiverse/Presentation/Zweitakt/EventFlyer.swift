@@ -47,11 +47,28 @@ struct FlyerPage: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        .overlay(alignment: .bottomLeading) { sourceMark }
         .clipped()
     }
 
-    @ViewBuilder private func picture(width: CGFloat, height: CGFloat) -> some View {
-        if let photo {
+    /// Quellenangabe des Zweitaktkalenders (Wunsch des Partners 19.12.2026): klein unten links, auf jedem Design lesbar.
+    private var sourceMark: some View {
+        Text("zweitaktkalender.com")
+            .font(.system(size: 10, weight: .semibold)).foregroundColor(.white)
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(ink.opacity(0.6), in: Capsule())
+            .padding(.leading, 10).padding(.bottom, 8)
+    }
+
+    /// `fit`: das ganze Bild bleibt sichtbar (Plakate werden nicht oben/unten abgeschnitten), der Rand zeigt es unscharf.
+    /// Ohne `fit` füllt das Bild die Fläche (Vollbild-Designs).
+    @ViewBuilder private func picture(width: CGFloat, height: CGFloat, fit: Bool = false) -> some View {
+        if let photo, fit {
+            ZStack {
+                Image(uiImage: photo).resizable().scaledToFill().frame(width: width, height: height).blur(radius: 18).clipped()
+                Image(uiImage: photo).resizable().scaledToFit().frame(width: width, height: height)
+            }.frame(width: width, height: height).clipped()
+        } else if let photo {
             Image(uiImage: photo).resizable().scaledToFill().frame(width: width, height: height).clipped()
         } else {
             LinearGradient(colors: [color, ink], startPoint: .topLeading, endPoint: .bottomTrailing).frame(width: width, height: height)
@@ -79,25 +96,26 @@ struct FlyerPage: View {
             Circle().fill(color.opacity(0.35)).frame(width: 300, height: 300).blur(radius: 90).offset(x: 140, y: 250)
             VStack(spacing: 18) {
                 headline(46).multilineTextAlignment(.center).foregroundColor(.white).shadow(color: color, radius: 14)
-                picture(width: 300, height: 260).clipShape(RoundedRectangle(cornerRadius: 26))
+                picture(width: 300, height: 260, fit: true).clipShape(RoundedRectangle(cornerRadius: 26))
                     .overlay(RoundedRectangle(cornerRadius: 26).stroke(color, lineWidth: 3)).shadow(color: color.opacity(0.9), radius: 18)
                 details(.white, center: true)
             }.padding(28)
         }
     }
 
+    /// Titel steht über dem Bild statt darauf: ein Plakat mit eigener Schrift wird so nicht doppelt beschriftet.
     private var magazine: some View {
-        ZStack(alignment: .topLeading) {
-            picture(width: 360, height: 640)
-            LinearGradient(colors: [ink.opacity(0.65), .clear, .clear, ink.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+        ZStack {
+            ink
             VStack(alignment: .leading, spacing: 10) {
                 Text(featureText("ZWEITAKT-TREFFEN", "TWO-STROKE MEET")).font(.system(size: 13, weight: .heavy)).kerning(3)
                     .padding(.horizontal, 10).padding(.vertical, 5).background(color)
-                headline(52, .serif)
-                Spacer()
+                headline(44, .serif).layoutPriority(1)
+                picture(width: 308, height: 270, fit: true).clipShape(RoundedRectangle(cornerRadius: 6))
                 Rectangle().fill(color).frame(width: 70, height: 6)
                 details(.white)
-            }.foregroundColor(.white).padding(26)
+                Spacer(minLength: 0)
+            }.foregroundColor(.white).padding(26).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -105,7 +123,7 @@ struct FlyerPage: View {
         ZStack {
             color
             VStack(spacing: 0) {
-                picture(width: 312, height: 250)
+                picture(width: 312, height: 250, fit: true)
                 VStack(spacing: 12) {
                     headline(34).multilineTextAlignment(.center).foregroundColor(ink)
                     details(ink, center: true)
@@ -130,7 +148,7 @@ struct FlyerPage: View {
             color
             VStack(alignment: .leading, spacing: 16) {
                 Text(content.title.uppercased()).font(.system(size: 50, weight: .black).width(.condensed)).minimumScaleFactor(0.4).lineLimit(4).foregroundColor(.white)
-                picture(width: 312, height: 270).rotationEffect(.degrees(2)).shadow(radius: 12, y: 6)
+                picture(width: 312, height: 270, fit: true).rotationEffect(.degrees(2)).shadow(radius: 12, y: 6)
                 Spacer(minLength: 0)
                 details(.white)
             }.padding(24)
@@ -156,7 +174,7 @@ struct FlyerPage: View {
             VStack(spacing: 14) {
                 VStack(spacing: 4) { ForEach(0..<3, id: \.self) { index in color.opacity(1 - Double(index) * 0.3).frame(height: 10) } }
                 headline(40, .serif).multilineTextAlignment(.center).foregroundColor(ink).padding(.horizontal, 20)
-                picture(width: 290, height: 260).saturation(0.7).padding(8).background(Color.white).rotationEffect(.degrees(-3)).shadow(radius: 8, y: 4)
+                picture(width: 290, height: 260, fit: true).saturation(0.7).padding(8).background(Color.white).rotationEffect(.degrees(-3)).shadow(radius: 8, y: 4)
                 Spacer(minLength: 0)
                 details(ink, center: true).padding(.horizontal, 24)
                 color.frame(height: 28)

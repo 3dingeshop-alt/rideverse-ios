@@ -9,6 +9,8 @@ enum WorkshopSection: Hashable {
 /// V14: „Werkstatt“ fasst Garage und Reparatur zusammen (Einstieg im eigenen Profil). Spiegel zu Android `WorkshopFrame`.
 struct WorkshopView: View {
     @State var section: WorkshopSection = .garage
+    @EnvironmentObject private var auth: AuthViewModel
+    private var missingEnabled: Bool { FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
@@ -19,7 +21,7 @@ struct WorkshopView: View {
                 HStack(spacing: RVSpacing.xxxl) {
                     tab(.garage, "Garage")
                     tab(.repair, featureText("Reparatur", "Repair"))
-                    if FeatureSwitch.vehicleSearch { tab(.missing, featureText("Vermisst", "Missing")) }
+                    if missingEnabled { tab(.missing, featureText("Vermisst", "Missing")) }
                 }
                 if isPresented {
                     HStack {
@@ -36,7 +38,7 @@ struct WorkshopView: View {
             switch section {
             case .garage: GarageView()
             case .repair: RepairView()
-            case .missing: if FeatureSwitch.vehicleSearch { VehicleSearchListView() } else { GarageView() }
+            case .missing: if missingEnabled { VehicleSearchListView() } else { GarageView() }
             }
         }
         .background(AppColor.background.ignoresSafeArea())

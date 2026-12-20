@@ -113,6 +113,12 @@ struct RideStickerArt: View {
 
     private var kmText: String { String(format: "%.2f km", sample.km) }
 
+    // Feste Farben statt Systemfarben: Systemrot/-grün/-orange ändern sich je nach Fenster (Sheet halbhoch oder voll) und
+    // wirkten im halbhohen Auswahlfenster rosa. Der Sticker soll überall gleich aussehen.
+    private static let signRed = Color(red: 0.86, green: 0.08, blue: 0.10)
+    private static let barGreen = Color(red: 0.20, green: 0.78, blue: 0.35)
+    private static let barOrange = Color(red: 1.0, green: 0.58, blue: 0.0)
+
     var body: some View {
         switch style {
         case .classic:
@@ -122,7 +128,7 @@ struct RideStickerArt: View {
             ZStack {
                 Circle().fill(Color.black.opacity(0.65))
                 Circle().trim(from: 0, to: 0.75).stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(135)).padding(8)
-                Circle().trim(from: 0, to: 0.75 * min(1, CGFloat(sample.kmh) / 80)).stroke(Color.orange, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(135)).padding(8)
+                Circle().trim(from: 0, to: 0.75 * min(1, CGFloat(sample.kmh) / 80)).stroke(Self.barOrange, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(135)).padding(8)
                 VStack(spacing: 0) {
                     Text("\(sample.kmh)").font(.system(size: 36, weight: .black, design: .rounded).monospacedDigit())
                     Text("km/h").font(.system(size: 11, weight: .bold))
@@ -150,7 +156,7 @@ struct RideStickerArt: View {
             VStack(spacing: 4) {
                 ZStack {
                     Circle().fill(Color.white)
-                    Circle().stroke(Color.red, lineWidth: 10).padding(5)
+                    Circle().stroke(Self.signRed, lineWidth: 10).padding(5)
                     Text("\(sample.kmh)").font(.system(size: 36, weight: .black).monospacedDigit()).foregroundColor(.black)
                 }.frame(width: 96, height: 96)
                 Text(kmText).font(.system(size: 12, weight: .heavy)).foregroundColor(.black)
@@ -167,7 +173,7 @@ struct RideStickerArt: View {
                 HStack(spacing: 3) {
                     ForEach(0..<12, id: \.self) { index in
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(sample.kmh > index * 6 ? (index < 8 ? Color.green : Color.orange) : Color.white.opacity(0.25))
+                            .fill(sample.kmh > index * 6 ? (index < 8 ? Self.barGreen : Self.barOrange) : Color.white.opacity(0.25))
                             .frame(height: 8 + CGFloat(index))
                     }
                 }

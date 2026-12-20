@@ -1,6 +1,7 @@
 import SwiftUI
+import PhotosUI
 
-/// Flyer zum Termin gestalten: Design, Farbe, Foto (nur aus dem Kalender), Text; das Bild landet in der Galerie.
+/// Flyer zum Termin gestalten: Design, Farbe, Foto (aus dem Kalender oder eigenes Bild), Text; das Bild landet in der Galerie.
 struct EventFlyerEditor: View {
     let event: ZweitaktEvent
     @Environment(\.dismiss) private var dismiss
@@ -9,6 +10,7 @@ struct EventFlyerEditor: View {
     @State private var title = ""
     @State private var note = ""
     @State private var photo: UIImage?
+    @State private var picked: PhotosPickerItem?
     @State private var busy = false
     @State private var message: String?
 
@@ -64,6 +66,14 @@ struct EventFlyerEditor: View {
                 if photo == nil, let first = event.photoList.first { await load(first.url) }
             }
             .toast($message)
+            .onChange(of: picked) { item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { photo = image }
+                    else { message = featureText("Das Bild konnte nicht geladen werden.", "The image could not be loaded.") }
+                    picked = nil
+                }
+            }
         }
     }
 
@@ -71,6 +81,8 @@ struct EventFlyerEditor: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
                 Button { photo = nil } label: { tile { Image(systemName: "nosign") } }.accessibilityLabel(featureText("Ohne Foto", "No photo"))
+                PhotosPicker(selection: $picked, matching: .images) { tile { Image(systemName: "photo.badge.plus") } }
+                    .accessibilityLabel(featureText("Eigenes Bild wählen", "Choose your own image"))
                 ForEach(event.photoList, id: \.url) { entry in
                     if let url = URL(string: entry.vorschauUrl) {
                         Button { Task { await load(entry.url) } } label: {

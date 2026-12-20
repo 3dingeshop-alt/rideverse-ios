@@ -55,7 +55,7 @@ struct RideverseTabBar: View {
             Item(tab: .map, title: featureText("Karte", "Map"), icon: "map"),
             Item(tab: .garage, title: "Garage", icon: "wrench.and.screwdriver"),
         ]
-        + (showsZweitakt ? [Item(tab: .zweitakt, title: "Zweitakt", icon: "asset:TabCalendar2T")] : [])
+        + (showsZweitakt ? [Item(tab: .zweitakt, title: "Zweitakt", icon: "zweitakt")] : [])
         + [Item(tab: .profile, title: "Profil", icon: "person.circle")]
     }
 
@@ -122,7 +122,9 @@ struct RideverseTabBar: View {
             Button(action: action) {
                 VStack(spacing: 3) {
                     ZStack {
-                        if icon.hasPrefix("asset:") {
+                        if icon == "zweitakt" {
+                            ZweitaktTabIcon()
+                        } else if icon.hasPrefix("asset:") {
                             // Eigenes Symbol aus dem Asset-Katalog (Schablone, wird wie die SF-Symbole eingefärbt).
                             Image(String(icon.dropFirst(6))).renderingMode(.template).resizable().scaledToFit()
                                 .frame(width: 23, height: 23)

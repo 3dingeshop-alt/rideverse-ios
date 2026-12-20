@@ -284,13 +284,13 @@ struct GarageView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) { pendingDelete = scooter } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }
-                        if FeatureSwitch.vehicleSearch {
+                        if FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) {
                             Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
                                 .tint(AppColor.orange)
                         }
                     }
             }
-            Text(FeatureSwitch.vehicleSearch ? featureText("Nach links wischen: löschen oder als gestohlen melden", "Swipe left: delete or report stolen") : featureText("Nach links wischen: löschen", "Swipe left: delete"))
+            Text(FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) ? featureText("Nach links wischen: löschen oder als gestohlen melden", "Swipe left: delete or report stolen") : featureText("Nach links wischen: löschen", "Swipe left: delete"))
                 .font(.caption2).foregroundColor(AppColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)

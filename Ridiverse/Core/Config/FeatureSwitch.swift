@@ -5,6 +5,8 @@ import Foundation
 enum FeatureSwitch {
     /// „Vermisst“ (Fahrzeugsuche): Tab in der Werkstatt, „Als gestohlen melden“ in der Garage.
     static let vehicleSearch = false
+    /// 20.12.2026: „Vermisst“ ist für alle aus, aber für Admin-Konten sichtbar (zum Ansehen und Prüfen vor der Freigabe).
+    static func vehicleSearchEnabled(for role: UserRole?) -> Bool { vehicleSearch || role == .admin }
     /// „Roller verbinden“ (Xiaomi/Ninebot per Bluetooth) in der Garage.
     static let scooterConnect = false
     /// Werbung (AdMob, Belohnungs-Anzeigen). 09.12.2026: dauerhaft aus – in der App wird nichts mehr verkauft

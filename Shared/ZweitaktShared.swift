@@ -164,32 +164,35 @@ enum ZweitaktGeo {
     }
 }
 
-/// Gültigkeit des lokalen Zwischenspeichers (3 Stunden, wie auf dem Server) und Mindestabstand für manuelles Aktualisieren (2 Minuten).
+/// Gültigkeit des lokalen Zwischenspeichers: 6 Stunden wie auf dem Server (4 Aktualisierungen am Tag, Beschluss 20.12.2026).
+/// Nach einem Fehlversuch frühestens nach 2 Minuten erneut (`minRetry`).
 enum ZweitaktCachePolicy {
-    static let ttl: TimeInterval = 3 * 3600
-    static let minManualRefresh: TimeInterval = 120
+    static let ttl: TimeInterval = 6 * 3600
+    static let minRetry: TimeInterval = 120
     static func isFresh(_ fetchedAt: Date?, now: Date = Date()) -> Bool {
         guard let fetchedAt else { return false }
         let age = now.timeIntervalSince(fetchedAt)
         return age >= 0 && age < ttl
     }
-    static func canRefreshManually(_ fetchedAt: Date?, now: Date = Date()) -> Bool {
-        guard let fetchedAt else { return true }
-        let age = now.timeIntervalSince(fetchedAt)
-        return age < 0 || age >= minManualRefresh
+    /// Neu laden nur ohne Stand oder wenn der Stand älter als 6 Stunden ist (Ziehen zum Aktualisieren ändert daran nichts).
+    static func shouldRefresh(_ fetchedAt: Date?, lastAttempt: Date?, now: Date = Date()) -> Bool {
+        if let lastAttempt, now.timeIntervalSince(lastAttempt) >= 0, now.timeIntervalSince(lastAttempt) < minRetry { return false }
+        return !isFresh(fetchedAt, now: now)
     }
 }
 
 struct ZweitaktFeed: Codable {
     var events: [ZweitaktEvent]
     var stand: String
+    /// Unser Server konnte den Zweitaktkalender nicht erreichen und liefert den letzten Stand (ältere Serverstände: nil).
+    var stale: Bool? = nil
+    /// Zeitpunkt, zu dem der Server die Termine vom Zweitaktkalender geholt hat.
+    var fetchedAt: String? = nil
 }
 
 enum ZweitaktFetcher {
     /// Unser Zwischenspeicher (Cloud Function, Region europe-west3) – die App fragt nicht den Partner.
     static let endpoint = URL(string: "https://europe-west3-scootverse-d7c90.cloudfunctions.net/zweitaktEvents")!
-    /// Quelle des Partners; nur Ersatz, solange unser Zwischenspeicher nicht erreichbar ist.
-    static let partnerEndpoint = URL(string: "https://zweitaktkalender.com/api/events")!
     static let pageURL = URL(string: "https://zweitaktkalender.com")!
     /// Kalender-Abo (iCalendar) aus unserer Cloud Function: https für einzelne Termine, webcal für das Abo.
     static let calendarEndpoint = "https://europe-west3-scootverse-d7c90.cloudfunctions.net/zweitaktCalendar"
@@ -236,13 +239,10 @@ enum ZweitaktFetcher {
 
     /// Termine laden; mit Zelle nur der Umkreis von 100 km (die App prüft ihn zusätzlich selbst – ältere Serverstände liefern alle Termine).
     static func load(center: ZweitaktCenter? = nil) async throws -> ZweitaktFeed {
-        var feed: ZweitaktFeed
-        do {
-            let data = try await fetch(eventsURL(center: center))
-            feed = try JSONDecoder().decode(ZweitaktFeed.self, from: data)
-        } catch {
-            feed = try await loadFromPartner()
-        }
+        // Kein Direktabruf beim Zweitaktkalender mehr: sein persönlicher Zugang liegt nur auf unserem Server (höchstens alle 15 Min.
+        // erlaubt, wir holen alle 6 Stunden). Ist der Server oder der Zweitaktkalender nicht erreichbar, zeigt die App einen Hinweis.
+        let data = try await fetch(eventsURL(center: center))
+        var feed = try JSONDecoder().decode(ZweitaktFeed.self, from: data)
         if let center { feed.events = ZweitaktGeo.within(feed.events, of: center) }
         return feed
     }
@@ -255,80 +255,11 @@ enum ZweitaktFetcher {
         return data
     }
 
-    // MARK: Ersatzweg (Format des Partners)
-
-    private struct PartnerEvent: Decodable {
-        let id: String?, name: String?, start_date: String?, end_date: String?, start_time: String?
-        let ort: String?, adresse: String?, plz: String?, bundesland: String?
-        let lat: Double?, lng: Double?
-        let typ: String?, eintritt: String?, status: String?, beschreibung: String?
-        let camping: Int?
-        let preis: PartnerPrice?
-        let andrang: String?, andrang_label: String?, andrang_text: String?
-        let fotos: [PartnerPhoto]?
-        let fotos_anzahl: Int?
-        let url: String?, ics_url: String?
-    }
-    private struct PartnerPhoto: Decodable { let vorschau_url: String?, url: String?, breite: Int?, hoehe: Int? }
     /// Nur https-Adressen auf zweitaktkalender.com werden angezeigt bzw. geladen.
     static func trusted(_ value: String?) -> String? {
         guard let value, let url = URL(string: value), url.scheme == "https", let host = url.host?.lowercased(),
               host == "zweitaktkalender.com" || host.hasSuffix(".zweitaktkalender.com") else { return nil }
         return value
-    }
-    /// Preis kann Zahl oder Text sein.
-    private struct PartnerPrice: Decodable {
-        let text: String
-        init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            if let value = try? container.decode(String.self) { text = value }
-            else if let value = try? container.decode(Double.self) { text = String(format: "%g €", value) }
-            else { text = "" }
-        }
-    }
-    private struct PartnerFeed: Decodable {
-        let events: [PartnerEvent]?
-        let stand: String?
-    }
-    private struct Lossy<T: Decodable>: Decodable {
-        let value: T?
-        init(from decoder: Decoder) throws { value = try? T(from: decoder) }
-    }
-    private struct LossyFeed: Decodable {
-        let events: [Lossy<PartnerEvent>]?
-        let stand: String?
-    }
-
-    private static func loadFromPartner() async throws -> ZweitaktFeed {
-        let data = try await fetch(partnerEndpoint)
-        let raw = try JSONDecoder().decode(LossyFeed.self, from: data)
-        let today = todayISO()
-        let events = (raw.events ?? []).compactMap { $0.value }.compactMap { item -> ZweitaktEvent? in
-            guard let id = item.id, let name = item.name, let start = item.start_date, start.count == 10 else { return nil }
-            let end = item.end_date.flatMap { $0.count == 10 && $0 >= start ? $0 : nil }
-            guard (end ?? start) >= today else { return nil }
-            return ZweitaktEvent(
-                id: id, name: name, startDate: start, endDate: end, startTime: item.start_time,
-                ort: item.ort ?? "", adresse: item.adresse ?? "", plz: item.plz ?? "", bundesland: item.bundesland ?? "",
-                lat: item.lat, lng: item.lng,
-                typ: ["treffen", "ausfahrt", "cross", "festival"].contains(item.typ ?? "") ? item.typ! : "treffen",
-                eintritt: ["kostenlos", "kostenpflichtig", "unbekannt"].contains(item.eintritt ?? "") ? item.eintritt! : "unbekannt",
-                preis: item.preis?.text.isEmpty == false ? item.preis?.text : nil,
-                camping: (item.camping ?? 0) == 1,
-                status: item.status == "bestaetigt" ? "bestaetigt" : "erwartet",
-                beschreibung: item.beschreibung ?? "",
-                andrang: ["wenig", "mittel", "viel"].contains(item.andrang ?? "") ? item.andrang : nil,
-                andrangLabel: item.andrang_label, andrangText: item.andrang_text,
-                fotos: (item.fotos ?? []).compactMap { photo in
-                    guard let url = trusted(photo.url) else { return nil }
-                    return ZweitaktPhoto(vorschauUrl: trusted(photo.vorschau_url) ?? url, url: url, breite: photo.breite, hoehe: photo.hoehe)
-                }.prefix(6).map { $0 },
-                fotosAnzahl: item.fotos_anzahl,
-                eventUrl: trusted(item.url), icsUrl: trusted(item.ics_url)
-            )
-        }
-        .sorted { ($0.startDate + ($0.startTime ?? "99:99")) < ($1.startDate + ($1.startTime ?? "99:99")) }
-        return ZweitaktFeed(events: Array(events.prefix(300)), stand: raw.stand ?? "")
     }
 
     /// Heutiges Datum in Deutschland als JJJJ-MM-TT.

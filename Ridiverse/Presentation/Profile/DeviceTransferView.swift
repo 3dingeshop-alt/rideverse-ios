@@ -20,8 +20,8 @@ struct DeviceTransferView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
-                Text(featureText("Videos, Chats, Follower und Garage hängen an deinem Konto und sind nach dem Anmelden sofort da. Hier überträgst du, was nur auf dem iPhone liegt: Fahrten, private Zone und Darstellung.",
-                                 "Videos, chats, followers and garage belong to your account. This transfers what only lives on the iPhone: rides, private zone and appearance."))
+                Text(featureText("Videos, Chats, Follower und Garage hängen an deinem Konto und sind nach dem Anmelden sofort da. Handy wechseln überträgt nur lokal gespeicherte Daten: Fahrten, private Zone und Darstellung.",
+                                 "Videos, chats, followers and garage belong to your account. Switch phone transfers only locally stored data: rides, private zone and appearance."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary)
                 FeatureCard(title: featureText("Auf dem alten Handy", "On the old phone")) {
                     if code.isEmpty {

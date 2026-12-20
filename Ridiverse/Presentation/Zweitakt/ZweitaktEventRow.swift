@@ -60,8 +60,13 @@ struct ZweitaktEventRow: View {
                 if let soon = ZweitaktCountdown.text(startDate: event.startDate) {
                     Text(soon.uppercased()).font(.caption2.weight(.heavy)).foregroundColor(AppColor.accent)
                 }
-                Text(event.ort.isEmpty ? event.name : event.ort)
-                    .font(.headline.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                HStack(alignment: .top, spacing: RVSpacing.xs) {
+                    // Lange Ortsnamen (z. B. „Hohenstein-Ernstthal“) bekommen zwei Zeilen statt abgeschnitten zu werden.
+                    Text(event.ort.isEmpty ? event.name : event.ort)
+                        .font(.headline.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(2).minimumScaleFactor(0.85)
+                    Spacer(minLength: 0)
+                    ZweitaktStarButton(eventId: event.id).padding(.top, -8).padding(.trailing, -8)
+                }
                 Text(event.name).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
                 HStack(spacing: RVSpacing.s) {
                     if let distanceKm { Text("ca. \(distanceKm) km") }

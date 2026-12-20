@@ -9,6 +9,7 @@ enum ZweitaktViewMode: String, CaseIterable { case list, map }
 /// und keine Plus-Hinweise – alles bleibt kostenlos. Die Farben folgen der gewählten Farbwelt (`AppColor`).
 struct ZweitaktView: View {
     @StateObject private var store = ZweitaktStore()
+    @ObservedObject private var favorites = ZweitaktFavorites.shared
     @State private var mode: ZweitaktViewMode = .list
     // Kopfzeile → offizielles Konto des Zweitaktkalenders (Wunsch des Inhabers, 15.12.). Die Nutzer-ID wird beim ersten Tippen
     // über den Nutzernamen gefunden und danach auf dem Gerät gemerkt; ab dann öffnet das Profil ohne Suche.
@@ -145,6 +146,9 @@ struct ZweitaktView: View {
                         chip(ZweitaktStore.title(for: type), selected: store.filter == type) { store.filter = type }
                     }
                 }
+                if !favorites.ids.isEmpty || store.onlyFavorites {
+                    chip(featureText("★ Gemerkt", "★ Saved"), selected: store.onlyFavorites) { store.onlyFavorites.toggle() }
+                }
                 if store.center != nil {
                     // Zeitraum-Filter (Wunsch des Partners): erneutes Antippen hebt ihn wieder auf.
                     ForEach(ZweitaktPeriod.allCases, id: \.self) { period in
@@ -177,9 +181,12 @@ struct ZweitaktView: View {
                     .font(.footnote.weight(.heavy)).tracking(1.2)
                     .foregroundColor(AppColor.accent)
                 if let fetchedAt = store.fetchedAt {
-                    let note = store.refreshFailed ? featureText(" · Aktualisierung nicht möglich, gespeicherte Termine", " · could not refresh, showing saved events") : ""
-                    Text("\(placeName) · \(Self.standText(fetchedAt))\(note)")
+                    Text("\(placeName) · \(Self.standText(fetchedAt))")
                         .font(.footnote).foregroundColor(AppColor.textSecondary)
+                }
+                if store.refreshFailed || store.sourceUnavailable {
+                    ZweitaktOutageNotice(hasSnapshot: store.hasSnapshot)
+                        .padding(.top, RVSpacing.xs)
                 }
             }
             .padding(.top, RVSpacing.xs)
@@ -232,10 +239,12 @@ struct ZweitaktView: View {
             ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxxl)
         } else if !store.hasSnapshot {
             VStack(spacing: RVSpacing.m) {
-                Text(featureText("Die Termine konnten nicht geladen werden. Prüfe deine Verbindung.", "The events could not be loaded. Check your connection."))
-                    .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
+                ZweitaktOutageNotice(hasSnapshot: false)
                 Button(featureText("Erneut versuchen", "Try again")) { Task { await store.refresh(manual: true) } }.foregroundColor(AppColor.accent)
             }.frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
+        } else if store.visibleEvents.isEmpty && store.onlyFavorites {
+            emptyWithAction(featureText("Noch kein Termin mit Stern gemerkt.", "No saved events yet."),
+                            action: featureText("Alle Termine zeigen", "Show all events")) { store.onlyFavorites = false }
         } else if store.visibleEvents.isEmpty && !store.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
             hint(featureText("Kein Treffen zu dieser Suche gefunden.", "No event found for this search."))
         } else if store.visibleEvents.isEmpty && store.period != nil {
@@ -375,21 +384,25 @@ private struct ZweitaktMapView: View {
 
 /// Lädt die Termine im festen Umkreis von 100 km um die gewählte Region oder den groben Standort. Zeigt zuerst den gespeicherten
 /// Stand (UserDefaults, je Zelle mit Zeitstempel) und lädt nur nach, wenn er abgelaufen ist (3 Stunden) oder per Ziehen zum
-/// Aktualisieren (höchstens alle 2 Minuten). Spiegel zu Android `ZweitaktViewModel`.
+/// Aktualisieren (höchstens alle 2 Minuten nach einem Fehlversuch). Spiegel zu Android `ZweitaktViewModel`.
 @MainActor final class ZweitaktStore: ObservableObject {
     @Published private(set) var events: [ZweitaktEvent] = []
     @Published private(set) var fetchedAt: Date?
     @Published private(set) var isLoading = false
     /// Die letzte Aktualisierung ist fehlgeschlagen (ohne gespeicherten Stand: Fehlerzustand, sonst Hinweis „Stand …“).
     @Published private(set) var refreshFailed = false
+    /// Unser Server erreicht den Zweitaktkalender gerade nicht und liefert den letzten Stand.
+    @Published private(set) var sourceUnavailable = false
     @Published private(set) var center: ZweitaktCenter?
     @Published var filter: String? { didSet { resetPaging() } }
     @Published var period: ZweitaktPeriod? { didSet { resetPaging() } }
+    /// Nur mit Stern gemerkte Termine (lokal auf dem Gerät).
+    @Published var onlyFavorites = false { didSet { resetPaging() } }
     /// Suche nach Postleitzahl, Ort oder Name des Treffens; sucht in allen Terminen, unabhängig vom Umkreis.
     @Published var searchText = "" { didSet { resetPaging() } }
     /// Gewählter Umkreis in km (Standard 100); die App lädt alle Termine und filtert selbst.
     @Published var radiusKm: Int = ZweitaktStore.savedRadius() {
-        didSet { resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey) }
+        didSet { resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey); publishNextDate() }
     }
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
@@ -398,6 +411,7 @@ private struct ZweitaktMapView: View {
     private var loadingKey: String?
     private var forceLocation = false
     private var locationRequested = false
+    private var lastAttempt: Date?
 
     private struct CacheEntry: Codable {
         var fetchedAt: Date
@@ -429,8 +443,9 @@ private struct ZweitaktMapView: View {
         let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
         let needle = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         let base = needle.isEmpty ? radiusEvents : events.filter { $0.matches(search: needle) }
+        let saved = onlyFavorites ? Set(ZweitaktFavorites.shared.ids) : nil
         let list = base.filter { event in
-            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true)
+            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true) && (saved?.contains(event.id) ?? true)
         }
         return list.sorted { a, b in
             let keyA = a.startDate + (a.startTime ?? "99:99"), keyB = b.startDate + (b.startTime ?? "99:99")
@@ -446,8 +461,9 @@ private struct ZweitaktMapView: View {
     /// Karte: alle Termine (Art und Zeitraum gelten, der Umkreis nicht) – herauszoomen zeigt ganz Deutschland.
     var mapEvents: [ZweitaktEvent] {
         let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
+        let saved = onlyFavorites ? Set(ZweitaktFavorites.shared.ids) : nil
         return events.filter { event in
-            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true)
+            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true) && (saved?.contains(event.id) ?? true)
         }
     }
     /// Nächstgrößerer Umkreis; ab dem größten alle Termine in Deutschland.
@@ -503,7 +519,7 @@ private struct ZweitaktMapView: View {
         center = next
         UserDefaults.standard.set(next.isAll ? "all" : "\(next.lat)|\(next.lng)|\(next.regionName ?? "")", forKey: Self.centerKey)
         restore(Self.feedCenter)
-        refreshFailed = false; filter = nil; period = nil; resetPaging()
+        refreshFailed = false; sourceUnavailable = false; filter = nil; period = nil; resetPaging()
         Task { await refresh(manual: false) }
     }
 
@@ -514,23 +530,40 @@ private struct ZweitaktMapView: View {
         guard let region = center else { return }
         let target = Self.feedCenter
         guard loadingKey != target.key else { return }
-        guard ZweitaktCachePolicy.canRefreshManually(fetchedAt) else { return }
+        guard ZweitaktCachePolicy.shouldRefresh(fetchedAt, lastAttempt: lastAttempt) else { return }
+        lastAttempt = Date()
         loadingKey = target.key; isLoading = true
         defer { if loadingKey == target.key { loadingKey = nil; isLoading = false } }
         do {
             let feed = try await ZweitaktFetcher.load(center: target)
             let list = Self.upcoming(feed.events)
-            let now = Date()
-            save(CacheEntry(fetchedAt: now, events: list), for: target)
+            // Meldet der Server „veraltet“, bleibt der alte Zeitstempel: die App versucht es beim nächsten Öffnen wieder.
+            let stale = feed.stale == true
+            let stamp = stale ? (fetchedAt ?? Self.date(feed.fetchedAt) ?? Date()) : Date()
+            save(CacheEntry(fetchedAt: stamp, events: list), for: target)
             guard center?.key == region.key else { return }
-            events = list; fetchedAt = now; refreshFailed = false
+            events = list; fetchedAt = stamp; refreshFailed = false; sourceUnavailable = stale
             if let filter, !availableTypes.contains(filter) { self.filter = nil }
+            publishNextDate()
         } catch {
             if center?.key == region.key { refreshFailed = true }
         }
     }
 
+    /// Tag des nächsten Termins im gewählten Umkreis für das Tab-Symbol (`ZweitaktTabIcon`).
+    private func publishNextDate() {
+        let next = radiusEvents.map(\.startDate).min() ?? ""
+        UserDefaults.standard.set(next, forKey: ZweitaktTabIcon.nextKey)
+    }
+
     // MARK: Speicher
+
+    private static func date(_ iso: String?) -> Date? {
+        guard let iso else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.date(from: iso) ?? ISO8601DateFormatter().date(from: iso)
+    }
 
     private static func savedCenter() -> ZweitaktCenter? {
         let saved = UserDefaults.standard.string(forKey: centerKey) ?? ""
@@ -581,7 +614,11 @@ struct ZweitaktDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: RVSpacing.l) {
                     hero
-                    Text(event.name).font(.title2.weight(.heavy)).foregroundColor(AppColor.textPrimary)
+                    HStack(alignment: .top) {
+                        Text(event.name).font(.title2.weight(.heavy)).foregroundColor(AppColor.textPrimary)
+                        Spacer(minLength: 0)
+                        ZweitaktStarButton(eventId: event.id)
+                    }
                     RVGroup {
                         info("calendar", event.detailDateText)
                         RVDivider()
