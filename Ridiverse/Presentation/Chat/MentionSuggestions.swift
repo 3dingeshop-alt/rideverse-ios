@@ -37,6 +37,7 @@ struct MentionSuggestions: View {
                                 .font(.caption).foregroundColor(AppColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, RVSpacing.s)
                         }
                     }
+                }
             }
         }
         // Erst nach einer kurzen Tipppause suchen (der Server erlaubt 12 Suchen je Minute).
