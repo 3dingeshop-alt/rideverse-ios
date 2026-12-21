@@ -119,7 +119,7 @@ import FirebaseFunctions
     }
 
     private func beginTracking() {
-        guard enabled, !tracking else { return }
+        guard enabled, AppSwitches.locationEnabled, !tracking else { return }
         tracking = true
         probeStarted = ProcessInfo.processInfo.systemUptime
         lastMoving = 0

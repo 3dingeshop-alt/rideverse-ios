@@ -402,7 +402,7 @@ private struct ZweitaktMapView: View {
     @Published var searchText = "" { didSet { resetPaging() } }
     /// Gewählter Umkreis in km (Standard 100); die App lädt alle Termine und filtert selbst.
     @Published var radiusKm: Int = ZweitaktStore.savedRadius() {
-        didSet { resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey); publishNextDate() }
+        didSet { resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey) }
     }
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
@@ -544,16 +544,9 @@ private struct ZweitaktMapView: View {
             guard center?.key == region.key else { return }
             events = list; fetchedAt = stamp; refreshFailed = false; sourceUnavailable = stale
             if let filter, !availableTypes.contains(filter) { self.filter = nil }
-            publishNextDate()
         } catch {
             if center?.key == region.key { refreshFailed = true }
         }
-    }
-
-    /// Tag des nächsten Termins im gewählten Umkreis für das Tab-Symbol (`ZweitaktTabIcon`).
-    private func publishNextDate() {
-        let next = radiusEvents.map(\.startDate).min() ?? ""
-        UserDefaults.standard.set(next, forKey: ZweitaktTabIcon.nextKey)
     }
 
     // MARK: Speicher

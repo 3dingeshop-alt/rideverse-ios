@@ -10,7 +10,7 @@ import Combine
         super.init(); manager.delegate = self; manager.desiredAccuracy = kCLLocationAccuracyBest
     }
     func fetch() async -> CLLocation? {
-        guard continuation == nil, CLLocationManager.locationServicesEnabled() else { return nil }
+        guard continuation == nil, AppSwitches.locationEnabled, CLLocationManager.locationServicesEnabled() else { return nil }
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
             timeout = Task { [weak self] in

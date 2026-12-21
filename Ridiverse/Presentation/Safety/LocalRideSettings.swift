@@ -15,8 +15,8 @@ import FirebaseAuth
         store.set(state.featureRecord("learning").featureNumber("count"), forKey:prefix+"legacyCount")
         store.set(state.featureRecord("learning").featureNumber("averageSpeedMps"), forKey:prefix+"legacyAverage")
     }
-    static var fallAllowed: Bool { store.bool(forKey:prefix+"ready") && store.bool(forKey:prefix+"fall") }
-    static var manualReady:Bool {store.bool(forKey:prefix+"manualReady")}
+    static var fallAllowed: Bool { AppSwitches.sosEnabled && AppSwitches.locationEnabled && store.bool(forKey:prefix+"ready") && store.bool(forKey:prefix+"fall") }
+    static var manualReady:Bool {AppSwitches.sosEnabled && store.bool(forKey:prefix+"manualReady")}
     static var fallOptIn: Bool { store.bool(forKey:prefix+"fallOptIn") }
     static var autoOptIn: Bool { store.object(forKey:prefix+"auto") as? Bool ?? store.bool(forKey:prefix+"legacyAuto") }
     static func setAuto(_ value: Bool) { store.set(value,forKey:prefix+"auto") }

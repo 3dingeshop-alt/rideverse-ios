@@ -58,11 +58,12 @@ struct VehicleSearchFormView: View {
                     .pickerStyle(.segmented)
                     TextField(featureText("Woran erkennt man es?", "How can it be recognised?"), text: $draft.details, axis: .vertical)
                         .lineLimit(2...5)
-                    TextField(featureText("Rahmennummer (nur die letzten 4 werden gespeichert)", "Frame number (only the last 4 are stored)"), text: $draft.frameNumber)
+                    TextField(featureText("Rahmennummer (freiwillig; unbekannt: 000)", "Frame number (optional; unknown: 000)"), text: $draft.frameNumber)
                         .autocorrectionDisabled()
                 }
                 Section(featureText("Zuletzt gesehen", "Last seen")) {
                     DatePicker(featureText("Wann", "When"), selection: $draft.lastSeenAt, in: ...Date())
+                        .datePickerStyle(.compact).font(.subheadline)
                     TextField(featureText("Wo? z. B. Stadt, Bahnhof", "Where? e.g. town, station"), text: $draft.place)
                     Button { Task { await locate() } } label: {
                         Label(latitude == nil
@@ -72,9 +73,7 @@ struct VehicleSearchFormView: View {
                     }
                     .disabled(locating)
                 }
-                Section {
-                    TextField(featureText("Aktenzeichen der Polizei (freiwillig)", "Police reference (optional)"), text: $draft.policeReference)
-                } footer: {
+                Section {} footer: {
                     Text(featureText("Gesucht wird nur dein eigenes Fahrzeug. Keine Namen oder Fotos von Verdächtigen. Die Suche läuft 30 Tage.",
                                      "Search only for your own vehicle. No names or photos of suspects. The search runs for 30 days."))
                 }

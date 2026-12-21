@@ -91,6 +91,9 @@ import FirebaseFunctions
         guard !requesting else { return }; requesting = true; defer { requesting = false }
         ownerUid = Auth.auth().currentUser?.uid
         guard signedIn else { return }
+        // Hauptschalter (SOS einrichten): SOS-Funktion aus -> nichts startet; Standort aus -> keine automatische Fahrt-/Sturzerkennung.
+        guard AppSwitches.sosEnabled else { status = featureText("Die SOS-Funktion ist ausgeschaltet (SOS einrichten).", "The SOS function is switched off (Set up SOS)."); return }
+        if mode != .alert && !AppSwitches.locationEnabled { status = AppSwitches.locationOffText; return }
         // SOS reagiert sofort lokal (Countdown, Warnton, Vollbild); der Server wird parallel angefragt.
         if mode == .alert { startLocalAlert(automatic: false) } else { AlarmAttention.prepareFlash() }
         do {
@@ -98,7 +101,7 @@ import FirebaseFunctions
                 // Nur der Zeitversatz zum Server; der Alarm wartet nicht darauf.
                 Task { if let state = try? await api.call("getSafetyStatus") { serverOffset = state.featureNumber("serverNow") / 1000 - Date().timeIntervalSince1970 } }
             } else {
-            automaticAllowed = LocalRideSettings.autoOptIn && LocalRideSettings.count >= 3
+            automaticAllowed = AppSwitches.sosEnabled && AppSwitches.locationEnabled && LocalRideSettings.autoOptIn && LocalRideSettings.count >= 3
             fallDetectionEnabled = LocalRideSettings.fallAllowed
             fallOptIn = LocalRideSettings.fallOptIn
             learnedAverage = LocalRideSettings.average

@@ -14,6 +14,7 @@ final class ZweitaktLocator: NSObject, CLLocationManagerDelegate {
     }
 
     func start() {
+        guard AppSwitches.locationEnabled else { return }
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()

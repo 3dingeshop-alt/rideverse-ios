@@ -28,7 +28,7 @@ struct VehicleSearchFlyerContent {
             (featureText("Wo", "Where"), detail.summary.place)
         ]
         if !detail.details.isEmpty { result.append((featureText("Erkennbar an", "Recognisable by"), detail.details)) }
-        if !detail.frameLast4.isEmpty { result.append((featureText("Rahmennummer", "Frame number"), "…" + detail.frameLast4)) }
+        if !detail.frameLast4.isEmpty && detail.frameLast4 != "000" { result.append((featureText("Rahmennummer", "Frame number"), "…" + detail.frameLast4)) }
         return result
     }
 

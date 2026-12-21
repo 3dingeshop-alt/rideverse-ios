@@ -115,6 +115,8 @@ struct RootView: View {
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
             if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh(); if FeatureSwitch.advent { await AdventSeason.shared.refresh() } } }
             else { SafetyInbox.shared.stop() }
+            // Erinnerung „öffne RideVerse wieder“: bei jedem Wechsel neu ab jetzt einplanen (Öffnen setzt zurück).
+            if auth.currentUser != nil { OpenReminder.reschedule() } else { OpenReminder.cancel() }
         }
         .rideverseAppearance()
         .sheet(isPresented: Binding(get: { clubLink.clubId != nil && auth.currentUser != nil }, set: { if !$0 { clubLink.clubId = nil } })) {

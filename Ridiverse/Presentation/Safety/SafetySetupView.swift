@@ -12,6 +12,8 @@ struct SafetySetupView: View {
     @State private var showFriends = false
     @State private var agreed = false
     @State private var showScanner = false
+    @AppStorage(AppSwitches.sosKey) private var sosOn = true
+    @AppStorage(AppSwitches.locationKey) private var locationOn = true
 
     private var contacts: [[String: Any]] { vm.safety.featureRows("contacts") }
     private var ready: Bool { vm.safety.featureBool("profileReady") }
@@ -25,6 +27,7 @@ struct SafetySetupView: View {
                     Label(featureText("SOS ist eingerichtet.", "SOS is set up."), systemImage: "checkmark.seal.fill")
                         .font(.headline).foregroundColor(AppColor.success)
                 }
+                switchesCard
                 consentCard
                 contactsCard
                 alertsCard
@@ -84,6 +87,19 @@ struct SafetySetupView: View {
             try await vm.refreshNow()
         }
         if OfflineSOS.shared.enabled { await OfflineSOS.shared.setSending(true) }
+    }
+
+    /// Hauptschalter dieses Geräts: SOS-Funktion und Standort ganz ausschalten (21.12.2026).
+    private var switchesCard: some View {
+        FeatureCard(title: featureText("Funktionen", "Features")) {
+            Toggle(featureText("SOS-Funktion verwenden", "Use the SOS function"), isOn: $sosOn).tint(AppColor.accent)
+                .onChange(of: sosOn) { on in if !on { RideSafetyMonitor.shared.disableAutomatic() } }
+            Toggle(featureText("Standort in RideVerse verwenden", "Use location in RideVerse"), isOn: $locationOn).tint(AppColor.accent)
+                .onChange(of: locationOn) { on in if !on { RideSafetyMonitor.shared.disableAutomatic() } }
+            Text(featureText("Ausgeschaltet starten SOS, Fahrt- und Sturzerkennung nicht. Ohne Standort entfallen Umkreis, Karte, Tankstellen, Tempo und Live-Teilen; ein ausgelöstes SOS bleibt möglich, sendet dann aber keinen frischen Standort.",
+                             "When off, SOS, ride and fall detection do not start. Without location, nearby search, map, fuel stations, speed and live sharing are unavailable; a triggered SOS still works but sends no fresh location."))
+                .font(.footnote).foregroundColor(AppColor.textSecondary)
+        }
     }
 
     private var nameCard: some View {

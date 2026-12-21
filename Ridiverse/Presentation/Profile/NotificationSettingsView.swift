@@ -7,6 +7,7 @@ import FirebaseFunctions
 struct NotificationSettingsView: View {
     @StateObject private var model = NotificationPrefsModel()
     @StateObject private var hidesTabBar = TabBarHider()
+    @AppStorage(OpenReminder.key) private var reminderOn = true
 
     var body: some View {
         ScrollView {
@@ -18,6 +19,20 @@ struct NotificationSettingsView: View {
                     toggleRow("heart", "Likes, Kommentare, Follower", "Wenn jemand deine Videos und Beiträge liked, kommentiert oder dir folgt", \.social)
                     RVDivider()
                     toggleRow("calendar", "Zweitaktkalender", "Hinweise auf Termine (kommt im Frühjahr)", \.events)
+                }
+                RVSectionHeader(title: featureText("Auf diesem Gerät", "On this device"))
+                RVGroup {
+                    HStack(spacing: RVSpacing.m) {
+                        Image(systemName: "bell.badge").foregroundColor(AppColor.accent).frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(featureText("Erinnerung, die App zu öffnen", "Reminder to open the app")).font(.body).foregroundColor(AppColor.textPrimary)
+                            Text(featureText("Alle 2 Tage, wenn du RideVerse nicht geöffnet hast (höchstens 5-mal)", "Every 2 days if you haven't opened RideVerse (at most 5 times)"))
+                                .font(.footnote).foregroundColor(AppColor.textSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Toggle("", isOn: $reminderOn).labelsHidden().tint(AppColor.pulse)
+                            .onChange(of: reminderOn) { _ in OpenReminder.reschedule() }
+                    }.padding(RVSpacing.l)
                 }
                 Text("SOS-Meldungen, Sicherheitswarnungen und Hinweise zu deinem Konto bekommst du immer. Sie lassen sich hier nicht abschalten.")
                     .font(.footnote).foregroundColor(AppColor.textSecondary)

@@ -67,12 +67,8 @@ struct VehicleSearchDetailView: View {
                     fact(detail.summary.stolen ? featureText("Gestohlen, zuletzt gesehen", "Stolen, last seen") : featureText("Verloren, zuletzt gesehen", "Lost, last seen"),
                          detail.summary.lastSeenAt.formatted(date: .abbreviated, time: .shortened) + " · " + detail.summary.place)
                     if !detail.details.isEmpty { RVDivider(); fact(featureText("Erkennbar an", "Recognisable by"), detail.details) }
-                    if !detail.frameLast4.isEmpty { RVDivider(); fact(featureText("Rahmennummer endet auf", "Frame number ends with"), detail.frameLast4) }
-                    if detail.mine && !detail.policeReference.isEmpty {
-                        RVDivider(); fact(featureText("Aktenzeichen (nur du)", "Police reference (only you)"), detail.policeReference)
-                    } else if detail.policeReported {
-                        RVDivider(); fact(featureText("Polizei", "Police"), featureText("Anzeige erstattet", "Reported to police"))
-                    }
+                    // „000“ heißt: Rahmennummer unbekannt – wird nicht angezeigt. Polizei-Aktenzeichen gibt es nicht mehr (21.12.2026).
+                    if !detail.frameLast4.isEmpty && detail.frameLast4 != "000" { RVDivider(); fact(featureText("Rahmennummer endet auf", "Frame number ends with"), detail.frameLast4) }
                 }
                 Text(featureText("Nicht selbst eingreifen. Bei Verdacht die Polizei rufen: 110.",
                                  "Do not intervene yourself. If you suspect something, call the police: 110."))
@@ -156,7 +152,7 @@ struct VehicleSearchDetailView: View {
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundColor(AppColor.textSecondary)
-            Text(value).font(.body).foregroundColor(AppColor.textPrimary)
+            Text(value).font(.subheadline).foregroundColor(AppColor.textPrimary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s)
