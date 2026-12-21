@@ -10,6 +10,8 @@ struct VideoSoundPicker: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var store = SoundPickerStore()
     @State private var sounds: [VideoSound] = []
+    @State private var found: [VideoSound] = []
+    @State private var searchBusy = false
     @State private var tab = Tab.newest
     @State private var query = ""
     @State private var searching = false
@@ -79,6 +81,16 @@ struct VideoSoundPicker: View {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
         query = value; submitted = value; store.remember(value); focused = false
+        Task { await search(value) }
+    }
+
+    /// Die Suche läuft auf dem Server über die Titel aller freigegebenen Videos, nicht nur über die geladene Liste.
+    private func search(_ value: String) async {
+        searchBusy = true; found = []
+        let result = try? await repository.list(query: value)
+        guard submitted == value else { return }
+        searchBusy = false
+        found = result?.sounds ?? sounds.filter { "\($0.title) \($0.creator)".lowercased().contains(value.lowercased()) }
     }
 
     private var suggestions: some View {
@@ -112,22 +124,19 @@ struct VideoSoundPicker: View {
         }
     }
 
-    private var matches: [VideoSound] {
-        let needle = submitted.lowercased()
-        return sounds.filter { $0.title.lowercased().contains(needle) || $0.creator.lowercased().contains(needle) }
-    }
-
     private var results: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if matches.isEmpty {
+                if searchBusy {
+                    ProgressView().frame(maxWidth: .infinity).padding()
+                } else if found.isEmpty {
                     Text(featureText("Keine passenden Sounds.", "No matching sounds.")).font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.l)
                 } else {
                     RVSectionHeader(title: featureText("Videos mit ähnlichen Sounds", "Videos with similar sounds"))
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: RVSpacing.m) { ForEach(matches.prefix(10)) { similar($0) } }.padding(.horizontal, RVSpacing.l)
+                        HStack(spacing: RVSpacing.m) { ForEach(found.prefix(10)) { similar($0) } }.padding(.horizontal, RVSpacing.l)
                     }
-                    ForEach(matches) { row($0) }
+                    ForEach(found) { row($0) }
                 }
             }
         }

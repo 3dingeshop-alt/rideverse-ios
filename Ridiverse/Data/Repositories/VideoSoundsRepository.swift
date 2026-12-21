@@ -19,8 +19,8 @@ struct VideoSoundCatalog { let available: Bool; let sounds: [VideoSound] }
 /// externe CC0-Bibliothek (Freesound/Wikimedia Commons): die Serverfunktion schlägt jetzt Originaltöne aus
 /// Videos vor, die ihr Autor zur Wiederverwendung freigegeben hat.
 final class VideoSoundsRepository {
-    func list() async throws -> VideoSoundCatalog {
-        let response = try await Functions.functions(region: "europe-west3").httpsCallable("getReusableSounds").call([:])
+    func list(query: String = "") async throws -> VideoSoundCatalog {
+        let response = try await Functions.functions(region: "europe-west3").httpsCallable("getReusableSounds").call(query.isEmpty ? [:] : ["query": query])
         guard let data = response.data as? [String: Any] else { throw URLError(.badServerResponse) }
         let sounds = (data["sounds"] as? [[String: Any]] ?? []).compactMap { row -> VideoSound? in
             guard let id = row["id"] as? String, let videoUrl = row["videoUrl"] as? String else { return nil }
