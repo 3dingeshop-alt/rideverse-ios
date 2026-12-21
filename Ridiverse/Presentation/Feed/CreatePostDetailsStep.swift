@@ -10,6 +10,7 @@ struct CreatePostDetailsStep: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showEditor = false
     @State private var showSounds = false
+    @FocusState private var captionFocused: Bool
     @State private var morePhotos: [PhotosPickerItem] = []
 
     private var uploadRunning: Bool {
@@ -131,8 +132,8 @@ struct CreatePostDetailsStep: View {
 
     private var chips: some View {
         HStack(spacing: RVSpacing.s) {
-            chip("number") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "#" : " #" }
-            chip("at") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "@" : " @" }
+            chip("number") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "#" : " #"; captionFocused = true }
+            chip("at") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "@" : " @"; captionFocused = true }
         }
     }
 
@@ -286,6 +287,7 @@ struct CreatePostDetailsStep: View {
                 }
             }
             TextField(captionPlaceholder, text: $flow.caption, axis: .vertical)
+                .focused($captionFocused)
                 .onChange(of: flow.caption) { value in
                     if flow.kind == .video && value.count > UploadFlowLogic.titleLimit { flow.caption = String(value.prefix(UploadFlowLogic.titleLimit)) }
                 }

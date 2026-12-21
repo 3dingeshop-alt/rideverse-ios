@@ -33,7 +33,6 @@ final class RideStickerTracker: NSObject, ObservableObject, CLLocationManagerDel
     var current: RideStickerSample { RideStickerSample(time: 0, kmh: kmh, km: km) }
 
     func start() {
-        guard AppSwitches.locationEnabled else { return }
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
         manager.startUpdatingLocation()
     }

@@ -23,10 +23,10 @@ struct ExpandableCaption: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             if expanded {
-                chip(Text(trimmed).lineLimit(12))
+                chip(Text(MentionLinker.attributed(trimmed)).lineLimit(12))
             } else {
                 chip(
-                    Text(flat)
+                    Text(MentionLinker.attributed(flat))
                         .lineLimit(1)
                         .background(
                             // Unsichtbare Vollbreite messen: ist sie größer als die sichtbare Zeile, wurde gekürzt.
@@ -51,6 +51,7 @@ struct ExpandableCaption: View {
         .contentShape(Rectangle())
         .onTapGesture { if expandable { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .opensMentionedProfiles()
     }
 
     private func chip(_ content: some View) -> some View {

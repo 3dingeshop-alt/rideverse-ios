@@ -125,7 +125,6 @@ final class FriendsMapModel: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     private func currentLocation() async -> CLLocation? {
-        guard AppSwitches.locationEnabled else { return nil }
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization(); try? await Task.sleep(nanoseconds: 1_500_000_000) }
         guard [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) else { return nil }
         return await withCheckedContinuation { continuation in

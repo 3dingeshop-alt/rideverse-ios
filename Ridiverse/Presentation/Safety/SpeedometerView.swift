@@ -17,7 +17,6 @@ import CoreLocation
     }
 
     func start() {
-        guard AppSwitches.locationEnabled else { return }
         let status = manager.authorizationStatus
         if status == .notDetermined { manager.requestWhenInUseAuthorization() }
         authorized = isAuthorized(status)

@@ -20,21 +20,23 @@ struct MentionSuggestions: View {
                     Text(featureText("Tippe den Namen ein, den du erwähnen willst.", "Type the name you want to mention."))
                         .font(.caption).foregroundColor(AppColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: RVSpacing.s) {
-                            ForEach(hits) { hit in
-                                Button { insert(hit.username) } label: {
-                                    HStack(spacing: RVSpacing.xs) {
-                                        AuthorAvatar(avatarUrl: hit.avatarUrl, username: hit.username, size: 28)
-                                        Text("@" + hit.username).font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                                    }
-                                    .padding(.horizontal, RVSpacing.s).padding(.vertical, RVSpacing.xs)
-                                    .background(AppColor.surfaceElevated, in: Capsule())
-                                }.buttonStyle(.plain)
-                            }
+                    VStack(spacing: 0) {
+                        ForEach(hits) { hit in
+                            Button { insert(hit.username) } label: {
+                                HStack(spacing: RVSpacing.m) {
+                                    AuthorAvatar(avatarUrl: hit.avatarUrl, username: hit.username, size: 32)
+                                    Text("@" + hit.username).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.vertical, RVSpacing.s).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                            RVDivider()
+                        }
+                        if hits.isEmpty {
+                            Text(featureText("Keine passende Person gefunden.", "No matching person found."))
+                                .font(.caption).foregroundColor(AppColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, RVSpacing.s)
                         }
                     }
-                }
             }
         }
         // Erst nach einer kurzen Tipppause suchen (der Server erlaubt 12 Suchen je Minute).

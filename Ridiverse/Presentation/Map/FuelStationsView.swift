@@ -46,7 +46,6 @@ enum FuelRanking {
     func load() {
         guard !busy else { return }
         busy = true; message = nil
-        guard AppSwitches.locationEnabled else { busy = false; message = AppSwitches.locationOffText; return }
         switch location.authorizationStatus {
         case .notDetermined: location.requestWhenInUseAuthorization()
         case .authorizedAlways, .authorizedWhenInUse: location.requestLocation()

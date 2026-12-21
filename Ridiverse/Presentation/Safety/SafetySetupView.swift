@@ -94,10 +94,10 @@ struct SafetySetupView: View {
         FeatureCard(title: featureText("Funktionen", "Features")) {
             Toggle(featureText("SOS-Funktion verwenden", "Use the SOS function"), isOn: $sosOn).tint(AppColor.accent)
                 .onChange(of: sosOn) { on in if !on { RideSafetyMonitor.shared.disableAutomatic() } }
-            Toggle(featureText("Standort in RideVerse verwenden", "Use location in RideVerse"), isOn: $locationOn).tint(AppColor.accent)
+            Toggle(featureText("Standort beim Fahren teilen", "Share location while riding"), isOn: $locationOn).tint(AppColor.accent)
                 .onChange(of: locationOn) { on in if !on { RideSafetyMonitor.shared.disableAutomatic() } }
-            Text(featureText("Ausgeschaltet starten SOS, Fahrt- und Sturzerkennung nicht. Ohne Standort entfallen Umkreis, Karte, Tankstellen, Tempo und Live-Teilen; ein ausgelöstes SOS bleibt möglich, sendet dann aber keinen frischen Standort.",
-                             "When off, SOS, ride and fall detection do not start. Without location, nearby search, map, fuel stations, speed and live sharing are unavailable; a triggered SOS still works but sends no fresh location."))
+            Text(featureText("Ausgeschaltet starten SOS, Fahrt- und Sturzerkennung nicht. Ohne Standort entfallen Fahrterkennung und Live-Teilen mit anderen; Karte, Tankstellen und Umkreissuche funktionieren weiter. Ein ausgelöstes SOS bleibt möglich.",
+                             "When off, SOS, ride and fall detection do not start. Without location, ride detection and live sharing with others are off; map, fuel stations and nearby search keep working. A triggered SOS still works."))
                 .font(.footnote).foregroundColor(AppColor.textSecondary)
         }
     }

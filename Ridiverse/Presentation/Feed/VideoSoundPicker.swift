@@ -10,7 +10,7 @@ struct VideoSoundPicker: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var store = SoundPickerStore()
     @State private var sounds: [VideoSound] = []
-    @State private var tab = Tab.popular
+    @State private var tab = Tab.newest
     @State private var query = ""
     @State private var searching = false
     @State private var submitted = ""
@@ -24,7 +24,7 @@ struct VideoSoundPicker: View {
     private let repository = VideoSoundsRepository()
 
     private enum Tab: CaseIterable {
-        case popular, forYou, favorites, newest
+        case newest, popular, forYou, favorites
         var title: String {
             switch self {
             case .popular: return featureText("Beliebt", "Popular")
