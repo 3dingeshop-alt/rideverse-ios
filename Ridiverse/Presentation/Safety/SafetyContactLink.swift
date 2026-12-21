@@ -79,6 +79,8 @@ struct SafetyFriendPickerView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                // Volle Breite auch beim Laden: sonst ist die Fläche nur so breit wie der Ladekreis (schwarzer Balken).
+                VStack(spacing: 0) {
                 if let friends {
                     if friends.isEmpty {
                         Text(featureText("Du hast noch keine bestätigten Freunde. Nimm stattdessen den QR-Code.", "You have no confirmed friends yet. Use the QR code instead."))
@@ -104,6 +106,8 @@ struct SafetyFriendPickerView: View {
                 } else {
                     ProgressView().tint(AppColor.accent).padding(RVSpacing.xxxl)
                 }
+                }
+                .frame(maxWidth: .infinity)
             }
             .background(AppColor.background.ignoresSafeArea())
             .navigationTitle(featureText("Freund auswählen", "Choose a friend")).navigationBarTitleDisplayMode(.inline)
