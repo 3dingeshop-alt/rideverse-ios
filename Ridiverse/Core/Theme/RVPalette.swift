@@ -4,7 +4,7 @@ import SwiftUI
 /// Die Auswahl gilt gerätelokal (`@AppStorage`) und bestimmt Markenfarbe, Verlauf, Akzenttext, die Tönung der
 /// Flächen und das Leuchten im Hintergrund. Der Hintergrund selbst bleibt in allen Welten gleich (passt zur Startanimation).
 enum RVPalette: String, CaseIterable, Identifiable {
-    case aurora, nightfall, summer, autumn, winter, zweitakt, custom
+    case aurora, nightfall, summer, autumn, winter, zweitakt, neon, gold, racing, forest, lava, custom
 
     static let storageKey = "rideverse.palette"
     var id: String { rawValue }
@@ -42,6 +42,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return featureText("Herbst", "Autumn")
         case .winter: return "Winter"
         case .zweitakt: return "Zweitakt"
+        case .neon: return "Neon"
+        case .gold: return "Gold"
+        case .racing: return "Racing"
+        case .forest: return featureText("Wald", "Forest")
+        case .lava: return "Lava"
         case .custom: return featureText("Eigene", "Custom")
         }
     }
@@ -54,6 +59,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xD9622B
         case .winter: return 0x56AEF2
         case .zweitakt: return 0xFF4A1C
+        case .neon: return 0xFF2EC4
+        case .gold: return 0xFFC428
+        case .racing: return 0xE81C2D
+        case .forest: return 0x7AC85A
+        case .lava: return 0xFF5A14
         case .custom: return Self.customBrand
         }
     }
@@ -65,6 +75,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xB84A18
         case .winter: return 0x2F8AD4
         case .zweitakt: return 0xE03A10
+        case .neon: return 0xD9129F
+        case .gold: return 0xD99E0B
+        case .racing: return 0xBE0E1E
+        case .forest: return 0x5BA83E
+        case .lava: return 0xE04400
         case .custom: return Self.mix(Self.customBrand, 0x000000, 0.18)
         }
     }
@@ -76,6 +91,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xE8A33D
         case .winter: return 0xA9DCFF
         case .zweitakt: return 0xFF7A3D
+        case .neon: return 0x00C8FF
+        case .gold: return 0xFFE39A
+        case .racing: return 0xFF6B57
+        case .forest: return 0xD6B46E
+        case .lava: return 0xFF285A
         case .custom: return Self.mix(Self.customBrand, 0xFFFFFF, 0.35)
         }
     }
@@ -87,6 +107,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x9BBF6A
         case .winter: return 0xC9E6FF
         case .zweitakt: return 0xFFB347
+        case .neon: return 0x00E5FF
+        case .gold: return 0xFFF0B4
+        case .racing: return 0xFFFFFF
+        case .forest: return 0xD6B46E
+        case .lava: return 0xFF285A
         case .custom: return Self.mix(Self.customBrand, 0xFFFFFF, 0.55)
         }
     }
@@ -99,6 +124,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x2A1000
         case .winter: return 0x04202F
         case .zweitakt: return 0x1A0A00
+        case .neon: return 0x1F0016
+        case .gold: return 0x201600
+        case .racing: return 0xFFFFFF
+        case .forest: return 0x0C1D05
+        case .lava: return 0x200800
         case .custom: return Self.luminance(Self.customBrand) > 0.45 ? 0x111111 : 0xFFFFFF
         }
     }
@@ -110,6 +140,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0xF2A56A
         case .winter: return 0x9AD4FF
         case .zweitakt: return 0xFF7A4D
+        case .neon: return 0xFF7AD9
+        case .gold: return 0xFFD667
+        case .racing: return 0xFF7B84
+        case .forest: return 0xA5E08B
+        case .lava: return 0xFF8A57
         case .custom: return Self.mix(Self.customBrand, 0xFFFFFF, 0.30)
         }
     }
@@ -121,6 +156,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x9A4414
         case .winter: return 0x1C6AA8
         case .zweitakt: return 0xB8330C
+        case .neon: return 0xA8127C
+        case .gold: return 0x8A6100
+        case .racing: return 0xB00E1D
+        case .forest: return 0x35701F
+        case .lava: return 0xB23A05
         case .custom: return Self.mix(Self.customBrand, 0x000000, 0.35)
         }
     }
@@ -132,6 +172,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x17120F
         case .winter: return 0x0F151C
         case .zweitakt: return 0x151311
+        case .neon: return 0x130F1C
+        case .gold: return 0x15120B
+        case .racing: return 0x171011
+        case .forest: return 0x0F1510
+        case .lava: return 0x17100D
         case .custom: return 0x121417
         }
     }
@@ -143,6 +188,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x211A15
         case .winter: return 0x17202B
         case .zweitakt: return 0x1F1B18
+        case .neon: return 0x1D1729
+        case .gold: return 0x201B10
+        case .racing: return 0x221718
+        case .forest: return 0x171F18
+        case .lava: return 0x221813
         case .custom: return 0x1B1E22
         }
     }
@@ -154,6 +204,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return 0x2C231C
         case .winter: return 0x212C3A
         case .zweitakt: return 0x29241F
+        case .neon: return 0x282038
+        case .gold: return 0x2B2516
+        case .racing: return 0x2E1F20
+        case .forest: return 0x202A21
+        case .lava: return 0x2E201A
         case .custom: return 0x25292E
         }
     }
@@ -166,6 +221,11 @@ enum RVPalette: String, CaseIterable, Identifiable {
         case .autumn: return [0xD9622B, 0xE8A33D, 0x9BBF6A]
         case .winter: return [0x56AEF2, 0xA9DCFF, 0x0F151C]
         case .zweitakt: return [0xFF4A1C, 0xFF7A3D, 0x151311]
+        case .neon: return [0xFF2EC4, 0x00C8FF, 0x130F1C]
+        case .gold: return [0xFFC428, 0xFFE39A, 0x15120B]
+        case .racing: return [0xE81C2D, 0xFF6B57, 0x171011]
+        case .forest: return [0x7AC85A, 0xD6B46E, 0x0F1510]
+        case .lava: return [0xFF5A14, 0xFF285A, 0x17100D]
         case .custom: return [Self.customBrand, Self.mix(Self.customBrand, 0xFFFFFF, 0.35), 0x121417]
         }
     }
