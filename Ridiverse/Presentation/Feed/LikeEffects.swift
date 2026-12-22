@@ -22,17 +22,23 @@ private struct LikeSparks: View {
     @State private var progress: CGFloat = 0
     private let colors: [Color] = [AppColor.heart, AppColor.pulse, AppColor.gold]
 
+    private func spark(_ index: Int) -> some View {
+        let angle: Double = Double(index) * (Double.pi / 4)
+        let distance: CGFloat = size * progress
+        let x: CGFloat = CGFloat(cos(angle)) * distance
+        let y: CGFloat = CGFloat(sin(angle)) * distance
+        let dot: CGFloat = size * 0.14
+        let color: Color = colors[index % colors.count]
+        return Circle().fill(color).frame(width: dot, height: dot).offset(x: x, y: y)
+    }
+
     var body: some View {
         ZStack {
             Circle()
                 .stroke(AppColor.heart, lineWidth: max(0.5, size * 0.12 * (1 - progress)))
                 .frame(width: size * (0.5 + progress), height: size * (0.5 + progress))
             ForEach(0..<8, id: \.self) { index in
-                let angle = Double(index) / 8 * 2 * Double.pi
-                Circle()
-                    .fill(colors[index % colors.count])
-                    .frame(width: size * 0.14, height: size * 0.14)
-                    .offset(x: CGFloat(cos(angle)) * size * progress, y: CGFloat(sin(angle)) * size * progress)
+                spark(index)
             }
         }
         .opacity(Double(1 - progress))
