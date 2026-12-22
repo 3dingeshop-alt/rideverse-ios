@@ -38,8 +38,24 @@ enum UploadFlowLogic {
 
     static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// Verschiedene Hashtags (Groß-/Kleinschreibung egal), gezählt wie beim Hochladen.
     static func hashtagCount(_ text: String) -> Int {
-        trimmed(text).matches(of: /#[\p{L}\p{N}_]+/).count
+        Set(text.matches(of: /#[\p{L}\p{N}_]+/).map { String($0.output).lowercased() }).count
+    }
+
+    /// Ab dem vierten Hashtag wird das „#“ entfernt; das Wort selbst bleibt stehen.
+    static func limitingHashtags(_ text: String) -> String {
+        var kept = Set<String>()
+        var surplus: [String.Index] = []
+        for match in text.matches(of: /#[\p{L}\p{N}_]+/) {
+            let tag = String(match.output).lowercased()
+            if kept.contains(tag) { continue }
+            if kept.count < maxHashtags { kept.insert(tag) } else { surplus.append(match.range.lowerBound) }
+        }
+        var result = text
+        // Von hinten, damit die vorderen Positionen gültig bleiben.
+        for index in surplus.reversed() { result.remove(at: index) }
+        return result
     }
 
     /// Schritt 1 → 2: Video und Bild brauchen eine Auswahl, Text nicht.
@@ -57,15 +73,17 @@ enum UploadFlowLogic {
         let text = trimmed(caption)
         switch kind {
         case .video: return !text.isEmpty && text.count <= titleLimit && hashtagCount(text) <= maxHashtags
-        case .image: return true
-        case .text: return !text.isEmpty
+        case .image: return hashtagCount(text) <= maxHashtags
+        case .text: return !text.isEmpty && hashtagCount(text) <= maxHashtags
         }
     }
 
     /// Hinweistext unter dem Titelfeld, wenn der Titel (noch) nicht passt; `nil`, wenn alles in Ordnung ist.
     static func captionHint(kind: UploadKind, caption: String) -> String? {
-        guard kind == .video else { return nil }
         let text = trimmed(caption)
+        guard kind == .video else {
+            return hashtagCount(text) > maxHashtags ? featureText("Verwende höchstens drei Hashtags.", "Use at most three hashtags.") : nil
+        }
         if text.isEmpty { return featureText("Ein Titel ist Pflicht.", "A title is required.") }
         if hashtagCount(text) > maxHashtags { return featureText("Verwende höchstens drei Hashtags.", "Use at most three hashtags.") }
         return nil

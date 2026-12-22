@@ -60,7 +60,7 @@ struct GarageBackdrop: View {
     }
 }
 
-/// Bühne für das aktive Fahrzeug: das ganze Foto im Originalformat (nichts abgeschnitten), darunter Name und Modell.
+/// Bühne für das aktive Fahrzeug: das ganze Foto im Originalformat in einem Rahmen (nichts abgeschnitten, auch nicht an den Ecken), darunter Name und Modell.
 struct GarageHero: View {
     let scooter: ScooterProfile
     let localPhoto: UIImage?
@@ -90,8 +90,10 @@ struct GarageHero: View {
                 if let image {
                     image.resizable().scaledToFit()
                         .accessibilityLabel(featureText("Foto von ", "Photo of ") + scooter.displayName)
-                        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-                        .shadow(color: Color.black.opacity(0.35), radius: 18, x: 0, y: 10)
+                        // Das Foto selbst wird nicht abgerundet: Der Rahmen hält so viel Abstand, dass weder seine Rundung noch die
+                        // der Listenzeile (ab iOS 26 größer) eine Ecke des Fahrzeugs abschneidet.
+                        .padding(RVSpacing.s)
+                        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
                         .overlay(alignment: .bottomTrailing) { photoButton }
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else {
@@ -115,7 +117,7 @@ struct GarageHero: View {
             }
             .frame(width: 38, height: 38)
             .background(.ultraThinMaterial, in: Circle())
-            .padding(RVSpacing.s)
+            .padding(RVSpacing.l)
         }
         .buttonStyle(RVPressStyle(scale: 0.9))
         .disabled(isUploading)

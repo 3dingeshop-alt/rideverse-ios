@@ -64,6 +64,7 @@ struct ProfileView: View {
                                 .ignoresSafeArea(edges: .top)
                             header(user)
                             ProfileQuickLinks(user: user, onBanner: { showBannerStudio = true }) { workshopSection = .garage; showWorkshop = true }
+                            RiderLevelRow(uid: user.uid)
                             ProfileInsightsRow(videos: ownVideos)
                             if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
                             ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)

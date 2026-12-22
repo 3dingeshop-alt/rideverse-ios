@@ -6,7 +6,8 @@ struct WelcomeBack: Equatable {
     static let minimumPauseMillis: Int64 = 3 * 3_600_000
     let videos: Int
     let posts: Int
-    let firstVideoId: String?
+    /// Neuestes Video, sonst neuester Beitrag.
+    let firstId: String?
 
     var text: String {
         var parts: [String] = []

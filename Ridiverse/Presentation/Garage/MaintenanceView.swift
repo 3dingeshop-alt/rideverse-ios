@@ -5,6 +5,9 @@ struct MaintenanceView: View {
     let vehicle: ScooterProfile
     @State private var statuses: [MaintenanceStatus] = []
     @State private var reminders = false
+    @State private var plan = CarePlan()
+    /// Aufgeklappter Punkt mit kurzer Anleitung.
+    @State private var openHint: String?
     /// Stand vor dem Abhaken, damit sich ein versehentliches Tippen zurücknehmen lässt.
     @State private var before: [String: [String: MaintenanceEntry]] = [:]
     @State private var message: String?
@@ -19,6 +22,9 @@ struct MaintenanceView: View {
                         row(status)
                     }
                 }
+                RVSectionHeader(title: featureText("Dein Pflegeplan", "Your care plan"))
+                CarePlanPicker(plan: Binding(get: { plan }, set: { setPlan($0) }))
+                    .padding(.horizontal, RVSpacing.l)
                 RVGroup {
                     Toggle(isOn: Binding(get: { reminders }, set: { setReminders($0) })) {
                         VStack(alignment: .leading, spacing: 1) {
@@ -42,17 +48,15 @@ struct MaintenanceView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toast($message)
-        .onAppear { reload(); reminders = MaintenanceStore.remindersOn(vehicle.id) }
+        .onAppear { plan = CarePlanStore.plan(vehicle.id); reload(); reminders = MaintenanceStore.remindersOn(vehicle.id) }
     }
 
     private func row(_ status: MaintenanceStatus) -> some View {
         HStack(spacing: RVSpacing.m) {
             RVIconTile(icon: status.task.icon, tint: status.isDue ? AppColor.warning : AppColor.accent)
-            VStack(alignment: .leading, spacing: RVSpacing.xs) {
-                Text(status.task.title).font(.body).foregroundColor(AppColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-                Text(MaintenanceText.due(status)).font(.footnote).foregroundColor(status.isDue ? AppColor.warning : AppColor.textSecondary)
-                if status.entry != nil { ProgressView(value: min(1, status.used)).tint(status.isDue ? AppColor.warning : AppColor.accent) }
-            }
+            Button { withAnimation(RVMotion.settle) { openHint = openHint == status.id ? nil : status.id } } label: { details(status) }
+                .buttonStyle(.plain)
+                .accessibilityHint(featureText("Zeigt eine kurze Anleitung", "Shows short instructions"))
             Spacer(minLength: RVSpacing.s)
             if before[status.id] != nil {
                 Button(featureText("Rückgängig", "Undo")) { undo(status.id) }
@@ -69,6 +73,27 @@ struct MaintenanceView: View {
             }
         }
         .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
+    }
+
+    private func details(_ status: MaintenanceStatus) -> some View {
+        VStack(alignment: .leading, spacing: RVSpacing.xs) {
+            Text(status.task.title).font(.body).foregroundColor(AppColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+            Text(MaintenanceText.due(status)).font(.footnote).foregroundColor(status.isDue ? AppColor.warning : AppColor.textSecondary)
+            if status.entry != nil { ProgressView(value: min(1, status.used)).tint(status.isDue ? AppColor.warning : AppColor.accent) }
+            if openHint == status.id && !status.task.hint.isEmpty {
+                Text(status.task.hint).font(.footnote).foregroundColor(AppColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
+        .contentShape(Rectangle())
+    }
+
+    /// Neue Stufe oder neues Ziel: Liste und Erinnerung passen sich sofort an, bereits Abgehaktes bleibt gespeichert.
+    private func setPlan(_ value: CarePlan) {
+        CarePlanStore.save(value, vehicleId: vehicle.id)
+        withAnimation(RVMotion.settle) { plan = value; reload() }
+        MaintenanceStore.reschedule(for: vehicle)
     }
 
     private func reload() { statuses = MaintenanceStore.statuses(for: vehicle) }

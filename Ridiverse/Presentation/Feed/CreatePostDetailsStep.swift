@@ -131,25 +131,39 @@ struct CreatePostDetailsStep: View {
         }
     }
 
+    private var hashtagsFull: Bool { UploadFlowLogic.hashtagCount(flow.caption) >= UploadFlowLogic.maxHashtags }
+
     private var chips: some View {
         HStack(spacing: RVSpacing.s) {
-            chip("number") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "#" : " #"; captionFocused = true }
+            chip("number") {
+                if hashtagsFull { return }
+                flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "#" : " #"; captionFocused = true
+            }
+            .opacity(hashtagsFull ? 0.4 : 1)
+            .accessibilityLabel(featureText("Hashtag einfügen", "Insert hashtag"))
             chip("at") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "@" : " @"; captionFocused = true }
+                .accessibilityLabel(featureText("Person erwähnen", "Mention someone"))
         }
     }
 
     /// Antippen hängt den Hashtag an; höchstens so viele, wie der Server erlaubt.
-    @ViewBuilder
     private var hashtagSuggestions: some View {
-        if flow.kind == .video {
-            let used = UploadFlowLogic.hashtagCount(flow.caption)
+        let used = UploadFlowLogic.hashtagCount(flow.caption)
+        return VStack(alignment: .leading, spacing: RVSpacing.xs) {
+            HStack {
+                Text(featureText("Gerade verwendet", "Recently used"))
+                    .font(.caption.weight(.semibold)).foregroundColor(AppColor.textSecondary)
+                Spacer()
+                Text("\(used)/\(UploadFlowLogic.maxHashtags) #")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundColor(used >= UploadFlowLogic.maxHashtags ? AppColor.accent : AppColor.textSecondary)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: RVSpacing.s) {
-                    Text("\(used)/\(UploadFlowLogic.maxHashtags) #")
-                        .font(.caption.weight(.semibold).monospacedDigit()).foregroundColor(AppColor.textSecondary)
                     ForEach(suggestedTags.filter { !flow.caption.localizedCaseInsensitiveContains($0) }, id: \.self) { tag in
                         let text = flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? tag : " " + tag
-                        let fits = used < UploadFlowLogic.maxHashtags && flow.caption.count + text.count <= UploadFlowLogic.titleLimit
+                        let fits = used < UploadFlowLogic.maxHashtags
+                            && (flow.kind != .video || flow.caption.count + text.count <= UploadFlowLogic.titleLimit)
                         RidiverseChip(title: tag, onDark: false) {
                             if fits { flow.caption += text; RVHaptic.light() }
                         }
@@ -161,6 +175,10 @@ struct CreatePostDetailsStep: View {
     }
 
     private var suggestedTags: [String] {
+        HashtagSuggestions.recent(vm.items.filter { vm.isVisible($0) }, fallback: fallbackTags)
+    }
+
+    private var fallbackTags: [String] {
         switch flow.category {
         case .simson: return ["#Simson", "#Zweitakt", "#RideVerse"]
         case .moped, .zuendapp, .hercules, .kreidler, .honda: return ["#Moped", "#Zweitakt", "#RideVerse"]
@@ -323,7 +341,9 @@ struct CreatePostDetailsStep: View {
             TextField(captionPlaceholder, text: $flow.caption, axis: .vertical)
                 .focused($captionFocused)
                 .onChange(of: flow.caption) { value in
-                    if flow.kind == .video && value.count > UploadFlowLogic.titleLimit { flow.caption = String(value.prefix(UploadFlowLogic.titleLimit)) }
+                    var next = UploadFlowLogic.limitingHashtags(value)
+                    if flow.kind == .video && next.count > UploadFlowLogic.titleLimit { next = String(next.prefix(UploadFlowLogic.titleLimit)) }
+                    if next != value { flow.caption = next }
                 }
                 .lineLimit(3...8)
                 .padding(RVSpacing.m)

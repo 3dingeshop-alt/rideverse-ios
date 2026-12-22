@@ -285,6 +285,7 @@ struct UserProfileView: View {
                 }
             }
             CommunityBadgeRow(badges: user.profileBadges)
+            RiderProfileSection(uid: user.uid)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, RVSpacing.m)

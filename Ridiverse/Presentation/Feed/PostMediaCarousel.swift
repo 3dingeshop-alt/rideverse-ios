@@ -11,8 +11,16 @@ import AVKit
     private let player = AVPlayer()
     private var loop: NSObjectProtocol?
 
+    private init() {
+        // Tab gewechselt oder App im Hintergrund: auch der Foto-Sound hält an.
+        NotificationCenter.default.addObserver(forName: .ridiversePauseVideos, object: nil, queue: .main) { [weak player = self.player] _ in
+            player?.pause()
+        }
+    }
+
     func play(_ id: String, _ url: URL) {
-        guard current != id else { return }
+        // Schon geladen: nach einer Pause an derselben Stelle weiter.
+        guard current != id else { player.play(); return }
         stop(current)
         current = id
         let item = AVPlayerItem(url: url)
@@ -23,6 +31,8 @@ import AVKit
         }
         player.play()
     }
+
+    func pause(_ id: String) { if current == id { player.pause() } }
 
     func stop(_ id: String) {
         guard current == id, !id.isEmpty else { return }

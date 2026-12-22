@@ -66,7 +66,7 @@ struct WeeklyTopMemory {
 
 @MainActor
 final class WeeklyTopStore: ObservableObject {
-    struct Own: Equatable { let rank: Int; let likesToClimb: Int? }
+    struct Own: Equatable { let rank: Int; let likesToClimb: Int?; let video: ShortVideo }
     @Published private(set) var entries: [WeeklyTopEntry] = []
     @Published private(set) var own: Own?
     @Published private(set) var isLoading = true
@@ -93,7 +93,7 @@ final class WeeklyTopStore: ObservableObject {
         entries = ranked.prefix(WeeklyTop.places).enumerated().map { index, video in
             WeeklyTopEntry(video: video, rank: index + 1, change: WeeklyTop.change(rank: index + 1, before: before?[video.id], hasHistory: before != nil))
         }
-        own = ranked.firstIndex { $0.authorUid == uid }.map { Own(rank: $0 + 1, likesToClimb: WeeklyTop.likesToClimb(ranked, index: $0)) }
+        own = ranked.firstIndex { $0.authorUid == uid }.map { Own(rank: $0 + 1, likesToClimb: WeeklyTop.likesToClimb(ranked, index: $0), video: ranked[$0]) }
         return Dictionary(ranked.enumerated().map { ($0.element.id, $0.offset + 1) }, uniquingKeysWith: { first, _ in first })
     }
 }

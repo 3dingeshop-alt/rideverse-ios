@@ -20,7 +20,12 @@ struct GarageView: View {
     @State private var renameText = ""
     @State private var missingVehicle: ScooterProfile?
     @State private var searchNotice: String?
+    @ObservedObject private var rider = RiderStore.shared
+    /// Fahrzeug, dessen Sichtbarkeit im Profil gerade eingestellt wird.
+    @State private var sharing: ScooterProfile?
 
+    /// Erst wenn der Server die Freigaben kennt; vorher bleibt der Eintrag unsichtbar.
+    private var canShare: Bool { rider.own(auth.currentUser?.uid) != nil }
     private var searchEnabled: Bool { FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) }
 
     /// Inhalt ohne Dialoge (getrennt, damit der Compiler die lange Kette in `body` schnell auflöst).
@@ -34,8 +39,9 @@ struct GarageView: View {
             }
         }
         .task {
-            if let uid = auth.currentUser?.uid { await vm.load(uid: uid); await backgrounds.refresh() }
+            if let uid = auth.currentUser?.uid { await vm.load(uid: uid); await backgrounds.refresh(); await rider.loadOwn(uid: uid) }
         }
+        .sheet(item: $sharing) { VehicleSharingSheet(vehicle: $0) }
         .onAppear { refreshLocal() }
         .onChange(of: vm.active) { _ in refreshLocal() }
     }
@@ -50,8 +56,8 @@ struct GarageView: View {
         .sheet(isPresented:$showBackgrounds){CommunityGarageBackgroundsView(model:backgrounds,uploadMode:uploadBackground)}
         .sheet(isPresented: $showAdd) {
             if let user = auth.currentUser {
-                AddScooterSheet(models: vm.models, defaultCategory: user.vehicleCategories.first ?? .eScooter) { scooter, photo in
-                    Task { await vm.add(scooter, photo: photo, uid: user.uid) }
+                AddScooterSheet(models: vm.models, defaultCategory: user.vehicleCategories.first ?? .eScooter) { scooter, photo, care in
+                    Task { await vm.add(scooter, photo: photo, care: care, uid: user.uid) }
                 }
             }
         }
@@ -260,7 +266,13 @@ struct GarageView: View {
                 HStack(spacing: RVSpacing.m) {
                     thumbnail(scooter)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(scooter.displayName).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                        HStack(spacing: RVSpacing.xs) {
+                            Text(scooter.displayName).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                            if canShare && rider.isPublic(scooter.id) {
+                                Image(systemName: "globe").font(.caption.weight(.semibold)).foregroundColor(AppColor.accent)
+                                    .accessibilityLabel(featureText("Öffentlich im Profil", "Public on profile"))
+                            }
+                        }
                         Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
                             .font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(1)
                     }
@@ -278,6 +290,7 @@ struct GarageView: View {
             Menu {
                 Button { startRename(scooter) } label: { Label(featureText("Name ändern", "Rename"), systemImage: "pencil") }
                 Button { pickPhoto(scooter) } label: { Label(featureText("Foto ändern", "Change photo"), systemImage: "camera") }
+                if canShare { Button { sharing = scooter } label: { Label(featureText("Im Profil zeigen", "Show on profile"), systemImage: "globe") } }
                 if searchEnabled {
                     Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
                 }

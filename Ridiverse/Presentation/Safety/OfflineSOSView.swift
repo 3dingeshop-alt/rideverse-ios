@@ -23,12 +23,25 @@ struct OfflineSOSCard: View {
                 if relay.testMode { Text(featureText("Testbetrieb – noch nicht für alle Nutzer freigeschaltet.", "Test mode – not yet enabled for all users.")).font(.caption).foregroundColor(AppColor.accent) }
                 if let message = relay.message { Text(message).font(.footnote).foregroundColor(AppColor.warning) }
             }
-            .alert(featureText("SOS ohne Empfang senden?", "Send SOS without signal?"), isPresented: Binding(get: { relay.needsSendChoice }, set: { _ in })) {
+        }
+    }
+}
+
+/// Einmalige Frage „SOS ohne Empfang senden?“ beim Einrichten von SOS.
+private struct OfflineSOSChoice: ViewModifier {
+    let active: Bool
+    @ObservedObject private var relay = OfflineSOS.shared
+    func body(content: Content) -> some View {
+        content
+            .alert(featureText("SOS ohne Empfang senden?", "Send SOS without signal?"), isPresented: Binding(get: { active && relay.enabled && relay.needsSendChoice }, set: { _ in })) {
                 Button(featureText("Ja, einschalten", "Yes, turn on")) { Task { await relay.setSending(true) } }
                 Button(featureText("Nein", "No"), role: .cancel) { Task { await relay.setSending(false) } }
             } message: {
                 Text(featureText("Ohne Empfang kann dein verschlüsseltes SOS per Bluetooth an RideVerse-Geräte in der Nähe weitergegeben werden. Während des Notrufs bitte RideVerse offen lassen und das iPhone nicht sperren.", "Without signal, your encrypted SOS can be passed by Bluetooth to nearby RideVerse devices. During the alert, keep RideVerse open and do not lock your iPhone."))
             }
-        }
     }
+}
+
+extension View {
+    func offlineSOSChoice(when active: Bool) -> some View { modifier(OfflineSOSChoice(active: active)) }
 }

@@ -54,12 +54,9 @@ final class FeedViewModel: ObservableObject {
     @Published var followingOnly=false
     @Published var feedChromeQuiet = false
     @Published var selectedCategory: VehicleCategory?
-    /// Vom Nutzer gewählte Fahrzeugkategorien: Der Feed zeigt überwiegend diese, andere nur selten („Sonstiges“ zählt nicht als fremd).
+    /// Auswahl unter „Meine Fahrzeuge“: Der Feed zeigt zuerst alles daraus, andere Fahrzeugarten erst danach.
     private var chosenCategories: Set<VehicleCategory> = []
-    private func categoryBias(_ category: VehicleCategory) -> Double {
-        guard !chosenCategories.isEmpty, category != .other else { return 0 }
-        return chosenCategories.contains(category) ? 0.30 : -0.30
-    }
+    private func matchesOwnVehicles(_ item: FeedItem) -> Bool { chosenCategories.isEmpty || chosenCategories.contains(item.vehicleCategory) }
     @Published var blockedUids: Set<String> = []
     @Published var followingUids: Set<String> = []
     @Published var activity = ActivitySummary()
@@ -93,10 +90,11 @@ final class FeedViewModel: ObservableObject {
     private let social = SocialRepository()
     private var viewedIds = Set<String>()
     private var interestRecorded = Set<String>()
-    /// Stabilisiert die Empfehlungsreihenfolge während einer Feed-Sitzung, damit
-    /// aktualisierte Aufrufzahlen das gerade laufende Video nicht verschieben.
-    private var rankedVideoIds: [String] = []
-    private var rankedPostIds: [String] = []
+    /// Stabilisiert die Reihenfolge während einer Feed-Sitzung, damit aktualisierte Zahlen
+    /// die gerade laufende Seite nicht verschieben.
+    private var rankedIds: [FeedStreamKind: [String]] = [:]
+    /// Zuletzt gezeigte Seite je Fassung; alles bis dahin behält seinen Platz.
+    private var activeIds: [FeedStreamKind: String] = [:]
     private var lastTotals: (likes: Int, comments: Int, followers: Int) = (0, 0, 0)
     private var isPlusUser = false
     private var freeViewsPer30Minutes = 30
@@ -108,50 +106,58 @@ final class FeedViewModel: ObservableObject {
     /// Zähler und `likedUids` kommen weiterhin nur vom Server.
     @Published private(set) var likeOverlay: [String: Bool] = [:]
     private static let likeRetryDelays: [UInt64] = [3, 15, 60]
-    private var likeObservation: AnyCancellable?
-    private var likeListeners: [ListenerRegistration] = []
+    private var likeListeners: [String: ListenerRegistration] = [:]
+    private var likeListenerOrder: [String] = []
+    private static let maxLikeListeners = 12
 
-    init() {
-        // Update hearts/counts across profile and feed without replacing items,
-        // changing pager keys or recomputing the recommendation order.
-        likeObservation = $items.map { items in
-            items.map { "\($0.isVideo ? "shorts" : "posts")/\($0.id)" }.sorted()
-        }.removeDuplicates().sink { [weak self] paths in
-            guard let self else { return }
-            self.likeListeners.forEach { $0.remove() }
-            self.likeListeners = paths.map { path in
-                Firestore.firestore().document(path).addSnapshotListener { [weak self] snapshot, _ in
-                    guard let data = snapshot?.data() else { return }
-                    let uids = data["likedUids"] as? [String] ?? []
-                    let count = (data["likeCount"] as? NSNumber)?.intValue ?? 0
-                    Task { @MainActor [weak self] in
-                        guard let self, let index = self.items.firstIndex(where: {
-                            "\($0.isVideo ? "shorts" : "posts")/\($0.id)" == path
-                        }) else { return }
-                        switch self.items[index] {
-                        case .video(var video):
-                            video.likedUids = uids; video.likeCount = count; self.items[index] = .video(video)
-                        case .post(var post):
-                            post.likedUids = uids; post.likeCount = count; self.items[index] = .post(post)
-                        }
-                    }
+    deinit { likeListeners.values.forEach { $0.remove() } }
+
+    /// Hält Likes der zuletzt gezeigten Inhalte aktuell, ohne umzusortieren. Bewusst nicht für den ganzen geladenen Feed:
+    /// Jeder Zuhörer kostet Akku und Lesezugriffe.
+    func watchLikes(_ item: FeedItem) {
+        let path = "\(item.isVideo ? "shorts" : "posts")/\(item.id)"
+        likeListenerOrder.removeAll { $0 == path }
+        likeListenerOrder.append(path)
+        if likeListenerOrder.count > Self.maxLikeListeners {
+            let oldest = likeListenerOrder.removeFirst()
+            likeListeners.removeValue(forKey: oldest)?.remove()
+        }
+        guard likeListeners[path] == nil else { return }
+        likeListeners[path] = Firestore.firestore().document(path).addSnapshotListener { [weak self] snapshot, _ in
+            guard let data = snapshot?.data() else { return }
+            let uids = data["likedUids"] as? [String] ?? []
+            let count = (data["likeCount"] as? NSNumber)?.intValue ?? 0
+            Task { @MainActor [weak self] in
+                guard let self, let index = self.items.firstIndex(where: {
+                    "\($0.isVideo ? "shorts" : "posts")/\($0.id)" == path
+                }) else { return }
+                let current = self.items[index]
+                guard current.likeCount != count || current.likedUids != uids else { return }
+                switch current {
+                case .video(var video):
+                    video.likedUids = uids; video.likeCount = count; self.items[index] = .video(video)
+                case .post(var post):
+                    post.likedUids = uids; post.likeCount = count; self.items[index] = .post(post)
                 }
             }
         }
     }
 
-    deinit { likeListeners.forEach { $0.remove() } }
-
     // MARK: - Sichtbare Inhalte
 
-    func isVisible(_ item: FeedItem) -> Bool {
+    /// Darf überhaupt erscheinen (nicht gesperrt, blockiert oder ausgeblendet) – unabhängig von der Fahrzeugart.
+    func isShowable(_ item: FeedItem) -> Bool {
         if item.isHiddenByModerator && item.authorUid != currentUserUid && currentUserRole == .member { return false }
         if blockedUids.contains(item.authorUid) { return false }
+        return pinnedIds.contains(item.id) || !hiddenIds.contains(item.id)
+    }
+
+    /// Wie `isShowable`, aber nur die gewählte bzw. die eigenen Fahrzeugarten (Bestenliste, „Seit deinem letzten Besuch“).
+    /// Der Feed selbst blendet andere Fahrzeugarten nicht aus, sondern stellt sie hinten an (`stream`).
+    func isVisible(_ item: FeedItem) -> Bool {
+        guard isShowable(item) else { return false }
         if let selectedCategory { return item.vehicleCategory == selectedCategory }
-        // Nur die Fahrzeugarten aus dem eigenen Profil; eigene Inhalte und eine leere Auswahl zeigen alles.
-        if pinnedIds.contains(item.id) { return true }
-        if item.authorUid != currentUserUid, !chosenCategories.isEmpty, !chosenCategories.contains(item.vehicleCategory) { return false }
-        return !hiddenIds.contains(item.id)
+        return pinnedIds.contains(item.id) || item.authorUid == currentUserUid || matchesOwnVehicles(item)
     }
 
     // MARK: - „Nicht interessiert“
@@ -171,21 +177,78 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
-    var videos: [FeedItem] {
-        let candidates = items.filter { item in
-            if case .video = item { return isVisible(item) && (!followingOnly || followingUids.contains(item.authorUid)) }
-            return false
-        }
-        let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
-        let knownIds = Set(rankedVideoIds)
-        let newCandidates = candidates.filter { !knownIds.contains($0.id) }
-        if !newCandidates.isEmpty {
-            rankedVideoIds.append(contentsOf: recommendedOrder(newCandidates).map(\.id))
-        }
-        return rankedVideoIds.compactMap { byId[$0] }
+    // MARK: - Gemeinsamer Feed (Videos und Beiträge)
+
+    var streamKind: FeedStreamKind { FeedStreamKind(following: followingOnly, category: selectedCategory) }
+
+    private func belongs(_ item: FeedItem, to kind: FeedStreamKind) -> Bool {
+        guard isShowable(item) else { return false }
+        if let category = kind.category, item.vehicleCategory != category { return false }
+        return !kind.following || followingUids.contains(item.authorUid)
     }
 
-    /// Neue Videos zuerst, dazwischen gut angekommene ältere (`NewFirstOrder`).
+    /// Bei einer gezielt gewählten Fahrzeugart ist alles Passende gewollt, sonst nur die eigenen Fahrzeugarten.
+    private func isWanted(_ item: FeedItem, in kind: FeedStreamKind) -> Bool { kind.category != nil || matchesOwnVehicles(item) }
+
+    /// Videos und Beiträge in einem Strom. Erst alles aus den eigenen Fahrzeugarten, danach der Rest (`FeedStreamOrder`);
+    /// später geladene Inhalte ändern nie die laufende oder eine schon gezeigte Seite.
+    var stream: [FeedItem] {
+        let kind = streamKind
+        let candidates = items.filter { belongs($0, to: kind) }
+        let byId = Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var known = Set(rankedIds[kind] ?? [])
+        let fresh = candidates.filter { known.insert($0.id).inserted }
+        if !fresh.isEmpty {
+            let now = Int64.nowMillis
+            rankedIds[kind] = FeedStreamOrder.merge(
+                ranked: rankedIds[kind] ?? [], active: activeIds[kind], byId: byId, fresh: fresh,
+                first: { $0.authorUid == self.currentUserUid && now - $0.createdAtEpochMillis < 10 * 60_000 },
+                preferred: { self.matchesOwnVehicles($0) },
+                order: { self.recommendedOrder($0) }
+            )
+        }
+        return (rankedIds[kind] ?? []).compactMap { byId[$0] }
+    }
+
+    var videos: [FeedItem] { stream.filter { $0.isVideo } }
+    var posts: [FeedItem] { stream.filter { !$0.isVideo } }
+
+    /// Behält nur die festen Seiten; alles danach wird beim nächsten Zugriff neu sortiert.
+    private func resetUpcomingOrder() {
+        let shown = Set(items.map { $0.id })
+        for (kind, ids) in rankedIds {
+            let frozen = FeedStreamOrder.frozenCount(ids, active: activeIds[kind], isShown: { shown.contains($0) })
+            rankedIds[kind] = Array(ids.prefix(frozen))
+        }
+    }
+
+    /// „Meine Fahrzeuge“ wurde geändert: gilt sofort ab der übernächsten Seite, ohne neu zu laden.
+    func updateOwnVehicles(_ categories: [VehicleCategory]) {
+        let wanted = Set(categories)
+        guard currentUserUid != nil, !wanted.isEmpty, wanted != chosenCategories else { return }
+        objectWillChange.send()
+        chosenCategories = wanted
+        resetUpcomingOrder()
+        loadMoreIfNeeded(after: activeIds[streamKind])
+    }
+
+    /// Springt zu einem Inhalt. Er rückt direkt hinter die laufende Seite, damit danach nichts übersprungen wird.
+    func focus(_ id: String) {
+        _ = stream
+        let kind = streamKind
+        if var ids = rankedIds[kind], let from = ids.firstIndex(of: id) {
+            var target = 0
+            if let active = activeIds[kind], let index = ids.firstIndex(of: active) { target = index + 1 }
+            if from > target {
+                ids.remove(at: from)
+                ids.insert(id, at: target)
+                rankedIds[kind] = ids
+            }
+        }
+        searchFocusId = id
+    }
+
+    /// Neue Inhalte zuerst, dazwischen gut angekommene ältere (`NewFirstOrder`). Gilt für Videos und Beiträge.
     private func recommendedOrder(_ candidates: [FeedItem]) -> [FeedItem] {
         guard candidates.count > 1 else { return candidates }
         let uid = currentUserUid
@@ -196,12 +259,16 @@ final class FeedViewModel: ObservableObject {
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
         let seen = Set((UserDefaults.standard.string(forKey: "seen_\(uid ?? "guest")") ?? "").split(separator: ",").map(String.init))
         let remaining = candidates.map { item -> (FeedItem, Double) in
-            let views: Int64
-            if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
-            // Geglättete Interaktionsrate: neue Videos mit wenigen Aufrufen werden nicht über- oder unterschätzt.
             let interactions: Double = Double(item.likeCount) + Double(item.commentCount) * 2.0 + 1.0
-            let smoothedRate: Double = interactions / (Double(views) + 20.0)
-            let engagement: Double = min(1.0, max(0.0, smoothedRate * 4.0))
+            let engagement: Double
+            if case .video(let short) = item {
+                // Geglättete Interaktionsrate: neue Videos mit wenigen Aufrufen werden nicht über- oder unterschätzt.
+                let smoothedRate: Double = interactions / (Double(max(0, short.viewCount)) + 20.0)
+                engagement = min(1.0, max(0.0, smoothedRate * 4.0))
+            } else {
+                // Für Beiträge gibt es keine Aufrufzahlen.
+                engagement = min(1.0, max(0.0, interactions / (interactions + 11.0)))
+            }
             let affinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0))
             let authorAffinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_author_\(item.authorUid)") / 20.0))
             // Für die älteren Videos zählt vor allem, wie gut sie ankamen.
@@ -209,7 +276,6 @@ final class FeedViewModel: ObservableObject {
             score += min(1.0, log10(Double(max(0, item.likeCount)) + 1.0) / 2.0) * 0.30
             score += affinity * 0.12
             score += authorAffinity * 0.12
-            score += categoryBias(item.vehicleCategory)
             if followingUids.contains(item.authorUid) { score += 0.12 }
             if likedAuthors.contains(item.authorUid) { score += 0.04 }
             if seen.contains(item.id) { score -= 0.30 }
@@ -227,58 +293,6 @@ final class FeedViewModel: ObservableObject {
         return NewFirstOrder.interleave(new: new.map(\.0), good: good, startWithGood: startWithGood) + own
     }
 
-    /// Beiträge nutzen dieselben Signale wie Videos (Aktualität, Interaktion, Kategorie, Autor, Folgen) – ohne „gesehen“, weil es
-    /// dafür keine Messung gibt. Die Reihenfolge bleibt innerhalb einer Sitzung stabil (neue Einträge hängen hinten an), eigene
-    /// frische Beiträge stehen immer oben, damit „Neuer Beitrag“ sichtbar bleibt.
-    var posts: [FeedItem] {
-        let candidates = items.filter { item in
-            if case .post = item { return isVisible(item) }
-            return false
-        }
-        let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
-        let known = Set(rankedPostIds)
-        let fresh = candidates.filter { !known.contains($0.id) }
-        if !fresh.isEmpty { rankedPostIds.append(contentsOf: postOrder(fresh).map(\.id)) }
-        let ordered = rankedPostIds.compactMap { byId[$0] }
-        let now = Int64(Date().timeIntervalSince1970 * 1_000)
-        let isMine: (FeedItem) -> Bool = { $0.authorUid == self.currentUserUid && now - $0.createdAtEpochMillis < 10 * 60_000 }
-        return ordered.filter(isMine).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis } + ordered.filter { !isMine($0) }
-    }
-
-    private func postOrder(_ candidates: [FeedItem]) -> [FeedItem] {
-        guard candidates.count > 1 else { return candidates }
-        let uid = currentUserUid
-        let now = Int64(Date().timeIntervalSince1970 * 1_000)
-        var remaining = candidates.map { item -> (FeedItem, Double) in
-            let ageHours = Double(max(0, now - item.createdAtEpochMillis)) / 3_600_000
-            let freshness = exp(-log(2.0) * ageHours / 72.0)
-            let interactions = Double(item.likeCount) + Double(item.commentCount) * 2.0
-            let engagement = min(1.0, max(0.0, (interactions + 1.0) / (interactions + 12.0)))
-            let affinity = max(-1.0, min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0))
-            let authorAffinity = max(-1.0, min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_author_\(item.authorUid)") / 20.0))
-            var score: Double = freshness * 0.38
-            score += engagement * 0.22
-            score += affinity * 0.12
-            score += authorAffinity * 0.12
-            score += categoryBias(item.vehicleCategory)
-            if followingUids.contains(item.authorUid) { score += 0.14 }
-            score += Double.random(in: 0..<0.04)
-            return (item, score)
-        }
-        var result: [FeedItem] = []
-        var previousAuthor: String?
-        while !remaining.isEmpty {
-            let bestIndex = remaining.indices.max { lhs, rhs in
-                func adjusted(_ index: Int) -> Double { remaining[index].1 - (remaining[index].0.authorUid == previousAuthor ? 0.18 : 0) }
-                return adjusted(lhs) < adjusted(rhs)
-            }!
-            let (item, _) = remaining.remove(at: bestIndex)
-            result.append(item)
-            previousAuthor = item.authorUid
-        }
-        return result
-    }
-
     @Published var searchFocusId: String?
     func includeSearchItem(_ item: FeedItem) {
         guard !item.isHiddenByModerator, !blockedUids.contains(item.authorUid) else { return }
@@ -286,7 +300,7 @@ final class FeedViewModel: ObservableObject {
         followingOnly = false
         pinnedIds.insert(item.id)
         if !items.contains(where: { $0.id == item.id }) { items.append(item) }
-        searchFocusId = item.id
+        focus(item.id)
     }
 
     // MARK: Empfehlungs-Signale (lokal pro Konto)
@@ -315,6 +329,7 @@ final class FeedViewModel: ObservableObject {
             applySignal(item, FeedSignals.watch(dwell: Date().timeIntervalSince(activeSince), durationSeconds: duration))
         }
         activeVideoId = next
+        activeIds[streamKind] = next
         activeSince = Date()
     }
     /// Likes, Teilen und Folgen als starke Interessen-Signale.
@@ -339,7 +354,7 @@ final class FeedViewModel: ObservableObject {
     // MARK: - Laden
 
     func load(user: User) async {
-        if let currentUserUid, currentUserUid != user.uid { threads = [:]; items = [] }
+        if let currentUserUid, currentUserUid != user.uid { threads = [:]; items = []; rankedIds = [:]; activeIds = [:]; activeVideoId = nil }
         currentUserUid = user.uid
         lastLoadAt = Date()
         chosenCategories = Set(user.vehicleCategories)
@@ -361,6 +376,9 @@ final class FeedViewModel: ObservableObject {
         loadError = nil
         defer { isLoading = false }
 
+        // Ohne Auswahl unter „Meine Fahrzeuge“ zählen die Fahrzeuge aus der Garage.
+        if chosenCategories.isEmpty { chosenCategories = Set(await GarageRepository().cachedScooters(ownerUid: user.uid).map { $0.vehicleCategory }) }
+
         // Zuerst der Stand vom Gerät (ohne Netz, sofort sichtbar), danach ersetzt ihn der Serverstand.
         let warm = await showStoredFeed()
 
@@ -370,6 +388,9 @@ final class FeedViewModel: ObservableObject {
         async let videoRows = feedRepo.getVideos()
         async let postRows = feedRepo.getPosts()
         async let mixedRows = feedRepo.getMixedVideos()
+        if chosenCategories.isEmpty, let own = try? await GarageRepository().getScooters(ownerUid: user.uid) {
+            chosenCategories = Set(own.map { $0.vehicleCategory })
+        }
         if let b = try? await blocked { blockedUids = b.union(pendingBlocks) }
         if let f = try? await following { followingUids = withFollowWishes(f) }
         await reports
@@ -389,15 +410,25 @@ final class FeedViewModel: ObservableObject {
             let known=Set(loaded.map{$0.id})
             loaded += items.filter{($0.isVideo ? videosLoadError : postsLoadError) != nil && !known.contains($0.id)}
         }
-        items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
-        // Läuft schon ein Video vom Gerätestand, bleibt es mit allem davor stehen; nur was danach kommt, wird neu sortiert.
-        if warm,let activeVideoId,let index=rankedVideoIds.firstIndex(of:activeVideoId){rankedVideoIds=Array(rankedVideoIds.prefix(index+1))}
-        else {rankedVideoIds.removeAll()}
-        rankedPostIds.removeAll();_ = videos
+        // Läuft schon eine Seite vom Gerätestand, bleibt sie mit allem davor stehen; nur was danach kommt, wird neu sortiert.
+        if warm,let activeVideoId {
+            if !loaded.contains(where:{$0.id==activeVideoId}),let running=items.first(where:{$0.id==activeVideoId}) {loaded.append(running)}
+            items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
+            resetUpcomingOrder()
+        } else {
+            items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
+            rankedIds=[:];activeIds=[:]
+        }
+        _ = stream
         updateWelcomeBack(uid:user.uid)
         if let ownVideos=try? await feedRepo.getShortsByAuthor(uid:user.uid){ownVideos.filter{$0.processingStatus=="processing"}.forEach{monitorProcessing(shortId:$0.id)}}
         if videosLoadError != nil && postsLoadError != nil {loadError=videosLoadError}
         refreshActivity(user: user)
+        // Reichen die eigenen Fahrzeugarten der ersten Ladung nicht, gleich weitersuchen (nur im Haupt-Feed).
+        if tracksVisits { Task { [weak self] in
+            guard let self else { return }
+            self.loadMoreIfNeeded(after: self.activeIds[self.streamKind])
+        } }
     }
 
     /// Zeigt den zuletzt gespeicherten Feed. Nur beim ersten Laden, nie beim Aktualisieren.
@@ -407,9 +438,9 @@ final class FeedViewModel: ObservableObject {
         if let stored = try? await social.getFollowingUids(source: .cache) { followingUids = withFollowWishes(stored) }
         let storedVideos = (try? await feedRepo.getVideos(source: .cache)) ?? []
         let storedPosts = (try? await feedRepo.getPosts(source: .cache)) ?? []
-        guard items.isEmpty, !storedVideos.isEmpty else { return false }
+        guard items.isEmpty, !(storedVideos.isEmpty && storedPosts.isEmpty) else { return false }
         items = (storedVideos + storedPosts).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
-        _ = videos
+        _ = stream
         return true
     }
 
@@ -424,7 +455,7 @@ final class FeedViewModel: ObservableObject {
         let fresh = items.filter { $0.createdAtEpochMillis > last && $0.authorUid != uid && isVisible($0) }
         let freshVideos = fresh.filter { $0.isVideo }
         guard !fresh.isEmpty else { return }
-        welcomeBack = WelcomeBack(videos: freshVideos.count, posts: fresh.count - freshVideos.count, firstVideoId: freshVideos.first?.id)
+        welcomeBack = WelcomeBack(videos: freshVideos.count, posts: fresh.count - freshVideos.count, firstId: freshVideos.first?.id ?? fresh.first?.id)
     }
 
     // Nachladen: je Inhaltstyp ein eigener Zeitstempel-Cursor (ältester geladener Eintrag des Hauptfeeds), damit nichts übersprungen wird.
@@ -436,26 +467,60 @@ final class FeedViewModel: ObservableObject {
     private var loadingMore = false
     /// Profil-Wiedergabe: nur die Videos der Person, kein Nachladen aus dem Hauptfeed.
     var allowsLoadMore = true
+    /// Höchstens so viele Seiten je Anlauf, bis genug Passendes gefunden ist; der nächste Wisch sucht weiter.
+    private static let pagesPerLoad = 3
+    private static let enoughAhead = 6
+    private var hasMorePages: Bool { (!videosEnded && videoCursor != nil) || (!postsEnded && postCursor != nil) }
+
+    /// Lädt nach, solange hinter der laufenden Seite kaum noch Inhalte aus den eigenen Fahrzeugarten warten – so kommen andere
+    /// erst, wenn wirklich alles Eigene gezeigt ist.
+    func loadMoreIfNeeded(after id: String?) {
+        guard allowsLoadMore, hasMorePages, !loadingMore else { return }
+        let list = stream
+        var start = 0
+        if let id, let index = list.firstIndex(where: { $0.id == id }) { start = index + 1 }
+        let kind = streamKind
+        let ahead = list.dropFirst(start).filter { isWanted($0, in: kind) }.count
+        if ahead < Self.enoughAhead { loadMore() }
+    }
+
     func loadMore() {
-        guard allowsLoadMore, !loadingMore, !isLoading, !items.isEmpty, (!videosEnded && videoCursor != nil) || (!postsEnded && postCursor != nil) else { return }
+        guard allowsLoadMore, !loadingMore, !isLoading, !items.isEmpty, hasMorePages else { return }
         loadingMore = true
         Task {
             defer { loadingMore = false }
-            var fresh: [FeedItem] = []
-            if !videosEnded, let cursor = videoCursor, let page = try? await feedRepo.getVideos(before: cursor) {
-                if page.count < Self.pageSize { videosEnded = true }
-                if let oldest = page.map({ $0.createdAtEpochMillis }).min() { videoCursor = oldest }
-                fresh += page
+            var found = 0
+            for _ in 0..<Self.pagesPerLoad {
+                guard hasMorePages, let page = await nextPage() else { return }
+                // Inzwischen neu geladen oder nur noch Profil-Wiedergabe: Das Ergebnis passt nicht mehr dazu.
+                guard allowsLoadMore, !isLoading else { return }
+                let known = Set(items.map { $0.id })
+                let additions = page.filter { !known.contains($0.id) }
+                if !additions.isEmpty { items = (items + additions).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis } }
+                let kind = streamKind
+                found += additions.filter { belongs($0, to: kind) && isWanted($0, in: kind) }.count
+                if found >= Self.enoughAhead { return }
             }
-            if !postsEnded, let cursor = postCursor, let page = try? await feedRepo.getPosts(before: cursor) {
-                if page.count < Self.pageSize { postsEnded = true }
-                if let oldest = page.map({ $0.createdAtEpochMillis }).min() { postCursor = oldest }
-                fresh += page
-            }
-            let known = Set(items.map { $0.id })
-            let additions = fresh.filter { !known.contains($0.id) }
-            if !additions.isEmpty { items = (items + additions).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis } }
         }
+    }
+
+    /// Nächste Seite beider Inhaltsarten; `nil`, wenn nichts ankam (keine Verbindung).
+    private func nextPage() async -> [FeedItem]? {
+        var fresh: [FeedItem] = []
+        var arrived = false
+        if !videosEnded, let cursor = videoCursor, let page = try? await feedRepo.getVideos(before: cursor) {
+            arrived = true
+            if page.count < Self.pageSize { videosEnded = true }
+            if let oldest = page.map({ $0.createdAtEpochMillis }).min() { videoCursor = oldest }
+            fresh += page
+        }
+        if !postsEnded, let cursor = postCursor, let page = try? await feedRepo.getPosts(before: cursor) {
+            arrived = true
+            if page.count < Self.pageSize { postsEnded = true }
+            if let oldest = page.map({ $0.createdAtEpochMillis }).min() { postCursor = oldest }
+            fresh += page
+        }
+        return arrived ? fresh : nil
     }
 
     func refreshSocial() async {
@@ -467,12 +532,13 @@ final class FeedViewModel: ObservableObject {
         defer {followingLoading=false}
         do {
             let following=try await social.getFollowingUids()
-            let fresh=try await feedRepo.getFollowingVideos(uids:following)
+            var fresh=try await feedRepo.getFollowingVideos(uids:following)
+            if let rows=try? await feedRepo.getFollowingPosts(uids:following) {fresh += rows}
             followingUids=withFollowWishes(following)
-            let byID=Dictionary(uniqueKeysWithValues:fresh.map{($0.id,$0)})
+            let byID=Dictionary(fresh.map{($0.id,$0)},uniquingKeysWith:{first,_ in first})
             let existing=Set(items.map(\.id))
             items=items.map{byID[$0.id] ?? $0}+fresh.filter{!existing.contains($0.id)}
-        }catch {followingLoadError=featureText("Deine gefolgten Videos konnten nicht geladen werden. Bitte erneut versuchen.","Could not load videos from followed profiles. Please try again.")}
+        }catch {followingLoadError=featureText("Deine gefolgten Inhalte konnten nicht geladen werden. Bitte erneut versuchen.","Could not load content from followed profiles. Please try again.")}
     }
 
     private func loadViewLimitConfiguration() async {
@@ -600,6 +666,13 @@ final class FeedViewModel: ObservableObject {
         refreshViewLimitState()
     }
 
+    /// Eine Seite des gemeinsamen Feeds ist zu sehen. Aufrufe zählt der Server nur für Videos.
+    func onItemViewed(_ item: FeedItem) {
+        guard !item.isVideo else { onVideoViewed(item.id); return }
+        recordDwell(next: item.id)
+        if viewedIds.insert(item.id).inserted { markSeen(item.id) }
+    }
+
     func onVideoViewed(_ shortId: String) {
         recordDwell(next: shortId)
         guard viewedIds.insert(shortId).inserted else { return }
@@ -610,6 +683,7 @@ final class FeedViewModel: ObservableObject {
 
     func selectCategory(_ category: VehicleCategory?) {
         selectedCategory = category
+        loadMoreIfNeeded(after: activeIds[streamKind])
     }
 
     // MARK: - Benachrichtigungsleiste (rein lokal, keine Cloud Function)

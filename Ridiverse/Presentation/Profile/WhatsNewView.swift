@@ -11,20 +11,24 @@ struct WhatsNewView: View {
 
     private var entries: [Entry] {
         [
-            Entry(icon: "magnifyingglass", title: featureText("Neue Suche", "New search"),
-                  text: featureText("Verlauf, Vorschläge und Reiter für Videos und Nutzer.", "History, suggestions and tabs for videos and users.")),
-            Entry(icon: "photo.on.rectangle.angled", title: featureText("Fotos zum Wischen", "Swipeable photos"),
-                  text: featureText("Bis zu zehn Fotos je Beitrag, auf Wunsch mit Sound.", "Up to ten photos per post, with sound if you like.")),
-            Entry(icon: "lock", title: featureText("Nur ich", "Only me"),
-                  text: featureText("Beiträge, die auf deinem iPhone bleiben.", "Posts that stay on your iPhone.")),
-            Entry(icon: "square.and.arrow.up", title: featureText("Veröffentlichen neu", "New publish screen"),
-                  text: featureText("Aufgeräumt, mit Sichtbarkeit und Entwürfen.", "Tidied up, with visibility and drafts.")),
-            Entry(icon: "location", title: featureText("Standort für Freunde", "Location for friends"),
-                  text: featureText("Geht jetzt auch ohne private Zone.", "Now works without a private zone.")),
-            Entry(icon: "calendar", title: featureText("Treffen-Fotos", "Event photos"),
-                  text: featureText("Antippen und groß ansehen.", "Tap to view large.")),
-            Entry(icon: "speedometer", title: featureText("Tempo-Sticker", "Speed stickers"),
-                  text: featureText("Schon in der Kamera verschiebbar.", "Movable right in the camera.")),
+            Entry(icon: "trophy", title: featureText("Top der Woche", "Top of the week"),
+                  text: featureText("Die beliebtesten Videos der Woche. Bist du dabei, machst du daraus ein Video für TikTok.", "The most liked videos of the week. If you are ranked, turn it into a video for TikTok.")),
+            Entry(icon: "waveform", title: featureText("Aufnehmen mit Sound", "Record with sound"),
+                  text: featureText("Musik beim Aufnehmen hören, Mikrofon und Musik getrennt regeln.", "Hear the music while recording, set microphone and music separately.")),
+            Entry(icon: "video", title: featureText("Neue Kamera und Schnitt", "New camera and editing"),
+                  text: featureText("Zoom, Countdown, Schnittleiste, farbiger Text und Video-Story direkt aus dem Editor.", "Zoom, countdown, trim bar, colored text and video stories right from the editor.")),
+            Entry(icon: "number", title: featureText("Aktuelle Hashtags", "Current hashtags"),
+                  text: featureText("Vorschläge aus dem, was gerade verwendet wird. Höchstens drei je Beitrag.", "Suggestions based on what is being used right now. Up to three per post.")),
+            Entry(icon: "photo.on.rectangle", title: featureText("Banner-Studio", "Banner studio"),
+                  text: featureText("Viele fertige Motive mit eigenem Schriftzug oder dein eigenes Foto.", "Lots of ready-made designs with your own slogan, or your own photo.")),
+            Entry(icon: "sparkles", title: featureText("Profil-Animationen", "Profile animations"),
+                  text: featureText("Neue Animationen für dein Profil.", "New animations for your profile.")),
+            Entry(icon: "car.2", title: featureText("Garage", "Garage"),
+                  text: featureText("Scharfes Fahrzeugfoto, Stunt-Scooter, Wochenziel, Abzeichen und Pflege-Erinnerungen.", "Sharp vehicle photo, stunt scooters, weekly goal, badges and care reminders.")),
+            Entry(icon: "play.rectangle", title: featureText("Feed und Stories", "Feed and stories"),
+                  text: featureText("Sofortige Reaktion, neue Story-Ansicht und „Seit deinem letzten Besuch“.", "Instant response, new story viewer and “Since your last visit”.")),
+            Entry(icon: "calendar", title: featureText("Zweitakt und Clubs", "Two-stroke and clubs"),
+                  text: featureText("„Meine Termine“ im Kalender, Clubs mit eigenem Bild und schnellerer Chat.", "“My events” in the calendar, club pictures and a faster chat.")),
         ]
     }
 

@@ -245,11 +245,15 @@ struct RootView: View {
     /// weiter (`ShortsPagerView`) und hält seine Bedienelemente selbst frei. Bei sichtbarer Tastatur oder in Bereichen mit
     /// `TabBarHider` (Menü, Chat, KI) ist die Leiste weg und die Höhe 0.
     private var mainTabs: some View {
-        ZStack(alignment: .bottom) {
-            tabContent
-            if !keyboardVisible && !tabBarVisibility.hidden {
-                RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive, showsZweitakt: showsZweitakt)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+        VStack(spacing: 0) {
+            // Über dem Inhalt statt darauf, damit der Hinweis nie Knöpfe verdeckt.
+            EveryoneShareBanner()
+            ZStack(alignment: .bottom) {
+                tabContent
+                if !keyboardVisible && !tabBarVisibility.hidden {
+                    RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive, showsZweitakt: showsZweitakt)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
         }
         .onPreferenceChange(RVTabBarHeightPreference.self) { tabBarHeight = $0 }
@@ -274,6 +278,8 @@ struct RootView: View {
                 // Feed: eigener Umgang mit der Leiste; alle anderen Bildschirme enden über ihr.
                 .padding(.bottom, tab == .feed ? 0 : tabBarHeight)
                 .environment(\.rvTabBarHeight, tab == .feed ? tabBarHeight : 0)
+                // Unsichtbare Seiten bleiben erhalten, ihre Daueranimationen halten aber an (Wärme, Akku).
+                .environment(\.rvPageVisible, selectedTab == tab)
                 .opacity(selectedTab == tab ? 1 : 0)
                 .allowsHitTesting(selectedTab == tab)
                 .accessibilityHidden(selectedTab != tab)

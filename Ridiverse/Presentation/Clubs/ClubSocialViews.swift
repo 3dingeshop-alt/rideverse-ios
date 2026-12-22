@@ -287,7 +287,7 @@ struct ClubInviteView: View {
     @Published var clubId: String?
 }
 
-/// Die drei Einstiege auf der Clubseite (nur für Mitglieder).
+/// Die drei Einstiege auf der Clubseite (nur für Mitglieder) als große Kacheln.
 struct ClubSocialLinks: View {
     let clubId: String
     let name: String
@@ -295,19 +295,27 @@ struct ClubSocialLinks: View {
     let isOwner: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
+        HStack(spacing: RVSpacing.s) {
             NavigationLink { ClubChatView(clubId: clubId, myUid: myUid, isOwner: isOwner) } label: {
-                RVListRow(icon: "bubble.left.and.bubble.right", title: featureText("Club-Chat", "Club chat"))
-            }.buttonStyle(.plain)
-            RVDivider()
+                tile("bubble.left.and.bubble.right.fill", featureText("Chat", "Chat"))
+            }.buttonStyle(RVPressStyle())
             NavigationLink { ClubRidesView(clubId: clubId, myUid: myUid, isOwner: isOwner) } label: {
-                RVListRow(icon: "flag", title: featureText("Ausfahrten", "Rides"), subtitle: featureText("Planen, zusagen, auf der Karte sehen", "Plan, join, see on the map"))
-            }.buttonStyle(.plain)
-            RVDivider()
+                tile("flag.checkered", featureText("Ausfahrten", "Rides"))
+            }.buttonStyle(RVPressStyle())
             NavigationLink { ClubInviteView(clubId: clubId, name: name) } label: {
-                RVListRow(icon: "qrcode", title: featureText("Einladen", "Invite"), subtitle: featureText("QR-Code oder Link", "QR code or link"))
-            }.buttonStyle(.plain)
+                tile("qrcode", featureText("Einladen", "Invite"))
+            }.buttonStyle(RVPressStyle())
         }
-        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+    }
+
+    private func tile(_ icon: String, _ title: String) -> some View {
+        VStack(spacing: RVSpacing.s) {
+            RVIconTile(icon: icon, size: 44)
+            Text(title).font(.footnote.weight(.bold)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, RVSpacing.m)
+        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+        .contentShape(Rectangle())
     }
 }

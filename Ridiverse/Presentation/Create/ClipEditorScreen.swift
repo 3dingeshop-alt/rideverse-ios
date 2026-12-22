@@ -50,14 +50,13 @@ struct ClipEditorScreen: View {
     @State private var loadingSticker = false
     @State private var working = false
     @State private var message: String?
-    /// Mikrofonton des Videos: ohne Auswahl an, solange kein Sound gewählt ist (wie bisher).
-    @State private var micChoice: Bool?
-    @State private var micVolume = 1.0
+    /// Lautstärke von Mikrofon bzw. Originalton; ohne eigene Wahl 100 %, mit gewähltem Sound 0 %.
+    @State private var micLevel: Double?
     @State private var soundVolume = 1.0
     @State private var soundPlayer = AVPlayer()
     @State private var showMix = false
 
-    private var micOn: Bool { micChoice ?? (soundURL == nil) }
+    private var micVolume: Double { micLevel ?? (soundURL == nil ? 1 : 0) }
 
     private var isVideo: Bool { if case .video = media { return true }; return false }
 
@@ -85,12 +84,15 @@ struct ClipEditorScreen: View {
         .onReceive(player.publisher(for: \.timeControlStatus)) { status in
             if status == .playing && soundURL != nil { soundPlayer.play() } else { soundPlayer.pause() }
         }
-        .onChange(of: soundURL) { _ in loadSound() }
-        .onChange(of: micChoice) { _ in applyVolumes() }
-        .onChange(of: micVolume) { _ in applyVolumes() }
+        .onChange(of: soundURL) { url in
+            // Ohne Sound gilt wieder der Originalton in voller Lautstärke.
+            if url == nil { micLevel = nil }
+            loadSound()
+        }
+        .onChange(of: micLevel) { _ in applyVolumes() }
         .onChange(of: soundVolume) { _ in applyVolumes() }
         .sheet(isPresented: $showMix) {
-            AudioMixSheet(micOn: Binding(get: { micOn }, set: { micChoice = $0 }), micVolume: $micVolume,
+            AudioMixSheet(micVolume: Binding(get: { micVolume }, set: { micLevel = $0 }),
                           soundVolume: $soundVolume, hasSound: soundURL != nil)
         }
         .onChange(of: filter) { _ in applyFilter(); Task { await updatePhotoPreview() } }
@@ -433,7 +435,7 @@ struct ClipEditorScreen: View {
     }
 
     private func applyVolumes() {
-        player.volume = micOn ? Float(micVolume) : 0
+        player.volume = Float(micVolume)
         soundPlayer.volume = Float(soundVolume)
     }
 
@@ -490,7 +492,7 @@ struct ClipEditorScreen: View {
         case .video(let url):
             do {
                 var current = url
-                let mic = micOn ? micVolume : 0
+                let mic = micVolume
                 if filter != .none || soundURL != nil || mic < 1 {
                     let seconds = try await AVURLAsset(url: url).load(.duration).seconds
                     current = try await VideoEditor.export(url: url, edit: VideoEdit(start: 0, end: seconds, speed: 1, filter: filter, soundURL: soundURL, micVolume: mic, soundVolume: soundVolume))

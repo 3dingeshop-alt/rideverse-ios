@@ -6,7 +6,7 @@ struct AddScooterSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let models: [ScooterModel]
-    let onSave: (ScooterProfile, Data?) -> Void
+    let onSave: (ScooterProfile, Data?, CareSetup) -> Void
 
     @State private var category: VehicleCategory
     @State private var brand = ""
@@ -15,8 +15,9 @@ struct AddScooterSheet: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var photoData: Data?
     @State private var photoError = false
+    @State private var care = CareSetup()
 
-    init(models: [ScooterModel], defaultCategory: VehicleCategory, onSave: @escaping (ScooterProfile, Data?) -> Void) {
+    init(models: [ScooterModel], defaultCategory: VehicleCategory, onSave: @escaping (ScooterProfile, Data?, CareSetup) -> Void) {
         self.models = models
         self.onSave = onSave
         _category = State(initialValue: defaultCategory)
@@ -69,6 +70,11 @@ struct AddScooterSheet: View {
                     RidiverseTextField(label: LocalizedStringKey(featureText("z. B. Blitz", "e.g. Lightning")), text: $nickname, capitalization: .words)
                     Text(featureText("Den Namen kannst du später mit dem Stift ändern.", "You can change the name later with the pencil."))
                         .font(.caption).foregroundColor(AppColor.textSecondary)
+
+                    sectionLabel(featureText("Pflege", "Care"))
+                    CarePlanPicker(plan: $care.plan)
+                    careToggle(featureText("Heute alles geprüft", "Everything checked today"), isOn: $care.startFresh)
+                    careToggle(featureText("Ans Fällige erinnern", "Remind me when due"), isOn: $care.reminders)
                 }
                 .padding(RVSpacing.xl)
             }
@@ -80,7 +86,7 @@ struct AddScooterSheet: View {
                         brand: brand.trimmingCharacters(in: .whitespaces),
                         model: model.trimmingCharacters(in: .whitespaces),
                         nickname: String(nickname.trimmingCharacters(in: .whitespaces).prefix(40))
-                    ), photoData)
+                    ), photoData, care)
                     dismiss()
                 }
                 .padding(.horizontal, RVSpacing.xl).padding(.vertical, RVSpacing.m)
@@ -139,6 +145,10 @@ struct AddScooterSheet: View {
             .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.separator, style: StrokeStyle(lineWidth: 1, dash: photoData == nil ? [6, 4] : [])))
         }
         .buttonStyle(.plain)
+    }
+
+    private func careToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) { Text(title).font(.subheadline).foregroundColor(AppColor.textPrimary) }.tint(AppColor.pulse)
     }
 
     private func sectionLabel(_ text: String) -> some View {

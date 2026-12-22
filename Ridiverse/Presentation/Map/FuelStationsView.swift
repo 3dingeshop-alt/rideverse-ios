@@ -116,59 +116,188 @@ enum FuelRanking {
     }
 }
 
-/// Tankstellen in der Nähe: Sorte wählen, Empfehlung oben, Preis groß daneben.
+/// Tankstellen in der Nähe: Sorte antippen, die Empfehlung groß oben mit Route-Knopf, darunter die Rangliste.
 struct FuelStationsView: View {
     @StateObject private var vm = FuelStationsModel()
 
     var body: some View {
         ScrollView {
             VStack(spacing: RVSpacing.m) {
-                Picker(featureText("Kraftstoff", "Fuel type"), selection: $vm.fuel) {
-                    Text("Super E5").tag("e5"); Text("E10").tag("e10"); Text("Diesel").tag("diesel")
-                }.pickerStyle(.segmented).padding(.horizontal, RVSpacing.l)
-                if vm.busy { ProgressView().tint(AppColor.accent).padding(RVSpacing.xxxl) }
-                if vm.searched && vm.stations.isEmpty && !vm.busy {
-                    Text(featureText("Keine Stationen in deiner Nähe gefunden.", "No nearby stations found."))
-                        .foregroundColor(AppColor.textSecondary).padding(RVSpacing.xl)
-                }
-                if !vm.stations.isEmpty {
-                    RVGroup {
-                        ForEach(Array(vm.sorted.enumerated()), id: \.element.id) { index, station in
-                            if index > 0 { RVDivider(inset: RVSpacing.l) }
-                            Button { open(station) } label: { row(station, recommended: index == 0 && station.prices[vm.fuel] != nil) }.buttonStyle(.plain)
-                        }
+                fuelChips
+                if vm.busy {
+                    VStack(spacing: RVSpacing.m) {
+                        ProgressView().tint(AppColor.accent)
+                        Text(featureText("Suche Tankstellen in deiner Nähe …", "Finding stations near you …"))
+                            .font(.footnote).foregroundColor(AppColor.textSecondary)
                     }
-                    Text(vm.attribution).font(.caption).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
-                    Text(featureText("Empfehlung = Preis und Entfernung zusammen. Antippen startet die Route in Apple Karten.", "Recommendation combines price and distance. Tap to get directions in Apple Maps."))
-                        .font(.caption).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
+                    .padding(RVSpacing.xxxl)
                 }
+                if vm.searched && vm.stations.isEmpty && !vm.busy {
+                    VStack(spacing: RVSpacing.m) {
+                        Image(systemName: "fuelpump").font(.largeTitle).foregroundColor(AppColor.textSecondary)
+                        Text(featureText("Keine Stationen in deiner Nähe gefunden.", "No nearby stations found."))
+                            .foregroundColor(AppColor.textSecondary)
+                        Button(featureText("Erneut suchen", "Search again")) { vm.load() }.foregroundColor(AppColor.accent)
+                    }
+                    .padding(RVSpacing.xl)
+                }
+                if !vm.stations.isEmpty { results }
             }.padding(.vertical, RVSpacing.m)
         }
-        .background(AppColor.background.ignoresSafeArea()).foregroundColor(AppColor.textPrimary)
+        .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
         .navigationTitle(featureText("Tankstellen", "Fuel stations")).navigationBarTitleDisplayMode(.inline)
         .refreshable { vm.load() }
         .task { if !vm.searched { vm.load() } }
         .toast($vm.message)
     }
 
-    private func row(_ station: FuelStation, recommended: Bool) -> some View {
+    private var fuelChips: some View {
+        HStack(spacing: RVSpacing.s) {
+            fuelChip("e5", "Super E5", icon: "fuelpump.fill")
+            fuelChip("e10", "E10", icon: "leaf.fill")
+            fuelChip("diesel", "Diesel", icon: "drop.fill")
+        }
+        .padding(.horizontal, RVSpacing.l)
+    }
+
+    private func fuelChip(_ key: String, _ title: String, icon: String) -> some View {
+        let selected = vm.fuel == key
+        return Button {
+            RVHaptic.light()
+            vm.fuel = key
+        } label: {
+            VStack(spacing: RVSpacing.xs) {
+                Image(systemName: icon).font(.title3)
+                Text(title).font(.footnote.weight(.heavy))
+            }
+            .foregroundColor(selected ? AppColor.onBrand : AppColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(selected ? AppColor.pulse : AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+        }
+        .buttonStyle(RVPressStyle(scale: 0.95))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder private var results: some View {
+        let list = vm.sorted
+        if let best = list.first {
+            hero(best)
+            quickPicks(list)
+            if list.count > 1 {
+                RVSectionHeader(title: featureText("Weitere in der Nähe", "More nearby"))
+                RVGroup {
+                    ForEach(Array(list.dropFirst().enumerated()), id: \.element.id) { index, station in
+                        if index > 0 { RVDivider(inset: RVSpacing.l) }
+                        Button { open(station) } label: { row(station, rank: index + 2, best: best) }.buttonStyle(RVPressStyle(scale: 0.98))
+                    }
+                }
+            }
+            Text(vm.attribution).font(.caption).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
+            Text(featureText("Empfehlung = Preis und Entfernung zusammen. Antippen startet die Route in Apple Karten.", "Recommendation combines price and distance. Tap to get directions in Apple Maps."))
+                .font(.caption).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
+        }
+    }
+
+    private func hero(_ station: FuelStation) -> some View {
+        let priced = station.prices[vm.fuel] != nil
+        return VStack(spacing: RVSpacing.m) {
+            HStack {
+                RVBadge(text: priced ? featureText("Empfehlung", "Recommended") : featureText("Am nächsten", "Closest"))
+                Spacer()
+                openState(station)
+            }
+            PriceBoard(price: station.prices[vm.fuel], highlighted: priced)
+                .scaleEffect(1.5)
+                .frame(height: 64)
+            VStack(spacing: 2) {
+                Text(station.name).font(.title3.weight(.heavy)).multilineTextAlignment(.center).lineLimit(2)
+                Text(station.address).font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
+                Text(distanceText(station)).font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
+            }
+            Button { open(station) } label: {
+                Label(featureText("Route starten", "Start route"), systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                    .font(.headline).foregroundColor(AppColor.onBrand)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+            }
+            .buttonStyle(RVPressStyle())
+        }
+        .padding(RVSpacing.l)
+        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous).stroke(AppColor.pulse.opacity(0.5), lineWidth: 1).allowsHitTesting(false))
+        .padding(.horizontal, RVSpacing.l)
+    }
+
+    /// Zwei Abkürzungen: der billigste und der nächste (ohne geschlossene Stationen).
+    private func quickPicks(_ list: [FuelStation]) -> some View {
+        let usable = list.filter { $0.isOpen != false }
+        let cheapest = usable.filter { $0.prices[vm.fuel] != nil }.min { ($0.prices[vm.fuel] ?? 0) < ($1.prices[vm.fuel] ?? 0) }
+        let nearest = usable.min { $0.distance < $1.distance }
+        return HStack(spacing: RVSpacing.s) {
+            if let cheapest { pick(featureText("Günstigster", "Cheapest"), icon: "eurosign.circle.fill", station: cheapest, value: priceText(cheapest)) }
+            if let nearest { pick(featureText("Nächster", "Closest"), icon: "location.circle.fill", station: nearest, value: distanceText(nearest)) }
+        }
+        .padding(.horizontal, RVSpacing.l)
+    }
+
+    private func pick(_ title: String, icon: String, station: FuelStation, value: String) -> some View {
+        Button { open(station) } label: {
+            HStack(spacing: RVSpacing.s) {
+                RVIconTile(icon: icon, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.caption).foregroundColor(AppColor.textSecondary)
+                    Text(value).font(.subheadline.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(station.name).font(.caption2).foregroundColor(AppColor.textSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(RVSpacing.m)
+            .frame(maxWidth: .infinity)
+            .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RVPressStyle())
+    }
+
+    private func row(_ station: FuelStation, rank: Int, best: FuelStation) -> some View {
         HStack(spacing: RVSpacing.m) {
+            Text("\(rank)").font(.footnote.weight(.heavy)).foregroundColor(AppColor.textSecondary)
+                .frame(width: 26, height: 26)
+                .background(AppColor.surfaceRaised, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                if recommended { RVBadge(text: featureText("Empfehlung", "Recommended")) }
                 Text(station.name).font(.body.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
                 Text(station.address).font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
                 HStack(spacing: RVSpacing.s) {
-                    Text(String(format: "%.1f km", station.distance / 1000))
-                    if let open = station.isOpen {
-                        Text(open ? featureText("geöffnet", "open") : featureText("geschlossen", "closed"))
-                            .foregroundColor(open ? AppColor.success : AppColor.error)
-                    }
+                    Text(distanceText(station)).foregroundColor(AppColor.textSecondary)
+                    openState(station)
                 }.font(.caption)
             }
             Spacer(minLength: RVSpacing.s)
-            PriceBoard(price: station.prices[vm.fuel], highlighted: recommended)
+            VStack(alignment: .trailing, spacing: 2) {
+                PriceBoard(price: station.prices[vm.fuel])
+                if let price = station.prices[vm.fuel], let base = best.prices[vm.fuel], abs(price - base) >= 0.005 {
+                    Text(String(format: "%+.0f ct", (price - base) * 100))
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(price > base ? AppColor.warning : AppColor.success)
+                }
+            }
         }
         .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m).contentShape(Rectangle())
+    }
+
+    @ViewBuilder private func openState(_ station: FuelStation) -> some View {
+        if let open = station.isOpen {
+            Text(open ? featureText("geöffnet", "open") : featureText("geschlossen", "closed"))
+                .font(.caption.weight(.semibold))
+                .foregroundColor(open ? AppColor.success : AppColor.error)
+        }
+    }
+
+    private func distanceText(_ station: FuelStation) -> String { String(format: "%.1f km", station.distance / 1000) }
+
+    private func priceText(_ station: FuelStation) -> String {
+        guard let price = station.prices[vm.fuel] else { return "-" }
+        return String(format: "%.3f €", price)
     }
 
     private func open(_ station: FuelStation) {

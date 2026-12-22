@@ -50,10 +50,11 @@ import FirebaseFunctions
     func load() async {
         var request: [String: Any] = [:]
         if let here { request = ["latitude": here.latitude, "longitude": here.longitude] }
-        async let friendData = call("getFriendLocations")
+        async let friendData = call("getFriendLocations", request)
         async let riderData = call("getMapRiders", request)
         async let rideData = call("listMyClubRides")
         let (friends, riders, rides) = await (friendData, riderData, rideData)
+        if let allowed = (riders["mayShareWithEveryone"] as? NSNumber)?.boolValue { LiveShare.shared.mayShareWithEveryone = allowed }
         var result: [RVMapPin] = []
         var seen = Set<String>()
         for row in friends.featureRows("friends") {
@@ -66,7 +67,7 @@ import FirebaseFunctions
             guard let point = coordinate(row), !seen.contains(row.featureString("uid")) else { continue }
             let club = row.featureString("kind") == "club"
             result.append(RVMapPin(id: "rider-" + row.featureString("uid"), coordinate: point, title: "@" + row.featureString("username"),
-                                   subtitle: (club ? "Club · " : featureText("verzögert · ", "delayed · ")) + clock(row.featureNumber("capturedAt")),
+                                   subtitle: (club ? "Club · " : featureText("ungefähr, verzögert · ", "approximate, delayed · ")) + clock(row.featureNumber("capturedAt")),
                                    symbol: club ? "person.3.fill" : "figure.outdoor.cycle", tint: club ? .systemPurple : .systemBlue))
         }
         for row in rides.featureRows("rides") {
@@ -89,6 +90,8 @@ struct MapHomeView: View {
     @StateObject private var safety = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
     @State private var recenter = 0
+    /// false, solange ein anderer Bildschirm darüberliegt: Die Karte braucht dann keine Ortung.
+    @State private var mapVisible = true
     @State private var showSOS = false
     @State private var showSetup = false
     @State private var handledRequest = 0
@@ -98,8 +101,10 @@ struct MapHomeView: View {
             VStack(spacing: 0) {
                 ZStack(alignment: .topTrailing) {
                     RVMapView(pins: model.pins, zoneCenter: share.zone, zoneRadius: share.zone == nil ? 0 : share.zoneRadius,
-                              showsUser: true, recenterToken: recenter, bottomInset: RVSpacing.xl + RVSpacing.s)
+                              showsUser: isActive && mapVisible, recenterToken: recenter, bottomInset: RVSpacing.xl + RVSpacing.s)
                         .ignoresSafeArea(edges: .top)
+                        .onAppear { mapVisible = true }
+                        .onDisappear { mapVisible = false }
                     VStack(spacing: RVSpacing.s) {
                         RVIconButton(icon: "location.fill", label: featureText("Zu meinem Standort", "Go to my location")) { model.locate(); recenter += 1 }
                         RVIconButton(icon: "arrow.clockwise", label: featureText("Aktualisieren", "Refresh")) { Task { await model.load() } }
@@ -138,7 +143,8 @@ struct MapHomeView: View {
         .task(id: isActive) {
             guard isActive else { return }
             while !Task.isCancelled {
-                await model.load()
+                // Während einer Fahrt läuft die App im Hintergrund weiter; die Karte sieht dann niemand.
+                if UIApplication.shared.applicationState != .background { await model.load() }
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
             }
         }

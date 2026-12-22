@@ -1,58 +1,74 @@
 import SwiftUI
 
-/// SOS einrichten auf einer Seite: Zustimmen → Kontakt verknüpfen → Benachrichtigungen. Der Name ist freiwillig.
-/// Neue Kontakte entstehen nur noch per App; bestehende E-Mail-Kontakte bleiben gültig und sind als auslaufend markiert.
+/// SOS einrichten: ein Schritt nach dem anderen, je Schritt ein Knopf. Zustimmen → Kontakt → Erlauben → fertig.
+/// Welcher Schritt dran ist, ergibt sich allein aus dem gespeicherten Stand; alles Weitere liegt in `SafetySetupMoreView`.
 struct SafetySetupView: View {
     @ObservedObject var vm: SafetyViewModel
-    @EnvironmentObject private var auth: AuthViewModel
-    @State private var first = ""
-    @State private var last = ""
+    @StateObject private var permissions = SafetyPermissionSetup()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rvPageVisible) private var pageVisible
     @State private var guardianEmail = ""
     @State private var showCode = false
     @State private var showFriends = false
-    @State private var agreed = false
     @State private var showScanner = false
+    @State private var askingPermissions = false
+    /// Bis der Stand gelesen ist, gilt der Schritt als erledigt – sonst blitzt er bei jedem Öffnen auf.
+    @State private var permissionsLoaded = false
+    @AppStorage("rideverse.sos.askedAllPermissions") private var askedPermissions = false
+    @AppStorage("rideverse.sos.permissionsLater") private var permissionsLater = false
     @AppStorage(AppSwitches.sosKey) private var sosOn = true
     @AppStorage(AppSwitches.locationKey) private var locationOn = true
 
-    private var contacts: [[String: Any]] { vm.safety.featureRows("contacts") }
-    private var ready: Bool { vm.safety.featureBool("profileReady") }
-    private var consented: Bool { vm.safety.featureBool("consentAccepted") }
-    private var confirmed: Bool { contacts.contains { $0.featureString("status") == "CONFIRMED" } }
+    private enum Step: Int { case guardian, consent, contact, permissions, done }
 
-    @AppStorage("rideverse.sos.askedAllPermissions") private var askedPermissions = false
-    @StateObject private var permissions = SafetyPermissionSetup()
+    private var contacts: [[String: Any]] { vm.safety.featureRows("contacts") }
+    private var confirmed: Bool { contacts.contains { $0.featureString("status") == "CONFIRMED" } }
+    private var permissionsReady: Bool { !permissionsLoaded || (permissions.notifications && (permissions.locationGranted || !locationOn)) }
+
+    private var step: Step {
+        if !vm.safety.featureBool("profileReady") { return .guardian }
+        if !vm.safety.featureBool("consentAccepted") { return .consent }
+        if !confirmed { return .contact }
+        if !permissionsReady && !permissionsLater { return .permissions }
+        return .done
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: RVSpacing.l) {
-                if ready && consented && confirmed {
-                    Label(featureText("SOS ist eingerichtet.", "SOS is set up."), systemImage: "checkmark.seal.fill")
-                        .font(.headline).foregroundColor(AppColor.success)
+            VStack(spacing: RVSpacing.xl) {
+                if vm.safety.isEmpty {
+                    loading
+                } else {
+                    SafetySetupProgress(done: finishedSteps)
+                    if !sosOn { switchedOff }
+                    currentStep
+                        .id(step)
+                        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                    links
                 }
-                switchesCard
-                consentCard
-                contactsCard
-                alertsCard
-                nameCard
-                NavigationLink { SafetyContactInboxView() } label: {
-                    Label(featureText("Selbst Notfallkontakt sein / Code eingeben", "Be a contact yourself / enter code"), systemImage: "person.crop.circle.badge.checkmark")
-                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                OfflineSOSCard()
                 legalLinks(vm.postal)
-            }.padding(RVSpacing.xl)
+            }
+            .padding(RVSpacing.xl)
+            .animation(RVMotion.settle, value: step)
         }
         .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
         .navigationTitle(featureText("SOS einrichten", "Set up SOS")).navigationBarTitleDisplayMode(.inline)
-        .onAppear(perform: prefill)
         .task {
-            // Einmal je Gerät: alle Berechtigungen gleich beim Einrichten abfragen.
-            guard !askedPermissions else { return }
-            askedPermissions = true
-            await permissions.requestAll()
+            await permissions.refresh()
+            permissionsLoaded = true
+            if vm.safety.isEmpty { await vm.refresh() }
         }
-        .refreshable { await vm.refresh() }
+        // Wartet jemand auf „Annehmen“, springt die Seite von selbst weiter.
+        .task(id: waitingForContact && pageVisible) {
+            guard waitingForContact && pageVisible else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { return }
+                try? await vm.refreshNow()
+            }
+        }
+        .onChange(of: step) { value in if value == .done { RVHaptic.success() } }
+        .onChange(of: scenePhase) { phase in if phase == .active { Task { await permissions.refresh() } } }
+        .refreshable { await vm.refresh(); await permissions.refresh() }
         .sheet(isPresented: $showCode, onDismiss: { Task { await vm.refresh() } }) { SafetyContactCodeView(vm: vm) }
         .sheet(isPresented: $showFriends) { SafetyFriendPickerView(vm: vm) }
         .sheet(isPresented: $showScanner) {
@@ -61,30 +77,172 @@ struct SafetySetupView: View {
                 else { vm.message = featureText("Das ist kein RideVerse-Kontaktcode.", "This is not a RideVerse contact code.") }
             }
         }
+        .offlineSOSChoice(when: vm.safety.featureBool("consentAccepted"))
         .toast($vm.message)
     }
 
-    /// Name aus dem gespeicherten Notfallpass, sonst aus dem Anzeigenamen vorschlagen.
-    private func prefill() {
-        first = vm.safety.featureString("firstName")
-        last = vm.safety.featureString("lastName")
-        guard first.isEmpty && last.isEmpty else { return }
-        let parts = (auth.currentUser?.displayName ?? "").split(separator: " ").map(String.init)
-        if parts.count >= 2 { first = parts.dropLast().joined(separator: " "); last = parts.last ?? "" }
+    private var waitingForContact: Bool { step == .contact && !contacts.isEmpty }
+
+    private var finishedSteps: Int {
+        switch step {
+        case .guardian, .consent: return 0
+        case .contact: return 1
+        case .permissions: return 2
+        case .done: return 3
+        }
     }
 
-    private var consentCard: some View {
-        FeatureCard(title: featureText("1. Zustimmen", "1. Agree")) {
-            if consented {
-                Label(featureText("Du hast zugestimmt. Ein Tipp auf SOS löst sofort aus.", "You agreed. One tap on SOS triggers immediately."), systemImage: "checkmark.circle.fill")
-                    .font(.footnote).foregroundColor(AppColor.success)
-            } else {
-                Text(featureText("Ich willige ausdrücklich ein, dass RideVerse meine Sicherheitsmeldung, mögliche Sturzhinweise, meinen Namen und die letzte Position für bis zu 120 Minuten an meine bestätigten Kontakte weitergibt. Ich kann die Freigabe beenden.",
-                                 "I explicitly consent to RideVerse sharing my safety alert, possible fall indication, name and latest location with my confirmed contacts for up to 120 minutes. I can stop sharing."))
-                    .font(.footnote).foregroundColor(AppColor.textSecondary)
-                Toggle(featureText("Ich bin einverstanden", "I agree"), isOn: $agreed).tint(AppColor.accent)
-                Button(featureText("Weiter", "Continue")) { Task { await accept() } }.buttonStyle(SafetyPrimaryStyle()).disabled(!agreed || vm.busy)
+    @ViewBuilder private var currentStep: some View {
+        switch step {
+        case .guardian: guardianStep
+        case .consent: consentStep
+        case .contact: contactStep
+        case .permissions: permissionStep
+        case .done: doneStep
+        }
+    }
+
+    // MARK: Schritte
+
+    private var guardianStep: some View {
+        SafetySetupStep(icon: "figure.and.child.holdinghands", tint: AppColor.secondary, title: featureText("Erst die Eltern fragen", "Ask your parents first"),
+                        text: featureText("Eine sorgeberechtigte Person muss zustimmen. Wir schicken ihr eine E-Mail.", "A legal guardian has to agree. We send them an email.")) {
+            TextField(featureText("E-Mail der sorgeberechtigten Person", "Guardian email"), text: $guardianEmail)
+                .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+            Button(featureText("Zustimmung anfragen", "Request consent")) {
+                Task { await vm.perform { _ = try await vm.call("inviteSafetyGuardian", ["email": guardianEmail]); vm.message = featureText("Einladung gesendet.", "Invitation sent.") } }
             }
+            .buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !guardianEmail.contains("@"))
+        }
+    }
+
+    /// Der Einwilligungstext bleibt vollständig; der Knopf darunter ist die ausdrückliche Zustimmung.
+    private var consentStep: some View {
+        SafetySetupStep(icon: "hand.raised.fill", tint: AppColor.accent, title: featureText("Darf SOS Hilfe holen?", "May SOS get help?"),
+                        text: featureText("Ein Tipp auf SOS – deine Kontakte wissen, wo du bist.", "One tap on SOS – your contacts know where you are.")) {
+            Text(featureText("Ich willige ausdrücklich ein, dass RideVerse meine Sicherheitsmeldung, mögliche Sturzhinweise, meinen Namen und die letzte Position für bis zu 120 Minuten an meine bestätigten Kontakte weitergibt. Ich kann die Freigabe beenden.",
+                             "I explicitly consent to RideVerse sharing my safety alert, possible fall indication, name and latest location with my confirmed contacts for up to 120 minutes. I can stop sharing."))
+                .font(.footnote).foregroundColor(AppColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+            Button { Task { await accept() } } label: { label(featureText("Ja, ich willige ein", "Yes, I consent"), busy: vm.busy) }
+                .buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy)
+        }
+    }
+
+    private var contactStep: some View {
+        SafetySetupStep(icon: waitingForContact ? "hourglass" : "person.2.fill", tint: AppColor.success,
+                        title: waitingForContact ? featureText("Fast geschafft", "Almost there") : featureText("Wer soll dir helfen?", "Who should help you?"),
+                        text: waitingForContact ? featureText("Die Person muss in RideVerse nur noch „Annehmen“ tippen.", "The person just has to tap “Accept” in RideVerse.")
+                                                : featureText("Scanne den Code auf dem Handy der anderen Person.", "Scan the code on the other person's phone.")) {
+            ForEach(contacts, id: \.featureIdentity) { contact in
+                Label(contact.featureString("email"), systemImage: "clock").font(.subheadline).lineLimit(1).foregroundColor(AppColor.textSecondary)
+            }
+            Button { showScanner = true } label: { Label(featureText("Code scannen", "Scan code"), systemImage: "qrcode.viewfinder") }
+                .buttonStyle(SafetyPrimaryStyle())
+            HStack(spacing: RVSpacing.s) {
+                secondary(featureText("Freund wählen", "Pick a friend"), "person.badge.plus") { showFriends = true }
+                secondary(featureText("Mein Code", "My code"), "qrcode") { showCode = true }
+            }
+        }
+    }
+
+    private var permissionStep: some View {
+        SafetySetupStep(icon: "bell.and.waves.left.and.right.fill", tint: AppColor.warning, title: featureText("Noch schnell erlauben", "Just allow this"),
+                        text: askedPermissions ? featureText("In den Einstellungen Mitteilungen und Standort einschalten.", "Turn on notifications and location in Settings.")
+                                               : featureText("Tippe bei jeder Frage auf „Erlauben“.", "Tap “Allow” on every question.")) {
+            HStack(spacing: RVSpacing.xl) {
+                permission(featureText("Mitteilungen", "Notifications"), "bell.fill", permissions.notifications)
+                if locationOn { permission(featureText("Standort", "Location"), "location.fill", permissions.locationGranted) }
+            }.frame(maxWidth: .infinity)
+            Button { allow() } label: {
+                label(askedPermissions ? featureText("Einstellungen öffnen", "Open settings") : featureText("Alles erlauben", "Allow all"), busy: askingPermissions)
+            }
+            .buttonStyle(SafetyPrimaryStyle()).disabled(askingPermissions)
+            Button(featureText("Später", "Later")) { permissionsLater = true }
+                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textSecondary).frame(maxWidth: .infinity, minHeight: 44).disabled(askingPermissions)
+        }
+    }
+
+    private var doneStep: some View {
+        SafetySetupStep(icon: "checkmark.seal.fill", tint: AppColor.success, title: featureText("Fertig!", "All set!"),
+                        text: featureText("Ein Tipp auf SOS genügt. Kein Ersatz für 112.", "One tap on SOS is enough. Not a replacement for emergency services.")) {
+            HStack(spacing: RVSpacing.s) {
+                secondary(featureText("Noch ein Kontakt", "Another contact"), "qrcode.viewfinder") { showScanner = true }
+                secondary(featureText("Mein Code", "My code"), "qrcode") { showCode = true }
+            }
+            if !permissionsReady {
+                Button { permissionsLater = false } label: {
+                    Label(featureText("Erlaubnisse fehlen noch", "Permissions still missing"), systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.warning).frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+        }
+    }
+
+    // MARK: Bausteine
+
+    private var loading: some View {
+        VStack(spacing: RVSpacing.l) {
+            if vm.busy {
+                ProgressView().tint(AppColor.accent)
+            } else {
+                Button(featureText("Erneut laden", "Reload")) { Task { await vm.refresh() } }.buttonStyle(SafetyPrimaryStyle())
+            }
+        }.frame(maxWidth: .infinity, minHeight: 240)
+    }
+
+    private var switchedOff: some View {
+        Button { sosOn = true } label: {
+            Label(featureText("SOS ist aus – hier einschalten", "SOS is off – turn it on here"), systemImage: "power")
+                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.error).frame(maxWidth: .infinity, minHeight: 44)
+        }.rvCard(padding: RVSpacing.s)
+    }
+
+    private var links: some View {
+        VStack(spacing: 0) {
+            NavigationLink { SafetyContactInboxView() } label: {
+                RVListRow(icon: "person.crop.circle.badge.checkmark", title: featureText("Code eingeben", "Enter code"),
+                          subtitle: featureText("Selbst Notfallkontakt sein", "Be a contact yourself"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { SafetySetupMoreView(vm: vm) } label: {
+                RVListRow(icon: "slider.horizontal.3", title: featureText("Mehr Einstellungen", "More settings"),
+                          subtitle: featureText("Kontakte, Name, Klingeln, Ein/Aus", "Contacts, name, ringing, on/off"))
+            }.buttonStyle(.plain)
+        }
+        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+    }
+
+    @ViewBuilder private func label(_ title: String, busy: Bool) -> some View {
+        if busy { ProgressView().tint(AppColor.onBrand) } else { Text(title) }
+    }
+
+    private func secondary(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+        }.buttonStyle(RVPressStyle())
+    }
+
+    private func permission(_ title: String, _ icon: String, _ granted: Bool) -> some View {
+        VStack(spacing: RVSpacing.xs) {
+            RVIconTile(icon: granted ? "checkmark" : icon, tint: granted ? AppColor.success : AppColor.textSecondary, size: 48)
+            Text(title).font(.caption).foregroundColor(AppColor.textSecondary)
+        }.accessibilityElement(children: .combine)
+    }
+
+    // MARK: Aktionen
+
+    private func allow() {
+        if askedPermissions {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            return
+        }
+        askingPermissions = true
+        Task {
+            await permissions.requestAll()
+            askedPermissions = true
+            askingPermissions = false
         }
     }
 
@@ -97,86 +255,61 @@ struct SafetySetupView: View {
         }
         if OfflineSOS.shared.enabled { await OfflineSOS.shared.setSending(true) }
     }
+}
 
-    /// Hauptschalter dieses Geräts: SOS-Funktion und Standort ganz ausschalten (21.12.2026).
-    private var switchesCard: some View {
-        FeatureCard(title: featureText("Funktionen", "Features")) {
-            Toggle(featureText("SOS-Funktion verwenden", "Use the SOS function"), isOn: $sosOn).tint(AppColor.accent)
-                .onChange(of: sosOn) { on in if !on { RideSafetyMonitor.shared.disableAutomatic() } }
-            Toggle(featureText("Standort beim Fahren teilen", "Share location while riding"), isOn: $locationOn).tint(AppColor.accent)
-                .onChange(of: locationOn) { on in if !on { RideSafetyMonitor.shared.disableAutomatic() } }
-            Text(featureText("Ausgeschaltet starten SOS, Fahrt- und Sturzerkennung nicht. Ohne Standort entfallen Fahrterkennung und Live-Teilen mit anderen; Karte, Tankstellen und Umkreissuche funktionieren weiter. Ein ausgelöstes SOS bleibt möglich.",
-                             "When off, SOS, ride and fall detection do not start. Without location, ride detection and live sharing with others are off; map, fuel stations and nearby search keep working. A triggered SOS still works."))
-                .font(.footnote).foregroundColor(AppColor.textSecondary)
-        }
-    }
+/// Drei Punkte mit Häkchen: Wie weit bin ich?
+private struct SafetySetupProgress: View {
+    let done: Int
+    private static let total = 3
 
-    private var nameCard: some View {
-        FeatureCard(title: featureText("Dein Name (freiwillig)", "Your name (optional)")) {
-            if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") {
-                Text(featureText("Für den Notfallbereich ist zuerst die Zustimmung einer sorgeberechtigten Person nötig.", "A legal guardian must approve the safety feature first."))
-                TextField(featureText("E-Mail der sorgeberechtigten Person", "Guardian email"), text: $guardianEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
-                Button(featureText("Zustimmung anfragen", "Request consent")) {
-                    Task { await vm.perform { _ = try await vm.call("inviteSafetyGuardian", ["email": guardianEmail]); vm.message = featureText("Einladung gesendet.", "Invitation sent.") } }
-                }.disabled(vm.busy || !guardianEmail.contains("@"))
-            } else {
-                Text(featureText("Ohne Angabe sehen deine Kontakte deinen Anzeigenamen.", "Without it your contacts see your display name.")).font(.footnote).foregroundColor(AppColor.textSecondary)
-                TextField(featureText("Vorname", "First name"), text: $first).textContentType(.givenName).textFieldStyle(.roundedBorder)
-                TextField(featureText("Nachname", "Last name"), text: $last).textContentType(.familyName).textFieldStyle(.roundedBorder)
-                if first != vm.safety.featureString("firstName") || last != vm.safety.featureString("lastName") {
-                    Button(featureText("Name speichern", "Save name")) {
-                        Task { await vm.perform { _ = try await vm.call("saveSafetyPass", ["firstName": first, "lastName": last]); try await vm.refreshNow() } }
-                    }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || first.trimmingCharacters(in: .whitespaces).isEmpty || last.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-        }
-    }
-
-    private var contactsCard: some View {
-        FeatureCard(title: featureText("2. Deine Notfallkontakte", "2. Your emergency contacts")) {
-            ForEach(contacts, id: \.featureIdentity) { contact in
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: RVSpacing.xs) {
-                        Text(contact.featureString("email"))
-                        Text(statusText(contact)).font(.caption).foregroundColor(AppColor.textSecondary)
-                        if contact.featureBool("app") && contact.featureString("status") == "CONFIRMED" && !contact.featureBool("pushReady") {
-                            Text(featureText("Auf dem Handy dieser Person sind Benachrichtigungen noch nicht bereit.", "Notifications are not ready on this person's phone yet."))
-                                .font(.caption).foregroundColor(AppColor.warning)
-                        }
-                        if !contact.featureBool("app") {
-                            Text(featureText("E-Mail-Kontakt – läuft bald aus. Verknüpfe die Person per App.", "Email contact – ending soon. Link this person through the app."))
-                                .font(.caption).foregroundColor(AppColor.warning)
-                        }
+    var body: some View {
+        HStack(spacing: RVSpacing.s) {
+            ForEach(0..<Self.total, id: \.self) { index in
+                ZStack {
+                    Circle().fill(index < done ? AppColor.success : (index == done ? AppColor.pulse : AppColor.surfaceRaised))
+                    if index < done {
+                        Image(systemName: "checkmark").font(.subheadline.weight(.black)).foregroundColor(AppColor.onVerifiedGreen)
+                    } else {
+                        Text("\(index + 1)").font(.subheadline.weight(.black)).foregroundColor(index == done ? AppColor.onBrand : AppColor.textSecondary)
                     }
-                    Spacer()
-                    Button(role: .destructive) { Task { await vm.remove(contact.featureString("id")) } } label: { Image(systemName: "trash").padding(RVSpacing.s) }
-                        .accessibilityLabel(featureText("Kontakt entfernen", "Remove contact"))
+                }
+                .frame(width: 34, height: 34)
+                if index < Self.total - 1 {
+                    Capsule().fill(index < done ? AppColor.success : AppColor.surfaceRaised).frame(height: 4)
                 }
             }
-            if ready && consented {
-                Button { showScanner = true } label: { Label(featureText("QR-Code der anderen Person scannen", "Scan their QR code"), systemImage: "qrcode.viewfinder") }.buttonStyle(SafetyPrimaryStyle())
-                Button { showFriends = true } label: { Label(featureText("Freund auswählen", "Choose a friend"), systemImage: "person.badge.plus").frame(maxWidth: .infinity, minHeight: 44) }
-                Button { showCode = true } label: { Label(featureText("Meinen QR-Code zeigen", "Show my QR code"), systemImage: "qrcode").frame(maxWidth: .infinity, minHeight: 44) }
-                Text(featureText("Die Person braucht RideVerse und tippt auf „Annehmen“. Dann seid ihr gegenseitig Notfallkontakt.", "The person needs RideVerse and taps “Accept”. Then you are each other's contact."))
-                    .font(.footnote).foregroundColor(AppColor.textSecondary)
-            } else {
-                Text(featureText("Stimme zuerst oben zu.", "Agree above first.")).font(.footnote).foregroundColor(AppColor.textSecondary)
-            }
         }
+        .animation(RVMotion.settle, value: done)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(featureText("\(done) von \(Self.total) Schritten erledigt", "\(done) of \(Self.total) steps done"))
     }
+}
 
-    private func statusText(_ contact: [String: Any]) -> String {
-        contact.featureString("status") == "CONFIRMED" ? featureText("Bestätigt", "Confirmed") : featureText("Wartet auf Annahme", "Waiting for acceptance")
-    }
+/// Ein Schritt: großes Symbol, das einmal hereinfedert, kurzer Titel, ein Satz, darunter die Knöpfe.
+private struct SafetySetupStep<Content: View>: View {
+    let icon: String
+    let tint: Color
+    let title: String
+    let text: String
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
 
-    private var alertsCard: some View {
-        FeatureCard(title: featureText("3. Benachrichtigungen", "3. Notifications")) {
-            NavigationLink { SafetyPermissionsView() } label: { Label(featureText("Berechtigungen prüfen", "Check permissions"), systemImage: "checkmark.shield").frame(minHeight: 40) }
-            Toggle(featureText("SOS meiner Kontakte darf bei mir klingeln", "Let my contacts' SOS ring on my phone"), isOn: Binding(
-                get: { vm.safety.featureBool("receiveEmergencyAlarms") },
-                set: { value in Task { await vm.perform { _ = try await vm.call("saveEmergencyAlertPreference", ["enabled": value]); try await vm.refreshNow() } } }))
-                .disabled(vm.busy).tint(AppColor.accent)
-            PushReadinessView()
+    var body: some View {
+        VStack(spacing: RVSpacing.l) {
+            Image(systemName: icon)
+                .font(.system(size: 52, weight: .bold)).foregroundColor(tint)
+                .frame(width: 116, height: 116)
+                .background(tint.opacity(0.18), in: Circle())
+                .scaleEffect(shown || reduceMotion ? 1 : 0.5)
+                .rotationEffect(.degrees(shown || reduceMotion ? 0 : -14))
+                .accessibilityHidden(true)
+            Text(title).font(RVType.display).multilineTextAlignment(.center)
+            Text(text).font(.body).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            content
         }
+        .frame(maxWidth: .infinity)
+        .rvCard(padding: RVSpacing.xl)
+        .onAppear { withAnimation(.spring(response: 0.5, dampingFraction: 0.5)) { shown = true } }
     }
 }

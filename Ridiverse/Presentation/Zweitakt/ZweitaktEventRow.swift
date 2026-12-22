@@ -42,51 +42,86 @@ enum ZweitaktCountdown {
     }
 }
 
-/// Terminzeile: Datumskachel, Ort groß, Name und Entfernung, Vorschaubild rechts.
+/// Datum wie ein Abreißkalender: Monat im farbigen Streifen, darunter groß der Tag.
+struct ZweitaktDateTile: View {
+    let event: ZweitaktEvent
+    var width: CGFloat = 60
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(event.monthShort).font(.caption.weight(.heavy)).tracking(1)
+                .foregroundColor(AppColor.onBrand)
+                .frame(width: width, height: 22)
+                .background(AppColor.pulse)
+            Text(event.dayNumber).font(.system(size: 26, weight: .heavy, design: .rounded))
+                .foregroundColor(AppColor.textPrimary)
+                .frame(width: width, height: 40)
+                .background(AppColor.surfaceRaised)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+    }
+}
+
+/// Terminkarte: mit Foto großes Titelbild, darunter Datum, Ort, Name und die wichtigsten Angaben als Marken.
 struct ZweitaktEventRow: View {
     let event: ZweitaktEvent
     let distanceKm: Int?
 
+    private var cover: URL? { event.photoList.first.flatMap { URL(string: $0.vorschauUrl) } }
+
     var body: some View {
-        HStack(spacing: RVSpacing.m) {
-            VStack(spacing: 0) {
-                Text(event.dayNumber).font(.system(size: 28, weight: .heavy, design: .rounded))
-                Text(event.monthShort).font(.caption.weight(.heavy)).tracking(1)
+        VStack(alignment: .leading, spacing: 0) {
+            if let cover {
+                // Die Größe kommt von der leeren Fläche, damit ein breites Foto die Karte nicht breiter macht.
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 132)
+                    .overlay {
+                        CachedAsyncImage(url: cover) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceRaised }
+                        }
+                    }
+                    .clipped()
+                    .contentShape(Rectangle())
+                    .accessibilityHidden(true)
             }
-            .foregroundColor(AppColor.onBrand)
-            .frame(width: 62, height: 66)
-            .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                if let soon = ZweitaktCountdown.text(startDate: event.startDate) {
-                    Text(soon.uppercased()).font(.caption2.weight(.heavy)).foregroundColor(AppColor.accent)
-                }
-                HStack(alignment: .top, spacing: RVSpacing.xs) {
+            HStack(alignment: .top, spacing: RVSpacing.m) {
+                ZweitaktDateTile(event: event)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let soon = ZweitaktCountdown.text(startDate: event.startDate) {
+                        Text(soon.uppercased()).font(.caption2.weight(.heavy)).foregroundColor(AppColor.accent)
+                    }
                     // Lange Ortsnamen (z. B. „Hohenstein-Ernstthal“) bekommen zwei Zeilen statt abgeschnitten zu werden.
                     Text(event.ort.isEmpty ? event.name : event.ort)
                         .font(.headline.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(2).minimumScaleFactor(0.85)
-                    Spacer(minLength: 0)
-                    ZweitaktStarButton(eventId: event.id).padding(.top, -8).padding(.trailing, -8)
+                    Text(event.name).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
                 }
-                Text(event.name).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(2)
-                HStack(spacing: RVSpacing.s) {
-                    if let distanceKm { Text("ca. \(distanceKm) km") }
-                    if let day = event.weatherDays.first { ZweitaktWeatherChip(day: day) }
-                    if let crowd = event.crowdTitle { Label(crowd, systemImage: "person.3.fill").foregroundColor(AppColor.accent) }
-                }
-                .font(.caption).foregroundColor(AppColor.textSecondary)
+                Spacer(minLength: 0)
+                ZweitaktStarButton(eventId: event.id).padding(.top, -6).padding(.trailing, -6)
             }
-            Spacer(minLength: 0)
-            if let photo = event.photoList.first, let url = URL(string: photo.vorschauUrl) {
-                CachedAsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceRaised }
+            .padding(RVSpacing.m)
+            if distanceKm != nil || !event.weatherDays.isEmpty || event.crowdTitle != nil {
+                HStack(spacing: RVSpacing.s) {
+                    if let distanceKm { mark { Label("ca. \(distanceKm) km", systemImage: "location.fill") } }
+                    if let day = event.weatherDays.first { mark { ZweitaktWeatherChip(day: day) } }
+                    if let crowd = event.crowdTitle { mark { Label(crowd, systemImage: "person.3.fill") } }
                 }
-                .frame(width: 66, height: 66)
-                .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
-                .accessibilityHidden(true)
+                .padding(.horizontal, RVSpacing.m)
+                .padding(.bottom, RVSpacing.m)
             }
         }
-        .padding(RVSpacing.m)
-        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColor.surfaceElevated)
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
         .contentShape(Rectangle())
+    }
+
+    private func mark<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .font(.caption.weight(.semibold))
+            .foregroundColor(AppColor.textSecondary)
+            .lineLimit(1)
+            .padding(.horizontal, RVSpacing.s).padding(.vertical, RVSpacing.xs)
+            .background(AppColor.surfaceRaised, in: Capsule())
     }
 }

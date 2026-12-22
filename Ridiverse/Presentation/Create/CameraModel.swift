@@ -22,13 +22,35 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
 
     var onVideo: ((URL) -> Void)?
     var onPhoto: ((Data) -> Void)?
+    /// Die Aufnahme läuft wirklich; erst jetzt startet die Musik, damit sie später zum Bild passt.
+    var onRecordingStarted: (() -> Void)?
+
+    /// Tonweg passend zur Aufnahme. Ohne Sound wie bisher. Mit Sound läuft die Musik über Lautsprecher oder Kopfhörer
+    /// und soll möglichst nicht im Mikrofon landen: Mit Kopfhörern nimmt das iPhone-Mikrofon sie gar nicht erst auf
+    /// (Bluetooth nur zur Wiedergabe), über den Lautsprecher nutzt iOS ab 18.2 auf neueren Geräten die Echounterdrückung.
+    /// Schlägt ein Schritt fehl, wird trotzdem aufgenommen.
+    func configureAudio(withSound: Bool) {
+        let audio = AVAudioSession.sharedInstance()
+        if withSound {
+            try? audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
+        } else {
+            try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetooth])
+        }
+        try? audio.setActive(true)
+        #if compiler(>=6.0.3)
+        if #available(iOS 18.2, *), audio.isEchoCancelledInputAvailable {
+            let headphones: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothLE, .bluetoothHFP, .usbAudio]
+            let onHeadphones = audio.currentRoute.outputs.contains { headphones.contains($0.portType) }
+            try? audio.setPrefersEchoCancelledInput(withSound && !onHeadphones)
+        }
+        #endif
+    }
 
     func start() async {
         let video = await AVCaptureDevice.requestAccess(for: .video)
         let audio = await AVCaptureDevice.requestAccess(for: .audio)
         guard video else { await MainActor.run { self.denied = true }; return }
-        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetooth])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        configureAudio(withSound: false)
         queue.async {
             if !self.configured { self.configure(withAudio: audio) }
             if !self.session.isRunning { self.session.startRunning() }
@@ -133,6 +155,10 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     func takePhoto() {
         guard session.isRunning else { return }
         queue.async { self.photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self) }
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
+        DispatchQueue.main.async { self.onRecordingStarted?() }
     }
 
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {

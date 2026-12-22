@@ -172,6 +172,7 @@ final class FriendsMapModel: NSObject, ObservableObject, CLLocationManagerDelega
 /// begrenzter Freigabe; standardmäßig unsichtbar.
 struct FriendsMapView: View {
     @StateObject private var model = FriendsMapModel()
+    @Environment(\.rvPageVisible) private var pageVisible
     @State private var duration = 60
     @State private var region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 51.1, longitude: 10.4), span: MKCoordinateSpan(latitudeDelta: 8, longitudeDelta: 8))
 
@@ -229,11 +230,13 @@ struct FriendsMapView: View {
         .navigationTitle(featureText("Freunde", "Friends"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load() }
-        .task {
+        .task(id: pageVisible) {
+            guard pageVisible else { return }
             await model.load(); fit()
             while !Task.isCancelled {
                 // Alle 10 s aktualisieren (kürzeste Zeit, die der Server zwischen zwei Positionsmeldungen zulässt).
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
+                if Task.isCancelled { return }
                 await model.update(); await model.load()
             }
         }

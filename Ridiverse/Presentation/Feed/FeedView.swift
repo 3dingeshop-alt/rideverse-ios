@@ -7,18 +7,12 @@ private struct HeaderHeightKey: PreferenceKey {
     }
 }
 
-enum FeedTab {
-    case shorts
-    case feed
-}
-
-/// Feed-Tab: oben Shorts/Feed-Umschalter, Fahrzeug-Filter und Benachrichtigungsleiste; darunter
-/// entweder der Vollbild-Shorts-Pager oder die Beitragsliste.
+/// Feed-Tab: oben „Für dich“/„Gefolgt“ und Fahrzeug-Filter, darunter ein gemeinsamer Vollbild-Pager mit Videos und Beiträgen.
 struct FeedView: View {
     @EnvironmentObject var auth: AuthViewModel
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @StateObject private var vm = FeedViewModel()
-    /// Höhe der Tab-Leiste (nur der Feed läuft darunter weiter; Beitragsliste und Unterseiten enden darüber).
+    /// Höhe der Tab-Leiste (nur der Feed läuft darunter weiter; Unterseiten enden darüber).
     @Environment(\.rvTabBarHeight) private var tabBarHeight
 
     /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
@@ -29,7 +23,6 @@ struct FeedView: View {
     @ObservedObject private var storySeen = StorySeenStore.shared
     var isActive: Bool = true
 
-    @State private var tab: FeedTab = .shorts
     @State private var headerHeight: CGFloat = 0
     @State private var chatUid:String?
     @State private var openUid: String?
@@ -67,31 +60,20 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                // V2: Videos auf Schwarz; die Beitragsliste lässt den leuchtenden Hintergrund durch die Glas-Karten scheinen.
-                Group { if tab == .shorts { Color.black } else { RVBackdrop() } }.ignoresSafeArea()
-                if tab == .feed {
-                    // Feed-Tab: Kopfleiste und Liste untereinander (nichts überlagert sich), damit der
-                    // Name, "Folgen" und das Menü jedes Beitrags immer sichtbar sind.
-                    VStack(spacing: 0) {
-                        header
-                        content
-                    }
-                } else {
-                    // Shorts: Vollbild-Video, Kopfleiste liegt darüber. Über Videos immer dunkle Darstellung (wie TikTok),
-                    // unabhängig von Hell/Dunkel – Texte bleiben lesbar.
-                    Group {
-                        content
-                        header
-                    }
-                    .environment(\.colorScheme, .dark)
+                Color.black.ignoresSafeArea()
+                // Vollbild-Seiten, die Kopfleiste liegt darüber. Immer dunkle Darstellung (wie TikTok),
+                // unabhängig von Hell/Dunkel – Texte bleiben lesbar.
+                Group {
+                    content
+                    header
                 }
+                .environment(\.colorScheme, .dark)
                 uploadOverlay
             }
             .toolbar(.hidden, for: .navigationBar)
             .fullScreenCover(isPresented: $showSearch) {
-                FeedSearchView(suggestions: searchSuggestions, loaded: vm.items.filter { vm.isVisible($0) }, onUser: { uid in openUid = uid }, onItem: { item in
+                FeedSearchView(suggestions: searchSuggestions, loaded: vm.items.filter { vm.isShowable($0) }, onUser: { uid in openUid = uid }, onItem: { item in
                     vm.includeSearchItem(item)
-                    tab = item.isVideo ? .shorts : .feed
                 })
             }
             .navigationDestination(isPresented:Binding(get:{chatUid != nil},set:{if !$0 {chatUid=nil}})){if let uid=chatUid {ChatView(otherUid:uid)}}
@@ -107,12 +89,13 @@ struct FeedView: View {
         }
         .task {
             vm.tracksVisits=true
-            if let user {weeklyTopSeen=WeeklyTopMemory(uid:user.uid).openedToday;await vm.load(user:user);if vm.videos.isEmpty {StartupReadiness.shared.ready=true};if contentLinks.request>0 {await openContentLink()}}
+            if let user {weeklyTopSeen=WeeklyTopMemory(uid:user.uid).openedToday;await vm.load(user:user);if vm.stream.first?.isVideo != true {StartupReadiness.shared.ready=true};if contentLinks.request>0 {await openContentLink()}}
         }
         .onAppear {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}
         .onChange(of:isActive){active in if active {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}}
         .onChange(of:contentLinks.request){_ in Task {await openContentLink()}}
         .onChange(of: scenePhase) { phase in if phase == .active { refreshIfStale() } }
+        .onChange(of: user?.vehicleCategories ?? []) { categories in vm.updateOwnVehicles(categories) }
         .sheet(item: $vm.commentsItem) { item in
             if let user {
                 CommentsSheet(item: item, user: user, vm: vm, onAuthorTap: { uid in
@@ -135,7 +118,6 @@ struct FeedView: View {
             if let user {
                 ShowcaseView(currentUid: user.uid, isAdmin: user.role == .admin, onOpen: { item in
                     vm.includeSearchItem(.video(item.asShort))
-                    tab = .shorts
                 })
             }
         }
@@ -170,15 +152,14 @@ struct FeedView: View {
               vm.commentsItem == nil, Date().timeIntervalSince(vm.lastLoadAt) > Self.staleSeconds else { return }
         Task {
             await vm.load(user: user)
-            if vm.commentsItem == nil, let first = vm.videos.first { vm.searchFocusId = first.id }
+            if vm.commentsItem == nil, let first = vm.stream.first { vm.searchFocusId = first.id }
         }
     }
 
     private func openNews(_ news: WelcomeBack) {
         vm.welcomeBack = nil
         vm.followingOnly = false
-        tab = news.videos > 0 ? .shorts : .feed
-        if let id = news.firstVideoId { vm.searchFocusId = id }
+        if let id = news.firstId { vm.focus(id) }
     }
 
     private func consumeUploadResult() {
@@ -202,7 +183,7 @@ struct FeedView: View {
         guard user != nil else{return}
         if contentLinks.kind=="profile" {openUid=contentLinks.id;return}
         if contentLinks.kind=="chat" {chatUid=contentLinks.id;return}
-        do {if let item=try await contentLinks.fetch(){vm.includeSearchItem(item);tab=item.isVideo ? .shorts:.feed}else{vm.errorToast=featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")}}
+        do {if let item=try await contentLinks.fetch(){vm.includeSearchItem(item)}else{vm.errorToast=featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")}}
         catch {vm.errorToast=featureText("Der Inhalt konnte nicht geladen werden. Prüfe deine Verbindung.","Could not load the content. Check your connection.")}
     }
     private func openAuthor(_ uid: String) {
@@ -236,25 +217,18 @@ struct FeedView: View {
                 ErrorStateView(message: error) {
                     Task { await vm.load(user: user) }
                 }
-            } else if tab == .shorts {
-                if vm.followingOnly && vm.followingLoading && vm.videos.isEmpty {ProgressView().tint(AppColor.accent).frame(maxWidth:.infinity,maxHeight:.infinity)}
-                else if vm.followingOnly,let error=vm.followingLoadError {ErrorStateView(message:error){Task{await vm.refreshFollowing()}}}
-                else if !vm.followingOnly,let error=vm.videosLoadError,vm.videos.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
+            } else {
+                let stream = vm.stream
+                if vm.followingOnly && vm.followingLoading && stream.isEmpty {ProgressView().tint(AppColor.accent).frame(maxWidth:.infinity,maxHeight:.infinity)}
+                else if vm.followingOnly,let error=vm.followingLoadError,stream.isEmpty {ErrorStateView(message:error){Task{await vm.refreshFollowing()}}}
+                else if !vm.followingOnly,let error=vm.videosLoadError ?? vm.postsLoadError,stream.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
                 else if vm.viewLimitReached {
                     ViewLimitBlocker(remainingSeconds: vm.viewLimitSecondsRemaining, onOpenProfile: onOpenOwnProfile,
                                      onWatchAd: AdConfig.feedAdsEnabled && !user.isPlus ? { Task { await vm.watchAdForMoreViews(user: user) } } : nil)
-                } else if vm.videos.isEmpty {
-                    EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch keine passenden Videos.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have no matching videos here yet."):featureText("Noch keine Videos in dieser Kategorie.","No videos in this category yet."),systemImage:"video")
+                } else if stream.isEmpty {
+                    EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos und Beiträge du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch nichts Passendes.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos and posts here.":"Your followed profiles have nothing matching here yet."):featureText("Noch nichts in dieser Kategorie.","Nothing in this category yet."),systemImage:"play.square.stack")
                 } else {
-                    ShortsPagerView(items: vm.videos, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate, onAuthorTap: openAuthor)
-                }
-            } else {
-                if let error=vm.postsLoadError,vm.posts.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
-                else if vm.posts.isEmpty {
-                    EmptyStateView(message: "Noch keine Beiträge im Feed. Poste z.B. ein Bild oder einen Text – etwa für ein Treffen.", systemImage: "text.bubble")
-                } else {
-                    PostListView(items: vm.posts, user: user, vm: vm, topInset: 0, onAuthorTap: openAuthor)
-                        .padding(.bottom, tabBarHeight)
+                    ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate, onAuthorTap: openAuthor)
                 }
             }
         }
@@ -262,15 +236,14 @@ struct FeedView: View {
 
     // MARK: - Kopfleiste
 
-    /// Textfarbe der Kopfleiste: über Videos immer hell, in der Beitragsliste folgt sie Hell/Dunkel.
-    private var headerInk: Color { tab == .feed ? AppColor.textPrimary : Color.white }
+    /// Textfarbe der Kopfleiste: liegt immer über Videos und Bildern.
+    private var headerInk: Color { AppColor.onMedia }
 
     private var header: some View {
         VStack(spacing:10) {
             HStack(spacing:RVSpacing.l) {
-                headerTab(featureText("Für dich","For you"), id: "forYou", selected: tab == .shorts && !vm.followingOnly) {tab = .shorts;vm.followingOnly=false}
-                headerTab(featureText("Gefolgt","Following"), id: "following", selected: tab == .shorts && vm.followingOnly) {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}}
-                headerTab(featureText("Beiträge","Posts"), id: "posts", selected: tab == .feed) {tab = .feed;vm.followingOnly=false}
+                headerTab(featureText("Für dich","For you"), id: "forYou", selected: !vm.followingOnly) {vm.followingOnly=false}
+                headerTab(featureText("Gefolgt","Following"), id: "following", selected: vm.followingOnly) {vm.followingOnly=true;Task {await vm.refreshFollowing()}}
                 Spacer(minLength:0)
                 HStack(spacing:RVSpacing.xs) {
                     Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
@@ -289,9 +262,8 @@ struct FeedView: View {
                 }
                 .buttonStyle(RVPressStyle(scale: 0.85))
             }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
-                // Nur der Strich gleitet; die Videoliste darunter wechselt ohne Animation.
+                // Nur der Strich gleitet; der Pager darunter wechselt ohne Animation.
                 .animation(reduceMotion ? nil : RVMotion.settle, value: vm.followingOnly)
-                .animation(reduceMotion ? nil : RVMotion.settle, value: tab)
             HStack(spacing:RVSpacing.s) {
                 Menu {
                     Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
@@ -305,7 +277,7 @@ struct FeedView: View {
                 // Neues Design: Erstellen läuft nur noch über das große „+“ der Tab-Leiste; Glocke und Plus-Hinweis entfallen.
                 Spacer(minLength: 0)
             }.foregroundColor(headerInk).lineLimit(1)
-                .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
+                .opacity(vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)
@@ -332,7 +304,6 @@ struct FeedView: View {
                 WeeklyTopView(user: user, vm: vm, onOpen: { video in
                     showWeeklyTop = false
                     vm.includeSearchItem(.video(video))
-                    tab = .shorts
                 }, onCreate: { createAfterWeeklyTop = true })
             }
         }

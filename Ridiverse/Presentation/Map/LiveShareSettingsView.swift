@@ -8,17 +8,18 @@ struct LiveShareSettingsView: View {
     @State private var radius = 500.0
     @State private var recenter = 0
     @State private var confirmEveryone = false
+    @Environment(\.rvPageVisible) private var pageVisible
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
                 FeatureCard(title: featureText("Private Zone", "Private zone")) {
-                    Text(featureText("Schiebe die Karte, bis dein Zuhause in der Mitte liegt. In der Zone wird nichts gesendet. Sie bleibt nur auf diesem iPhone.",
-                                     "Move the map until your home is in the centre. Nothing is sent inside the zone. It stays on this iPhone only."))
+                    Text(featureText("Schiebe die Karte, bis dein Zuhause in der Mitte liegt. In der Zone wird nichts gesendet. Sie bleibt auf diesem iPhone; nur solange „Alle“ läuft, kennt sie auch unser Server.",
+                                     "Move the map until your home is in the centre. Nothing is sent inside the zone. It stays on this iPhone; only while “Everyone” is on does our server know it too."))
                         .font(.footnote).foregroundColor(AppColor.textSecondary)
                     ZStack {
                         // Der Kreis folgt der Kartenmitte, damit man die Zone schon vor dem Festlegen sieht.
-                        RVMapView(zoneCenter: mapCenter ?? share.zone, zoneRadius: radius, showsUser: true,
+                        RVMapView(zoneCenter: mapCenter ?? share.zone, zoneRadius: radius, showsUser: pageVisible,
                                   recenterToken: recenter, center: share.zone, onCenterChange: { mapCenter = $0 })
                         Image(systemName: "plus").font(.title2.weight(.bold)).foregroundColor(AppColor.accent).allowsHitTesting(false)
                     }
@@ -35,23 +36,18 @@ struct LiveShareSettingsView: View {
                     }.buttonStyle(SafetyPrimaryStyle()).disabled(mapCenter == nil)
                 }
                 FeatureCard(title: featureText("Wer sieht dich beim Fahren?", "Who sees you while riding?")) {
-                    Toggle(isOn: Binding(get: { share.friends }, set: { share.set(friends: $0, club: share.club, everyone: share.everyone) })) {
-                        label(featureText("Freunde", "Friends"), featureText("Live, nur bestätigte Freunde", "Live, confirmed friends only"))
+                    Toggle(isOn: Binding(get: { share.friends }, set: { share.set(friends: $0, club: share.club) })) {
+                        label(featureText("Freunde", "Friends"), featureText("Live, bis 1000 km", "Live, up to 1000 km"))
                     }
                     if share.zone == nil {
                         Text(featureText("Für „Meine Clubs“ und „Alle“ brauchst du zuerst eine private Zone.", "“My clubs” and “Everyone” need a private zone first."))
                             .font(.caption).foregroundColor(AppColor.textSecondary)
                     }
-                    Toggle(isOn: Binding(get: { share.club }, set: { share.set(friends: share.friends, club: $0, everyone: share.everyone) })) {
-                        label(featureText("Meine Clubs", "My clubs"), featureText("Live, nur Mitglieder", "Live, members only"))
+                    Toggle(isOn: Binding(get: { share.club }, set: { share.set(friends: share.friends, club: $0) })) {
+                        label(featureText("Meine Clubs", "My clubs"), featureText("Live, nur Mitglieder, bis 1000 km", "Live, members only, up to 1000 km"))
                     }
                     .disabled(share.zone == nil)
-                    Toggle(isOn: Binding(get: { share.everyone }, set: { value in
-                        if value { confirmEveryone = true } else { share.set(friends: share.friends, club: share.club, everyone: false) }
-                    })) {
-                        label(featureText("Alle", "Everyone"), featureText("Verzögert und unregelmäßig, erst ab 18", "Delayed and irregular, 18+ only"))
-                    }
-                    .disabled(share.zone == nil)
+                    everyoneRow
                 }
                 .tint(AppColor.accent)
                 if share.needsAlways {
@@ -71,16 +67,33 @@ struct LiveShareSettingsView: View {
         .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
         .navigationTitle(featureText("Standort beim Fahren", "Location while riding")).navigationBarTitleDisplayMode(.inline)
         .onAppear { share.restore(); radius = share.zoneRadius; recenter += 1 }
-        .alert(featureText("Wirklich für alle sichtbar?", "Really visible to everyone?"), isPresented: $confirmEveryone) {
-            Button(featureText("Für alle sichtbar machen", "Make me visible to everyone"), role: .destructive) {
-                share.set(friends: share.friends, club: share.club, everyone: true)
-            }
-            Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
-        } message: {
-            Text(featureText("Sobald du deine private Zone verlässt, können fremde Personen in RideVerse in deiner Umgebung sehen, wo du unterwegs warst – mit Name und Profilbild, einige Minuten verzögert.",
-                             "As soon as you leave your private zone, strangers in RideVerse nearby can see where you have been – with your name and profile picture, a few minutes delayed."))
-        }
+        .fullScreenCover(isPresented: $confirmEveryone) { EveryoneConfirmView() }
         .toast($share.message)
+    }
+
+    /// Kein Schalter: „Alle“ öffnet erst die Bestätigung und läuft dann befristet.
+    @ViewBuilder private var everyoneRow: some View {
+        if share.everyone {
+            HStack {
+                label(featureText("Alle", "Everyone"), featureText("Fremde sehen dich gerade ungefähr", "Strangers can currently see you approximately"))
+                Spacer()
+                Button(featureText("Ausschalten", "Turn off")) { share.stopEveryone() }
+                    .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.error)
+            }
+        } else {
+            let minor = share.mayShareWithEveryone == false
+            Button { confirmEveryone = true } label: {
+                HStack {
+                    label(featureText("Alle in Deutschland", "Everyone in Germany"),
+                          minor ? featureText("Erst ab 18 Jahren", "Only from age 18") : featureText("Aus · ungefähr, höchstens 2 Stunden", "Off · approximate, 2 hours at most"))
+                    Spacer()
+                    Image(systemName: minor ? "lock.fill" : "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary)
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(share.zone == nil || minor)
+            .opacity(share.zone == nil || minor ? 0.5 : 1)
+        }
     }
 
     private func label(_ title: String, _ subtitle: String) -> some View {

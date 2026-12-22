@@ -184,7 +184,7 @@ struct ClubDetailView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            if model.isMember { ClubSocialLinks(clubId: clubId, name: club.name, myUid: model.myUid, isOwner: model.isOwner) }
+            if model.isMember { ClubMemberArea(clubId: clubId, name: club.name, myUid: model.myUid, isOwner: model.isOwner) }
             if model.checkingImage { ClubImageCheckStatus() }
             if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
             if let notice = model.notice { Text(notice).font(.footnote).foregroundColor(AppColor.accent) }

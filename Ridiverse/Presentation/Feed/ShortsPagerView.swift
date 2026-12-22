@@ -29,7 +29,7 @@ private struct PagingLayout: ViewModifier {
     }
 }
 
-/// Vollbild-Pager (TikTok-Stil): jede Seite ist ein Video; die Seite, die der Bildschirmmitte am
+/// Vollbild-Pager (TikTok-Stil): jede Seite ist ein Video oder ein Beitrag (Bilder/Text); die Seite, die der Bildschirmmitte am
 /// nächsten ist, spielt ab. Ab iOS 17 rastet das Scrollen seitenweise ein.
 struct ShortsPagerView: View {
     let items: [FeedItem]
@@ -55,7 +55,7 @@ struct ShortsPagerView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { item in
-                            ReportedContent(key: "shorts/\(item.id)", fullscreen: true) { ShortPage(
+                            ReportedContent(key: "\(item.isVideo ? "shorts" : "posts")/\(item.id)", fullscreen: true) { ShortPage(
                                 item: item,
                                 user: user,
                                 vm: vm,
@@ -106,9 +106,9 @@ struct ShortsPagerView: View {
         .onChange(of: items.count) { _ in
             if activeId == nil { activeId = items.first?.id }
         }
-        // Nachladen, sobald die letzten Seiten erreicht sind (sonst endet der Feed nach der ersten Ladung).
+        // Nachladen, sobald hinter dieser Seite kaum noch Passendes wartet (sonst endet der Feed nach der ersten Ladung).
         .onChange(of: activeId) { id in
-            if let id, let index = items.firstIndex(where: { $0.id == id }), index >= items.count - 5 { vm.loadMore() }
+            if let id { vm.loadMoreIfNeeded(after: id) }
         }
         .onChange(of: isFeedActive) { active in
             if active { prepareSound() } else { pauseAllPlayers() }
@@ -137,7 +137,7 @@ struct ShortsPagerView: View {
     }
 }
 
-/// Eine Seite des Shorts-Pagers: Video, Autor/Beschreibung links unten, Aktionsleiste rechts.
+/// Eine Seite des Pagers: Video oder Beitrag, Autor/Beschreibung links unten, Aktionsleiste rechts.
 private struct ShortPage: View {
     let item: FeedItem
     let user: User
@@ -198,6 +198,10 @@ private struct ShortPage: View {
                 }
             }
 
+            if case .post(let post) = item {
+                PostPageMedia(post: post, isCurrent: isActive, isPlaying: isFeedActive && isActive && !paused, bottomInset: bottomInset)
+            }
+
             LinearGradient(
                 colors: [Color.black.opacity(0), Color.black.opacity(0.85)],
                 startPoint: .top,
@@ -214,7 +218,10 @@ private struct ShortPage: View {
                     if !vm.isLiked(item, uid: user.uid) { Task { await vm.toggleLike(item, user: user) } } else { RVHaptic.light() }
                     hearts = Array(hearts.suffix(4)) + [HeartTap(point: tap.location)]
                 }
-                .exclusively(before: TapGesture().onEnded { paused.toggle(); vm.feedChromeQuiet = !paused })
+                .exclusively(before: TapGesture().onEnded {
+                    guard canPause else { return }
+                    paused.toggle(); vm.feedChromeQuiet = !paused
+                })
             )
 
             if paused {
@@ -252,10 +259,13 @@ private struct ShortPage: View {
         .task(id:isFeedActive && isActive && !paused) {
             guard isFeedActive && isActive && !paused else {return}
             vm.feedChromeQuiet = false
-            do {try await Task.sleep(nanoseconds:3_000_000_000);try Task.checkCancellation();vm.feedChromeQuiet = true;vm.recordWatchInterest(item.id)} catch {}
+            do {try await Task.sleep(nanoseconds:3_000_000_000);try Task.checkCancellation();vm.feedChromeQuiet = true;vm.recordWatchInterest(item.id)
+                // Beiträge haben kein Videoende: bei „Automatisch weiter“ nach einigen Sekunden weiterblättern.
+                if !item.isVideo {try await Task.sleep(nanoseconds:4_000_000_000);try Task.checkCancellation();onVideoEnded()}
+            } catch {}
         }
-        .onAppear { if isFeedActive && isActive { vm.onVideoViewed(item.id); reportSponsorView() } }
-        .onChange(of: isActive) { active in if isFeedActive && active { vm.onVideoViewed(item.id); reportSponsorView() } }
+        .onAppear { vm.watchLikes(item); if isFeedActive && isActive { vm.onItemViewed(item); reportSponsorView() } }
+        .onChange(of: isActive) { active in if isFeedActive && active { vm.watchLikes(item); vm.onItemViewed(item); reportSponsorView() } }
     }
 
     /// V3: Sichtbares Sponsor-Video für die Reichweite melden (gebündelt, je Sitzung und Video einmal; zählt der Server).
@@ -280,17 +290,23 @@ private struct ShortPage: View {
         }
     }
 
+    /// Anhalten gibt es für Videos und für Beiträge mit Sound.
+    private var canPause: Bool {
+        if case .post(let post) = item { return post.soundUrl != nil }
+        return true
+    }
+
     private var hasPlayableVideo: Bool {
         guard case .video(let short) = item else { return false }
         return !short.videoUrl.isEmpty && short.processingStatus != "processing"
     }
 
-    /// „Nicht interessiert“: nur für fremde Videos im Hauptfeed (nicht in der Profil-Wiedergabe).
+    /// „Nicht interessiert“: nur für fremde Inhalte im Hauptfeed (nicht in der Profil-Wiedergabe).
     private var notInterestedAction: (() -> Void)? {
         guard !isOwn, vm.allowsLoadMore else { return nil }
         return {
             vm.notInterested(item)
-            vm.toast = featureText("Video ausgeblendet. Davon zeigen wir dir weniger.", "Video hidden. We will show you less like this.")
+            vm.toast = featureText("Ausgeblendet. Davon zeigen wir dir weniger.", "Hidden. We will show you less like this.")
         }
     }
 
@@ -311,6 +327,7 @@ private struct ShortPage: View {
             if case .video(let short) = item, !short.caption.isEmpty {
                 ExpandableCaption(text: short.caption)
             }
+            if case .post(let post) = item { PostPageCaption(post: post) }
             // Sound-Wiederverwendung (#73): zeigt, von wem der Ton stammt, wenn dieses Video ihn übernommen hat.
             if case .video(let short) = item, let sourceUsername = short.soundSourceUsername {
                 HStack(spacing: 4) {
@@ -364,7 +381,7 @@ private struct ShortPage: View {
 
             if isOwn, case .video(let short) = item { VideoSaveButton(short: short) }
 
-            ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/video/\(item.id)")!, message: Text("@\(item.authorUsername) · RideVerse")) {
+            ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/\(item.isVideo ? "video" : "post")/\(item.id)")!, message: Text("@\(item.authorUsername) · RideVerse")) {
                 RailIcon(systemImage: "arrowshape.turn.up.right.fill", tint: .white, count: nil)
             }
             .simultaneousGesture(TapGesture().onEnded { vm.recordShare(item) })

@@ -16,8 +16,8 @@ struct ZweitaktMyEventsSection: View {
     var body: some View {
         if !mine.isEmpty {
             VStack(alignment: .leading, spacing: RVSpacing.s) {
-                Text(featureText("MEINE TERMINE", "MY EVENTS"))
-                    .font(.footnote.weight(.heavy)).tracking(1.2).foregroundColor(AppColor.accent)
+                Label(featureText("MEINE TERMINE", "MY EVENTS") + " · \(mine.count)", systemImage: "star.fill")
+                    .font(.footnote.weight(.heavy)).foregroundColor(AppColor.accent)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: RVSpacing.m) {
                         ForEach(mine) { card($0) }
@@ -47,7 +47,7 @@ struct ZweitaktMyEventsSection: View {
                 .frame(width: 184, height: 92, alignment: .topLeading)
                 .padding(RVSpacing.m)
                 .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.pulse.opacity(0.5), lineWidth: 1))
+                .overlay(alignment: .leading) { Capsule().fill(AppColor.pulse).frame(width: 3).padding(.vertical, RVSpacing.l) }
             }
             .buttonStyle(RVPressStyle(scale: 0.97))
             Button {

@@ -42,11 +42,12 @@ final class GarageViewModel: ObservableObject {
     }
 
     /// Legt das Fahrzeug an; ein gewähltes Foto lädt danach im Hintergrund hoch.
-    func add(_ scooter: ScooterProfile, photo: Data?, uid: String) async {
+    func add(_ scooter: ScooterProfile, photo: Data?, care: CareSetup, uid: String) async {
         var item = scooter
         item.ownerUid = uid
         item.id = garage.newScooterId(ownerUid: uid)
         item.isSelected = scooters.isEmpty
+        MaintenanceStore.start(care, for: item)
         withAnimation(RVMotion.settle) { scooters = Self.sorted(scooters + [item]) }
         RVHaptic.light()
         begin()
@@ -56,8 +57,12 @@ final class GarageViewModel: ObservableObject {
         } catch {
             end()
             withAnimation(RVMotion.settle) { scooters.removeAll { $0.id == item.id } }
+            MaintenanceStore.remove(item.id)
             toast = featureText("Speichern fehlgeschlagen: ", "Saving failed: ") + error.localizedDescription
             return
+        }
+        if care.reminders, !(await MaintenanceStore.setReminders(true, for: item)) {
+            toast = featureText("Für Erinnerungen bitte Mitteilungen in den iOS-Einstellungen erlauben.", "To get reminders, please allow notifications in iOS Settings.")
         }
         if let photo { await updatePhoto(id: item.id, data: photo) }
     }
@@ -88,6 +93,8 @@ final class GarageViewModel: ObservableObject {
             if let image = UIImage(data: jpeg) { withAnimation(RVMotion.settle) { localPhotos[id] = image } }
             let url = try await garage.updatePhoto(vehicleId: id, jpeg: jpeg)
             if let index = scooters.firstIndex(where: { $0.id == id }) { scooters[index].photoUrl = url }
+            // Öffentlich gezeigtes Fahrzeug: Die geprüfte Kopie im Profil soll zum neuen Foto passen.
+            RiderStore.shared.refreshPublicPhoto(vehicleId: id)
         } catch {
             guard scooters.contains(where: { $0.id == id }) else { return } // inzwischen gelöscht
             withAnimation(RVMotion.settle) { localPhotos[id] = previous }

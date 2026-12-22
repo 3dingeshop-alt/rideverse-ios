@@ -8,41 +8,8 @@ struct MaintenanceTask: Identifiable, Equatable {
     let title: String
     let days: Int
     var kilometers: Double? = nil
-
-    /// Kurze, zur Fahrzeugart passende Liste. Die Werte sind Richtwerte, die Betriebsanleitung geht vor.
-    static func list(for category: VehicleCategory, region: String? = Locale.current.region?.identifier) -> [MaintenanceTask] {
-        let tires = MaintenanceTask(id: "tires", icon: "gauge.medium", title: featureText("Reifendruck und Profil", "Tire pressure and tread"), days: 14, kilometers: 300)
-        let brakes = MaintenanceTask(id: "brakes", icon: "exclamationmark.octagon", title: featureText("Bremsen und Beläge", "Brakes and pads"), days: 60, kilometers: 500)
-        let chain = MaintenanceTask(id: "chain", icon: "link", title: featureText("Kette reinigen und ölen", "Clean and oil the chain"), days: 60, kilometers: 400)
-        let lights = MaintenanceTask(id: "lights", icon: "lightbulb", title: featureText("Licht und Klingel oder Hupe", "Lights and bell or horn"), days: 30)
-        let screws = MaintenanceTask(id: "screws", icon: "wrench.and.screwdriver", title: featureText("Schrauben und Lenkung", "Bolts and steering"), days: 30, kilometers: 300)
-        let battery = MaintenanceTask(id: "battery", icon: "battery.75", title: featureText("Akkustand prüfen (nicht leer lagern)", "Check the battery (never store it empty)"), days: 30)
-        var tasks: [MaintenanceTask]
-        switch category {
-        case .stuntScooter:
-            tasks = [
-                MaintenanceTask(id: "headset", icon: "wrench.and.screwdriver", title: featureText("Kompression, Klemme und Achsen", "Compression, clamp and axles"), days: 14),
-                MaintenanceTask(id: "cracks", icon: "magnifyingglass", title: featureText("Deck, Gabel und Lenker auf Risse", "Deck, fork and bars for cracks"), days: 30),
-                MaintenanceTask(id: "wheels", icon: "circle.circle", title: featureText("Rollen und Kugellager", "Wheels and bearings"), days: 60),
-            ]
-        case .car:
-            tasks = [tires, MaintenanceTask(id: "fluids", icon: "drop", title: featureText("Öl, Kühl- und Wischwasser", "Oil, coolant and washer fluid"), days: 30), lights]
-        case .eScooter: tasks = [tires, brakes, screws, battery]
-        case .eBike: tasks = [tires, brakes, chain, battery]
-        case .eMotorcycle: tasks = [tires, brakes, chain, lights]
-        case .other: tasks = [tires, brakes, screws]
-        case .moped, .simson, .zuendapp, .hercules, .kreidler, .honda:
-            tasks = [tires, brakes, chain,
-                     MaintenanceTask(id: "plug", icon: "bolt", title: featureText("Zündkerze und Luftfilter", "Spark plug and air filter"), days: 180, kilometers: 1000)]
-        }
-        // Nur in Deutschland: Das Versicherungskennzeichen wechselt jedes Jahr zum 1. März.
-        if region == "DE", category == .eScooter || category.isClassic {
-            tasks.append(MaintenanceTask(id: plateId, icon: "rectangle.and.text.magnifyingglass", title: featureText("Versicherungskennzeichen (ab 1. März)", "Insurance plate (from 1 March)"), days: 365))
-        }
-        return tasks
-    }
-
-    static let plateId = "plate"
+    /// Kurze Anleitung, wird beim Antippen gezeigt.
+    var hint: String = ""
 }
 
 /// Zuletzt erledigt: Zeitpunkt und Kilometerstand des Fahrzeugs in der App.
@@ -101,7 +68,7 @@ enum MaintenanceStore {
     static func statuses(for vehicle: ScooterProfile) -> [MaintenanceStatus] {
         let saved = entries(vehicle.id)
         let meters = RideProgressStore.current().vehicleMeters[vehicle.id] ?? 0
-        return MaintenanceTask.list(for: vehicle.vehicleCategory).map { MaintenanceStatus(task: $0, entry: saved[$0.id], vehicleMeters: meters) }
+        return MaintenanceTask.list(for: vehicle.vehicleCategory, plan: CarePlanStore.plan(vehicle.id)).map { MaintenanceStatus(task: $0, entry: saved[$0.id], vehicleMeters: meters) }
     }
 
     static func remindersOn(_ vehicleId: String) -> Bool { UserDefaults.standard.bool(forKey: reminderKey(vehicleId)) }
@@ -110,7 +77,18 @@ enum MaintenanceStore {
     static func remove(_ vehicleId: String) {
         UserDefaults.standard.removeObject(forKey: key(vehicleId))
         UserDefaults.standard.removeObject(forKey: reminderKey(vehicleId))
+        CarePlanStore.remove(vehicleId)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationId(vehicleId)])
+    }
+
+    /// Neues Fahrzeug: auf Wunsch gilt heute alles als geprüft, damit Abstände und Erinnerungen sofort laufen.
+    static func start(_ setup: CareSetup, for vehicle: ScooterProfile) {
+        CarePlanStore.save(setup.plan, vehicleId: vehicle.id)
+        guard setup.startFresh else { return }
+        let now = MaintenanceEntry(doneAt: Date(), meters: 0)
+        // Das Kennzeichen gehört nicht dazu: Ob es das aktuelle ist, weiß nur die Person selbst.
+        let checked = MaintenanceTask.list(for: vehicle.vehicleCategory, plan: setup.plan).filter { $0.id != MaintenanceTask.plateId }
+        save(Dictionary(uniqueKeysWithValues: checked.map { ($0.id, now) }), vehicleId: vehicle.id)
     }
 
     /// Schaltet die Erinnerung um. Gibt `false` zurück, wenn Mitteilungen in iOS nicht erlaubt sind.

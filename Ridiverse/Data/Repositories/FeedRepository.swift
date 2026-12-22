@@ -127,11 +127,17 @@ final class FeedRepository {
         return try await (videos+posts).sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
     }
     func getFollowingVideos(uids:Set<String>,limit:Int=30) async throws -> [FeedItem] {
+        try await following("shorts",uids:uids,limit:limit){.video(ShortVideo(id:$0,data:$1))}
+    }
+    func getFollowingPosts(uids:Set<String>,limit:Int=30) async throws -> [FeedItem] {
+        try await following("posts",uids:uids,limit:limit){.post(Post(id:$0,data:$1))}
+    }
+    private func following(_ collection:String,uids:Set<String>,limit:Int,make:(String,[String:Any])->FeedItem) async throws -> [FeedItem] {
         let authors=Array(uids).sorted();var result:[FeedItem]=[]
         for start in stride(from:0,to:authors.count,by:30) {
             let chunk=Array(authors[start..<min(authors.count,start+30)])
-            let docs=try await db.collection("shorts").whereField("authorUid",in:chunk).order(by:"createdAtEpochMillis",descending:true).limit(to:limit).getDocuments().documents
-            result += docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
+            let docs=try await db.collection(collection).whereField("authorUid",in:chunk).order(by:"createdAtEpochMillis",descending:true).limit(to:limit).getDocuments().documents
+            result += docs.map{make($0.documentID,$0.data())}
         }
         return Array(result.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}.prefix(limit))
     }

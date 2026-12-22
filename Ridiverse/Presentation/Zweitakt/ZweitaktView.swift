@@ -105,8 +105,8 @@ struct ZweitaktView: View {
             Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
         }
         .padding(RVSpacing.l)
+        .background(AppColor.accentSoft, in: RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
         .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous).stroke(AppColor.pulse, lineWidth: 1.5))
     }
 
     /// Region (feste 100 km) als Auswahlmenü – „Mein Standort“ oder eines der 16 Bundesländer –, Kalender-Abo und Art-Chips.
@@ -264,9 +264,9 @@ struct ZweitaktView: View {
                                         "No events within \(store.radiusKm) km of \(placeName) right now."),
                             action: featureText("Umkreis erweitern", "Widen the area")) { store.widenRadius() }
         } else {
-            LazyVStack(spacing: RVSpacing.s) {
+            LazyVStack(spacing: RVSpacing.m) {
                 ForEach(ZweitaktMonth.group(store.pagedEvents)) { month in
-                    RVSectionHeader(title: month.title).padding(.horizontal, -RVSpacing.l)
+                    monthHeader(month)
                     ForEach(month.events) { event in
                         NavigationLink(value: event) { ZweitaktEventRow(event: event, distanceKm: store.distanceKm(event)) }
                             .buttonStyle(RVPressStyle(scale: 0.98))
@@ -281,6 +281,16 @@ struct ZweitaktView: View {
                 }
             }
         }
+    }
+
+    private func monthHeader(_ month: ZweitaktMonth) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(month.title).font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary)
+            Spacer(minLength: 0)
+            Image(systemName: "flag.checkered").font(.subheadline).foregroundColor(AppColor.accent).accessibilityHidden(true)
+        }
+        .padding(.top, RVSpacing.l)
+        .accessibilityAddTraits(.isHeader)
     }
 
     /// Quellenangabe („Powered by“) und „Event melden“ direkt unter dem Kopf, damit beides ohne Scrollen antippbar ist.
@@ -654,37 +664,7 @@ struct ZweitaktDetailView: View {
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)
                     }
-                    if let page = event.eventUrl.flatMap(URL.init(string:)) ?? ZweitaktFetcher.eventPageURL(eventId: event.id) {
-                        Link(destination: page) {
-                            Label(featureText("Eventseite öffnen", "Open event page"), systemImage: "arrow.up.right.square")
-                                .font(.headline).foregroundColor(AppColor.onBrand)
-                                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                .background(AppColor.pulse, in: Capsule())
-                        }
-                    }
-                    if let calendar = event.icsUrl.flatMap(URL.init(string:)) ?? ZweitaktFetcher.addToCalendarURL(eventId: event.id) {
-                        Link(destination: calendar) {
-                            Label("Zum Kalender hinzufügen", systemImage: "calendar.badge.plus")
-                                .font(.headline).foregroundColor(AppColor.accent)
-                                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                .background(AppColor.accentSoft, in: Capsule())
-                        }
-                    }
-                    if let url = routeURL {
-                        Link(destination: url) {
-                            Label("Route öffnen", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                                .font(.headline).foregroundColor(AppColor.accent)
-                                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                .background(AppColor.accentSoft, in: Capsule())
-                        }
-                    }
-                    // V3: Teilen bringt dem Partner neue Besucher; der Text verlinkt immer auf den Zweitaktkalender.
-                    ShareLink(item: event.shareText(pageURL: ZweitaktFetcher.pageURL)) {
-                        Label("Termin teilen", systemImage: "square.and.arrow.up")
-                            .font(.headline).foregroundColor(AppColor.accent)
-                            .frame(maxWidth: .infinity).padding(.vertical, 14)
-                            .background(AppColor.accentSoft, in: Capsule())
-                    }
+                    actions
                     Link(destination: ZweitaktFetcher.pageURL) {
                         Text("Mehr Termine beim Zweitaktkalender ↗").font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
                     }
@@ -697,24 +677,63 @@ struct ZweitaktDetailView: View {
         .modifier(EventFlyerButton(event: event))
     }
 
+    /// Eventseite als Hauptknopf, darunter Kalender, Route und Teilen als große Kacheln.
+    private var actions: some View {
+        VStack(spacing: RVSpacing.s) {
+            if let page = event.eventUrl.flatMap(URL.init(string:)) ?? ZweitaktFetcher.eventPageURL(eventId: event.id) {
+                Link(destination: page) {
+                    Label(featureText("Eventseite öffnen", "Open event page"), systemImage: "arrow.up.right.square")
+                        .font(.headline).foregroundColor(AppColor.onBrand)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                }
+            }
+            HStack(spacing: RVSpacing.s) {
+                if let calendar = event.icsUrl.flatMap(URL.init(string:)) ?? ZweitaktFetcher.addToCalendarURL(eventId: event.id) {
+                    Link(destination: calendar) { actionTile("calendar.badge.plus", featureText("Kalender", "Calendar")) }
+                        .accessibilityLabel(featureText("Zum Kalender hinzufügen", "Add to calendar"))
+                }
+                if let url = routeURL {
+                    Link(destination: url) { actionTile("arrow.triangle.turn.up.right.diamond.fill", featureText("Route", "Route")) }
+                        .accessibilityLabel(featureText("Route öffnen", "Open route"))
+                }
+                // V3: Teilen bringt dem Partner neue Besucher; der Text verlinkt immer auf den Zweitaktkalender.
+                ShareLink(item: event.shareText(pageURL: ZweitaktFetcher.pageURL)) {
+                    actionTile("square.and.arrow.up", featureText("Teilen", "Share"))
+                }
+                .accessibilityLabel(featureText("Termin teilen", "Share event"))
+            }
+        }
+    }
+
+    private func actionTile(_ icon: String, _ title: String) -> some View {
+        VStack(spacing: RVSpacing.xs) {
+            Image(systemName: icon).font(.title3)
+            Text(title).font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundColor(AppColor.accent)
+        .frame(maxWidth: .infinity, minHeight: 66)
+        .background(AppColor.accentSoft, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+    }
+
     /// Erstes Foto groß mit Datumskachel; ohne Foto nur die Kachel.
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             if let photo = event.photoList.first, let url = URL(string: photo.url) {
-                CachedAsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceElevated }
-                }
-                .frame(maxWidth: .infinity).frame(height: 190).clipped()
-                .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-                .accessibilityHidden(true)
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 220)
+                    .overlay {
+                        CachedAsyncImage(url: url) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceElevated }
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
+                    .contentShape(Rectangle())
+                    .accessibilityHidden(true)
             }
             HStack(spacing: RVSpacing.s) {
-                VStack(spacing: 0) {
-                    Text(event.dayNumber).font(.system(size: 28, weight: .heavy, design: .rounded))
-                    Text(event.monthShort).font(.caption.weight(.heavy))
-                }
-                .foregroundColor(AppColor.onBrand).frame(width: 66, height: 66)
-                .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                ZweitaktDateTile(event: event, width: 66)
                 if let soon = ZweitaktCountdown.text(startDate: event.startDate) { RVBadge(text: soon) }
             }
             .padding(event.photoList.isEmpty ? 0 : RVSpacing.m)

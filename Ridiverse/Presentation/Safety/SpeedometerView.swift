@@ -43,6 +43,7 @@ import CoreLocation
 
 struct SpeedometerView: View {
     @StateObject private var model = GpsSpeedModel()
+    @Environment(\.rvPageVisible) private var pageVisible
 
     var body: some View {
         RVGroup {
@@ -64,5 +65,7 @@ struct SpeedometerView: View {
         }
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+        // Beim Tabwechsel bleibt die Seite erhalten; ohne dies liefe das genaue GPS weiter.
+        .onChange(of: pageVisible) { visible in if visible { model.start() } else { model.stop() } }
     }
 }

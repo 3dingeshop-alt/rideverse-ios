@@ -43,8 +43,8 @@ struct RideProgressView: View {
                 }
                 .padding(.top, RVSpacing.xl)
 
-                Text(featureText("Gezählt werden Fahrten, die du mit „Fahrt & Sturzerkennung“ auf der Karte aufzeichnest. Alles bleibt auf deinem Gerät.",
-                                 "Rides you record with “Ride & fall detection” on the map are counted. Everything stays on your device."))
+                Text(featureText("Gezählt werden Fahrten, die du mit „Fahrt & Sturzerkennung“ auf der Karte aufzeichnest. Alles bleibt auf deinem Gerät, außer du gibst es unter „Level“ für dein Profil frei.",
+                                 "Rides you record with “Ride & fall detection” on the map are counted. Everything stays on your device unless you share it on your profile under “Level”."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                     .padding(RVSpacing.xl)
             }

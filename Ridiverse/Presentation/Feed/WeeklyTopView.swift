@@ -11,6 +11,7 @@ struct WeeklyTopView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var risen = false
+    @State private var videoFor: WeeklyTopStore.Own?
 
     init(user: User, vm: FeedViewModel, onOpen: @escaping (ShortVideo) -> Void, onCreate: @escaping () -> Void) {
         self.user = user
@@ -52,6 +53,9 @@ struct WeeklyTopView: View {
         .presentationDragIndicator(.visible)
         .rideverseAppearance()
         .task { await load() }
+        .sheet(isPresented: Binding(get: { videoFor != nil }, set: { if !$0 { videoFor = nil } })) {
+            if let own = videoFor { WeeklyTopVideoView(user: user, rank: own.rank, video: own.video) }
+        }
         .onAppear {
             let rise: Animation? = reduceMotion ? nil : Animation.spring(response: 0.6, dampingFraction: 0.72).delay(0.1)
             withAnimation(rise) { risen = true }
@@ -195,6 +199,15 @@ struct WeeklyTopView: View {
         VStack(spacing: RVSpacing.m) {
             if !store.isLoading || !store.entries.isEmpty {
                 Text(ownText).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary).multilineTextAlignment(.center)
+            }
+            if let own = store.own, own.rank <= WeeklyTop.places {
+                Button { videoFor = own; RVHaptic.light() } label: {
+                    Label(featureText("Video erstellen (für TikTok)", "Create video (for TikTok)"), systemImage: "sparkles")
+                        .font(.headline).foregroundColor(AppColor.onGold)
+                        .frame(maxWidth: .infinity).frame(height: 48)
+                        .background(AppColor.gold, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                }
+                .buttonStyle(RVPressStyle())
             }
             Button { dismiss(); onCreate() } label: {
                 Label(featureText("Video hochladen", "Upload a video"), systemImage: "plus")
