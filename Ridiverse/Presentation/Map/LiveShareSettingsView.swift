@@ -80,7 +80,7 @@ struct LiveShareSettingsView: View {
                 Button(featureText("Ausschalten", "Turn off")) { share.stopEveryone() }
                     .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.error)
             }
-        } else {
+        } else if FeatureSwitch.everyoneShare {
             let minor = share.mayShareWithEveryone == false
             Button { confirmEveryone = true } label: {
                 HStack {

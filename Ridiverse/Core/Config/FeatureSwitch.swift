@@ -9,6 +9,8 @@ enum FeatureSwitch {
     static func vehicleSearchEnabled(for role: UserRole?) -> Bool { vehicleSearch || role == .admin }
     /// „Roller verbinden“ (Xiaomi/Ninebot per Bluetooth) in der Garage.
     static let scooterConnect = false
+    /// Standort für „Alle in Deutschland“. Aus, bis der Server dafür live ist und die Datenschutzerklärung ergänzt wurde.
+    static let everyoneShare = false
     /// Werbung (AdMob, Belohnungs-Anzeigen). 09.12.2026: dauerhaft aus – in der App wird nichts mehr verkauft
     /// und keine Werbung mehr gezeigt, Finanzierung läuft nur noch über freiwillige Spenden auf der Webseite.
     static let ads = false

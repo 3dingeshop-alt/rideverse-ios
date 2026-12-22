@@ -209,11 +209,8 @@ struct CameraScreen: View {
     }
 
     private var soundHint: String {
-        camera.headphones
-            ? featureText("Mikrofon aus – du hörst die Musik über Kopfhörer.\nEinsprechen kannst du danach mit „Nachvertonen“.",
-                          "Microphone off – you hear the music through your headphones.\nAdd your voice afterwards with “Voiceover”.")
-            : featureText("Mikrofon aus – mit Kopfhörern hörst du die Musik.\nEinsprechen kannst du danach mit „Nachvertonen“.",
-                          "Microphone off – use headphones to hear the music.\nAdd your voice afterwards with “Voiceover”.")
+        featureText("Mikrofon aus – die Musik läuft mit.\nEinsprechen kannst du danach mit „Nachvertonen“.",
+                    "Microphone off – the music plays along.\nAdd your voice afterwards with “Voiceover”.")
     }
 
     private var maxSeconds: Int {

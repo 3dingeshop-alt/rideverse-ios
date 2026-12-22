@@ -28,9 +28,9 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     /// Die Aufnahme läuft wirklich; erst jetzt startet die Musik, damit sie später zum Bild passt.
     var onRecordingStarted: (() -> Void)?
 
-    /// Kopfhörer sind verbunden: Nur dann ist die Musik beim Aufnehmen zu hören.
+    /// Kopfhörer sind verbunden (für den Hinweistext; die Musik läuft immer hörbar mit).
     @Published private(set) var headphones = false
-    /// Musik der laufenden Aufnahme. Sie läuft immer mit, über den Lautsprecher aber mit Lautstärke 0.
+    /// Musik der laufenden Aufnahme. Das Mikrofon ist dabei aus, deshalb darf sie laut über den Lautsprecher laufen.
     private var music: AVAudioPlayer?
     private var routeObserver: NSObjectProtocol?
 
@@ -48,10 +48,10 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
         return AVAudioSession.sharedInstance().currentRoute.outputs.contains { ports.contains($0.portType) }
     }
 
-    /// Nur auf dem Hauptthread. Werden Kopfhörer während der Aufnahme abgesteckt, verstummt die Musik.
+    /// Nur auf dem Hauptthread.
     private func updateRoute() {
         let connected = Self.headphonesConnected
-        music?.volume = connected ? 1 : 0
+        music?.volume = 1
         if headphones != connected { headphones = connected }
     }
 
@@ -71,7 +71,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     func stopMusic() { music?.stop() }
 
     /// Tonweg passend zur Aufnahme. Mit Sound nimmt das Mikrofon wie bei TikTok gar nicht auf (keine Tonspur im Video;
-    /// nachvertonen kann man in der Bearbeitung) und der Lautsprecher bleibt stumm. Ohne Sound wird mit Mikrofon aufgenommen.
+    /// nachvertonen kann man in der Bearbeitung) und die Musik läuft laut mit. Ohne Sound wird mit Mikrofon aufgenommen.
     /// Schlägt ein Schritt fehl, wird trotzdem aufgenommen.
     func configureAudio(withSound: Bool) {
         let audio = AVAudioSession.sharedInstance()
