@@ -26,6 +26,7 @@ struct FeedView: View {
     /// Postfach oben rechts (seit die untere Leiste „Karte“ hat).
     var onOpenInbox: () -> Void = {}
     @StateObject private var chatBadge = ChatBadgeViewModel()
+    @ObservedObject private var storySeen = StorySeenStore.shared
     var isActive: Bool = true
 
     @State private var tab: FeedTab = .shorts
@@ -247,13 +248,13 @@ struct FeedView: View {
                 Button { onOpenInbox() } label: {
                     Image(systemName:"bubble.left").font(.title3).frame(width:34,height:40)
                         .overlay(alignment:.topTrailing) {
-                            if chatBadge.count > 0 {
-                                Text(chatBadge.count > 9 ? "9+" : "\(chatBadge.count)").font(.caption2.weight(.bold)).foregroundColor(.white)
+                            if chatBadge.count + storySeen.unseen > 0 {
+                                Text(chatBadge.count + storySeen.unseen > 9 ? "9+" : "\(chatBadge.count + storySeen.unseen)").font(.caption2.weight(.bold)).foregroundColor(.white)
                                     .padding(.horizontal, RVSpacing.xs).background(AppColor.heart, in: Capsule())
                             }
                         }
                 }.accessibilityLabel(featureText("Postfach","Inbox"))
-                    .onAppear { chatBadge.start() }
+                    .onAppear { chatBadge.start(); Task { await storySeen.refresh() } }
             }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
             HStack {
                 Menu {

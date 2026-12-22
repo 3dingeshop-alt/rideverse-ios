@@ -63,6 +63,26 @@ final class UpdateNoticeViewModel: ObservableObject {
         }
     }
 
+    /// Neuere Version im App Store? Wegklickbarer Hinweis, je Version einmal. Sperrt nie.
+    func checkAppStore() async {
+        guard notice == nil, !mustUpdate,
+              let bundle = Bundle.main.bundleIdentifier,
+              let lookup = URL(string: "https://itunes.apple.com/lookup?bundleId=\(bundle)&country=de") else { return }
+        var request = URLRequest(url: lookup)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (body, _) = try? await URLSession.shared.data(for: request),
+              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let app = (json["results"] as? [[String: Any]])?.first,
+              let version = app["version"] as? String else { return }
+        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        guard Self.isVersion(version, newerThan: current),
+              UserDefaults.standard.string(forKey: dismissedKey) != "\(version)#0" else { return }
+        notice = Notice(version: version, build: 0,
+                        message: featureText("RideVerse \(version) ist im App Store verfügbar.", "RideVerse \(version) is available in the App Store."),
+                        url: URL(string: app["trackViewUrl"] as? String ?? ""), mandatory: false)
+        isShowing = true
+    }
+
     func dismiss() {
         if let notice, !notice.mandatory {
             UserDefaults.standard.set("\(notice.version)#\(notice.build)", forKey: dismissedKey)

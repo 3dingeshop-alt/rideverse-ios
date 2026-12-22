@@ -20,6 +20,9 @@ struct SafetySetupView: View {
     private var consented: Bool { vm.safety.featureBool("consentAccepted") }
     private var confirmed: Bool { contacts.contains { $0.featureString("status") == "CONFIRMED" } }
 
+    @AppStorage("rideverse.sos.askedAllPermissions") private var askedPermissions = false
+    @StateObject private var permissions = SafetyPermissionSetup()
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
@@ -43,6 +46,12 @@ struct SafetySetupView: View {
         .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
         .navigationTitle(featureText("SOS einrichten", "Set up SOS")).navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: prefill)
+        .task {
+            // Einmal je Gerät: alle Berechtigungen gleich beim Einrichten abfragen.
+            guard !askedPermissions else { return }
+            askedPermissions = true
+            await permissions.requestAll()
+        }
         .refreshable { await vm.refresh() }
         .sheet(isPresented: $showCode, onDismiss: { Task { await vm.refresh() } }) { SafetyContactCodeView(vm: vm) }
         .sheet(isPresented: $showFriends) { SafetyFriendPickerView(vm: vm) }

@@ -4,7 +4,7 @@ import FirebaseFunctions
 
 /// Animationen über dem Profilrahmen. Welche jemand trägt, steht in `users/{uid}.avatarEffect` (schreibt nur der Server).
 enum AvatarEffect: String, CaseIterable, Identifiable {
-    case glow, orbit, sparks, speed, newyear2627
+    case glow, orbit, sparks, speed, flames, polar, confetti, newyear2627
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,6 +12,9 @@ enum AvatarEffect: String, CaseIterable, Identifiable {
         case .orbit: return "Orbit"
         case .sparks: return featureText("Funken", "Sparks")
         case .speed: return "Speed"
+        case .flames: return featureText("Flammen", "Flames")
+        case .polar: return featureText("Polarlicht", "Northern lights")
+        case .confetti: return featureText("Konfetti", "Confetti")
         case .newyear2627: return "2026 → 2027"
         }
     }
@@ -70,7 +73,10 @@ struct AvatarEffectView: View {
                 case .orbit: orbit(time, colors: [AppColor.accent, .white], count: 3)
                 case .sparks: sparks(time, colors: [.yellow, .orange])
                 case .speed: speed(time)
-                case .newyear2627: newYear(time)
+                case .flames: flames(time)
+                case .polar: polar(time)
+                case .confetti: confetti(time)
+                case .newyear2627: NewYearAvatarEffect(size: size, time: time)
                 }
             }
         }
@@ -128,18 +134,47 @@ struct AvatarEffectView: View {
             .frame(width: diameter, height: diameter).rotationEffect(.degrees(degrees))
     }
 
-    private func newYear(_ time: Double) -> some View {
-        ZStack {
-            Circle().stroke(AngularGradient(colors: [.yellow, .orange, .white, .yellow], center: .center), lineWidth: max(2, size * 0.07))
-                .frame(width: size * 1.14, height: size * 1.14).rotationEffect(.degrees(time * 60))
-            sparks(time, colors: [.yellow, .white, .pink])
-            Text(Int(time / 2) % 2 == 0 ? "26→27" : "2027").font(.system(size: max(8, size * 0.15), weight: .black))
-                .foregroundColor(.black).padding(.horizontal, 5).padding(.vertical, 1)
-                .background(Color.yellow, in: Capsule())
-                // Ganz oberhalb des Rings (nicht auf ihm): unten sitzt das Plus zum Folgen. Halber Ring 0,57 + halbe Kapselhöhe.
-                .offset(y: -size * 0.70)
-                .zIndex(1)
-        }
+    private func flames(_ time: Double) -> some View {
+        ForEach(0..<12, id: \.self) { index in flame(index, time: time) }
+    }
+
+    private func flame(_ index: Int, time: Double) -> some View {
+        let angle: Double = Double(index) * 0.5236
+        let flicker: Double = 0.5 + 0.5 * sin(time * 9 + Double(index) * 1.7)
+        let radius: CGFloat = size * CGFloat(0.55 + flicker * 0.05)
+        return Image(systemName: "flame.fill").font(.system(size: size * CGFloat(0.13 + flicker * 0.07)))
+            .foregroundColor(index % 2 == 0 ? .orange : .red)
+            .offset(x: CGFloat(cos(angle)) * radius, y: CGFloat(sin(angle)) * radius)
+            .shadow(color: .orange.opacity(0.8), radius: size * 0.05)
+    }
+
+    private func polar(_ time: Double) -> some View {
+        ForEach(0..<3, id: \.self) { index in polarRing(index, time: time) }
+    }
+
+    private func polarRing(_ index: Int, time: Double) -> some View {
+        let gradient = AngularGradient(colors: [.clear, .green, .cyan, .purple, .clear], center: .center)
+        let diameter: CGFloat = size * CGFloat(1.08 + Double(index) * 0.07)
+        let degrees: Double = time * (40 + Double(index) * 25) * (index == 1 ? -1 : 1)
+        return Circle().stroke(gradient, lineWidth: max(2, size * 0.05))
+            .frame(width: diameter, height: diameter)
+            .rotationEffect(.degrees(degrees)).blur(radius: size * 0.012)
+    }
+
+    private func confetti(_ time: Double) -> some View {
+        ForEach(0..<14, id: \.self) { index in confettiPiece(index, time: time) }
+    }
+
+    private func confettiPiece(_ index: Int, time: Double) -> some View {
+        let colors: [Color] = [.yellow, .pink, .cyan, .green, .white]
+        let phase: Double = (time * 0.45 + Double(index) * 0.271).truncatingRemainder(dividingBy: 1)
+        let column: Double = (Double(index) * 0.618).truncatingRemainder(dividingBy: 1)
+        let x: CGFloat = size * CGFloat((column - 0.5) * 1.35)
+        let y: CGFloat = size * CGFloat(phase * 1.4 - 0.7)
+        return RoundedRectangle(cornerRadius: 1).fill(colors[index % colors.count])
+            .frame(width: size * 0.05, height: size * 0.09)
+            .rotationEffect(.degrees(time * 200 + Double(index) * 40))
+            .offset(x: x, y: y).opacity(1 - phase * 0.6)
     }
 }
 

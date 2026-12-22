@@ -9,7 +9,7 @@ enum AppIconGuard {
     }
 }
 
-/// App-Symbol wählen. 09.12.2026: Plus abgeschafft – alle sechs Symbole sind für jeden frei.
+/// App-Symbol wählen. 09.12.2026: Plus abgeschafft – alle zehn Symbole sind für jeden frei.
 struct AppIconPickerView: View {
     private struct Choice: Identifiable {
         let alternate: String?
@@ -26,6 +26,10 @@ struct AppIconPickerView: View {
             Choice(alternate: "AppIcon-Violett", preview: "IconPreview-Violett", title: featureText("Violett", "Violet")),
             Choice(alternate: "AppIcon-Rot", preview: "IconPreview-Rot", title: featureText("Rennrot", "Racing red")),
             Choice(alternate: "AppIcon-Chrom", preview: "IconPreview-Chrom", title: featureText("Chrom", "Chrome")),
+            Choice(alternate: "AppIcon-Gold2627", preview: "IconPreview-Gold2627", title: "Gold 2027"),
+            Choice(alternate: "AppIcon-Polar", preview: "IconPreview-Polar", title: featureText("Polarlicht", "Northern lights")),
+            Choice(alternate: "AppIcon-Sunset", preview: "IconPreview-Sunset", title: featureText("Abendrot", "Sunset")),
+            Choice(alternate: "AppIcon-Eis", preview: "IconPreview-Eis", title: featureText("Eis", "Ice")),
         ]
     }
 

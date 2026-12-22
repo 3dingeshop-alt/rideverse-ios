@@ -66,6 +66,9 @@ import UserNotifications
     func resync() async {
         let settings=await UNUserNotificationCenter.current().notificationSettings()
         notificationsEnabled=[.authorized,.provisional,.ephemeral].contains(settings.authorizationStatus)
+        // Die App kann schon bei Apple registriert sein, ohne dass dieser Zustand hier angekommen ist (z. B. vor der Anmeldung).
+        if UIApplication.shared.isRegisteredForRemoteNotifications || Messaging.messaging().apnsToken != nil {apnsReady=true;registrationFailed=false}
+        else if notificationsEnabled {UIApplication.shared.registerForRemoteNotifications()}
         if let token=Messaging.messaging().fcmToken {try? await register(token:token)}
     }
     func unregister() async {
@@ -84,10 +87,14 @@ struct PushReadinessView:View {
     @ObservedObject private var state=PushDeviceRegistration.shared
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
-            Label(state.apnsReady ? featureText("Apple-Push-Registrierung vorhanden","Apple push registration available"):featureText("Apple-Push-Registrierung fehlt","Apple push registration unavailable"),systemImage:state.apnsReady ? "checkmark.circle":"bell.slash").font(.caption)
-            if !state.apnsReady {Text(featureText("Bei deiner Sideloadly-Installation sind normale iPhone-Pushs derzeit nicht eingerichtet. Lokale SOS-Warnungen funktionieren unabhängig davon.","Ordinary iPhone pushes are not currently configured for this Sideloadly installation. Local SOS alerts work independently.")).font(.caption).foregroundColor(AppColor.textSecondary)}
+            Label(state.apnsReady ? featureText("Mitteilungen sind bei Apple angemeldet","Notifications are registered with Apple"):featureText("Mitteilungen sind noch nicht angemeldet","Notifications are not registered yet"),systemImage:state.apnsReady ? "checkmark.circle":"bell.slash").font(.caption)
+            if !state.apnsReady {Text(state.notificationsEnabled ? featureText("Die Anmeldung bei Apple läuft oder ist fehlgeschlagen. Prüfe die Internetverbindung und öffne diese Seite erneut.","Registration with Apple is in progress or failed. Check your connection and open this page again."):featureText("Erlaube zuerst Mitteilungen für RideVerse.","Allow notifications for RideVerse first.")).font(.caption).foregroundColor(AppColor.textSecondary)}
             Text(featureText("Ton und Sperrbildschirm-Anzeige richten sich nach deinen iPhone-Einstellungen. Entfernte Mitteilungstöne können nicht unbegrenzt klingeln.","Sound and lock-screen display follow your iPhone settings. Remote notification sounds cannot ring indefinitely.")).font(.caption).foregroundColor(AppColor.textSecondary)
             if !state.notificationsEnabled {Button(featureText("Mitteilungseinstellungen öffnen","Open notification settings")){if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}.font(.caption)}
-        }.task {await state.resync()}
+        }.task {
+            await state.resync()
+            // Apple antwortet kurz nach der Anmeldung; einmal nachsehen.
+            if !state.apnsReady {try? await Task.sleep(nanoseconds:3_000_000_000);await state.resync()}
+        }
     }
 }

@@ -29,6 +29,8 @@ struct RootView: View {
     @State private var selectedTab: AppTab = TabMemory.last
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
+    @State private var storyIntroNeeded=false
+    private var storyIntroVisible:Bool { storyIntroNeeded && !tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     @State private var sosMailNoticeNeeded=false
     @State private var sosRequest = 0
     @ObservedObject private var contactRouter = SafetyContactRouter.shared
@@ -91,8 +93,16 @@ struct RootView: View {
                     tutorialNeeded=false
                 }.zIndex(5)
             }
+            if storyIntroVisible {
+                StoryIntroOverlay {
+                    if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:StoryIntroOverlay.key(uid))}
+                    storyIntroNeeded=false
+                }
+                .onAppear { selectedTab = .inbox }
+                .zIndex(5)
+            }
             // Einmalige Ankündigung zum Ende der SOS-E-Mails; nie über Zustimmung, Tutorial, Alarm oder Fahrt.
-            if sosMailNoticeNeeded && splashFinished && !tutorialNeeded && auth.currentUser != nil && !auth.needsEmailVerification && !legalConsent.mustAccept
+            if sosMailNoticeNeeded && splashFinished && !tutorialNeeded && !storyIntroNeeded && auth.currentUser != nil && !auth.needsEmailVerification && !legalConsent.mustAccept
                 && rideSafety.countdownEndsAt == nil && !rideMonitor.rideActive {
                 SosMailNoticeView(openContacts: { dismissSosNotice(); openSOS() }, done: { dismissSosNotice() }).zIndex(5)
             }
@@ -113,7 +123,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { phase in
             // Beim Zurückkehren in die App erneut prüfen, damit ein neu eingetragenes Pflicht-Update sofort greift.
-            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await OfflineSOS.shared.refresh(); if FeatureSwitch.advent { await AdventSeason.shared.refresh() } } }
+            if phase == .active, let uid=auth.currentUser?.uid { SafetyInbox.shared.start(uid:uid);Task { await updateNotice.check(); await updateNotice.checkAppStore(); await OfflineSOS.shared.refresh(); if FeatureSwitch.advent { await AdventSeason.shared.refresh() } } }
             else { SafetyInbox.shared.stop() }
             // Erinnerung „öffne RideVerse wieder“: bei jedem Wechsel neu ab jetzt einplanen (Öffnen setzt zurück).
             if auth.currentUser != nil { OpenReminder.reschedule() } else { OpenReminder.cancel() }
@@ -153,11 +163,12 @@ struct RootView: View {
             if !FeatureSwitch.advent { AdventReminders.cancelPending() }
             if auth.currentUser==nil{RideLiveActivity.end()}
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-61-"+$0.uid) } ?? false
+            storyIntroNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:StoryIntroOverlay.key($0.uid)) } ?? false
             sosMailNoticeNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:SosMailNotice.key($0.uid)) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
-            if auth.currentUser != nil { await updateNotice.check() }
+            if auth.currentUser != nil { await updateNotice.check(); await updateNotice.checkAppStore() }
         }
         // Kalenderstand (offene Türen, Erinnerungen) beim Start, nach dem Login und beim Zurückkehren in die App laden.
         .task(id: auth.currentUser?.uid) { if FeatureSwitch.advent, auth.currentUser != nil { await AdventSeason.shared.refresh() } }
@@ -201,17 +212,17 @@ struct RootView: View {
             }
         }
         .alert(
-            "Neue Version verfügbar",
+            featureText("Neue Version verfügbar", "New version available"),
             isPresented: $updateNotice.isShowing,
             presenting: updateNotice.notice
         ) { notice in
             if let url = notice.url {
-                Button("Herunterladen") {
+                Button(featureText("Aktualisieren", "Update")) {
                     updateNotice.dismiss()
                     openURL(url)
                 }
             }
-            Button("Später", role: .cancel) {
+            Button(featureText("Später", "Later"), role: .cancel) {
                 updateNotice.dismiss()
             }
         } message: { notice in

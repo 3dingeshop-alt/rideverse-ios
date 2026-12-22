@@ -45,6 +45,7 @@ import UIKit
     private var maintenance: Task<Void, Never>?
     private var flushing = false
     private var networkAvailable = true
+    private var permissionProbe: CBCentralManager?
     private let serviceID = CBUUID(string: RelayTransport.service)
     private let packetsID = CBUUID(string: RelayTransport.characteristic)
     private func key(_ suffix: String, owner: String? = nil) -> String { "sos-relay.\(owner ?? uid ?? "signed-out").\(suffix)" }
@@ -88,6 +89,12 @@ import UIKit
         enabled = config["sos_relay_enabled"].boolValue || admin
         sync()
         await maintain()
+    }
+
+    /// Zeigt einmal die Bluetooth-Abfrage des Systems, ohne schon zu senden oder zu empfangen.
+    func askBluetoothPermission() {
+        guard central == nil, CBCentralManager.authorization == .notDetermined else { return }
+        permissionProbe = CBCentralManager(delegate: nil, queue: .main)
     }
 
     func setSending(_ send: Bool) async {

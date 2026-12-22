@@ -4,8 +4,8 @@ import Foundation
 /// Zum Einschalten nur den Wert ändern – Einstiege erscheinen dann wieder.
 enum FeatureSwitch {
     /// „Vermisst“ (Fahrzeugsuche): Tab in der Werkstatt, „Als gestohlen melden“ in der Garage.
-    static let vehicleSearch = false
-    /// 20.12.2026: „Vermisst“ ist für alle aus, aber für Admin-Konten sichtbar (zum Ansehen und Prüfen vor der Freigabe).
+    static let vehicleSearch = true
+    /// 22.12.2026: für alle freigeschaltet.
     static func vehicleSearchEnabled(for role: UserRole?) -> Bool { vehicleSearch || role == .admin }
     /// „Roller verbinden“ (Xiaomi/Ninebot per Bluetooth) in der Garage.
     static let scooterConnect = false

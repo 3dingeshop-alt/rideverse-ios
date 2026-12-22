@@ -20,6 +20,27 @@ import CoreLocation
     }
     func locationPermission() { manager.requestWhenInUseAuthorization() }
     func backgroundPermission() { manager.requestAlwaysAuthorization() }
+    /// Beim ersten Einrichten von SOS: alle Abfragen nacheinander, jede erst nach der vorherigen Antwort.
+    func requestAll() async {
+        await notificationPermission()
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+            await waitForLocationChange(from: .notDetermined)
+        }
+        if manager.authorizationStatus == .authorizedWhenInUse {
+            manager.requestAlwaysAuthorization()
+            await waitForLocationChange(from: .authorizedWhenInUse)
+        }
+        if #available(iOS 26.0, *) { alarm = await SystemSafetyAlarm.authorize() }
+        OfflineSOS.shared.askBluetoothPermission()
+        await refresh()
+    }
+    /// Wartet höchstens 20 Sekunden; lehnt jemand ab oder erscheint kein Dialog, geht es einfach weiter.
+    private func waitForLocationChange(from status: CLAuthorizationStatus) async {
+        for _ in 0..<80 where manager.authorizationStatus == status {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+    }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { locationGranted = [.authorizedAlways,.authorizedWhenInUse].contains(manager.authorizationStatus) }
 }
 struct SafetyPermissionsView: View {

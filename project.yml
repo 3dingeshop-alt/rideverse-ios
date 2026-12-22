@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.15.0"
-    CURRENT_PROJECT_VERSION: "138"
+    MARKETING_VERSION: "1.3"
+    CURRENT_PROJECT_VERSION: "139"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -96,7 +96,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.scootverse.app
         CODE_SIGN_ENTITLEMENTS: Ridiverse/Ridiverse.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Nacht AppIcon-Zweitakt AppIcon-Violett AppIcon-Rot AppIcon-Chrom"
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Nacht AppIcon-Zweitakt AppIcon-Violett AppIcon-Rot AppIcon-Chrom AppIcon-Gold2627 AppIcon-Polar AppIcon-Sunset AppIcon-Eis"
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
         # AdMob (iOS-App â€žAPPâ€œ in AdMob, angelegt 13.11.2026): â€žHochladen iOSâ€œ (mit serverseitiger PrÃ¼fung) und â€žAnschau-Limit iOSâ€œ.

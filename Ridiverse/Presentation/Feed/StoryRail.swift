@@ -12,6 +12,7 @@ import FirebaseAuth
             let rows = try await repository.list()
             guard !Task.isCancelled else { return }
             stories = rows
+            StorySeenStore.shared.update(rows)
         } catch { /* A temporary Story failure must not block the community feed. */ }
     }
     func delete(_ story: RideStory) async {
@@ -81,6 +82,11 @@ struct InboxStoryRow: View {
             .padding(.horizontal, RVSpacing.l)
             .padding(.vertical, RVSpacing.xs)
         }
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear { StorySeenStore.shared.rowFrame = proxy.frame(in: .global) }
+                .onChange(of: proxy.frame(in: .global)) { StorySeenStore.shared.rowFrame = $0 }
+        })
         .task(id: uid) {
             store.stories = []; store.selected = nil
             while !Task.isCancelled {
@@ -190,6 +196,7 @@ private struct StoryViewer: View {
         .foregroundStyle(.white)
         .task(id: story.id) {
             progress = 0; following = false
+            StorySeenStore.shared.markSeen(story.id)
             if story.uid != uid, let value = try? await SocialRepository().isFollowing(targetUid: story.uid) { following = value }
             // Fortschritt läuft in 50-ms-Schritten, solange nicht pausiert und nicht verdeckt; am Ende zur nächsten Story.
             while !Task.isCancelled && progress < 1 {
