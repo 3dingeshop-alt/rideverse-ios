@@ -33,14 +33,15 @@ extension EnvironmentValues {
     }
 }
 
-/// V2-Tab-Leiste: schwebende, abgerundete Glasfläche mit Randlinie. Der ausgewählte Tab bekommt eine weiche
-/// Akzent-Pille, ein gefülltes Symbol und federt beim Wechsel. Spiegel zu Android `RideverseTabBar.kt`.
+/// V15-Tab-Leiste: flach über die volle Breite. Unter dem Symbol des ausgewählten Tabs liegt eine weiche Akzent-Pille,
+/// die beim Wechsel zum nächsten Tab gleitet. Android (`RideverseTabBar.kt`) folgt beim Android-Umbau.
 /// Die native Tab-Leiste wird in `RootView` ausgeblendet; Auswahl und Zustand der Tabs bleiben bei `TabView`.
 struct RideverseTabBar: View {
     @Binding var selection: AppTab
     let rideActive: Bool
     /// Zweitaktkalender nur für Nutzer mit Simson.
     var showsZweitakt: Bool = true
+    @Namespace private var pillSpace
 
     private struct Item {
         let tab: AppTab
@@ -67,7 +68,8 @@ struct RideverseTabBar: View {
                     icon: item.icon,
                     selected: selection == item.tab,
                     showDot: item.tab == .map && rideActive,
-                    badge: 0
+                    badge: 0,
+                    pillSpace: pillSpace
                 ) {
                     // Erneutes Tippen auf „Profil“ führt aus der Werkstatt zurück zum Profil.
                     if item.tab == .profile && selection == .profile { ProfileRouter.shared.rootRequest += 1 }
@@ -91,7 +93,7 @@ struct RideverseTabBar: View {
         .background(GeometryReader { Color.clear.preference(key: RVTabBarHeightPreference.self, value: $0.size.height) })
     }
 
-    /// Erstellen: schlichter Rahmen mit Plus.
+    /// Erstellen: gefüllte Fläche in der Akzentfarbe mit Plus – die einzige satte Farbe in der Leiste.
     private struct CreateButton: View {
         let action: () -> Void
 
@@ -99,9 +101,9 @@ struct RideverseTabBar: View {
             Button(action: action) {
                 Image(systemName: "plus")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundColor(AppColor.textPrimary)
-                    .frame(width: 42, height: 30)
-                    .overlay(RoundedRectangle(cornerRadius: RVRadius.s + 1, style: .continuous).stroke(AppColor.textPrimary, lineWidth: 2))
+                    .foregroundColor(AppColor.onBrand)
+                    .frame(width: 44, height: 32)
+                    .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
             }
@@ -116,12 +118,18 @@ struct RideverseTabBar: View {
         let selected: Bool
         let showDot: Bool
         let badge: Int
+        let pillSpace: Namespace.ID
         let action: () -> Void
 
         var body: some View {
             Button(action: action) {
                 VStack(spacing: 3) {
                     ZStack {
+                        if selected {
+                            Capsule().fill(AppColor.accentSoft)
+                                .frame(width: 48, height: 28)
+                                .matchedGeometryEffect(id: "pill", in: pillSpace)
+                        }
                         if icon.hasPrefix("asset:") {
                             // Eigenes Symbol aus dem Asset-Katalog (Schablone, wird wie die SF-Symbole eingefärbt).
                             Image(String(icon.dropFirst(6))).renderingMode(.template).resizable().scaledToFit()
@@ -144,15 +152,14 @@ struct RideverseTabBar: View {
                                 .offset(x: 13, y: -9)
                         }
                     }
-                    .frame(height: 24)
-                    .scaleEffect(selected ? 1.06 : 1)
-                    // V3: kleine Beschriftung unter jedem Symbol (besser auffindbar als nur Symbole).
+                    .frame(height: 28)
+                    // Kleine Beschriftung unter jedem Symbol (besser auffindbar als nur Symbole).
                     Text(LocalizedStringKey(title))
                         .font(.system(size: 10, weight: selected ? .bold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
-                .foregroundColor(selected ? AppColor.textPrimary : AppColor.textSecondary)
+                .foregroundColor(selected ? AppColor.accent : AppColor.textSecondary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
                 .contentShape(Rectangle())

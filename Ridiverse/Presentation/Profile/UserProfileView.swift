@@ -177,56 +177,58 @@ struct UserProfileView: View {
         .accessibilityLabel(featureText("Mehr", "More"))
     }
 
-    /// Gleicher Aufbau wie das eigene Profil: Bild mittig, Name, drei Zahlen, eine Knopfzeile, Bio, Abzeichen.
+    /// Gleicher Aufbau wie das eigene Profil: Bild links, Knöpfe rechts daneben, darunter Name, Bio, Zahlenleiste, Fahrzeuge und Abzeichen.
     private func header(_ user: User) -> some View {
         let isOther = user.uid != session.currentUser?.uid
-        return VStack(spacing: RVSpacing.m) {
-            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 80, uid: user.uid)
-                .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
-            VStack(spacing: RVSpacing.xs) {
-                UsernameLabel(username: user.username, isVerified: user.isVerified, font: .title3.weight(.bold), color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
-                Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
-            }
-            HStack(spacing: RVSpacing.l) {
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { RVStat(value: "\(user.followingCount)", label: featureText("Gefolgt", "Following")) }.buttonStyle(.plain)
-                Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)
-                NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { RVStat(value: "\(user.followerCount)", label: "Follower") }.buttonStyle(.plain)
-                Rectangle().fill(AppColor.separator).frame(width: 0.5, height: 22)
-                RVStat(value: "\(likeTotal.display(localSum: vm.shorts.reduce(0) { $0 + $1.likeCount } + vm.posts.reduce(0) { $0 + $1.likeCount }))", label: "Likes")
-            }
-            HStack(spacing: RVSpacing.s) {
-                Button { Task { await vm.toggleFollow() } } label: {
-                    actionLabel(vm.isFollowing ? "Folge ich" : "Folgen", primary: !vm.isFollowing)
-                }
-                if vm.isBlocked {
-                    Button { Task { await vm.toggleBlock() } } label: { actionLabel("Entblocken", primary: false) }
-                } else {
-                    NavigationLink { ChatView(otherUid: user.uid) } label: { actionLabel("Nachricht", primary: false) }
-                    if isOther {
-                        // Freundschaft mit Bestätigung: erst wenn beide zugestimmt haben, gilt man für die Freunde-Karte als Freund.
-                        Button { Task { await vm.friendAction() } } label: {
-                            Image(systemName: vm.friendState == .friends ? "person.fill.checkmark" : vm.friendState == .requested ? "clock" : "person.badge.plus")
-                                .font(.subheadline.weight(.bold)).foregroundColor(AppColor.textPrimary)
-                                .frame(width: 44, height: 40)
-                                .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
+        return VStack(alignment: .leading, spacing: RVSpacing.m) {
+            VStack(alignment: .leading, spacing: RVSpacing.m) {
+                HStack(alignment: .center, spacing: RVSpacing.m) {
+                    AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 80, uid: user.uid)
+                        .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
+                    Spacer(minLength: 0)
+                    HStack(spacing: RVSpacing.s) {
+                        Button { Task { await vm.toggleFollow() } } label: {
+                            actionLabel(vm.isFollowing ? "Folge ich" : "Folgen", primary: !vm.isFollowing)
                         }
-                        .accessibilityLabel(friendLabel)
+                        if vm.isBlocked {
+                            Button { Task { await vm.toggleBlock() } } label: { actionLabel("Entblocken", primary: false) }
+                        } else {
+                            NavigationLink { ChatView(otherUid: user.uid) } label: { actionLabel("Nachricht", primary: false) }
+                            if isOther {
+                                // Freundschaft mit Bestätigung: erst wenn beide zugestimmt haben, gilt man für die Freunde-Karte als Freund.
+                                Button { Task { await vm.friendAction() } } label: {
+                                    Image(systemName: vm.friendState == .friends ? "person.fill.checkmark" : vm.friendState == .requested ? "clock" : "person.badge.plus")
+                                        .font(.subheadline.weight(.bold)).foregroundColor(AppColor.textPrimary)
+                                        .frame(width: 44, height: 36)
+                                        .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
+                                }
+                                .accessibilityLabel(friendLabel)
+                            }
+                        }
                     }
+                    .buttonStyle(.plain)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    UsernameLabel(username: user.username, isVerified: user.isVerified, font: RVType.person, color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
+                    Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
+                }
+                if !vm.isBlocked && isOther && vm.friendState == .incoming {
+                    HStack(spacing: RVSpacing.s) {
+                        Button { Task { await vm.friendAction() } } label: { actionLabel(LocalizedStringKey(featureText("Freundschaft annehmen", "Accept friend request")), primary: true) }
+                        Button { Task { await vm.declineFriendRequest() } } label: { actionLabel(LocalizedStringKey(featureText("Ablehnen", "Decline")), primary: false) }
+                    }
+                    .buttonStyle(.plain)
+                } else if !vm.isBlocked && isOther && vm.friendState != .none {
+                    Text(friendLabel).font(.footnote).foregroundColor(AppColor.textSecondary)
+                }
+                if !user.bio.isEmpty { ProfileBio(text: user.bio) }
+                RVStatStrip {
+                    NavigationLink { FollowListView(ownerUid: user.uid, kind: "Gefolgt") } label: { RVStat(value: "\(user.followingCount)", label: featureText("Gefolgt", "Following")) }.buttonStyle(.plain).frame(maxWidth: .infinity)
+                    NavigationLink { FollowListView(ownerUid: user.uid, kind: "Follower") } label: { RVStat(value: "\(user.followerCount)", label: "Follower") }.buttonStyle(.plain).frame(maxWidth: .infinity)
+                    RVStat(value: "\(likeTotal.display(localSum: vm.shorts.reduce(0) { $0 + $1.likeCount } + vm.posts.reduce(0) { $0 + $1.likeCount }))", label: "Likes").frame(maxWidth: .infinity)
                 }
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, RVSpacing.xl)
-            if !vm.isBlocked && isOther && vm.friendState == .incoming {
-                HStack(spacing: RVSpacing.s) {
-                    Button { Task { await vm.friendAction() } } label: { actionLabel(LocalizedStringKey(featureText("Freundschaft annehmen", "Accept friend request")), primary: true) }
-                    Button { Task { await vm.declineFriendRequest() } } label: { actionLabel(LocalizedStringKey(featureText("Ablehnen", "Decline")), primary: false) }
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, RVSpacing.xl)
-            } else if !vm.isBlocked && isOther && vm.friendState != .none {
-                Text(friendLabel).font(.footnote).foregroundColor(AppColor.textSecondary)
-            }
-            if !user.bio.isEmpty { ProfileBio(text: user.bio).multilineTextAlignment(.center).padding(.horizontal, RVSpacing.xl) }
+            .padding(.horizontal, RVSpacing.l)
             if !user.vehicleCategories.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     vehicleChips(user)
@@ -235,7 +237,7 @@ struct UserProfileView: View {
             }
             CommunityBadgeRow(badges: user.profileBadges)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, RVSpacing.m)
         .padding(.bottom, RVSpacing.l)
     }
@@ -261,8 +263,8 @@ struct UserProfileView: View {
             .font(.footnote.weight(.semibold))
             .foregroundColor(primary ? AppColor.onBrand : AppColor.textPrimary)
             .lineLimit(1).minimumScaleFactor(0.8)
-            .padding(.horizontal, RVSpacing.m).padding(.vertical, 7)
-            .background(primary ? AppColor.pulse : AppColor.surfaceElevated, in: Capsule())
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, 9)
+            .background(primary ? AppColor.pulse : AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.s + 2, style: .continuous))
     }
 
     private func sectionTitle(_ title: String) -> some View {

@@ -143,7 +143,27 @@ final class FeedViewModel: ObservableObject {
         if item.isHiddenByModerator && item.authorUid != currentUserUid && currentUserRole == .member { return false }
         if blockedUids.contains(item.authorUid) { return false }
         if let selectedCategory { return item.vehicleCategory == selectedCategory }
-        return true
+        // Nur die Fahrzeugarten aus dem eigenen Profil; eigene Inhalte und eine leere Auswahl zeigen alles.
+        if pinnedIds.contains(item.id) { return true }
+        if item.authorUid != currentUserUid, !chosenCategories.isEmpty, !chosenCategories.contains(item.vehicleCategory) { return false }
+        return !hiddenIds.contains(item.id)
+    }
+
+    // MARK: - „Nicht interessiert“
+
+    @Published private var hiddenIds = Set<String>()
+    /// Gezielt geöffnete Inhalte (Suche, Link, Profil) erscheinen auch außerhalb der eigenen Fahrzeugarten.
+    var pinnedIds = Set<String>()
+    private var hiddenKey: String { "hidden_\(currentUserUid ?? "guest")" }
+    private let startWithGood = Double.random(in: 0..<1) < NewFirstOrder.goodStartChance
+
+    func notInterested(_ item: FeedItem) {
+        hiddenIds.insert(item.id)
+        let stored = (UserDefaults.standard.stringArray(forKey: hiddenKey) ?? []) + [item.id]
+        UserDefaults.standard.set(Array(stored.suffix(500)), forKey: hiddenKey)
+        for key in ["interest_\(currentUserUid ?? "guest")_\(item.vehicleCategory.rawValue)", "interest_\(currentUserUid ?? "guest")_author_\(item.authorUid)"] {
+            UserDefaults.standard.set(max(-100, UserDefaults.standard.double(forKey: key) - 3), forKey: key)
+        }
     }
 
     var videos: [FeedItem] {
@@ -197,7 +217,9 @@ final class FeedViewModel: ObservableObject {
         let new = FeedDiversity.order(remaining.filter { isNew($0.0) }.map { ($0.0, Double($0.0.createdAtEpochMillis)) },
                                       author: { $0.0.authorUid }, score: { $0.1 }, discovery: { _ in false })
         let older = FeedDiversity.order(remaining.filter { !isNew($0.0) }, author: { $0.0.authorUid }, score: { $0.1 }, discovery: { _ in false })
-        return NewFirstOrder.interleave(new: new.map(\.0), older: older.map(\.0))
+        let good = NewFirstOrder.spreadAuthors(older.map(\.0).filter { $0.authorUid != uid }, author: { $0.authorUid })
+        let own = older.map(\.0).filter { $0.authorUid == uid }
+        return NewFirstOrder.interleave(new: new.map(\.0), good: good, startWithGood: startWithGood) + own
     }
 
     /// Beiträge nutzen dieselben Signale wie Videos (Aktualität, Interaktion, Kategorie, Autor, Folgen) – ohne „gesehen“, weil es
@@ -257,6 +279,7 @@ final class FeedViewModel: ObservableObject {
         guard !item.isHiddenByModerator, !blockedUids.contains(item.authorUid) else { return }
         selectedCategory = nil
         followingOnly = false
+        pinnedIds.insert(item.id)
         if !items.contains(where: { $0.id == item.id }) { items.append(item) }
         searchFocusId = item.id
     }
@@ -313,6 +336,7 @@ final class FeedViewModel: ObservableObject {
     func load(user: User) async {
         currentUserUid = user.uid
         chosenCategories = Set(user.vehicleCategories)
+        hiddenIds = Set(UserDefaults.standard.stringArray(forKey: "hidden_\(user.uid)") ?? [])
         currentUserRole = user.role
         isPlusUser = user.isPlus
         flushPendingLikes(uid: user.uid)

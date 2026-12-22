@@ -12,10 +12,25 @@ struct ContentLoadingView: View {
                         RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceElevated).frame(height: 12)
                         RoundedRectangle(cornerRadius: 4).fill(AppColor.surfaceElevated).frame(width: 120, height: 10)
                     }
-                }.accessibilityHidden(true)
+                }.modifier(RVSkeletonPulse()).accessibilityHidden(true)
             }
             Spacer(minLength: 0)
         }.padding(20).padding(.top, 80).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Ruhiges Pulsieren der Platzhalter beim Laden; bei „Bewegung reduzieren“ stehen sie still.
+private struct RVSkeletonPulse: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dimmed = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dimmed ? 0.45 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dimmed = true }
+            }
     }
 }
 
@@ -39,8 +54,8 @@ struct RidiversePrimaryButton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            // V3: volle Pille in der Akzentfarbe (wie TikTok „Folgen“), ohne Verlauf.
-            .background(isEnabled ? AppColor.pulse : AppColor.surfaceRaised, in: Capsule())
+            // V15: abgerundetes Rechteck wie Felder und Gruppen, satte Akzentfarbe ohne Verlauf (Kontrast in jeder Farbwelt).
+            .background(isEnabled ? AppColor.pulse : AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
         }
         .buttonStyle(RVPressStyle())
         .disabled(!isEnabled || isLoading)
@@ -61,7 +76,7 @@ struct RidiverseSecondaryButton: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(AppColor.surfaceRaised, in: Capsule())
+                .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
         }
         .buttonStyle(RVPressStyle())
         .disabled(!isEnabled)
@@ -234,10 +249,10 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: systemImage)
-                .font(.system(size: 34, weight: .light))
-                .foregroundColor(AppColor.textSecondary)
+                .font(.system(size: 30, weight: .medium))
+                .foregroundColor(AppColor.accent)
                 .frame(width: 72, height: 72)
-                .background(AppColor.surfaceElevated, in: Circle())
+                .background(AppColor.accentSoft, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
             Text(message)
                 .font(.subheadline)
                 .foregroundColor(AppColor.textSecondary)

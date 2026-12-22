@@ -163,7 +163,8 @@ struct RootView: View {
             if !FeatureSwitch.advent { AdventReminders.cancelPending() }
             if auth.currentUser==nil{RideLiveActivity.end()}
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-61-"+$0.uid) } ?? false
-            storyIntroNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:StoryIntroOverlay.key($0.uid)) } ?? false
+            // Nur Bestandskonten: Wer sich neu anmeldet, kennt die alte Stelle der Storys nicht.
+            storyIntroNeeded=auth.currentUser.map { $0.createdAtEpochMillis < StoryIntroOverlay.movedAtEpochMillis && !UserDefaults.standard.bool(forKey:StoryIntroOverlay.key($0.uid)) } ?? false
             sosMailNoticeNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:SosMailNotice.key($0.uid)) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()

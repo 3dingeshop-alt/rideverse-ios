@@ -231,15 +231,15 @@ enum RVPalette: String, CaseIterable, Identifiable {
     }
 }
 
-/// Hintergrund mit zwei weichen Farbleuchten (oben links Markenfarbe, unten rechts Verlaufsende). Erst durch dieses
-/// Leuchten sieht man die Transparenz der Glas-Flächen. Spiegel zu Android `rvBackdrop`.
+/// Hintergrund mit zwei weichen Farbleuchten (oben links Markenfarbe, oben rechts Verlaufsende). Spiegel zu Android `rvBackdrop`.
 struct RVBackdrop: View {
     var body: some View {
         GeometryReader { proxy in
-            // V3: ruhiger Hintergrund (echtes Schwarz bzw. Systemgrau) mit nur einem sehr leisen Akzentschimmer oben.
+            // V15: dunkler Grund mit zwei weichen Lichtern der Farbwelt am oberen Rand (wie Instrumentenlicht); unten bleibt er ruhig.
             ZStack {
                 AppColor.background
-                RadialGradient(colors: [AppColor.glow.opacity(0.10), .clear], center: .top, startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.55)
+                RadialGradient(colors: [AppColor.glow.opacity(0.20), .clear], center: .topLeading, startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.55)
+                RadialGradient(colors: [AppColor.pulseEnd.opacity(0.12), .clear], center: .topTrailing, startRadius: 0, endRadius: max(proxy.size.width, proxy.size.height) * 0.45)
             }
         }
         .ignoresSafeArea()

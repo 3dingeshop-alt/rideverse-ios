@@ -167,7 +167,7 @@ struct ContentDestinationView:View {
             if item.isVideo,resolved != nil,let others=try? await repository.getShortsByAuthor(uid:item.authorUid){
                 list += others.filter{$0.id != item.id && !$0.isHiddenByModerator}.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}.map{FeedItem.video($0)}
             }
-            vm.items=list;vm.selectedCategory=nil;vm.followingOnly=false;ready=true
+            vm.pinnedIds=Set(list.map(\.id));vm.items=list;vm.selectedCategory=nil;vm.followingOnly=false;ready=true
             if item.isVideo {vm.searchFocusId=item.id}}
         .navigationDestination(isPresented:Binding(get:{author != nil},set:{if !$0{author=nil}})){if let author {UserProfileView(uid:author)}}
         .sheet(item:$vm.commentsItem) {selected in if let user=auth.currentUser {CommentsSheet(item:selected,user:user,vm:vm,onAuthorTap:{uid in vm.closeComments();author=uid})}}

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// RideVerse-Designsystem V3: feste Abstände, Radien und wiederverwendbare Bausteine.
-/// Sprache: Medien zuerst, ruhige neutrale Flächen, Farbe nur als Akzent; Listen wie iOS-/WhatsApp-Einstellungen.
+/// RideVerse-Designsystem V15 „Cockpit“: feste Abstände, Radien und wiederverwendbare Bausteine.
+/// Sprache: getönte Flächen der Farbwelt, breite Schrift für Titel und Zahlen (`RVType`), Farbe nur als Akzent; kompakte Listen.
 enum RVSpacing {
     static let xs: CGFloat = 4
     static let s: CGFloat = 8
@@ -78,13 +78,16 @@ extension View {
     func rvGlassSheet() -> some View { modifier(RVGlassSheet()) }
 }
 
-/// Abschnittsüberschrift über einer Gruppe – V3: ruhig, nicht in Großbuchstaben (wie WhatsApp).
+/// Abschnittsüberschrift über einer Gruppe – V15: breite Schrift mit kurzem Akzentstrich davor.
 struct RVSectionHeader: View {
     let title: String
     var body: some View {
-        Text(title)
-            .font(.footnote.weight(.semibold))
-            .foregroundColor(AppColor.textSecondary)
+        HStack(spacing: RVSpacing.s) {
+            Capsule().fill(AppColor.accent).frame(width: 3, height: RVSpacing.m)
+            Text(title)
+                .font(RVType.section)
+                .foregroundColor(AppColor.textPrimary)
+        }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, RVSpacing.l + RVSpacing.xs)
             .padding(.top, RVSpacing.xl)
@@ -93,7 +96,7 @@ struct RVSectionHeader: View {
     }
 }
 
-/// Farbige Symbol-Kachel wie in den iOS-Einstellungen: weißes Symbol auf satter Farbe.
+/// Symbol-Kachel – V15: farbiges Symbol auf zart getönter Fläche derselben Farbe (ruhiger als satte Kacheln).
 /// Ohne vorgegebene Farbe wählt sie eine feste Farbe passend zum Symbol (gleiches Symbol = gleiche Farbe).
 struct RVIconTile: View {
     let icon: String
@@ -113,9 +116,9 @@ struct RVIconTile: View {
     var body: some View {
         Image(systemName: icon)
             .font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundColor(.white)
+            .foregroundColor(tint ?? Self.color(for: icon))
             .frame(width: size, height: size)
-            .background(tint ?? Self.color(for: icon), in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+            .background((tint ?? Self.color(for: icon)).opacity(0.18), in: RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
     }
 }
 
@@ -158,13 +161,14 @@ struct RVBadge: View {
     }
 }
 
-/// Gruppierte Fläche für Listen (satt, abgerundet, ohne Schatten, mit feinen Trennlinien zwischen den Zeilen).
+/// Gruppierte Fläche für Listen (getönt, abgerundet, hauchfeine Kante, ohne Schatten, mit feinen Trennlinien zwischen den Zeilen).
 struct RVGroup<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(spacing: 0) { content }
             .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous).stroke(AppColor.glassBorder, lineWidth: 0.5).allowsHitTesting(false))
             .padding(.horizontal, RVSpacing.l)
             .rvAppear()
     }
@@ -183,7 +187,7 @@ struct RVLargeTitle<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: RVSpacing.m) {
-            Text(title).font(.largeTitle.weight(.bold)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).font(RVType.display).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: RVSpacing.s)
             trailing
         }
@@ -248,17 +252,28 @@ struct RVFilterBar<Value: Hashable>: View {
     }
 }
 
-/// Zahl mit Beschriftung (Profil: Folge ich · Follower · Likes).
+/// Kennzahl mit Beschriftung (Profil: Folge ich · Follower · Likes; Garage: Kilometer). In einer `RVStatStrip` gleich breit.
 struct RVStat: View {
     let value: String
     let label: String
     var body: some View {
         VStack(spacing: 2) {
-            Text(value).font(.headline.weight(.bold)).foregroundColor(AppColor.textPrimary).monospacedDigit()
-            Text(label).font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
+            Text(value).font(RVType.number).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.55)
+            Text(label).font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(minWidth: 64)
+        .frame(minWidth: 44)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Zahlenleiste über die volle Breite, oben und unten mit feiner Linie. Jede Zahl darin mit `.frame(maxWidth: .infinity)` gleich breit machen.
+struct RVStatStrip<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) { content }
+            .padding(.vertical, RVSpacing.m)
+            .overlay(alignment: .top) { Rectangle().fill(AppColor.separator).frame(height: 0.5) }
+            .overlay(alignment: .bottom) { Rectangle().fill(AppColor.separator).frame(height: 0.5) }
     }
 }
 

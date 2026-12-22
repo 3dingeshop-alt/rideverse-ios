@@ -7,6 +7,8 @@ struct StoryIntroOverlay: View {
     @ObservedObject private var stories = StorySeenStore.shared
     @State private var step = 0
 
+    /// 23.12.2026 00:00 UTC; später angelegte Konten sehen die Einführung nicht.
+    static let movedAtEpochMillis: Int64 = 1_797_984_000_000
     static func key(_ uid: String) -> String { "rideverse.storyIntro.\(uid)" }
 
     private var steps: [(title: String, text: String)] {[

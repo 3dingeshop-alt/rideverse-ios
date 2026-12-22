@@ -112,11 +112,21 @@ struct GarageView: View {
     @State private var searchNotice: String?
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ZStack {
             GarageBackdrop(photoUrl: backgrounds.selectedURL ?? activeScooter?.photoUrl)
 
             VStack(alignment: .leading, spacing: RVSpacing.m) {
+                // V15: „Hinzufügen“ steht oben in der Leiste statt als schwebender Knopf über der Liste.
                 HStack(alignment: .center) {
+                    Button { showActions = true } label: {
+                        Label(featureText("Hinzufügen", "Add"), systemImage: "plus")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundColor(AppColor.onBrand)
+                            .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
+                            .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                    }
+                    .buttonStyle(RVPressStyle())
+                    .accessibilityLabel(featureText("Fahrzeug oder Hintergrund hinzufügen", "Add vehicle or background"))
                     Spacer()
                     NavigationLink { FuelStationsView() } label: {
                         Label(featureText("Tankstellen", "Fuel stations"), systemImage: "fuelpump.fill")
@@ -142,18 +152,6 @@ struct GarageView: View {
                     vehicleList
                 }
             }
-
-            Button { showActions = true } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(AppColor.onBrand)
-                    .frame(width: 58, height: 58)
-                    .background(AppColor.brandGradient)
-                    .clipShape(Circle())
-            }
-            .accessibilityLabel(featureText("Fahrzeug hinzufügen", "Add vehicle"))
-            .padding(.trailing, 20)
-            .padding(.bottom, 20)
         }
         .task {
             if let uid = auth.currentUser?.uid { await vm.load(uid: uid); await backgrounds.refresh() }
@@ -232,10 +230,10 @@ struct GarageView: View {
 
     private func activeHeader(_ scooter: ScooterProfile) -> some View {
         VStack(alignment: .leading, spacing: RVSpacing.xs) {
-            Text(featureText("Aktives Fahrzeug", "Active vehicle").uppercased())
-                .font(.caption.weight(.semibold)).tracking(0.4).foregroundColor(AppColor.textSecondary)
+            Text(featureText("Aktives Fahrzeug", "Active vehicle"))
+                .font(RVType.section).foregroundColor(AppColor.accent)
             Text(displayName(scooter))
-                .font(.system(size: 30, weight: .bold)).foregroundColor(AppColor.textPrimary).lineLimit(2)
+                .font(RVType.display).foregroundColor(AppColor.textPrimary).lineLimit(2).minimumScaleFactor(0.7)
             Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
                 .font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(1)
             if scooter.photoUrl == nil {
@@ -249,7 +247,7 @@ struct GarageView: View {
             }
         }
         .padding(.horizontal, RVSpacing.xl)
-        .padding(.top, scooter.photoUrl == nil ? RVSpacing.xl : 150)
+        .padding(.top, scooter.photoUrl == nil ? RVSpacing.m : 110)
         .padding(.bottom, RVSpacing.s)
         .animation(.easeInOut(duration: 0.35), value: scooter.id)
     }
@@ -277,11 +275,15 @@ struct GarageView: View {
     /// Liste statt ScrollView, damit Wischen zum Löschen (System-Geste) funktioniert. Hintergrund bleibt durchsichtig.
     private var vehicleList: some View {
         List {
+            NavigationLink { RideLogView() } label: { GarageRideStrip() }
+                .listRowBackground(rowBackground())
+                .listRowSeparatorTint(AppColor.separator)
+                .listRowInsets(EdgeInsets(top: RVSpacing.m, leading: RVSpacing.xl, bottom: RVSpacing.m, trailing: RVSpacing.xl))
             ForEach(vm.scooters) { scooter in
                 card(scooter)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
+                    .listRowBackground(rowBackground(active: scooter.isSelected))
+                    .listRowSeparatorTint(AppColor.separator)
+                    .listRowInsets(EdgeInsets(top: RVSpacing.m, leading: RVSpacing.xl, bottom: RVSpacing.m, trailing: RVSpacing.xl))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) { pendingDelete = scooter } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }
                         if FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) {
@@ -305,16 +307,22 @@ struct GarageView: View {
                         Spacer()
                     }
                 }
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: RVSpacing.xl, bottom: 6, trailing: RVSpacing.xl))
-                .padding(.bottom, 90)
-            } else {
-                Color.clear.frame(height: 90).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                .listRowBackground(rowBackground())
+                .listRowSeparatorTint(AppColor.separator)
+                .listRowInsets(EdgeInsets(top: RVSpacing.m, leading: RVSpacing.xl, bottom: RVSpacing.m, trailing: RVSpacing.xl))
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.clear)
+    }
+
+    /// Zeilenfläche: leicht durchscheinend über dem Garagenfoto; das aktive Fahrzeug trägt links einen Akzentstreifen.
+    private func rowBackground(active: Bool = false) -> some View {
+        ZStack(alignment: .leading) {
+            AppColor.glassTint
+            if active { Rectangle().fill(AppColor.pulse).frame(width: 3) }
+        }
     }
 
     private func card(_ scooter: ScooterProfile) -> some View {
@@ -358,8 +366,6 @@ struct GarageView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(scooter.isSelected ? featureText("Aktives Fahrzeug", "Active vehicle") : featureText("Als aktiv wählen", "Set as active"))
         }
-        .padding(RVSpacing.m)
-        .rvGlass(cornerRadius: RVRadius.l)
         .accessibilityElement(children: .contain)
     }
 }

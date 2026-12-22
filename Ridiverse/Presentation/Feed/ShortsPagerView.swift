@@ -39,6 +39,7 @@ struct ShortsPagerView: View {
     let onAuthorTap: (String) -> Void
 
     @State private var activeId: String?
+    @AppStorage("feedAutoAdvance") private var autoAdvance = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rvTabBarHeight) private var tabBarHeight
 
@@ -61,7 +62,9 @@ struct ShortsPagerView: View {
                                 isFeedActive: isFeedActive,
                                 isActive: activeId == item.id,
                                 bottomInset: tabBarHeight + homeIndicatorInset,
-                                onAuthorTap: onAuthorTap
+                                onAuthorTap: onAuthorTap,
+                                autoAdvance: $autoAdvance,
+                                onVideoEnded: { advance(after: item.id, proxy: scrollProxy) }
                             ) }
                             .frame(width: geo.size.width, height: geo.size.height)
                             .id(item.id)
@@ -116,6 +119,13 @@ struct ShortsPagerView: View {
         .onDisappear { pauseAllPlayers() }
     }
 
+    /// „Automatisch weiter“: nur für die sichtbare Seite und nicht, während Kommentare offen sind.
+    private func advance(after id: String, proxy: ScrollViewProxy) {
+        guard autoAdvance, isFeedActive, activeId == id, vm.commentsItem == nil,
+              let index = items.firstIndex(where: { $0.id == id }), index + 1 < items.count else { return }
+        withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(items[index + 1].id, anchor: .center) }
+    }
+
     /// Sicherheitshalber bei jedem Anzeigen: Wiedergabe mit Ton, auch mit Stummschalter.
     private func prepareSound() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
@@ -137,7 +147,10 @@ private struct ShortPage: View {
     /// Unterer Sicherheitsbereich (Tab-Leiste + Home-Indikator), über den das Video hinausläuft.
     let bottomInset: CGFloat
     let onAuthorTap: (String) -> Void
+    @Binding var autoAdvance: Bool
+    let onVideoEnded: () -> Void
 
+    @State private var playback = VideoPlayback()
     @State private var paused = false
     @State private var heartBurst = 0
     @State private var heartShown = false
@@ -179,7 +192,8 @@ private struct ShortPage: View {
                             .foregroundColor(.white)
                     }
                 } else {
-                    ShortVideoPlayer(url: url, isActive: isFeedActive && isActive && !paused)
+                    ShortVideoPlayer(url: url, isActive: isFeedActive && isActive && !paused,
+                                     playback: playback, onEnded: onVideoEnded)
                 }
             }
 
@@ -224,6 +238,10 @@ private struct ShortPage: View {
                     .opacity(heartShown ? 1 : 0)
             }
         }
+        // Nach den Tipp-Gesten, damit Ziehen und Tippen auf dem Balken nicht pausieren oder liken.
+        .overlay {
+            if hasPlayableVideo { VideoPlaybackOverlay(playback: playback, bottomInset: bottomInset) }
+        }
         .clipped()
         .task(id:isFeedActive && isActive && !paused) {
             guard isFeedActive && isActive && !paused else {return}
@@ -253,6 +271,20 @@ private struct ShortPage: View {
                 do { try await VideoSoundExtractor.requestReuse(of: short) }
                 catch { vm.errorToast = featureText("Der Sound konnte nicht übernommen werden.", "This sound could not be used.") }
             }
+        }
+    }
+
+    private var hasPlayableVideo: Bool {
+        guard case .video(let short) = item else { return false }
+        return !short.videoUrl.isEmpty && short.processingStatus != "processing"
+    }
+
+    /// „Nicht interessiert“: nur für fremde Videos im Hauptfeed (nicht in der Profil-Wiedergabe).
+    private var notInterestedAction: (() -> Void)? {
+        guard !isOwn, vm.allowsLoadMore else { return nil }
+        return {
+            vm.notInterested(item)
+            vm.toast = featureText("Video ausgeblendet. Davon zeigen wir dir weniger.", "Video hidden. We will show you less like this.")
         }
     }
 
@@ -335,6 +367,8 @@ private struct ShortPage: View {
                 onReport: { Task { await vm.reportContent(item) } },
                 onMore:{vm.setPreference(item,more:true)},
                 onLess:{vm.setPreference(item,more:false)},
+                onNotInterested: notInterestedAction,
+                autoAdvance: $autoAdvance,
                 onUseSound: useSoundAction,
                 allowSoundReuse: ownAllowSoundReuse,
                 onToggleSoundReuse: ownAllowSoundReuse.map { current in { Task {
@@ -470,6 +504,9 @@ final class PlayerContainerView: UIView {
 struct ShortVideoPlayer: UIViewRepresentable {
     let url: URL
     let isActive: Bool
+    /// Nur der Feed-Pager: Fortschritt/Spulen und Meldung am Videoende.
+    var playback: VideoPlayback? = nil
+    var onEnded: (() -> Void)? = nil
 
     final class Coordinator: NSObject {
         var player: AVPlayer?
@@ -479,11 +516,17 @@ struct ShortVideoPlayer: UIViewRepresentable {
         var statusObserver: NSKeyValueObservation?
         var displayObserver: NSKeyValueObservation?
         var isActive = false
+        var isHolding = false
+        var playback: VideoPlayback?
+        var onEnded: (() -> Void)?
 
         @objc func handleFastForward(_ gesture: UILongPressGestureRecognizer) {
             switch gesture.state {
-            case .began: if isActive { player?.rate = 2.0 }
+            case .began:
+                if isActive { isHolding = true; player?.rate = 2.0; playback?.isFast = true }
             case .ended, .cancelled, .failed:
+                isHolding = false
+                playback?.isFast = false
                 if isActive { player?.rate = 1.0 } else { player?.pause() }
             default: break
             }
@@ -498,6 +541,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
             queue: .main
         ) { [weak coordinator] _ in
             coordinator?.isActive = false
+            coordinator?.playback?.wantsPlay = false
             coordinator?.player?.pause()
         }
         return coordinator
@@ -512,17 +556,22 @@ struct ShortVideoPlayer: UIViewRepresentable {
         let holdGesture = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleFastForward(_:)))
         holdGesture.minimumPressDuration = 0.25
         view.addGestureRecognizer(holdGesture)
+        context.coordinator.playback = playback
+        context.coordinator.onEnded = onEnded
         attach(to: view, coordinator: context.coordinator)
         return view
     }
 
     func updateUIView(_ uiView: PlayerContainerView, context: Context) {
         context.coordinator.isActive = isActive
+        context.coordinator.onEnded = onEnded
+        playback?.wantsPlay = isActive
         if context.coordinator.currentURL != url {
             attach(to: uiView, coordinator: context.coordinator)
         }
         if isActive {
-            context.coordinator.player?.play()
+            // `play()` setzt das Tempo auf 1x zurück und liefe gegen das Spulen an.
+            if !context.coordinator.isHolding && playback?.isScrubbing != true { context.coordinator.player?.play() }
         } else {
             context.coordinator.player?.pause()
         }
@@ -531,6 +580,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
     static func dismantleUIView(_ uiView: PlayerContainerView, coordinator: Coordinator) {
         coordinator.player?.pause()
         coordinator.isActive = false
+        coordinator.playback?.unbind()
         coordinator.statusObserver = nil
         coordinator.displayObserver = nil
         uiView.playerLayer.player = nil
@@ -559,9 +609,14 @@ struct ShortVideoPlayer: UIViewRepresentable {
             queue: .main
         ) { [weak player, weak coordinator] _ in
             player?.seek(to: .zero)
-            if coordinator?.isActive == true { player?.play() }
+            if coordinator?.isActive == true {
+                player?.play()
+                // Weiterwischen (falls eingeschaltet) entscheidet der Pager; sonst läuft die Schleife weiter.
+                if coordinator?.playback?.isScrubbing != true { coordinator?.onEnded?() }
+            }
         }
         coordinator.player = player
+        coordinator.playback?.bind(player)
         coordinator.currentURL = url
         view.playerLayer.player = player
         view.backdropLayer.player = player

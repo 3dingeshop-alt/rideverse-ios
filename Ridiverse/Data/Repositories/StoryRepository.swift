@@ -7,6 +7,9 @@ struct RideStory: Identifiable {
     let name: String
     let image: String
     let avatar: String?
+    /// Nur bei Video-Storys; `image` ist dann das Vorschaubild.
+    let video: String?
+    let videoSeconds: Double?
     let reported: Bool
     let expires: Double
     init?(_ row: [String: Any]) {
@@ -14,6 +17,8 @@ struct RideStory: Identifiable {
               let image = row["imageUrl"] as? String, let expires = row["expiresAtEpochMillis"] as? NSNumber else { return nil }
         self.id = id; self.uid = uid; self.image = image; self.expires = expires.doubleValue
         reported = row["isReported"] as? Bool ?? false
+        video = row["videoUrl"] as? String
+        videoSeconds = (row["videoDurationMillis"] as? NSNumber).map { $0.doubleValue / 1000 }
         name = row["authorUsername"] as? String ?? "RideVerse"; avatar = row["authorAvatarUrl"] as? String
     }
 }
@@ -25,6 +30,11 @@ final class StoryRepository {
         return ((result.data as? [String: Any])?["stories"] as? [[String: Any]] ?? []).compactMap(RideStory.init)
     }
     func publish(_ image: Data, expectedUid: String) async throws { _ = try await functions.httpsCallable("publishStory").call(["imageBase64": image.base64EncodedString(), "expectedUid": expectedUid]) }
+    func publishVideo(_ video: Data, poster: Data, expectedUid: String) async throws {
+        let callable = functions.httpsCallable("publishStory")
+        callable.timeoutInterval = 120
+        _ = try await callable.call(["imageBase64": poster.base64EncodedString(), "videoBase64": video.base64EncodedString(), "expectedUid": expectedUid])
+    }
     func delete(_ id: String) async throws { _ = try await functions.httpsCallable("deleteStory").call(["id": id]) }
     func report(_ id: String, reason: String) async throws { _ = try await functions.httpsCallable("submitContentReport").call(["targetType": "story", "targetId": id, "reason": reason]) }
 }

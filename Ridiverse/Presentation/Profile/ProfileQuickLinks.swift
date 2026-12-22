@@ -25,8 +25,8 @@ struct ProfileQuickLinks: View {
 
     private func chip(_ icon: String, _ title: String) -> some View {
         HStack(spacing: RVSpacing.xs) {
-            Image(systemName: icon).font(.footnote)
-            Text(title).font(.footnote).lineLimit(1)
+            Image(systemName: icon).font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
+            Text(title).font(.footnote.weight(.semibold)).lineLimit(1)
         }
         .foregroundColor(AppColor.textPrimary)
         .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)

@@ -13,6 +13,10 @@ struct ItemMenu<Label: View>: View {
     let onReport: () -> Void
     var onMore:(()->Void)? = nil
     var onLess:(()->Void)? = nil
+    /// Nur im Video-Feed für fremde Videos: Video sofort ausblenden.
+    var onNotInterested: (() -> Void)? = nil
+    /// Nur im Video-Pager: nach Videoende automatisch zum nächsten wischen.
+    var autoAdvance: Binding<Bool>? = nil
     /// „Diesen Sound verwenden“ (#73): nur gesetzt, wenn es sich um ein Video handelt, dessen Autor die
     /// Wiederverwendung nicht ausgeschaltet hat.
     var onUseSound: (() -> Void)? = nil
@@ -28,6 +32,8 @@ struct ItemMenu<Label: View>: View {
 
     var body: some View {
         Menu {
+            if let autoAdvance {Toggle(isOn:autoAdvance){SwiftUI.Label(featureText("Automatisch weiter","Auto-scroll"),systemImage:"arrow.down.circle")}}
+            if !isOwn,let onNotInterested {Button(action:onNotInterested){SwiftUI.Label(featureText("Nicht interessiert","Not interested"),systemImage:"eye.slash")}}
             if let onUseSound {Button(action:onUseSound){SwiftUI.Label(featureText("Diesen Sound verwenden","Use this sound"),systemImage:"music.note")}}
             if let onToggleSoundReuse,let allowSoundReuse {
                 Button(action:onToggleSoundReuse){SwiftUI.Label(allowSoundReuse

@@ -74,7 +74,7 @@ final class UpdateNoticeViewModel: ObservableObject {
               let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let app = (json["results"] as? [[String: Any]])?.first,
               let version = app["version"] as? String else { return }
-        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let current = Bundle.main.object(forInfoDictionaryKey: "RVStoreVersion") as? String ?? "0"
         guard Self.isVersion(version, newerThan: current),
               UserDefaults.standard.string(forKey: dismissedKey) != "\(version)#0" else { return }
         notice = Notice(version: version, build: 0,

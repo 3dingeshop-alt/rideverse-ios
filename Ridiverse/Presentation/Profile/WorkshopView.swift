@@ -49,7 +49,7 @@ struct WorkshopView: View {
         Button { section = value } label: {
             VStack(spacing: RVSpacing.xs) {
                 Text(title).font(.headline).foregroundColor(section == value ? AppColor.textPrimary : AppColor.textSecondary)
-                Capsule().fill(section == value ? AppColor.textPrimary : Color.clear).frame(width: 28, height: 3)
+                Capsule().fill(section == value ? AppColor.accent : Color.clear).frame(width: 28, height: 3)
             }
         }
         .buttonStyle(.plain)

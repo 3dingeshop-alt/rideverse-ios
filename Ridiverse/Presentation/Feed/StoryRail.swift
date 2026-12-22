@@ -43,6 +43,8 @@ struct InboxStoryRow: View {
     @StateObject private var feed = FeedViewModel()
     @EnvironmentObject private var auth: AuthViewModel
     @State private var creating = false
+    @State private var choosing = false
+    @State private var creatingVideo = false
     private let cardWidth = RVSpacing.xxxl * 3
     private let cardHeight = RVSpacing.xxxl * 5
     private var uid: String { Auth.auth().currentUser?.uid ?? "" }
@@ -51,7 +53,7 @@ struct InboxStoryRow: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
-                Button { creating = true } label: {
+                Button { choosing = true } label: {
                     card {
                         AppColor.surfaceElevated
                     } footer: {
@@ -60,13 +62,25 @@ struct InboxStoryRow: View {
                             Text(featureText("Deine Story", "Your story")).font(.caption.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                         }
                     }
-                }.buttonStyle(.plain)
+                }
+                .buttonStyle(.plain)
+                .confirmationDialog(featureText("Deine Story", "Your story"), isPresented: $choosing, titleVisibility: .visible) {
+                    Button(featureText("Kamera oder Foto", "Camera or photo")) { creating = true }
+                    Button(featureText("Video (max. 15 Sek.)", "Video (max. 15 sec)")) { creatingVideo = true }
+                    Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
+                }
+                .sheet(isPresented: $creatingVideo) {
+                    StoryVideoSheet { Task { await store.refresh() } }
+                }
                 ForEach(active) { story in
                     Button { store.selected = story } label: {
                         card {
                             CachedAsyncImage(url: URL(string: story.image)) { phase in
                                 if let image = phase.image { image.resizable().scaledToFill() }
                                 else { AppColor.surfaceElevated }
+                            }
+                            .overlay {
+                                if story.video != nil { Image(systemName: "play.fill").font(.title3).foregroundColor(.white).shadow(radius: 3) }
                             }
                         } footer: {
                             VStack(spacing: RVSpacing.xs) {
@@ -114,7 +128,8 @@ struct InboxStoryRow: View {
     }
 }
 
-/// V2-Story-Betrachter: Bild füllt den Schirm, ein Balken läuft ~5 s und wechselt dann automatisch zur nächsten Story.
+/// V2-Story-Betrachter: Bild bzw. Video füllt den Schirm; der Balken läuft bei Bildern ~5 s, bei Videos so lange wie das
+/// Video (mit Ton) und wechselt dann automatisch zur nächsten Story.
 /// Gedrückt halten pausiert, Tippen links = zurück, rechts = weiter. Oben: Autor mit „Folgen“, Schließen; unten Melden/Löschen.
 /// Stories verschwinden spätestens nach 24 Stunden (Server und Rail blenden sie anhand `expires` aus). Spiegel zu Android `StoryViewer.kt`.
 private struct StoryViewer: View {
@@ -125,16 +140,20 @@ private struct StoryViewer: View {
     @State private var progress: Double = 0
     @State private var paused = false
     @State private var following = false
+    @StateObject private var video = StoryVideoController()
     private let duration: Double = 5
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if !story.reported || reveal {
-                CachedAsyncImage(url: URL(string: story.image)) { phase in
-                    if let image = phase.image { image.resizable().scaledToFit() }
-                    else if phase.error != nil { Text(featureText("Bild konnte nicht geladen werden.", "Could not load image.")).foregroundStyle(.white) }
-                    else { ProgressView().tint(.white) }
+                ZStack {
+                    CachedAsyncImage(url: URL(string: story.image)) { phase in
+                        if let image = phase.image { image.resizable().scaledToFit() }
+                        else if phase.error != nil { Text(featureText("Bild konnte nicht geladen werden.", "Could not load image.")).foregroundStyle(.white) }
+                        else { ProgressView().tint(.white) }
+                    }
+                    if story.video != nil { StoryVideoSurface(player: video.player).allowsHitTesting(false) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -195,19 +214,29 @@ private struct StoryViewer: View {
         }
         .foregroundStyle(.white)
         .task(id: story.id) {
-            progress = 0; following = false
+            progress = 0; following = false; reveal = false; paused = false
+            video.load(story.video, seconds: story.videoSeconds)
             StorySeenStore.shared.markSeen(story.id)
             if story.uid != uid, let value = try? await SocialRepository().isFollowing(targetUid: story.uid) { following = value }
             // Fortschritt läuft in 50-ms-Schritten, solange nicht pausiert und nicht verdeckt; am Ende zur nächsten Story.
             while !Task.isCancelled && progress < 1 {
                 try? await Task.sleep(nanoseconds: 50_000_000)
                 if Task.isCancelled { return }
-                if !paused && (!story.reported || reveal) { progress = min(1, progress + 0.05 / duration) }
+                // Direkt abfragen: ein Environment-Wert wäre in dieser laufenden Schleife veraltet.
+                let running = !paused && UIApplication.shared.applicationState == .active && (!story.reported || reveal)
+                if story.video != nil && !video.failed {
+                    // Lädt das Video noch, bleibt der Balken stehen.
+                    video.setPlaying(running)
+                    if running { progress = video.progress }
+                } else if running {
+                    progress = min(1, progress + 0.05 / duration)
+                }
                 // Nach 24 Stunden verschwindet die Story auch während der Anzeige.
-                if story.expires / 1000 <= Date().timeIntervalSince1970 { store.selected = nil; return }
+                if story.expires / 1000 <= Date().timeIntervalSince1970 { video.stop(); store.selected = nil; return }
             }
-            if !Task.isCancelled { store.advance(1) }
+            if !Task.isCancelled { video.stop(); store.advance(1) }
         }
+        .onDisappear { video.stop() }
     }
 
     private func toggleFollow() {
