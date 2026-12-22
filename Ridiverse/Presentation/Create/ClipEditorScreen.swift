@@ -3,6 +3,7 @@ import AVFoundation
 import Combine
 import UIKit
 import FirebaseAuth
+import FirebaseFunctions
 
 /// Was gerade bearbeitet wird.
 enum CreateMedia: Equatable {
@@ -32,7 +33,13 @@ struct ClipEditorScreen: View {
     @State private var aspect: CGFloat = 9.0 / 16.0
     @State private var showTrim = false
     @State private var showSounds = false
-    @State private var showText = false
+    @State private var textEdit: TextDraft?
+    @State private var showFilters = false
+    @State private var photoPreview: UIImage?
+    /// Länge des Videos in Sekunden (0, solange unbekannt).
+    @State private var seconds: Double = 0
+    /// Text der laufenden Hintergrundarbeit.
+    @State private var progressText = ""
     @State private var showStickers = false
     @State private var showTempoStyles = false
     @State private var askRemoveTempo = false
@@ -41,7 +48,6 @@ struct ClipEditorScreen: View {
     @State private var baseScale: CGFloat?
     @State private var baseRotation: Double?
     @State private var loadingSticker = false
-    @State private var textDraft = ""
     @State private var working = false
     @State private var message: String?
     /// Mikrofonton des Videos: ohne Auswahl an, solange kein Sound gewählt ist (wie bisher).
@@ -60,6 +66,14 @@ struct ClipEditorScreen: View {
             ZStack {
                 canvas
                 controls
+                if working {
+                    VStack(spacing: RVSpacing.m) {
+                        ProgressView().tint(.white).scaleEffect(1.3)
+                        Text(progressText).font(.subheadline.weight(.semibold)).foregroundColor(.white)
+                    }
+                    .padding(RVSpacing.xl)
+                    .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
             bottomButtons
@@ -79,7 +93,10 @@ struct ClipEditorScreen: View {
             AudioMixSheet(micOn: Binding(get: { micOn }, set: { micChoice = $0 }), micVolume: $micVolume,
                           soundVolume: $soundVolume, hasSound: soundURL != nil)
         }
-        .onChange(of: filter) { _ in applyFilter() }
+        .onChange(of: filter) { _ in applyFilter(); Task { await updatePhotoPreview() } }
+        .sheet(item: $textEdit, onDismiss: { player.play() }) { draft in
+            TextOverlaySheet(draft: draft) { result in apply(result) }
+        }
         .sheet(isPresented: $showSounds, onDismiss: { player.play() }) {
             VideoSoundPicker { url, title, sourceVideoId, sourceUid, sourceUsername in
                 soundURL = url; soundTitle = title
@@ -95,15 +112,6 @@ struct ClipEditorScreen: View {
                     media = .video(edited)
                 }
             }
-        }
-        .alert(featureText("Text hinzufügen", "Add text"), isPresented: $showText) {
-            TextField(featureText("Dein Text", "Your text"), text: $textDraft)
-            Button(featureText("Hinzufügen", "Add")) {
-                let value = textDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !value.isEmpty { overlays.append(CreateOverlay.label(String(value.prefix(80)))) }
-                textDraft = ""
-            }
-            Button(featureText("Abbrechen", "Cancel"), role: .cancel) { textDraft = "" }
         }
         .confirmationDialog(featureText("Tempo-Sticker", "Speed sticker"), isPresented: $askRemoveTempo, titleVisibility: .visible) {
             Button(featureText("Sticker löschen", "Delete sticker"), role: .destructive) { samples = [] }
@@ -133,9 +141,9 @@ struct ClipEditorScreen: View {
                 Group {
                     switch media {
                     case .video: PreviewPlayer(player: player)
-                    case .photo(let data):
-                        if let image = UIImage(data: OverlayRenderer.photo(data, overlays: [], filter: filter) ?? data) {
-                            Image(uiImage: image).resizable().scaledToFit()
+                    case .photo:
+                        if let photoPreview {
+                            Image(uiImage: photoPreview).resizable().scaledToFit()
                         }
                     }
                 }
@@ -179,12 +187,11 @@ struct ClipEditorScreen: View {
                 VStack(spacing: RVSpacing.l) {
                     if isVideo { CreateTool(icon: "slider.horizontal.3", title: featureText("Ton", "Audio")) { showMix = true } }
                     if isVideo { CreateTool(icon: "scissors", title: featureText("Schneiden", "Trim")) { stopVoice(); player.pause(); showTrim = true } }
-                    CreateTool(icon: "textformat", title: "Text") { showText = true }
+                    CreateTool(icon: "textformat", title: "Text") { player.pause(); textEdit = TextDraft() }
                     CreateTool(icon: "face.smiling", title: "Sticker") { player.pause(); showStickers = true }
                     CreateTool(icon: "camera.filters", title: filter == .none ? featureText("Filter", "Filter") : filter.title, active: filter != .none) {
-                        let all = VideoFilter.allCases
-                        let index = all.firstIndex(of: filter) ?? 0
-                        filter = all[(index + 1) % all.count]
+                        showFilters.toggle()
+                        RVHaptic.light()
                     }
                     if isVideo {
                         CreateTool(icon: recorder == nil ? "mic" : "stop.circle.fill", title: recorder == nil ? featureText("Stimme", "Voice") : featureText("Stopp", "Stop"), active: voiceURL != nil || recorder != nil) {
@@ -197,9 +204,24 @@ struct ClipEditorScreen: View {
                 }
             }
             Spacer()
-            if !overlays.isEmpty {
-                Text(featureText("Ziehen zum Verschieben, zwei Finger für Größe und Drehung.", "Drag to move, use two fingers to resize and rotate."))
-                    .font(.caption2).shadow(radius: 3)
+            if showFilters {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: RVSpacing.s) {
+                        ForEach(VideoFilter.allCases) { item in
+                            RidiverseChip(title: item.title, isSelected: filter == item, large: true) { filter = item; RVHaptic.light() }
+                        }
+                    }
+                }
+            } else if !overlays.isEmpty {
+                Text(featureText("Ziehen zum Verschieben, zwei Finger für Größe und Drehung. Gewählten Text erneut antippen zum Ändern.",
+                                 "Drag to move, use two fingers to resize and rotate. Tap a selected text again to edit it."))
+                    .font(.caption2).multilineTextAlignment(.center).shadow(radius: 3)
+            }
+            if isVideo && seconds > 0 {
+                Text(durationText)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.xs)
+                    .background(Color.black.opacity(0.5), in: Capsule())
             }
         }
         .foregroundColor(.white)
@@ -209,22 +231,62 @@ struct ClipEditorScreen: View {
 
     private var bottomButtons: some View {
         HStack(spacing: RVSpacing.m) {
-            if !isVideo {
-                Button { Task { await publishStory() } } label: {
+            if canStory {
+                Button { startWork(featureText("Story wird vorbereitet …", "Preparing story …")); Task { await publishStory() } } label: {
                     Text(featureText("Deine Story", "Your story")).font(.headline).foregroundColor(.black)
                         .frame(maxWidth: .infinity).frame(height: 50).background(Color.white, in: Capsule())
                 }
             }
-            Button { Task { await finish() } } label: {
+            Button { startWork(featureText("Wird erstellt …", "Rendering …")); Task { await finish() } } label: {
                 ZStack {
-                    if working { ProgressView().tint(AppColor.onBrand) }
-                    else { Text(featureText("Weiter", "Next")).font(.headline).foregroundColor(AppColor.onBrand) }
+                    Text(featureText("Weiter", "Next")).font(.headline).foregroundColor(AppColor.onBrand)
                 }
                 .frame(maxWidth: .infinity).frame(height: 50).background(AppColor.pulse, in: Capsule())
             }
         }
         .padding(RVSpacing.m)
         .disabled(working || recorder != nil)
+        .opacity(working ? 0.5 : 1)
+    }
+
+    private var canStory: Bool {
+        !isVideo || (seconds > 0 && seconds <= StoryVideoExport.maxSeconds + 0.5)
+    }
+
+    private var durationText: String {
+        let total = Int(seconds.rounded())
+        let length = String(format: "%d:%02d", total / 60, total % 60)
+        return canStory ? length : length + " · " + featureText("Story bis 15 Sek.: erst schneiden", "Stories up to 15 s: trim first")
+    }
+
+    /// Sofortige Rückmeldung beim Antippen, bevor die Arbeit beginnt.
+    private func startWork(_ text: String) {
+        progressText = text
+        working = true
+        showFilters = false
+        RVHaptic.light()
+    }
+
+    private func apply(_ draft: TextDraft) {
+        if let id = draft.overlayId {
+            update(id) { $0.text = draft.text; $0.color = draft.color; $0.boxed = draft.boxed }
+        } else {
+            var overlay = CreateOverlay.label(draft.text)
+            overlay.color = draft.color
+            overlay.boxed = draft.boxed
+            overlays.append(overlay)
+            selected = overlay.id
+        }
+    }
+
+    @MainActor private func updatePhotoPreview() async {
+        guard case .photo(let data) = media else { return }
+        let look = filter
+        if photoPreview == nil { photoPreview = UIImage(data: data) }
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            UIImage(data: OverlayRenderer.photo(data, overlays: [], filter: look) ?? data)
+        }.value
+        if look == filter { photoPreview = image }
     }
 
     // MARK: Texte und Sticker
@@ -238,9 +300,12 @@ struct ClipEditorScreen: View {
             } else {
                 Text(overlay.text)
                     .font(.system(size: frame.width * overlay.scale, weight: .heavy))
-                    .foregroundColor(.white)
+                    .foregroundColor(Color(uiColor: overlay.boxed ? overlay.color.contrast : overlay.color.uiColor))
                     .multilineTextAlignment(.center)
-                    .shadow(color: .black.opacity(0.85), radius: 4)
+                    .shadow(color: overlay.boxed ? .clear : (overlay.color == .black ? Color.white : Color.black).opacity(0.85), radius: 4)
+                    .padding(overlay.boxed ? frame.width * overlay.scale * 0.3 : 0)
+                    .background(overlay.boxed ? Color(uiColor: overlay.color.uiColor) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: frame.width * overlay.scale * 0.25))
                     .frame(maxWidth: frame.width * 0.9)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -280,7 +345,13 @@ struct ClipEditorScreen: View {
         }
         .rotationEffect(.radians(overlay.rotation))
         .position(center)
-        .onTapGesture { selected = overlay.id }
+        .onTapGesture {
+            if selected == overlay.id && overlay.preview == nil {
+                player.pause()
+                textEdit = TextDraft(overlayId: overlay.id, text: overlay.text, color: overlay.color, boxed: overlay.boxed)
+            }
+            selected = overlay.id
+        }
         .gesture(DragGesture(coordinateSpace: .named("canvas")).onChanged { value in
             selected = overlay.id
             update(overlay.id) {
@@ -332,9 +403,12 @@ struct ClipEditorScreen: View {
     @MainActor private func prepare() async {
         guard case .video(let url) = media else {
             if case .photo(let data) = media, let image = UIImage(data: data), image.size.height > 0 { aspect = image.size.width / image.size.height }
+            await updatePhotoPreview()
             return
         }
         let asset = AVURLAsset(url: url)
+        let length = (try? await asset.load(.duration).seconds) ?? 0
+        seconds = length.isFinite ? length : 0
         if let track = try? await asset.loadTracks(withMediaType: .video).first,
            let natural = try? await track.load(.naturalSize), let transform = try? await track.load(.preferredTransform) {
             let turned = CGRect(origin: .zero, size: natural).applying(transform)
@@ -440,16 +514,42 @@ struct ClipEditorScreen: View {
     @MainActor private func publishStory() async {
         working = true
         defer { working = false }
-        guard let uid = Auth.auth().currentUser?.uid, case .photo(let data)? = await render() else {
+        player.pause()
+        guard let uid = Auth.auth().currentUser?.uid, let result = await render() else {
             message = featureText("Die Bearbeitung konnte nicht gespeichert werden.", "Your edit could not be saved.")
+            player.play()
             return
         }
         do {
-            try await StoryRepository().publish(data, expectedUid: uid)
+            switch result {
+            case .photo(let data):
+                progressText = featureText("Story wird hochgeladen …", "Uploading story …")
+                try await StoryRepository().publish(data, expectedUid: uid)
+            case .video(let url):
+                progressText = featureText("Video wird verkleinert …", "Compressing video …")
+                let small = try await StoryVideoExport.video(from: url, start: 0)
+                defer { try? FileManager.default.removeItem(at: small) }
+                let poster = try await StoryVideoExport.poster(of: small)
+                let data = try Data(contentsOf: small)
+                progressText = featureText("Story wird hochgeladen …", "Uploading story …")
+                try await StoryRepository().publishVideo(data, poster: poster, expectedUid: uid)
+            }
+            RVHaptic.success()
             onStoryDone()
         } catch {
-            message = featureText("Story konnte nicht veröffentlicht werden. Prüfe die Verbindung und dein Tageslimit (10).", "Could not publish story. Check your connection and daily limit (10).")
+            message = storyMessage(for: error)
+            player.play()
         }
+    }
+
+    /// Ablehnungen des Servers (Länge, Format, Tageslimit) bringen ihren eigenen Text mit.
+    private func storyMessage(for error: Error) -> String {
+        let value = error as NSError
+        if value.domain == FunctionsErrorDomain,
+           value.code == FunctionsErrorCode.invalidArgument.rawValue || value.code == FunctionsErrorCode.resourceExhausted.rawValue {
+            return value.localizedDescription
+        }
+        return featureText("Story konnte nicht veröffentlicht werden. Prüfe die Verbindung und dein Tageslimit (10).", "Could not publish story. Check your connection and daily limit (10).")
     }
 }
 

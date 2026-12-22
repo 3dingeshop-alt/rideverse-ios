@@ -3,7 +3,7 @@ import SwiftUI
 /// V14: Schnellzugriffe im eigenen Profil wie bei TikTok. Spiegel zu Android `ProfileQuickLinks`.
 struct ProfileQuickLinks: View {
     let user: User
-    var likes: Int64 = 0
+    let onBanner: () -> Void
     let onWorkshop: () -> Void
 
     var body: some View {
@@ -11,6 +11,7 @@ struct ProfileQuickLinks: View {
             HStack(spacing: RVSpacing.s) {
                 Button(action: onWorkshop) { chip("wrench.and.screwdriver", featureText("Werkstatt", "Workshop")) }
                 NavigationLink { AvatarEffectPickerView(uid: user.uid, username: user.username, avatarUrl: user.avatarUrl) } label: { chip("wand.and.stars", featureText("Animation", "Animation")) }
+                Button(action: onBanner) { chip("photo.on.rectangle.angled", "Banner") }
                 NavigationLink { PrivatePostsView(uid: user.uid) } label: { chip("lock", featureText("Nur ich", "Only me")) }
                 NavigationLink { ClubsView() } label: { chip("person.3", "Clubs") }
                 NavigationLink { WhatsNewView() } label: { chip("sparkles", featureText("Neuerungen", "What's new")) }

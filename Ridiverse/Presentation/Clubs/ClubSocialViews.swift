@@ -8,6 +8,11 @@ import FirebaseFunctions
     @Published var rides: [[String: Any]] = []
     @Published var error: String?
     @Published var busy = false
+    /// Nachrichten, die noch unterwegs sind oder nicht gesendet werden konnten.
+    @Published var outbox: [ChatOutgoing] = []
+    /// Zusagen, die schon angezeigt, aber noch nicht vom Server bestätigt sind (Ausfahrt → dabei).
+    @Published var rideAnswers: [String: Bool] = [:]
+    private var sendChain: Task<Void, Never>?
     let clubId: String
     private let functions = Functions.functions(region: "europe-west3")
     init(clubId: String) { self.clubId = clubId }
@@ -25,6 +30,36 @@ import FirebaseFunctions
 
     func loadMessages() async {
         do { messages = try await call("listClubMessages").featureRows("messages") } catch { self.error = error.localizedDescription }
+    }
+
+    /// Nacheinander senden, damit die Reihenfolge stimmt.
+    func enqueue(_ item: ChatOutgoing) {
+        if let index = outbox.firstIndex(where: { $0.id == item.id }) { outbox[index].failed = false }
+        else { outbox.append(item) }
+        let previous = sendChain
+        sendChain = Task { [weak self] in
+            await previous?.value
+            guard let self, self.outbox.contains(where: { $0.id == item.id }) else { return }
+            do {
+                try await self.call("postClubMessage", ["text": item.text])
+                await self.loadMessages()
+                self.outbox.removeAll { $0.id == item.id }
+            } catch {
+                if let index = self.outbox.firstIndex(where: { $0.id == item.id }) { self.outbox[index].failed = true }
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    func answerRide(_ rideId: String, going: Bool) async {
+        guard rideAnswers[rideId] == nil else { return }
+        rideAnswers[rideId] = going
+        RVHaptic.light()
+        do {
+            try await call("answerClubRide", ["rideId": rideId, "going": going])
+            await loadRides()
+        } catch { self.error = error.localizedDescription }
+        rideAnswers[rideId] = nil
     }
 
     func loadRides() async {
@@ -51,14 +86,19 @@ struct ClubChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: RVSpacing.s) {
-                        if model.messages.isEmpty {
+                        if model.messages.isEmpty && model.outbox.isEmpty {
                             Text(featureText("Noch keine Nachrichten. Schreib die erste.", "No messages yet. Write the first one."))
                                 .font(.subheadline).foregroundColor(AppColor.textSecondary).padding(RVSpacing.xxl)
                         }
                         ForEach(model.messages, id: \.featureIdentity) { message in bubble(message).id(message.featureString("id")) }
+                        ForEach(model.outbox) { item in
+                            ChatOutgoingBubble(item: item, retry: { model.enqueue(item) }, discard: { model.outbox.removeAll { $0.id == item.id } })
+                                .id(item.id)
+                        }
                     }.padding(RVSpacing.l)
                 }
                 .onChange(of: model.messages.last?.featureString("id")) { id in if let id { proxy.scrollTo(id, anchor: .bottom) } }
+                .onChange(of: model.outbox.count) { _ in if let id = model.outbox.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
             }
             if let error = model.error { Text(error).font(.caption).foregroundColor(AppColor.error).padding(.horizontal, RVSpacing.l) }
             HStack(spacing: RVSpacing.s) {
@@ -66,7 +106,7 @@ struct ClubChatView: View {
                     .lineLimit(1...4).padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
                     .background(AppColor.fieldGlass, in: RoundedRectangle(cornerRadius: RVRadius.l))
                 RVIconButton(icon: "paperplane.fill", label: featureText("Senden", "Send")) { send() }
-                    .disabled(model.busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding(RVSpacing.m)
         }
         .background(AppColor.background.ignoresSafeArea()).foregroundColor(AppColor.textPrimary)
@@ -80,13 +120,10 @@ struct ClubChatView: View {
     }
 
     private func send() {
-        let text = draft
-        Task {
-            if await model.perform({ try await model.call("postClubMessage", ["text": text]) }) {
-                draft = ""
-                await model.loadMessages()
-            }
-        }
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        draft = ""
+        model.enqueue(ChatOutgoing(text: text))
     }
 
     private func bubble(_ message: [String: Any]) -> some View {
@@ -156,8 +193,10 @@ struct ClubRidesView: View {
     }
 
     private func card(_ ride: [String: Any]) -> some View {
-        let going = ride.featureBool("iAmGoing")
-        let count = Int(ride.featureNumber("going"))
+        let rideId = ride.featureString("id")
+        let confirmed = ride.featureBool("iAmGoing")
+        let going = model.rideAnswers[rideId] ?? confirmed
+        let count = max(0, Int(ride.featureNumber("going")) + (going == confirmed ? 0 : (going ? 1 : -1)))
         return FeatureCard(title: ride.featureString("title")) {
             Label(Date(timeIntervalSince1970: ride.featureNumber("startsAt") / 1000).formatted(date: .complete, time: .shortened), systemImage: "calendar").font(.subheadline)
             Label(ride.featureString("place"), systemImage: "mappin.and.ellipse").font(.subheadline)
@@ -166,8 +205,8 @@ struct ClubRidesView: View {
                 Text(featureText("\(count) dabei", "\(count) going")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
                 Spacer()
                 Button(going ? featureText("Doch nicht", "Cancel") : featureText("Ich komme", "I'm in")) {
-                    Task { await model.perform { try await model.call("answerClubRide", ["rideId": ride.featureString("id"), "going": !going]) }; await model.loadRides() }
-                }.font(.subheadline.weight(.bold)).disabled(model.busy)
+                    Task { await model.answerRide(rideId, going: !going) }
+                }.font(.subheadline.weight(.bold)).disabled(model.rideAnswers[rideId] != nil)
                 if ride.featureString("creatorUid") == myUid || isOwner {
                     Button(role: .destructive) {
                         Task { await model.perform { try await model.call("deleteClubRide", ["rideId": ride.featureString("id")]) }; await model.loadRides() }

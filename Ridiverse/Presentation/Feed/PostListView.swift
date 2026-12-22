@@ -125,17 +125,16 @@ private struct PostCard: View {
                     Task { await vm.toggleLike(.post(post), user: user) }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: liked ? "heart.fill" : "heart")
-                            .foregroundColor(liked ? AppColor.heart : AppColor.textPrimary)
-                        Text("\(vm.displayLikeCount(.post(post), uid: user.uid))").foregroundColor(AppColor.textSecondary)
+                        LikeHeart(liked: liked, idleColor: AppColor.textPrimary)
+                        RollingCount(value: vm.displayLikeCount(.post(post), uid: user.uid)).foregroundColor(AppColor.textSecondary)
                     }
                 }
                 Button {
-                    Task { await vm.openComments(.post(post)) }
+                    vm.openComments(.post(post))
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "bubble.right").foregroundColor(AppColor.textPrimary)
-                        Text("\(post.commentCount)").foregroundColor(AppColor.textSecondary)
+                        RollingCount(value: post.commentCount).foregroundColor(AppColor.textSecondary)
                     }
                 }
                 ShareLink(item: URL(string: "https://cellystudio.de/rideverse/share/post/\(post.id)")!, message: Text("@\(post.authorUsername) · RideVerse")) {
@@ -144,6 +143,7 @@ private struct PostCard: View {
                 Spacer()
             }
             .font(.subheadline)
+            .buttonStyle(RVPressStyle(scale: 0.9))
         }
         .padding(14)
         .rvGlass(cornerRadius: RVRadius.l)

@@ -12,11 +12,13 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     /// Anzeige: "Mountainbike" (ersetzt "E-Fahrrad"). Schlüssel bleibt `E_BIKE`, damit ältere
     /// App-Versionen neue Beiträge weiter lesen können und bestehende Daten mitwandern.
     case eBike = "E_BIKE"
-    /// Anzeige: "Sonstiges" – z. B. Stuntscooter oder ein nicht-elektrisches Mountainbike (ein
+    /// Anzeige: "Sonstiges" – z. B. ein nicht-elektrisches Mountainbike (ein
     /// elektrisches gehört zu `eBike`, das schon "Mountainbike" heißt). Neu ab Version 0.11.0:
     /// Fahrzeuge/Beiträge mit dieser Kategorie können ältere App-Versionen nicht laden – siehe
     /// VehicleCategory.kt (Android) für die gleiche, bewusste Einschränkung.
     case other = "OTHER"
+    /// Tretroller für Tricks (ohne Motor). Ältere Apps sehen ihn als "Sonstiges".
+    case stuntScooter = "STUNT_SCOOTER"
     case car = "CAR"
     /// Klassiker-Marken, technisch wie Simson behandelt (zweitaktbasierte DDR/Westmarken).
     /// Ältere Apps sehen sie deshalb als "Simson" statt eines unbekannten Werts.
@@ -28,17 +30,21 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
     /// kompatiblen Basis-Kategorien geschrieben, damit ältere App-Versionen sie weiter laden.
     static let classicGroup: [VehicleCategory] = [.simson, .zuendapp, .hercules, .kreidler, .honda, .moped]
     static let electricGroup: [VehicleCategory] = [.eScooter, .eBike, .eMotorcycle]
-    static let otherGroup: [VehicleCategory] = [.car]
+    static let otherGroup: [VehicleCategory] = [.stuntScooter, .car]
     var isClassic: Bool { Self.classicGroup.contains(self) }
-    /// Ältere Apps sehen OTHER (Auto) bzw. SIMSON (Klassiker-Marken); neue Apps lesen die echte
+    /// Ältere Apps sehen OTHER (Auto, Stunt-Scooter) bzw. SIMSON (Klassiker-Marken); neue Apps lesen die echte
     /// Marke aus `vehicleCategoryDetail`.
     var wireValue: String {
         switch self {
-        case .car: return "OTHER"
+        case .car, .stuntScooter: return "OTHER"
         case .zuendapp, .hercules, .kreidler, .honda: return "SIMSON"
         default: return rawValue
         }
     }
+    /// Wert für Server-Aufrufe, die nur die Grundkategorien und "CAR" kennen (Fehlercode-Suche, Vermisst-Suche).
+    var serverValue: String { self == .car ? rawValue : wireValue }
+    /// Passt ein Katalog-Eintrag zu dieser Fahrzeugart? Einträge unter der Grundkategorie zählen mit (z. B. "Simson" für Kreidler).
+    func accepts(_ entry: VehicleCategory) -> Bool { entry == self || entry.rawValue == wireValue }
     static func decode(_ data: [String: Any]) -> VehicleCategory {
         if let detail=data["vehicleCategoryDetail"] as? String, let category=VehicleCategory(rawValue:detail) { return category }
         return VehicleCategory(rawValue:data["vehicleCategory"] as? String ?? "") ?? .eScooter
@@ -58,6 +64,7 @@ enum VehicleCategory: String, Codable, CaseIterable, Identifiable {
         case .eMotorcycle: return String(localized: "vehicle_category_e_motorcycle")
         case .simson: return String(localized: "vehicle_category_simson")
         case .other: return String(localized: "vehicle_category_other")
+        case .stuntScooter: return featureText("Stunt-Scooter", "Stunt scooter")
         case .car: return featureText("Auto", "Car")
         case .zuendapp: return "Zündapp"
         case .hercules: return "Hercules"

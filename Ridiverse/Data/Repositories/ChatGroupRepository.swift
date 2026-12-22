@@ -119,25 +119,26 @@ final class ChatGroupRepository {
         try? await groupRef(id).updateData(["readAt.\(me)": Int64.nowMillis])
     }
 
-    func sendMessage(groupId: String, text raw: String) async throws {
+    func sendMessage(groupId: String, text raw: String, messageId: String? = nil) async throws {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw ChatError.empty }
         guard text.count <= ChatMessage.maxLength else { throw ChatError.tooLong }
-        try await writeMessage(groupId: groupId, fields: ["text": text], preview: String(text.prefix(200)))
+        try await writeMessage(groupId: groupId, fields: ["text": text], preview: String(text.prefix(200)), messageId: messageId)
     }
 
     func shareLocation(groupId: String, lat: Double, lng: Double) async throws {
         try await writeMessage(groupId: groupId, fields: ["text": "", "location": ["lat": lat, "lng": lng]], preview: featureText("📍 Standort geteilt", "📍 Location shared"))
     }
 
-    private func writeMessage(groupId: String, fields: [String: Any], preview: String) async throws {
+    private func writeMessage(groupId: String, fields: [String: Any], preview: String, messageId: String? = nil) async throws {
         guard let me = myUid else { throw ChatGroupError.notSignedIn }
         let now = Int64.nowMillis
         var messageData = fields
         messageData["senderUid"] = me
         messageData["createdAtEpochMillis"] = now
         let batch = db.batch()
-        batch.setData(messageData, forDocument: groupRef(groupId).collection("messages").document())
+        let messages = groupRef(groupId).collection("messages")
+        batch.setData(messageData, forDocument: messageId.map { messages.document($0) } ?? messages.document())
         batch.updateData([
             "lastMessageText": preview,
             "lastMessageSenderUid": me,

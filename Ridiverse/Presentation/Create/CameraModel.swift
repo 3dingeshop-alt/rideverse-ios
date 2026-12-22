@@ -9,6 +9,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     @Published var isRecording = false
     @Published var torchOn = false
     @Published var elapsed: Double = 0
+    @Published var zoom: CGFloat = 1
 
     let session = AVCaptureSession()
     private let movieOutput = AVCaptureMovieFileOutput()
@@ -80,13 +81,28 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     func flip() {
         guard !isRecording else { return }
         torchOn = false
+        zoom = 1
         queue.async {
             self.position = self.position == .back ? .front : .back
             self.session.beginConfiguration()
             self.addVideoInput()
             self.orientOutputs()
             self.session.commitConfiguration()
+            self.applyZoom(1)
         }
+    }
+
+    /// Digitaler Zoom, auch während der Aufnahme.
+    func setZoom(_ factor: CGFloat) {
+        let wanted = min(6, max(1, factor))
+        zoom = wanted
+        queue.async { self.applyZoom(wanted) }
+    }
+
+    private func applyZoom(_ factor: CGFloat) {
+        guard let device = videoInput?.device, (try? device.lockForConfiguration()) != nil else { return }
+        device.videoZoomFactor = max(1, min(factor, device.activeFormat.videoMaxZoomFactor))
+        device.unlockForConfiguration()
     }
 
     func toggleTorch() {

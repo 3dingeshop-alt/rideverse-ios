@@ -96,10 +96,10 @@ final class FeedRepository {
     }
 
     /// `before`: nur Videos, die älter sind (Nachladen beim Weiterwischen).
-    func getVideos(limit:Int=30,before:Int64?=nil) async throws -> [FeedItem] {
+    func getVideos(limit:Int=30,before:Int64?=nil,source:FirestoreSource = .default) async throws -> [FeedItem] {
         var query=db.collection("shorts").order(by:"createdAtEpochMillis",descending:true)
         if let before {query=query.whereField("createdAtEpochMillis",isLessThan:before)}
-        let docs=try await query.limit(to:limit).getDocuments().documents
+        let docs=try await query.limit(to:limit).getDocuments(source:source).documents
         return docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
     }
     /// Videos, die der Server für diese Stunde zum Mischen ausgewählt hat – auch ältere außerhalb der ersten Seite.
@@ -108,10 +108,17 @@ final class FeedRepository {
         let docs=try await db.collection("shorts").whereField("mixUntilEpochMillis",isGreaterThan:now).limit(to:20).getDocuments().documents
         return docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
     }
-    func getPosts(limit:Int=30,before:Int64?=nil) async throws -> [FeedItem] {
+    /// Videos der letzten sieben Tage für „Top der Woche“ (Rangfolge: `WeeklyTop`).
+    func getVideosOfWeek(source:FirestoreSource = .default) async throws -> [ShortVideo] {
+        let since=Int64.nowMillis-7*86_400_000
+        let docs=try await db.collection("shorts").whereField("createdAtEpochMillis",isGreaterThan:since)
+            .order(by:"createdAtEpochMillis",descending:true).limit(to:150).getDocuments(source:source).documents
+        return docs.map{ShortVideo(id:$0.documentID,data:$0.data())}
+    }
+    func getPosts(limit:Int=30,before:Int64?=nil,source:FirestoreSource = .default) async throws -> [FeedItem] {
         var query=db.collection("posts").order(by:"createdAtEpochMillis",descending:true)
         if let before {query=query.whereField("createdAtEpochMillis",isLessThan:before)}
-        let docs=try await query.limit(to:limit).getDocuments().documents
+        let docs=try await query.limit(to:limit).getDocuments(source:source).documents
         return docs.map{.post(Post(id:$0.documentID,data:$0.data()))}
     }
     func getFeed(limit:Int=30) async throws -> [FeedItem] {
@@ -404,17 +411,34 @@ final class FeedRepository {
 
     // MARK: - Kommentare
 
-    func getComments(item: FeedItem) async throws -> [Comment] {
+    func getComments(item: FeedItem, source: FirestoreSource = .default) async throws -> [Comment] {
         let docs = try await db.collection(collectionName(for: item)).document(item.id)
             .collection("comments")
             .order(by: "createdAtEpochMillis", descending: false)
             .limit(to: 100)
-            .getDocuments()
+            .getDocuments(source: source)
             .documents
         return docs.filter { $0.data()["isHiddenByModerator"] as? Bool != true }.map { Comment(id: $0.documentID, data: $0.data()) }
     }
 
-    func addComment(item: FeedItem, author: User, text: String, replyTo: Comment? = nil, stickerId: String? = nil, clientRequestId: String? = nil) async throws -> Comment {
+    /// ID vorab, damit der Kommentar sofort angezeigt und ein zweiter Sendeversuch nie doppelt gespeichert wird.
+    func newCommentId(item: FeedItem) -> String {
+        db.collection(collectionName(for: item)).document(item.id).collection("comments").document().documentID
+    }
+
+    /// Kommentar-Likes schreibt wie die Feed-Likes ausschließlich der Server.
+    func setCommentLike(item: FeedItem, commentId: String, liked: Bool) async throws -> (uids: [String], count: Int) {
+        let result = try await functions.httpsCallable("setCommentLike").call([
+            "collection": collectionName(for: item), "contentId": item.id, "commentId": commentId, "liked": liked,
+        ])
+        guard let data = result.data as? [String: Any], let count = data["likeCount"] as? NSNumber,
+              let uids = data["likedUids"] as? [String] else {
+            throw NSError(domain: "CommentLike", code: 500, userInfo: [NSLocalizedDescriptionKey: "Ungültige Serverantwort."])
+        }
+        return (uids, count.intValue)
+    }
+
+    func addComment(item: FeedItem, author: User, text: String, replyTo: Comment? = nil, stickerId: String? = nil, clientRequestId: String? = nil, commentId: String? = nil) async throws -> Comment {
         if let stickerId,CommentSticker.fromId(stickerId)==nil {throw FeedRepositoryError.unreadableMedia}
         if let sticker = CommentSticker.fromId(stickerId) ?? CommentSticker.fromCommand(text) {
             var payload: [String: Any] = ["collection": collectionName(for: item), "parentId": item.id, "stickerId": sticker.id]
@@ -426,7 +450,7 @@ final class FeedRepository {
             return Comment(id: id, data: saved)
         }
         let parent = db.collection(collectionName(for: item)).document(item.id)
-        let ref = parent.collection("comments").document()
+        let ref = commentId.map { parent.collection("comments").document($0) } ?? parent.collection("comments").document()
         var comment = Comment(
             id: ref.documentID,
             parentId: item.id,

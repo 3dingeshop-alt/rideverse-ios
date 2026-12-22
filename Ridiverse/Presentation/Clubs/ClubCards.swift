@@ -19,16 +19,37 @@ struct ClubImage<Placeholder: View>: View {
     }
 }
 
+/// Zwischenbild ohne Titelbild: Verlauf in der Farbwelt mit dem RideVerse-Zeichen.
 struct ClubCoverPlaceholder: View {
     var body: some View {
         ZStack {
             AppColor.surfaceElevated
-            Image(systemName: "person.3.fill").font(.system(size: 36)).foregroundColor(AppColor.accent)
+            AppColor.brandGradient.opacity(0.28)
+            GeometryReader { geo in
+                RVClubMark()
+                    .foregroundColor(AppColor.textPrimary.opacity(0.07))
+                    .frame(width: geo.size.height * 1.3, height: geo.size.height * 1.3)
+                    .rotationEffect(.degrees(-14))
+                    .position(x: geo.size.width * 0.82, y: geo.size.height * 0.6)
+            }
+            VStack(spacing: RVSpacing.xs) {
+                RVClubMark().foregroundColor(AppColor.textPrimary.opacity(0.9)).frame(width: 52, height: 52)
+                Text("RideVerse").font(.caption2.weight(.heavy)).tracking(2).foregroundColor(AppColor.textSecondary)
+            }
         }
+        .clipped()
+        .accessibilityHidden(true)
     }
 }
 
-/// Rundes Logo: Bild des Clubs, sonst die Anfangsbuchstaben.
+/// Das RideVerse-Zeichen als einfarbige Schablone.
+struct RVClubMark: View {
+    var body: some View {
+        Image("SplashMark").renderingMode(.template).resizable().scaledToFit()
+    }
+}
+
+/// Rundes Logo: Bild des Clubs, sonst die Anfangsbuchstaben auf dem RideVerse-Zeichen.
 struct ClubLogo: View {
     let club: Club
     var size: CGFloat = 48
@@ -36,7 +57,9 @@ struct ClubLogo: View {
         ClubImage(url: club.logoUrl) {
             ZStack {
                 AppColor.surfaceElevated
-                Text(club.initials).font(.system(size: size * 0.38, weight: .heavy, design: .rounded)).foregroundColor(AppColor.accent)
+                AppColor.brandGradient.opacity(0.35)
+                RVClubMark().foregroundColor(AppColor.textPrimary.opacity(0.14)).padding(size * 0.1)
+                Text(club.initials).font(.system(size: size * 0.36, weight: .heavy, design: .rounded)).foregroundColor(AppColor.textPrimary)
             }
         }
         .frame(width: size, height: size)
@@ -51,6 +74,8 @@ struct ClubCard: View {
     let state: ClubJoinState
     let join: () -> Void
     var width: CGFloat? = 272
+    /// Beitritt läuft noch: sofort als Ergebnis anzeigen, mit kleinem Wartezeichen.
+    var pending = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -68,7 +93,11 @@ struct ClubCard: View {
                 }
             }
             .buttonStyle(.plain)
-            badge.padding(RVSpacing.m)
+            HStack(spacing: RVSpacing.s) {
+                badge
+                if pending { ProgressView().tint(AppColor.accent).scaleEffect(0.8) }
+            }
+            .padding(RVSpacing.m)
         }
         .frame(width: width)
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)

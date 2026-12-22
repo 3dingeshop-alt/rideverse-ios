@@ -44,6 +44,15 @@ struct FeedView: View {
     @State private var showSearch = false
     @State private var showCreate = false
     @State private var showShowcase = false
+    @State private var showWeeklyTop = false
+    /// Erst nach dem Schließen der Bestenliste öffnen; zwei Blätter gleichzeitig zeigt iOS nicht an.
+    @State private var createAfterWeeklyTop = false
+    @State private var weeklyTopSeen = true
+    @Namespace private var headerTabs
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Nach so langer Pause lädt der Feed beim Zurückkommen neu.
+    private static let staleSeconds: TimeInterval = 30 * 60
     @ObservedObject private var createRequest = CreateRequest.shared
     @State private var uploadBanner: String?
     /// Beim Verbrauchen der `createRequest` aus „Diesen Sound verwenden“ übernommen (siehe unten).
@@ -80,7 +89,7 @@ struct FeedView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .fullScreenCover(isPresented: $showSearch) {
-                FeedSearchView(suggestions: searchSuggestions, onUser: { uid in openUid = uid }, onItem: { item in
+                FeedSearchView(suggestions: searchSuggestions, loaded: vm.items.filter { vm.isVisible($0) }, onUser: { uid in openUid = uid }, onItem: { item in
                     vm.includeSearchItem(item)
                     tab = item.isVideo ? .shorts : .feed
                 })
@@ -97,11 +106,13 @@ struct FeedView: View {
             }
         }
         .task {
-            if let user {await vm.load(user:user);if vm.videos.isEmpty {StartupReadiness.shared.ready=true};if contentLinks.request>0 {await openContentLink()}}
+            vm.tracksVisits=true
+            if let user {weeklyTopSeen=WeeklyTopMemory(uid:user.uid).openedToday;await vm.load(user:user);if vm.videos.isEmpty {StartupReadiness.shared.ready=true};if contentLinks.request>0 {await openContentLink()}}
         }
         .onAppear {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}
         .onChange(of:isActive){active in if active {Task{await vm.refreshSocial();if vm.followingOnly {await vm.refreshFollowing()}}}}
         .onChange(of:contentLinks.request){_ in Task {await openContentLink()}}
+        .onChange(of: scenePhase) { phase in if phase == .active { refreshIfStale() } }
         .sheet(item: $vm.commentsItem) { item in
             if let user {
                 CommentsSheet(item: item, user: user, vm: vm, onAuthorTap: { uid in
@@ -151,6 +162,23 @@ struct FeedView: View {
         createRequest.reuseSoundSourceUsername = nil
         createRequest.pending = false
         showCreate = true
+    }
+
+    /// Nach längerer Pause steht der Feed wieder am Anfang mit neuen Videos – nie mitten beim Schreiben oder Erstellen.
+    private func refreshIfStale() {
+        guard let user, isActive, !vm.isLoading, !showCreate, !showSearch, !showWeeklyTop, !showShowcase, openUid == nil, chatUid == nil,
+              vm.commentsItem == nil, Date().timeIntervalSince(vm.lastLoadAt) > Self.staleSeconds else { return }
+        Task {
+            await vm.load(user: user)
+            if vm.commentsItem == nil, let first = vm.videos.first { vm.searchFocusId = first.id }
+        }
+    }
+
+    private func openNews(_ news: WelcomeBack) {
+        vm.welcomeBack = nil
+        vm.followingOnly = false
+        tab = news.videos > 0 ? .shorts : .feed
+        if let id = news.firstVideoId { vm.searchFocusId = id }
     }
 
     private func consumeUploadResult() {
@@ -239,35 +267,44 @@ struct FeedView: View {
 
     private var header: some View {
         VStack(spacing:10) {
-            HStack(spacing:10) {
-                Button {tab = .shorts;vm.followingOnly=false} label: {Text(featureText("Für dich","For you")).font(.headline).foregroundColor(tab == .shorts && !vm.followingOnly ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
-                Button {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}} label:{Text(featureText("Gefolgt","Following")).font(.headline).foregroundColor(vm.followingOnly && tab == .shorts ? headerInk:headerInk.opacity(0.55))}.buttonStyle(.plain)
-                Button {tab = .feed;vm.followingOnly=false} label: {Text(featureText("Beiträge","Posts")).font(.headline).foregroundColor(tab == .feed ? headerInk : headerInk.opacity(0.55))}.buttonStyle(.plain)
+            HStack(spacing:RVSpacing.l) {
+                headerTab(featureText("Für dich","For you"), id: "forYou", selected: tab == .shorts && !vm.followingOnly) {tab = .shorts;vm.followingOnly=false}
+                headerTab(featureText("Gefolgt","Following"), id: "following", selected: tab == .shorts && vm.followingOnly) {tab = .shorts;vm.followingOnly=true;Task {await vm.refreshFollowing()}}
+                headerTab(featureText("Beiträge","Posts"), id: "posts", selected: tab == .feed) {tab = .feed;vm.followingOnly=false}
                 Spacer(minLength:0)
-                Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
-                Button { onOpenInbox() } label: {
-                    Image(systemName:"bubble.left").font(.title3).frame(width:34,height:40)
-                        .overlay(alignment:.topTrailing) {
-                            if chatBadge.count + storySeen.unseen > 0 {
-                                Text(chatBadge.count + storySeen.unseen > 9 ? "9+" : "\(chatBadge.count + storySeen.unseen)").font(.caption2.weight(.bold)).foregroundColor(.white)
-                                    .padding(.horizontal, RVSpacing.xs).background(AppColor.heart, in: Capsule())
+                HStack(spacing:RVSpacing.xs) {
+                    Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
+                    Button { onOpenInbox() } label: {
+                        Image(systemName:"bubble.left").font(.title3).frame(width:34,height:40)
+                            .overlay(alignment:.topTrailing) {
+                                if chatBadge.count + storySeen.unseen > 0 {
+                                    Text(chatBadge.count + storySeen.unseen > 9 ? "9+" : "\(chatBadge.count + storySeen.unseen)").font(.caption2.weight(.bold)).foregroundColor(.white)
+                                        .padding(.horizontal, RVSpacing.xs).background(AppColor.heart, in: Capsule())
+                                        .transition(.scale.combined(with: .opacity))
+                                }
                             }
-                        }
-                }.accessibilityLabel(featureText("Postfach","Inbox"))
-                    .onAppear { chatBadge.start(); Task { await storySeen.refresh() } }
+                            .animation(RVMotion.press, value: chatBadge.count + storySeen.unseen)
+                    }.accessibilityLabel(featureText("Postfach","Inbox"))
+                        .onAppear { chatBadge.start(); Task { await storySeen.refresh() } }
+                }
+                .buttonStyle(RVPressStyle(scale: 0.85))
             }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
-            HStack {
+                // Nur der Strich gleitet; die Videoliste darunter wechselt ohne Animation.
+                .animation(reduceMotion ? nil : RVMotion.settle, value: vm.followingOnly)
+                .animation(reduceMotion ? nil : RVMotion.settle, value: tab)
+            HStack(spacing:RVSpacing.s) {
                 Menu {
                     Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
                     vehicleCategoryMenuGroups { vm.selectCategory($0) }
                 } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(headerInk.opacity(0.1),in:Capsule())}
+                weeklyTopButton
                 // Sponsoren-Showcase: freigegebene Werbevideos, immer als „Gesponsert“ gekennzeichnet.
                 Button { showShowcase = true } label: {
                     Image(systemName: "megaphone").font(.caption.weight(.semibold)).frame(width: 32, height: 32).background(headerInk.opacity(0.1), in: Circle())
-                }.accessibilityLabel(featureText("Showcase", "Showcase"))
+                }.buttonStyle(RVPressStyle(scale: 0.9)).accessibilityLabel(featureText("Showcase", "Showcase"))
                 // Neues Design: Erstellen läuft nur noch über das große „+“ der Tab-Leiste; Glocke und Plus-Hinweis entfallen.
-                Spacer()
-            }.foregroundColor(headerInk)
+                Spacer(minLength: 0)
+            }.foregroundColor(headerInk).lineLimit(1)
                 .opacity(tab == .shorts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
@@ -276,28 +313,83 @@ struct FeedView: View {
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
     }
 
+    /// Bestenliste: der Punkt zeigt, dass man sie heute noch nicht angesehen hat.
+    private var weeklyTopButton: some View {
+        Button { weeklyTopSeen = true; showWeeklyTop = true } label: {
+            Label(featureText("Top der Woche", "Top of the week"), systemImage: "trophy.fill")
+                .font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 8)
+                .background(headerInk.opacity(0.1), in: Capsule())
+                .overlay(alignment: .topTrailing) {
+                    if !weeklyTopSeen { Circle().fill(AppColor.pulse).frame(width: 9, height: 9) }
+                }
+        }.buttonStyle(RVPressStyle(scale: 0.94))
+        .sheet(isPresented: $showWeeklyTop, onDismiss: {
+            guard createAfterWeeklyTop else { return }
+            createAfterWeeklyTop = false
+            createRequest.pending = true
+        }) {
+            if let user {
+                WeeklyTopView(user: user, vm: vm, onOpen: { video in
+                    showWeeklyTop = false
+                    vm.includeSearchItem(.video(video))
+                    tab = .shorts
+                }, onCreate: { createAfterWeeklyTop = true })
+            }
+        }
+    }
+
+    /// Reiter mit Strich, der beim Wechsel zum nächsten Reiter gleitet.
+    private func headerTab(_ title: String, id: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            guard !selected else { return }
+            action()
+        } label: {
+            VStack(spacing: RVSpacing.xs) {
+                Text(title).font(.headline).foregroundColor(selected ? headerInk : headerInk.opacity(0.55))
+                ZStack {
+                    Capsule().fill(Color.clear)
+                    if selected { Capsule().fill(AppColor.pulse).matchedGeometryEffect(id: "headerTab", in: headerTabs) }
+                }
+                .frame(width: 22, height: 3)
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(id)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
     // MARK: - Upload-Rückmeldung
 
     @ViewBuilder
     private var uploadOverlay: some View {
         VStack {
             Spacer().frame(height: headerHeight + 8)
+            if let news = vm.welcomeBack, uploadBanner == nil {
+                WelcomeBackPill(news: news, onTap: { openNews(news) }, onDone: { vm.welcomeBack = nil })
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             if let banner = uploadBanner {
-                Text(banner)
+                Label(banner, systemImage: "checkmark.circle.fill")
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(.white)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .background(Color.black.opacity(0.75))
                     .clipShape(Capsule())
+                    .allowsHitTesting(false)
+                    .transition(.move(edge: .top).combined(with: .opacity))
                     .task {
                         try? await Task.sleep(nanoseconds: 2_200_000_000)
                         uploadBanner = nil
                     }
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
-        .allowsHitTesting(false)
+        // Abstandhalter nehmen keine Berührungen an; antippbar ist nur die Begrüßung.
+        .animation(RVMotion.settle, value: vm.welcomeBack)
+        .animation(RVMotion.settle, value: uploadBanner)
     }
 }
 
@@ -349,55 +441,3 @@ private struct ViewLimitBlocker: View {
     }
 }
 
-// MARK: - Bausteine der Kopfleiste
-
-private struct FeedModeToggle: View {
-    @Binding var selected: FeedTab
-
-    var body: some View {
-        HStack(spacing: 0) {
-            segment("Shorts", tab: .shorts)
-            segment("Feed", tab: .feed)
-        }
-        .padding(4)
-        .background(Color.black.opacity(0.45))
-        .clipShape(Capsule())
-    }
-
-    private func segment(_ title: String, tab: FeedTab) -> some View {
-        Text(title)
-            .font(.subheadline.weight(.bold))
-            .lineLimit(1)
-            .foregroundColor(selected == tab ? AppColor.onBrand : .white)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 8)
-            .background(selected == tab ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(Color.clear))
-            .clipShape(Capsule())
-            .contentShape(Capsule())
-            .onTapGesture { withAnimation(RVMotion.settle) { selected = tab } }
-    }
-}
-
-private struct ActivityStrip: View {
-    let summary: ActivitySummary
-    let onTap: () -> Void
-
-    var body: some View {
-        let hasNew = summary.total > 0
-        Button(action: onTap) {
-            HStack(spacing: 6) {
-                Image(systemName: hasNew ? "bell.fill" : "bell")
-                    .font(.system(size: 12, weight: .bold))
-                Text(summary.label)
-                    .font(.caption.weight(.bold))
-                    .lineLimit(1)
-            }
-            .foregroundColor(hasNew ? AppColor.onBrand : Color.white.opacity(0.8))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(hasNew ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(Color.black.opacity(0.45)))
-            .clipShape(Capsule())
-        }
-        .disabled(!hasNew)
-    }
-}

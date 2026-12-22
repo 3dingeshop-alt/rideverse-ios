@@ -1,107 +1,17 @@
 import SwiftUI
 import PhotosUI
-import ImageIO
 
-@MainActor
-final class GarageViewModel: ObservableObject {
-    @Published var scooters: [ScooterProfile] = []
-    @Published var models: [ScooterModel] = []
-    @Published var isLoading = false
-    @Published var loadError: String?
-    @Published var toast: String?
-
-    private let garage = GarageRepository()
-    private let modelRepo = ScooterModelRepository()
-
-    func load(uid: String) async {
-        isLoading = true
-        loadError = nil
-        defer { isLoading = false }
-        do {
-            scooters = try await garage.getScooters(ownerUid: uid)
-        } catch {
-            loadError = error.localizedDescription
-        }
-        models = (try? await modelRepo.getModels()) ?? []
-    }
-
-    /// Legt das Fahrzeug an und lädt – falls gewählt – direkt das Foto hoch (wird zum Garagen-Hintergrund).
-    func add(_ scooter: ScooterProfile, photo: Data?, uid: String) async {
-        do {
-            let id = try await garage.addScooter(scooter)
-            if let photo { try await uploadPhoto(id: id, data: photo) }
-            scooters = try await garage.getScooters(ownerUid: uid)
-        } catch {
-            toast = featureText("Speichern fehlgeschlagen: ", "Saving failed: ") + error.localizedDescription
-            scooters = (try? await garage.getScooters(ownerUid: uid)) ?? scooters
-        }
-    }
-
-    func rename(_ scooter: ScooterProfile, to nickname: String, uid: String) async {
-        let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            try await garage.renameScooter(ownerUid: uid, scooterId: scooter.id, nickname: name)
-            if let index = scooters.firstIndex(where: { $0.id == scooter.id }) { scooters[index].nickname = String(name.prefix(40)) }
-        } catch { toast = featureText("Umbenennen fehlgeschlagen: ", "Renaming failed: ") + error.localizedDescription }
-    }
-
-    func updatePhoto(id: String, data: Data, uid: String) async {
-        do {
-            try await uploadPhoto(id: id, data: data)
-            scooters = try await garage.getScooters(ownerUid: uid)
-        } catch { toast = error.localizedDescription }
-    }
-
-    /// Verkleinert auf 1600 px (JPEG ohne Metadaten, ≤ 5 MB) wie Android `JpegImagePreparer` und lädt hoch.
-    /// V3: gemeinsame Aufbereitung `RVImagePrep` (auch große 48-MP-Fotos, Rückfall über UIImage, verständliche Fehlertexte statt -1016).
-    private func uploadPhoto(id: String, data: Data) async throws {
-        let jpeg = try RVImagePrep.jpeg(from: data)
-        try await garage.updatePhoto(vehicleId: id, jpeg: jpeg)
-    }
-
-    func delete(_ scooter: ScooterProfile, uid: String) async {
-        scooters.removeAll { $0.id == scooter.id }
-        do {
-            try await garage.deleteScooter(ownerUid: uid, scooterId: scooter.id)
-            // Der Server-Stand enthält das ggf. neu gewählte aktive Fahrzeug.
-            scooters = (try? await garage.getScooters(ownerUid: uid)) ?? scooters
-        } catch {
-            toast = "Löschen fehlgeschlagen: \(error.localizedDescription)"
-            scooters = (try? await garage.getScooters(ownerUid: uid)) ?? scooters
-        }
-    }
-
-    func select(_ scooter: ScooterProfile, uid: String) async {
-        for index in scooters.indices { scooters[index].isSelected = scooters[index].id == scooter.id }
-        do {
-            try await garage.selectScooter(ownerUid: uid, scooterId: scooter.id)
-        } catch {
-            toast = "Auswahl fehlgeschlagen: \(error.localizedDescription)"
-        }
-    }
-}
-
-private func iconName(for category: VehicleCategory) -> String {
-    switch category {
-    case .eScooter: return "scooter"
-    case .moped: return "bicycle"
-    case .eBike: return "bolt.fill"
-    case .eMotorcycle: return "bolt.fill"
-    case .simson: return "gearshape.fill"
-    case .other: return "ellipsis.circle.fill"
-    case .car: return "car"
-    case .zuendapp, .hercules, .kreidler, .honda: return "gearshape.fill"
-    }
-}
-
+/// Garage: aktives Fahrzeug groß im Bild, darunter Fahrten, Pflege und alle Fahrzeuge.
 struct GarageView: View {
     @EnvironmentObject var auth: AuthViewModel
     @StateObject private var vm = GarageViewModel()
+    @StateObject private var backgrounds = CommunityGarageBackgrounds()
+    @State private var rides = RideSummary()
+    @State private var maintenance: [MaintenanceStatus] = []
     @State private var showAdd = false
     @State private var showActions = false
     @State private var showBackgrounds = false
     @State private var uploadBackground = false
-    @StateObject private var backgrounds = CommunityGarageBackgrounds()
     @State private var photoItem: PhotosPickerItem?
     @State private var photoVehicleId: String?
     @State private var showPhotoPicker = false
@@ -111,63 +21,37 @@ struct GarageView: View {
     @State private var missingVehicle: ScooterProfile?
     @State private var searchNotice: String?
 
-    var body: some View {
+    private var searchEnabled: Bool { FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) }
+
+    /// Inhalt ohne Dialoge (getrennt, damit der Compiler die lange Kette in `body` schnell auflöst).
+    private var screen: some View {
         ZStack {
-            GarageBackdrop(photoUrl: backgrounds.selectedURL ?? activeScooter?.photoUrl)
-
-            VStack(alignment: .leading, spacing: RVSpacing.m) {
-                // V15: „Hinzufügen“ steht oben in der Leiste statt als schwebender Knopf über der Liste.
-                HStack(alignment: .center) {
-                    Button { showActions = true } label: {
-                        Label(featureText("Hinzufügen", "Add"), systemImage: "plus")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundColor(AppColor.onBrand)
-                            .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
-                            .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-                    }
-                    .buttonStyle(RVPressStyle())
-                    .accessibilityLabel(featureText("Fahrzeug oder Hintergrund hinzufügen", "Add vehicle or background"))
-                    Spacer()
-                    NavigationLink { FuelStationsView() } label: {
-                        Label(featureText("Tankstellen", "Fuel stations"), systemImage: "fuelpump.fill")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundColor(AppColor.textPrimary)
-                            .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
-                            .rvGlass(cornerRadius: RVRadius.l)
-                    }
-                }
-                .padding(.horizontal, RVSpacing.xl)
-                .padding(.top, RVSpacing.m)
-
-                if let active = activeScooter { activeHeader(active) }
-                if vm.isLoading && vm.scooters.isEmpty {
-                    ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = vm.loadError, vm.scooters.isEmpty {
-                    ErrorStateView(message: error) {
-                        if let uid = auth.currentUser?.uid { Task { await vm.load(uid: uid) } }
-                    }
-                } else if vm.scooters.isEmpty {
-                    emptyGarage
-                } else {
-                    vehicleList
-                }
+            GarageBackdrop(customUrl: backgrounds.selectedURL, vehicleLocal: vm.active.flatMap { vm.localPhotos[$0.id] }, vehicleUrl: vm.active?.photoUrl)
+                .animation(.easeInOut(duration: RVMotion.medium), value: vm.active?.id)
+            VStack(spacing: 0) {
+                actionBar
+                content
             }
         }
         .task {
             if let uid = auth.currentUser?.uid { await vm.load(uid: uid); await backgrounds.refresh() }
         }
+        .onAppear { refreshLocal() }
+        .onChange(of: vm.active) { _ in refreshLocal() }
+    }
+
+    var body: some View {
+        screen
         .confirmationDialog("Garage",isPresented:$showActions,titleVisibility:.visible){
             Button(featureText("Fahrzeug hinzufügen","Add vehicle")){showAdd=true}
             Button(featureText("Hintergrund hochladen","Upload background")){uploadBackground=true;showBackgrounds=true}
-            Button(featureText("Hintergrund herunterladen","Download background")){uploadBackground=false;showBackgrounds=true}
+            Button(featureText("Hintergrund auswählen","Choose background")){uploadBackground=false;showBackgrounds=true}
         }
         .sheet(isPresented:$showBackgrounds){CommunityGarageBackgroundsView(model:backgrounds,uploadMode:uploadBackground)}
         .sheet(isPresented: $showAdd) {
             if let user = auth.currentUser {
                 AddScooterSheet(models: vm.models, defaultCategory: user.vehicleCategories.first ?? .eScooter) { scooter, photo in
-                    var toSave = scooter
-                    toSave.ownerUid = user.uid
-                    Task { await vm.add(toSave, photo: photo, uid: user.uid) }
+                    Task { await vm.add(scooter, photo: photo, uid: user.uid) }
                 }
             }
         }
@@ -204,10 +88,10 @@ struct GarageView: View {
         }
         .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { value in
-            guard let value, let id = photoVehicleId, let uid = auth.currentUser?.uid else { return }
+            guard let value, let id = photoVehicleId else { return }
             Task {
                 // V3: Konnte das Foto nicht gelesen werden (z. B. noch in iCloud), gab es vorher keine Rückmeldung – es passierte einfach nichts.
-                if let data = try? await value.loadTransferable(type: Data.self) { await vm.updatePhoto(id: id, data: data, uid: uid) }
+                if let data = try? await value.loadTransferable(type: Data.self) { await vm.updatePhoto(id: id, data: data) }
                 else { vm.toast = featureText("Das Foto konnte nicht gelesen werden. Bitte ein anderes Bild wählen.", "Could not read the photo. Please choose another image.") }
                 photoItem = nil
             }
@@ -221,36 +105,54 @@ struct GarageView: View {
         .toast($vm.toast, isError: true)
     }
 
-    /// Das aktive Fahrzeug bestimmt den Hintergrund (vorhandenes `photoUrl`, keine neue Datenhaltung).
-    private var activeScooter: ScooterProfile? { vm.scooters.first(where: { $0.isSelected }) ?? vm.scooters.first }
-
-    private func displayName(_ scooter: ScooterProfile) -> String {
-        scooter.nickname.isEmpty ? "\(scooter.brand) \(scooter.model)" : scooter.nickname
+    @ViewBuilder
+    private var content: some View {
+        if vm.isLoading && vm.scooters.isEmpty {
+            ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let error = vm.loadError, vm.scooters.isEmpty {
+            ErrorStateView(message: error) {
+                if let uid = auth.currentUser?.uid { Task { await vm.load(uid: uid) } }
+            }
+        } else if vm.scooters.isEmpty {
+            emptyGarage
+        } else {
+            GeometryReader { geo in garageList(heroHeight: min(440, max(220, geo.size.height * 0.5))) }
+        }
     }
 
-    private func activeHeader(_ scooter: ScooterProfile) -> some View {
-        VStack(alignment: .leading, spacing: RVSpacing.xs) {
-            Text(featureText("Aktives Fahrzeug", "Active vehicle"))
-                .font(RVType.section).foregroundColor(AppColor.accent)
-            Text(displayName(scooter))
-                .font(RVType.display).foregroundColor(AppColor.textPrimary).lineLimit(2).minimumScaleFactor(0.7)
-            Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
-                .font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(1)
-            if scooter.photoUrl == nil {
-                Button { photoVehicleId = scooter.id; showPhotoPicker = true } label: {
-                    Label(featureText("Foto hinzufügen – wird dein Garagen-Hintergrund", "Add a photo – it becomes your garage background"), systemImage: "photo.badge.plus")
-                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
-                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 8)
-                        .rvGlass(cornerRadius: RVRadius.l)
-                }
-                .padding(.top, RVSpacing.s)
+    private var actionBar: some View {
+        HStack {
+            Button { showActions = true } label: {
+                Label(featureText("Hinzufügen", "Add"), systemImage: "plus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(AppColor.onBrand)
+                    .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+                    .background(AppColor.pulse, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+            }
+            .buttonStyle(RVPressStyle())
+            .accessibilityLabel(featureText("Fahrzeug oder Hintergrund hinzufügen", "Add vehicle or background"))
+            Spacer()
+            NavigationLink { FuelStationsView() } label: {
+                Label(featureText("Tankstellen", "Fuel stations"), systemImage: "fuelpump.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(AppColor.textPrimary)
+                    .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+                    .rvGlass(cornerRadius: RVRadius.l)
             }
         }
         .padding(.horizontal, RVSpacing.xl)
-        .padding(.top, scooter.photoUrl == nil ? RVSpacing.m : 110)
-        .padding(.bottom, RVSpacing.s)
-        .animation(.easeInOut(duration: 0.35), value: scooter.id)
+        .padding(.vertical, RVSpacing.m)
     }
+
+    /// Werte vom Gerät neu lesen: beim Öffnen, nach dem Zurückkehren und bei einem Fahrzeugwechsel.
+    private func refreshLocal() {
+        rides = RideSummary.load()
+        maintenance = vm.active.map { MaintenanceStore.statuses(for: $0) } ?? []
+    }
+
+    private func pickPhoto(_ scooter: ScooterProfile) { photoVehicleId = scooter.id; showPhotoPicker = true }
+
+    private func startRename(_ scooter: ScooterProfile) { renameText = scooter.nickname; renaming = scooter }
 
     private var emptyGarage: some View {
         VStack(spacing: RVSpacing.m) {
@@ -258,7 +160,7 @@ struct GarageView: View {
                 .font(.system(size: 30, weight: .semibold)).foregroundColor(AppColor.onBrand)
                 .frame(width: 68, height: 68).background(AppColor.brandGradient, in: Circle())
             Text(featureText("Deine Garage ist noch leer", "Your garage is still empty")).font(.headline).foregroundColor(AppColor.textPrimary)
-            Text(featureText("Füge dein erstes Fahrzeug hinzu – mit Foto wird es zum Hintergrund deiner Garage.", "Add your first vehicle – with a photo it becomes your garage background."))
+            Text(featureText("Füge dein erstes Fahrzeug hinzu – mit Foto steht es groß in deiner Garage.", "Add your first vehicle – with a photo it gets the big stage in your garage."))
                 .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
             Button { showAdd = true } label: {
                 Text(featureText("Fahrzeug hinzufügen", "Add vehicle")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.onBrand)
@@ -272,52 +174,76 @@ struct GarageView: View {
         .frame(maxHeight: .infinity)
     }
 
-    /// Liste statt ScrollView, damit Wischen zum Löschen (System-Geste) funktioniert. Hintergrund bleibt durchsichtig.
-    private var vehicleList: some View {
+    /// Liste statt ScrollView, damit Wischen (System-Geste) funktioniert. Alles rollt gemeinsam, auch das Fahrzeugfoto.
+    private func garageList(heroHeight: CGFloat) -> some View {
         List {
-            NavigationLink { RideLogView() } label: { GarageRideStrip() }
-                .listRowBackground(rowBackground())
-                .listRowSeparatorTint(AppColor.separator)
-                .listRowInsets(EdgeInsets(top: RVSpacing.m, leading: RVSpacing.xl, bottom: RVSpacing.m, trailing: RVSpacing.xl))
-            ForEach(vm.scooters) { scooter in
-                card(scooter)
-                    .listRowBackground(rowBackground(active: scooter.isSelected))
-                    .listRowSeparatorTint(AppColor.separator)
-                    .listRowInsets(EdgeInsets(top: RVSpacing.m, leading: RVSpacing.xl, bottom: RVSpacing.m, trailing: RVSpacing.xl))
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) { pendingDelete = scooter } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }
-                        if FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) {
-                            Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
-                                .tint(AppColor.orange)
-                        }
-                    }
-            }
-            Text(FeatureSwitch.vehicleSearchEnabled(for: auth.currentUser?.role) ? featureText("Nach links wischen: löschen oder als gestohlen melden", "Swipe left: delete or report stolen") : featureText("Nach links wischen: löschen", "Swipe left: delete"))
-                .font(.caption2).foregroundColor(AppColor.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            if FeatureSwitch.scooterConnect {
-                NavigationLink { ScooterConnectView() } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "dot.radiowaves.left.and.right").foregroundColor(AppColor.textPrimary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(featureText("Roller verbinden", "Connect scooter")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                            Text(featureText("Xiaomi/Ninebot über Bluetooth", "Xiaomi/Ninebot via Bluetooth")).font(.caption).foregroundColor(AppColor.textSecondary)
-                        }
-                        Spacer()
-                    }
+            if let active = vm.active {
+                Section {
+                    GarageHero(scooter: active, localPhoto: vm.localPhotos[active.id], isUploading: vm.uploading.contains(active.id), height: heroHeight) { pickPhoto(active) }
+                        .id(active.id)
+                        .transition(.opacity)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets())
                 }
-                .listRowBackground(rowBackground())
-                .listRowSeparatorTint(AppColor.separator)
-                .listRowInsets(EdgeInsets(top: RVSpacing.m, leading: RVSpacing.xl, bottom: RVSpacing.m, trailing: RVSpacing.xl))
+                Section {
+                    NavigationLink { RideProgressView() } label: { GarageRideStrip(summary: rides) }
+                        .listRowBackground(rowBackground())
+                    NavigationLink { MaintenanceView(vehicle: active) } label: { maintenanceRow }
+                        .listRowBackground(rowBackground())
+                        .listRowSeparatorTint(AppColor.separator)
+                }
+            }
+            Section {
+                ForEach(vm.scooters) { scooter in
+                    vehicleRow(scooter)
+                        .listRowBackground(rowBackground(active: scooter.isSelected))
+                        .listRowSeparatorTint(AppColor.separator)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            // Ohne `role: .destructive`: Die Zeile soll erst nach der Rückfrage verschwinden.
+                            Button { pendingDelete = scooter } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }.tint(AppColor.error)
+                            if searchEnabled {
+                                Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
+                                    .tint(AppColor.orange)
+                            }
+                        }
+                }
+                if FeatureSwitch.scooterConnect {
+                    NavigationLink { ScooterConnectView() } label: {
+                        infoRow(icon: "dot.radiowaves.left.and.right", title: featureText("Roller verbinden", "Connect scooter"),
+                                subtitle: featureText("Xiaomi/Ninebot über Bluetooth", "Xiaomi/Ninebot via Bluetooth"), tint: AppColor.accent)
+                    }
+                    .listRowBackground(rowBackground())
+                    .listRowSeparatorTint(AppColor.separator)
+                }
+            } header: {
+                Text(vm.scooters.count == 1 ? featureText("Mein Fahrzeug", "My vehicle") : featureText("Meine \(vm.scooters.count) Fahrzeuge", "My \(vm.scooters.count) vehicles"))
+                    .font(RVType.section).foregroundColor(AppColor.textPrimary).textCase(nil)
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(Color.clear)
+        .refreshable { if let uid = auth.currentUser?.uid { await vm.load(uid: uid) } }
     }
 
-    /// Zeilenfläche: leicht durchscheinend über dem Garagenfoto; das aktive Fahrzeug trägt links einen Akzentstreifen.
+    private var maintenanceRow: some View {
+        let due = maintenance.contains { $0.isDue }
+        return infoRow(icon: due ? "exclamationmark.triangle.fill" : "checklist", title: featureText("Pflege", "Maintenance"),
+                       subtitle: MaintenanceText.summary(maintenance), tint: due ? AppColor.warning : AppColor.accent)
+    }
+
+    private func infoRow(icon: String, title: String, subtitle: String, tint: Color) -> some View {
+        HStack(spacing: RVSpacing.m) {
+            RVIconTile(icon: icon, tint: tint, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                Text(subtitle).font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(2)
+            }
+        }
+        .padding(.vertical, RVSpacing.xs)
+    }
+
+    /// Zeilenfläche: leicht durchscheinend über dem Hintergrund; das aktive Fahrzeug trägt links einen Akzentstreifen.
     private func rowBackground(active: Bool = false) -> some View {
         ZStack(alignment: .leading) {
             AppColor.glassTint
@@ -325,245 +251,61 @@ struct GarageView: View {
         }
     }
 
-    private func card(_ scooter: ScooterProfile) -> some View {
+    /// Antippen macht das Fahrzeug aktiv; alles Weitere steckt im Menü.
+    private func vehicleRow(_ scooter: ScooterProfile) -> some View {
         HStack(spacing: RVSpacing.m) {
-            Button { photoVehicleId = scooter.id; showPhotoPicker = true } label: {
-                ZStack(alignment: .bottomTrailing) {
-                    if let photo = scooter.photoUrl, let url = URL(string: photo) {
-                        CachedAsyncImage(url: url) { phase in if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() } }
-                            .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
-                    } else {
-                        Image(systemName: iconName(for: scooter.vehicleCategory)).font(.system(size: 22, weight: .semibold))
-                            .foregroundColor(AppColor.onBrand)
-                            .frame(width: 52, height: 52)
-                            .background(AppColor.brandGradient, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
-                    }
-                    Image(systemName: "camera.fill").font(.system(size: 9, weight: .bold)).foregroundColor(AppColor.textPrimary)
-                        .frame(width: 18, height: 18).background(.ultraThinMaterial, in: Circle()).offset(x: 4, y: 4)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(featureText("Foto ändern", "Change photo"))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(displayName(scooter)).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
-                Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
-                    .font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(1)
-            }
-            Spacer(minLength: RVSpacing.s)
-            Button { renameText = scooter.nickname; renaming = scooter } label: {
-                Image(systemName: "pencil").font(.system(size: 15, weight: .semibold)).foregroundColor(AppColor.textPrimary)
-                    .frame(width: 34, height: 34).background(AppColor.fieldGlass, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(featureText("Name ändern", "Rename"))
             Button {
                 if let uid = auth.currentUser?.uid { Task { await vm.select(scooter, uid: uid) } }
             } label: {
-                Image(systemName: scooter.isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 24))
-                    .foregroundColor(scooter.isSelected ? AppColor.accent : AppColor.textSecondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(scooter.isSelected ? featureText("Aktives Fahrzeug", "Active vehicle") : featureText("Als aktiv wählen", "Set as active"))
-        }
-        .accessibilityElement(children: .contain)
-    }
-}
-
-/// Hintergrund der Garage: Foto des aktiven Fahrzeugs über den ganzen Bildschirm. Nach unten geht es weich in eine
-/// weichgezeichnete Fassung desselben Fotos über, darüber ein leichter Verlauf für die Lesbarkeit in Hell und Dunkel.
-/// Ohne Foto die normale Fläche. Android: `GarageBackdrop` in `GarageScreen.kt`.
-private struct GarageBackdrop: View {
-    let photoUrl: String?
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                AppColor.background
-                if let photoUrl, let url = URL(string: photoUrl) {
-                    CachedAsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            ZStack {
-                                image.resizable().scaledToFill()
-                                    .frame(width: geo.size.width, height: geo.size.height).clipped()
-                                // Weicher, verschwommener Übergang: unscharfe Kopie, nach unten zunehmend sichtbar.
-                                image.resizable().scaledToFill()
-                                    .frame(width: geo.size.width, height: geo.size.height).clipped()
-                                    .blur(radius: 30, opaque: true)
-                                    .mask(LinearGradient(stops: [
-                                        .init(color: .clear, location: 0.30),
-                                        .init(color: .black.opacity(0.6), location: 0.50),
-                                        .init(color: .black, location: 0.68),
-                                    ], startPoint: .top, endPoint: .bottom))
-                            }
-                            .transition(.opacity)
-                        } else {
-                            Color.clear
-                        }
+                HStack(spacing: RVSpacing.m) {
+                    thumbnail(scooter)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(scooter.displayName).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                        Text("\(scooter.vehicleCategory.localizedLabel) · \(scooter.brand) \(scooter.model)")
+                            .font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(1)
                     }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .id(photoUrl)
-                    LinearGradient(
-                        stops: [
-                            .init(color: AppColor.background.opacity(scheme == .dark ? 0.55 : 0.5), location: 0),
-                            .init(color: AppColor.background.opacity(0.12), location: 0.22),
-                            .init(color: AppColor.background.opacity(scheme == .dark ? 0.35 : 0.3), location: 0.45),
-                            .init(color: AppColor.background.opacity(scheme == .dark ? 0.62 : 0.58), location: 0.7),
-                            .init(color: AppColor.background.opacity(scheme == .dark ? 0.78 : 0.74), location: 1),
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
+                    Spacer(minLength: RVSpacing.s)
+                    Image(systemName: scooter.isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundColor(scooter.isSelected ? AppColor.accent : AppColor.textSecondary)
                 }
+                .contentShape(Rectangle())
             }
-            .ignoresSafeArea()
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// Fahrzeug hinzufügen: Foto (optional, wird Garagen-Hintergrund), Typ, Marke, Modell, Name. Android: `AddVehicleSheet`.
-struct AddScooterSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let models: [ScooterModel]
-    let onSave: (ScooterProfile, Data?) -> Void
-
-    @State private var category: VehicleCategory
-    @State private var brand = ""
-    @State private var model = ""
-    @State private var nickname = ""
-    @State private var photoItem: PhotosPickerItem?
-    @State private var photoData: Data?
-
-    init(models: [ScooterModel], defaultCategory: VehicleCategory, onSave: @escaping (ScooterProfile, Data?) -> Void) {
-        self.models = models
-        self.onSave = onSave
-        _category = State(initialValue: defaultCategory)
-    }
-
-    private var brandSuggestions: [String] {
-        let pool = models.filter { $0.vehicleCategory == category }
-        let needle = brand.trimmingCharacters(in: .whitespaces).lowercased()
-        let all = Array(Set(pool.map { $0.brand })).sorted()
-        if needle.isEmpty { return Array(all.prefix(8)) }
-        let matches = all.filter { $0.lowercased().contains(needle) && $0.lowercased() != needle }
-        return Array(matches.prefix(8))
-    }
-
-    private var modelSuggestions: [String] {
-        let pool = models.filter { $0.vehicleCategory == category && $0.brand.lowercased() == brand.trimmingCharacters(in: .whitespaces).lowercased() }
-        let needle = model.trimmingCharacters(in: .whitespaces).lowercased()
-        let all = Array(Set(pool.map { $0.model })).sorted()
-        if needle.isEmpty { return Array(all.prefix(8)) }
-        return Array(all.filter { $0.lowercased().contains(needle) && $0.lowercased() != needle }.prefix(8))
-    }
-
-    private var canSave: Bool {
-        !brand.trimmingCharacters(in: .whitespaces).isEmpty && !model.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: RVSpacing.l) {
-                    photoPicker
-
-                    sectionLabel(featureText("Fahrzeugtyp", "Vehicle type"))
-                    VehicleCategorySingleSelectRow(selected: $category)
-
-                    sectionLabel(featureText("Marke und Modell", "Brand and model"))
-                    RidiverseTextField(label: LocalizedStringKey(featureText("Marke", "Brand")), text: $brand, capitalization: .words)
-                    suggestionRow(brandSuggestions) { brand = $0 }
-                    RidiverseTextField(label: LocalizedStringKey(featureText("Modell", "Model")), text: $model, capitalization: .words)
-                    suggestionRow(modelSuggestions) { model = $0 }
-
-                    sectionLabel(featureText("Name (optional)", "Name (optional)"))
-                    RidiverseTextField(label: LocalizedStringKey(featureText("z. B. Blitz", "e.g. Lightning")), text: $nickname, capitalization: .words)
-                    Text(featureText("Den Namen kannst du später mit dem Stift ändern.", "You can change the name later with the pencil."))
-                        .font(.caption).foregroundColor(AppColor.textSecondary)
+            .buttonStyle(RVPressStyle())
+            .accessibilityLabel(scooter.displayName)
+            .accessibilityHint(scooter.isSelected ? "" : featureText("Als aktiv wählen", "Set as active"))
+            .accessibilityAddTraits(scooter.isSelected ? [.isButton, .isSelected] : .isButton)
+            Menu {
+                Button { startRename(scooter) } label: { Label(featureText("Name ändern", "Rename"), systemImage: "pencil") }
+                Button { pickPhoto(scooter) } label: { Label(featureText("Foto ändern", "Change photo"), systemImage: "camera") }
+                if searchEnabled {
+                    Button { missingVehicle = scooter } label: { Label(featureText("Als gestohlen melden", "Report stolen"), systemImage: "magnifyingglass") }
                 }
-                .padding(RVSpacing.xl)
+                Button(role: .destructive) { pendingDelete = scooter } label: { Label(featureText("Löschen", "Delete"), systemImage: "trash") }
+            } label: {
+                Image(systemName: "ellipsis").font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .background(Color.clear)
-            .safeAreaInset(edge: .bottom) {
-                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Hinzufügen", "Add")), isEnabled: canSave) {
-                    onSave(ScooterProfile(
-                        vehicleCategory: category,
-                        brand: brand.trimmingCharacters(in: .whitespaces),
-                        model: model.trimmingCharacters(in: .whitespaces),
-                        nickname: String(nickname.trimmingCharacters(in: .whitespaces).prefix(40))
-                    ), photoData)
-                    dismiss()
-                }
-                .padding(.horizontal, RVSpacing.xl).padding(.vertical, RVSpacing.m)
-                .background(.ultraThinMaterial)
-            }
-            .navigationTitle(featureText("Fahrzeug hinzufügen", "Add vehicle"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(featureText("Abbrechen", "Cancel")) { dismiss() } }
-            }
-        }
-        .rideverseAppearance()
-        .rvGlassSheet()
-        .onChange(of: photoItem) { value in
-            guard let value else { return }
-            Task { photoData = try? await value.loadTransferable(type: Data.self) }
+            .accessibilityLabel(featureText("Mehr zu ", "More for ") + scooter.displayName)
         }
     }
 
-    /// Auswahlfläche fürs Foto mit klarem Hinweis, wofür es verwendet wird.
-    private var photoPicker: some View {
-        PhotosPicker(selection: $photoItem, matching: .images) {
+    private func thumbnail(_ scooter: ScooterProfile) -> some View {
+        GaragePhoto(local: vm.localPhotos[scooter.id], url: scooter.photoUrl) { image in
             ZStack {
-                if let photoData, let image = UIImage(data: photoData) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(maxWidth: .infinity).frame(height: 180).clipped()
-                    VStack {
-                        Spacer()
-                        Label(featureText("Foto ändern", "Change photo"), systemImage: "arrow.triangle.2.circlepath.camera")
-                            .font(.caption.weight(.semibold)).foregroundColor(.white)
-                            .padding(.horizontal, RVSpacing.m).padding(.vertical, 6)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .environment(\.colorScheme, .dark)
-                            .padding(RVSpacing.s)
-                    }
+                if let image {
+                    image.resizable().scaledToFill()
                 } else {
-                    VStack(spacing: RVSpacing.s) {
-                        Image(systemName: "camera.fill")
-                            .font(.system(size: 24, weight: .semibold)).foregroundColor(AppColor.onBrand)
-                            .frame(width: 56, height: 56).background(AppColor.brandGradient, in: Circle())
-                        Text(featureText("Foto hinzufügen", "Add photo")).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
-                        Text(featureText("Optional – das Foto wird dein Garagen-Hintergrund.", "Optional – the photo becomes your garage background."))
-                            .font(.caption).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, RVSpacing.l)
+                    AppColor.brandGradient
+                    Image(systemName: scooter.vehicleCategory.symbolName).font(.title3.weight(.semibold)).foregroundColor(AppColor.onBrand)
+                }
+                if vm.uploading.contains(scooter.id) {
+                    Color.black.opacity(0.4)
+                    ProgressView().tint(.white)
                 }
             }
-            .frame(maxWidth: .infinity).frame(height: 180)
-            .background(AppColor.fieldGlass)
-            .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.separator, style: StrokeStyle(lineWidth: 1, dash: photoData == nil ? [6, 4] : [])))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func sectionLabel(_ text: String) -> some View {
-        Text(text).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textSecondary)
-    }
-
-    @ViewBuilder
-    private func suggestionRow(_ suggestions: [String], pick: @escaping (String) -> Void) -> some View {
-        if !suggestions.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(suggestions, id: \.self) { suggestion in
-                        RidiverseChip(title: suggestion, onDark: false) { pick(suggestion) }
-                    }
-                }
-            }
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
         }
     }
 }

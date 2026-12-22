@@ -73,7 +73,10 @@ struct ClubTabContent: View {
     private func vehicleCard(_ vehicle: ClubVehicle) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ClubImage(url: vehicle.imageUrl) {
-                ZStack { AppColor.surfaceElevated; Image(systemName: "bicycle").font(.title).foregroundColor(AppColor.textSecondary) }
+                ZStack {
+                    AppColor.surfaceElevated
+                    RVClubMark().foregroundColor(AppColor.textSecondary.opacity(0.35)).padding(RVSpacing.xxl)
+                }
             }
             .frame(height: 150)
             HStack(alignment: .top) {

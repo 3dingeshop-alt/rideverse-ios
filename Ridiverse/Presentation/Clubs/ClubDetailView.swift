@@ -16,9 +16,14 @@ import PhotosUI
     @Published var error: String?
     @Published var notice: String?
     @Published var gone = false
+    /// Beitreten, Verlassen oder Zurückziehen läuft noch (die Oberfläche zeigt das Ergebnis schon).
+    @Published var pendingMembership = false
+    /// Vorläufige Änderung der Mitgliederzahl, bis der Server den neuen Stand liefert.
+    @Published var memberDelta = 0
     private let repo = ClubRepository()
     var isOwner: Bool { role == "OWNER" }
-    var isMember: Bool { role != nil }
+    /// Erst nach der Serverbestätigung: vorher gäbe es für Chat und Beiträge noch keine Rechte.
+    var isMember: Bool { role != nil && !pendingMembership }
     var myUid: String? { repo.myUid }
 
     func load(_ id: String) async {
@@ -42,9 +47,34 @@ import PhotosUI
         do { try await action(); await load(id) } catch { self.error = error.clubMessage }
     }
 
-    func join(_ id: String) async { await run(id) { _ = try await self.repo.join(id) } }
-    func cancelRequest(_ id: String) async { await run(id) { try await self.repo.cancelRequest(id) } }
-    func leave(_ id: String) async { await run(id) { try await self.repo.leave(id) } }
+    func join(_ id: String) async {
+        let open = club?.joinPolicy == .open
+        await membership(id, apply: {
+            if open { self.role = "MEMBER"; self.memberDelta = 1 } else { self.requested = true }
+        }) { _ = try await self.repo.join(id) }
+    }
+    func cancelRequest(_ id: String) async { await membership(id, apply: { self.requested = false }) { try await self.repo.cancelRequest(id) } }
+    func leave(_ id: String) async {
+        await membership(id, apply: { self.role = nil; self.memberDelta = -1 }) { try await self.repo.leave(id) }
+    }
+
+    /// Ergebnis sofort anzeigen, dann beim Server nachholen; bei einem Fehler zurücknehmen.
+    private func membership(_ id: String, apply: () -> Void, _ action: () async throws -> Void) async {
+        guard !pendingMembership else { return }
+        let before = (role: role, requested: requested)
+        pendingMembership = true; error = nil
+        apply()
+        RVHaptic.light()
+        do {
+            try await action()
+            await load(id)
+        } catch {
+            role = before.role; requested = before.requested
+            self.error = error.clubMessage
+        }
+        memberDelta = 0
+        pendingMembership = false
+    }
     func decide(_ id: String, _ uid: String, accept: Bool) async { await run(id) { try await self.repo.decide(id, uid: uid, accept: accept) } }
     func remove(_ id: String, _ uid: String) async { await run(id) { try await self.repo.remove(id, uid: uid) } }
     func deletePost(_ id: String, _ postId: String) async { await run(id) { try await self.repo.deletePost(postId) } }
@@ -145,6 +175,15 @@ struct ClubDetailView: View {
             header(club)
             if !club.description.isEmpty { about(club.description) }
             actionButton(club)
+            if model.pendingMembership {
+                HStack(spacing: RVSpacing.s) {
+                    ProgressView().tint(AppColor.accent)
+                    Text(model.role != nil ? featureText("Du bist dabei – wird bestätigt …", "You're in – confirming …")
+                                           : featureText("Wird gespeichert …", "Saving …"))
+                        .font(.footnote).foregroundColor(AppColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
             if model.isMember { ClubSocialLinks(clubId: clubId, name: club.name, myUid: model.myUid, isOwner: model.isOwner) }
             if model.checkingImage { ClubImageCheckStatus() }
             if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
@@ -175,7 +214,7 @@ struct ClubDetailView: View {
             Text([club.city, club.joinPolicy == .open ? featureText("Offen", "Open") : featureText("Auf Anfrage", "By request")].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
             HStack(spacing: 0) {
-                stat(club.memberCount, featureText("Mitglieder", "Members")).frame(maxWidth: .infinity)
+                stat(max(0, club.memberCount + model.memberDelta), featureText("Mitglieder", "Members")).frame(maxWidth: .infinity)
                 stat(club.postCount, featureText("Beiträge", "Posts")).frame(maxWidth: .infinity)
                 stat(club.points, featureText("Punkte", "Points")).frame(maxWidth: .infinity)
             }
@@ -203,7 +242,7 @@ struct ClubDetailView: View {
     }
 
     @ViewBuilder private func actionButton(_ club: Club) -> some View {
-        if !model.isMember {
+        if model.role == nil {
             if model.requested {
                 bigButton(featureText("Anfrage zurückziehen", "Withdraw request"), filled: false) { Task { await model.cancelRequest(clubId) } }
             } else {

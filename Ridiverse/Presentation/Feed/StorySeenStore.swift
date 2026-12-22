@@ -30,6 +30,7 @@ import FirebaseAuth
         UserDefaults.standard.set(Array(seen.union([id])), forKey: key)
         count()
     }
+    func isSeen(_ id: String) -> Bool { seen.contains(id) }
     private func count() {
         let known = seen, now = Date().timeIntervalSince1970 * 1000
         unseen = Set(latest.filter { $0.uid != uid && $0.expires > now && !known.contains($0.id) }.map(\.uid)).count

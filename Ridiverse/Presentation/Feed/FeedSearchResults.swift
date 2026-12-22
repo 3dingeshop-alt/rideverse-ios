@@ -24,6 +24,47 @@ struct SearchHit: Identifiable {
         let millis = (row["createdAtEpochMillis"] as? NSNumber)?.doubleValue ?? 0
         created = millis > 0 ? Date(timeIntervalSince1970: millis / 1000) : nil
     }
+
+    /// Schon geladener Inhalt: erscheint ohne Umweg über den Server.
+    init(item: FeedItem) {
+        collection = item.isVideo ? "shorts" : "posts"
+        sourceId = item.id
+        username = item.authorUsername
+        avatarUrl = item.authorAvatarUrl
+        likes = item.likeCount
+        created = Date(timeIntervalSince1970: Double(item.createdAtEpochMillis) / 1000)
+        switch item {
+        case .video(let short):
+            title = short.caption
+            imageUrl = short.thumbnailUrl.flatMap { URL(string: $0) }
+        case .post(let post):
+            title = post.text
+            imageUrl = post.imageUrl.flatMap { URL(string: $0) }
+        }
+    }
+
+    /// Autor eines schon geladenen Inhalts.
+    init(authorOf item: FeedItem) {
+        collection = "users"
+        sourceId = item.authorUid
+        title = ""
+        username = item.authorUsername
+        imageUrl = nil
+        avatarUrl = item.authorAvatarUrl
+        likes = 0
+        created = nil
+    }
+
+    /// Sofortige Treffer aus dem geladenen Feed: erst Personen, dann Inhalte.
+    static func local(_ query: String, in items: [FeedItem]) -> [SearchHit] {
+        let needle = query.trimmingCharacters(in: CharacterSet(charactersIn: " #@"))
+        guard needle.count >= 2 else { return [] }
+        func matches(_ text: String) -> Bool { text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        var known = Set<String>()
+        let people = items.filter { matches($0.authorUsername) && known.insert($0.authorUid).inserted }.map { SearchHit(authorOf: $0) }
+        let content = items.map { SearchHit(item: $0) }.filter { matches($0.title) || matches($0.username) }.sorted { $0.likes > $1.likes }
+        return people + content
+    }
 }
 
 /// Die letzten Suchbegriffe, nur auf diesem Gerät.
@@ -56,6 +97,8 @@ struct SearchUserRow: View {
 
 struct SearchGridCell: View {
     let hit: SearchHit
+    /// Der Inhalt wird gerade geholt.
+    var opening = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: RVSpacing.xs) {
@@ -78,14 +121,17 @@ struct SearchGridCell: View {
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                .overlay {
+                    if opening { ZStack { Color.black.opacity(0.35); ProgressView().tint(.white) } }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
             Text(hit.title).font(.footnote).foregroundColor(AppColor.textPrimary).lineLimit(2).multilineTextAlignment(.leading)
             HStack(spacing: RVSpacing.xs) {
                 AuthorAvatar(avatarUrl: hit.avatarUrl, username: hit.username, size: 20)
                 Text(hit.username).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "heart")
-                Text("\(hit.likes)")
+                Image(systemName: "heart.fill").foregroundColor(AppColor.heart)
+                Text(hit.likes.compactCount)
             }
             .font(.caption2).foregroundColor(AppColor.textSecondary)
             if let created = hit.created {

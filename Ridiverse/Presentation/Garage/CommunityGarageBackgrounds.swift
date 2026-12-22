@@ -1,6 +1,5 @@
 import SwiftUI
 import PhotosUI
-import ImageIO
 import FirebaseFunctions
 import FirebaseAuth
 
@@ -21,45 +20,51 @@ import FirebaseAuth
         let uid=Auth.auth().currentUser?.uid
         if owner != uid { owner=uid;selectedURL=uid.flatMap { UserDefaults.standard.string(forKey:"garage-backdrop-"+$0) };items=[];loadedAt = .distantPast }
         guard uid != nil, Date().timeIntervalSince(loadedAt)>60 else { return }
-        do { let result=try await call("getGarageBackdrop");guard owner==uid else{return};selectedURL=result["selectedUrl"] as? String;if let uid { UserDefaults.standard.set(selectedURL,forKey:"garage-backdrop-"+uid) };loadedAt=Date() }catch{}
+        let started=Date()
+        do { let result=try await call("getGarageBackdrop");guard owner==uid,loadedAt<started else{return};selectedURL=result["selectedUrl"] as? String;if let uid { UserDefaults.standard.set(selectedURL,forKey:"garage-backdrop-"+uid) };loadedAt=Date() }catch{}
     }
     func load() async {
         guard !busy else{return};busy=true;defer{busy=false}
-        do { let result=try await call("getGarageBackgrounds");items=result.featureRows("items");canReview=result.featureBool("canReview");canDelete=result.featureBool("canDelete");selectedURL=result["selectedUrl"] as? String }catch{message=error.localizedDescription}
+        let started=Date()
+        do { let result=try await call("getGarageBackgrounds");items=result.featureRows("items");canReview=result.featureBool("canReview");canDelete=result.featureBool("canDelete");if loadedAt<started{selectedURL=result["selectedUrl"] as? String} }catch{message=error.localizedDescription}
     }
-    func select(_ id:String?) async {
-        guard !busy else{return};busy=true;defer{busy=false}
+    /// Der Hintergrund wechselt sofort; lehnt der Server ab, kommt der vorherige zurück. `url` ist die Adresse aus der Liste.
+    func select(_ id:String?,url:String?) async {
+        guard selectedURL != url else{return}
+        let previous=selectedURL
+        show(url);loadedAt=Date();RVHaptic.light()
         do {
             let result=try await call("selectGarageBackground",["id":id as Any? ?? NSNull()])
-            selectedURL=result["url"] as? String
-            if let uid=Auth.auth().currentUser?.uid { UserDefaults.standard.set(selectedURL,forKey:"garage-backdrop-"+uid) }
-            if let text=selectedURL,let url=URL(string:text),url.scheme=="https",url.host=="firebasestorage.googleapis.com" {
-                // Vorladen in den dauerhaften Bild-Cache (den GarageBackdrop liest, auch offline). V3: Scheitert nur das Vorladen
-                // (z. B. schlechte Verbindung), ist die Auswahl trotzdem gespeichert – kein Fehler „-1016“ mehr, die Garage lädt das Bild später.
-                _ = await RVImageCache.image(for:url)
-            }
-            message=featureText("Hintergrund übernommen.","Background selected.")
-        }catch{message=error.localizedDescription}
+            guard selectedURL==url else{return} // inzwischen wurde etwas anderes gewählt
+            show(result["url"] as? String)
+        }catch{
+            guard selectedURL==url else{return}
+            show(previous);message=error.localizedDescription
+        }
+    }
+    private func show(_ url:String?) {
+        withAnimation(RVMotion.settle){selectedURL=url}
+        if let uid=Auth.auth().currentUser?.uid { UserDefaults.standard.set(url,forKey:"garage-backdrop-"+uid) }
     }
     func upload(_ data:Data) async {
         guard !busy else{return};busy=true;defer{busy=false}
         do {
             // V3: gemeinsame Aufbereitung (auch große 48-MP-Fotos, Rückfall über UIImage, verständliche Fehlertexte statt -1016).
-            let jpeg=try RVImagePrep.jpeg(from:data)
+            let jpeg=try await Task.detached(priority:.userInitiated){try RVImagePrep.jpeg(from:data)}.value
             let result=try await call("uploadGarageBackground",["id":UUID().uuidString,"publishToCommunity":true,"imageBase64":jpeg.base64EncodedString()])
             message=result.featureString("status")=="PUBLIC" ? featureText("Dein Hintergrund ist verfügbar.","Your background is available.") : featureText("Dein Bild wartet auf eine menschliche Prüfung.","Your image is awaiting human review.")
         }catch{message=error.localizedDescription}
     }
     /// Löscht einen Hintergrund (Admin oder die hochladende Person; der Server prüft das). Identisch zu Android `GarageBackgroundRepository.delete`.
-    func delete(_ id:String) async {
-        guard !busy else{return};busy=true
-        do{_ = try await call("deleteGarageBackground",["id":id]);message=featureText("Hintergrund gelöscht.","Background deleted.")}catch{message=error.localizedDescription}
-        busy=false;await load()
-    }
-    func review(_ id:String,approve:Bool) async {
-        guard !busy else{return};busy=true
-        do{_ = try await call("reviewGarageBackground",["id":id,"approve":approve])}catch{message=error.localizedDescription}
-        busy=false;await load()
+    func delete(_ id:String) async { await removeRow(id,"deleteGarageBackground",["id":id]) }
+    func review(_ id:String,approve:Bool) async { await removeRow(id,"reviewGarageBackground",["id":id,"approve":approve]) }
+    /// Nimmt den Eintrag sofort aus der Liste; bei einem Fehler steht er wieder an seiner Stelle.
+    private func removeRow(_ id:String,_ name:String,_ data:[String:Any]) async {
+        guard let index=items.firstIndex(where:{$0.featureString("id")==id}) else{return}
+        let row=items[index]
+        withAnimation(RVMotion.settle){_ = items.remove(at:index)}
+        do{_ = try await call(name,data);await load()}
+        catch{withAnimation(RVMotion.settle){items.insert(row,at:min(index,items.count))};message=error.localizedDescription}
     }
 }
 
@@ -71,12 +76,40 @@ struct CommunityGarageBackgroundsView: View {
     @State private var bytes:Data?
     @State private var consent=false
     @State private var pendingDelete:String?
+    private func isSelected(_ row:[String:Any])->Bool{ model.selectedURL != nil && (row["url"] as? String) == model.selectedURL }
     private func statusText(_ status:String)->String{
         switch status {
         case "FAILED": return featureText("Hochladen fehlgeschlagen – du kannst den Eintrag löschen.","Upload failed – you can delete this entry.")
         case "PROCESSING": return featureText("Wird verarbeitet …","Processing …")
         case "REJECTED": return featureText("Abgelehnt","Rejected")
         default: return featureText("Wartet auf Freigabe","Awaiting approval")
+        }
+    }
+    private func tile(_ row:[String:Any])->some View {
+        VStack(alignment:.leading,spacing:RVSpacing.s){
+            if row.featureString("status")=="PUBLIC" {
+                let selected=isSelected(row)
+                Button{Task{await model.select(row.featureString("id"),url:row["url"] as? String)}}label:{
+                    BackgroundThumbnail(row:row)
+                        .overlay(RoundedRectangle(cornerRadius:RVRadius.m).stroke(selected ? AppColor.pulse : AppColor.glassBorder,lineWidth:selected ? 3 : 0.5))
+                        .overlay(alignment:.topTrailing){if selected{Image(systemName:"checkmark.circle.fill").font(.title3).foregroundColor(AppColor.pulse).padding(RVSpacing.s)}}
+                }.buttonStyle(RVPressStyle())
+                    .accessibilityLabel(row.featureString("title")).accessibilityAddTraits(selected ? [.isButton,.isSelected] : .isButton)
+                Text(row.featureString("title")).font(.footnote.weight(.semibold)).lineLimit(1)
+            }else{
+                BackgroundThumbnail(row:row)
+                Text(row.featureString("title")).font(.footnote.weight(.semibold)).lineLimit(1)
+                Text(statusText(row.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary)
+                if model.canReview && row.featureString("status")=="REVIEW" {
+                    HStack{
+                        Button(featureText("Freigeben","Approve")){Task{await model.review(row.featureString("id"),approve:true)}}
+                        Button(featureText("Ablehnen","Reject"),role:.destructive){Task{await model.review(row.featureString("id"),approve:false)}}
+                    }.font(.footnote.weight(.semibold)).buttonStyle(.borderless)
+                }
+            }
+            if model.canDelete || row["own"] as? Bool == true {
+                Button(featureText("Löschen","Delete"),role:.destructive){pendingDelete=row.featureString("id")}.font(.footnote.weight(.semibold)).frame(minHeight:44)
+            }
         }
     }
     var body:some View {
@@ -90,30 +123,15 @@ struct CommunityGarageBackgroundsView: View {
                         Toggle(featureText("Dieses Bild öffentlich als Garagenhintergrund teilen","Share this image publicly as a garage background"),isOn:$consent)
                         Button(featureText("Hintergrund hochladen","Upload background")){if let bytes{Task{await model.upload(bytes)}}}.buttonStyle(.borderedProminent).disabled(bytes==nil || !consent || model.busy)
                     }else{
-                        Button(featureText("Wieder Fahrzeugfoto verwenden","Use vehicle photo again")){Task{await model.select(nil)}}.disabled(model.busy)
-                        LazyVStack(alignment:.leading,spacing:RVSpacing.l){ForEach(model.items,id:\.featureIdentity){row in
-                            VStack(alignment:.leading,spacing:RVSpacing.m){
-                                BackgroundThumbnail(row:row)
-                                Text(row.featureString("title")).font(.headline)
-                                if row.featureString("status")=="PUBLIC" {
-                                    Button(featureText("Herunterladen & verwenden","Download & use")){Task{await model.select(row.featureString("id"))}}.disabled(model.busy)
-                                }else{
-                                    Text(statusText(row.featureString("status"))).font(.caption).foregroundColor(AppColor.textSecondary)
-                                    if model.canReview && row.featureString("status")=="REVIEW" {
-                                        HStack{
-                                            Button(featureText("Freigeben","Approve")){Task{await model.review(row.featureString("id"),approve:true)}}
-                                            Button(featureText("Ablehnen","Reject"),role:.destructive){Task{await model.review(row.featureString("id"),approve:false)}}
-                                        }.disabled(model.busy)
-                                    }
-                                }
-                                if model.canDelete || row["own"] as? Bool == true {
-                                    Button(featureText("Löschen","Delete"),role:.destructive){pendingDelete=row.featureString("id")}.font(.body.weight(.semibold)).frame(minHeight:44).disabled(model.busy)
-                                }
-                                Divider()
-                            }
+                        if model.selectedURL != nil {
+                            Button{Task{await model.select(nil,url:nil)}}label:{Label(featureText("Wieder Fahrzeugfoto verwenden","Use vehicle photo again"),systemImage:"arrow.uturn.backward")}
+                                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
+                        }
+                        LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:RVSpacing.m,alignment:.top),count:2),spacing:RVSpacing.l){ForEach(model.items,id:\.featureIdentity){row in
+                            tile(row)
                         }}
                     }
-                    if model.busy{ProgressView()}
+                    if model.busy{ProgressView().frame(maxWidth:.infinity)}
                     if let message=model.message{Text(message).font(.footnote).foregroundColor(AppColor.textSecondary)}
                 }.padding(RVSpacing.l)
             }.background(AppColor.background).foregroundColor(AppColor.textPrimary)

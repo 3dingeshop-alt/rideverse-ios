@@ -9,9 +9,13 @@ import SwiftUI
     @Published var requested: Set<String> = []
     @Published var loading = false
     @Published var error: String?
+    /// Beitritte, die noch auf den Server warten.
+    @Published var pending: Set<String> = []
+    /// Meine Clubs, die weder unter „Beliebt“ noch unter „Neu“ stehen.
+    @Published private var others: [Club] = []
     private let repo = ClubRepository()
 
-    var mine: [Club] { (popular + newest).reduce(into: [Club]()) { list, club in if roles[club.id] != nil, !list.contains(where: { $0.id == club.id }) { list.append(club) } } }
+    var mine: [Club] { (popular + newest + results + others).reduce(into: [Club]()) { list, club in if roles[club.id] != nil, !list.contains(where: { $0.id == club.id }) { list.append(club) } } }
 
     func load() async {
         loading = true; error = nil
@@ -23,7 +27,19 @@ import SwiftUI
             popular = try await loadedPopular
             newest = try await loadedNewest
             let state = try await loadedMine
-            roles = state.roles; requested = state.requested
+            // Noch laufende Beitritte nicht durch einen älteren Serverstand überschreiben.
+            var nextRoles = state.roles, nextRequested = state.requested
+            for id in pending {
+                if let role = roles[id] { nextRoles[id] = role }
+                if requested.contains(id) { nextRequested.insert(id) }
+            }
+            roles = nextRoles; requested = nextRequested
+            let listed = Set((popular + newest).map(\.id))
+            var extra: [Club] = []
+            for id in roles.keys.filter({ !listed.contains($0) }).sorted().prefix(20) {
+                if let found = try? await repo.club(id) { extra.append(found) }
+            }
+            others = extra
         } catch { self.error = error.clubMessage }
     }
 
@@ -33,12 +49,22 @@ import SwiftUI
         results = (try? await repo.search(needle)) ?? []
     }
 
+    /// Sofort als beigetreten bzw. angefragt anzeigen; bei einem Fehler zurücknehmen.
     func join(_ club: Club) async {
+        guard !pending.contains(club.id), roles[club.id] == nil, !requested.contains(club.id) else { return }
+        pending.insert(club.id); error = nil
+        RVHaptic.light()
+        if club.joinPolicy == .open { roles[club.id] = "MEMBER" } else { requested.insert(club.id) }
         do {
             let status = try await repo.join(club.id)
-            if status == "requested" { requested.insert(club.id) } else { roles[club.id] = "MEMBER" }
+            pending.remove(club.id)
+            if status == "requested" { roles[club.id] = nil; requested.insert(club.id) } else { requested.remove(club.id); roles[club.id] = "MEMBER" }
             await load()
-        } catch { self.error = error.clubMessage }
+        } catch {
+            pending.remove(club.id)
+            roles[club.id] = nil; requested.remove(club.id)
+            self.error = error.clubMessage
+        }
     }
 
     func state(of club: Club) -> ClubJoinState {
@@ -128,7 +154,7 @@ struct ClubsView: View {
     }
 
     private func card(_ club: Club, width: CGFloat?) -> some View {
-        ClubCard(club: club, state: model.state(of: club), join: { Task { await model.join(club) } }, width: width)
+        ClubCard(club: club, state: model.state(of: club), join: { Task { await model.join(club) } }, width: width, pending: model.pending.contains(club.id))
     }
 
     @ViewBuilder private func row(_ title: String, _ clubs: [Club]) -> some View {

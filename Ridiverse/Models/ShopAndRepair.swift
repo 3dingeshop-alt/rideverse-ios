@@ -62,7 +62,7 @@ struct RepairEntry: Identifiable, Equatable {
 
     init(id: String, data: [String: Any]) {
         self.id = id
-        self.vehicleCategory = VehicleCategory(rawValue: data.string("vehicleCategory")) ?? .eScooter
+        self.vehicleCategory = VehicleCategory.decode(data)
         self.brand = data.string("brand")
         self.model = data.string("model")
         self.errorCode = data.string("errorCode")

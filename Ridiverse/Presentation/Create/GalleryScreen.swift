@@ -17,6 +17,8 @@ struct GalleryScreen: View {
     @State private var status: PHAuthorizationStatus = .notDetermined
     @State private var busy = false
     @State private var failed = false
+    /// Fortschritt beim Laden aus iCloud (0…1).
+    @State private var progress: Double = 0
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 
@@ -54,6 +56,18 @@ struct GalleryScreen: View {
                         }
                     }
                 }
+            }
+            if busy {
+                VStack(spacing: RVSpacing.xs) {
+                    if progress > 0 && progress < 1 {
+                        ProgressView(value: progress).tint(AppColor.pulse)
+                        Text(featureText("Aus iCloud laden … \(Int(progress * 100)) %", "Loading from iCloud … \(Int(progress * 100)) %"))
+                    } else {
+                        Text(featureText("Datei wird vorbereitet …", "Preparing file …"))
+                    }
+                }
+                .font(.footnote).foregroundColor(AppColor.textSecondary)
+                .padding(.horizontal, RVSpacing.l).padding(.top, RVSpacing.s)
             }
             if failed { Text(featureText("Die Datei konnte nicht geladen werden.", "The file could not be loaded.")).font(.footnote).foregroundColor(AppColor.error) }
             RidiversePrimaryButton(title: LocalizedStringKey(featureText("Weiter", "Next")), isLoading: busy, isEnabled: selected != nil) {
@@ -104,10 +118,13 @@ struct GalleryScreen: View {
 
     @MainActor private func next() async {
         guard let asset = selected, !busy else { return }
-        busy = true; failed = false
+        busy = true; failed = false; progress = 0
         defer { busy = false }
         if asset.mediaType == .video {
-            if let url = await GalleryExport.video(asset) { onVideo(url) } else { failed = true }
+            let url = await GalleryExport.video(asset) { value in
+                Task { @MainActor in progress = value }
+            }
+            if let url { onVideo(url) } else { failed = true }
         } else {
             if let data = await GalleryExport.photo(asset) { onPhoto(data) } else { failed = true }
         }
@@ -116,11 +133,12 @@ struct GalleryScreen: View {
 
 /// Holt die ausgewählte Datei (auch aus iCloud) in eine eigene temporäre Datei.
 enum GalleryExport {
-    static func video(_ asset: PHAsset) async -> URL? {
+    static func video(_ asset: PHAsset, progress: @escaping (Double) -> Void = { _ in }) async -> URL? {
         await withCheckedContinuation { continuation in
             let options = PHVideoRequestOptions()
             options.isNetworkAccessAllowed = true
             options.deliveryMode = .highQualityFormat
+            options.progressHandler = { value, _, _, _ in progress(value) }
             PHImageManager.default().requestExportSession(forVideo: asset, options: options, exportPreset: AVAssetExportPresetHighestQuality) { session, _ in
                 guard let session else { continuation.resume(returning: nil); return }
                 let output = FileManager.default.temporaryDirectory.appendingPathComponent("gallery-\(UUID().uuidString).mov")

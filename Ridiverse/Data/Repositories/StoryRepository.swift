@@ -10,7 +10,7 @@ struct RideStory: Identifiable {
     /// Nur bei Video-Storys; `image` ist dann das Vorschaubild.
     let video: String?
     let videoSeconds: Double?
-    let reported: Bool
+    var reported: Bool
     let expires: Double
     init?(_ row: [String: Any]) {
         guard let id = row["id"] as? String, let uid = row["authorUid"] as? String,

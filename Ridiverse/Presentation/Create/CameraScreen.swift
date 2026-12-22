@@ -41,6 +41,9 @@ struct CameraScreen: View {
     @State private var showSounds = false
     @State private var showLongInfo = false
     @State private var player: AVAudioPlayer?
+    @AppStorage("rideverse.camera.grid") private var grid = false
+    @State private var pinchBase: CGFloat?
+    @State private var draftThumbnail: UIImage?
 
     private var modes: [(CaptureMode, String)] {
         var list: [(CaptureMode, String)] = []
@@ -58,17 +61,32 @@ struct CameraScreen: View {
             VStack(spacing: 0) {
                 ZStack {
                     if camera.denied { deniedView }
-                    else { CameraPreview(session: camera.session) }
+                    else {
+                        CameraPreview(session: camera.session)
+                            .onTapGesture(count: 2) { camera.flip() }
+                            .gesture(MagnificationGesture()
+                                .onChanged { value in
+                                    if pinchBase == nil { pinchBase = camera.zoom }
+                                    camera.setZoom((pinchBase ?? 1) * value)
+                                }
+                                .onEnded { _ in pinchBase = nil })
+                        if grid { gridLines }
+                    }
                     overlayControls
                     if countdown > 0 {
                         Text("\(countdown)").font(.system(size: 96, weight: .black)).foregroundColor(.white).shadow(radius: 10)
+                            .id(countdown)
+                            .transition(.scale(scale: 1.6).combined(with: .opacity))
+                            .allowsHitTesting(false)
                     }
                 }
+                .animation(.easeOut(duration: 0.25), value: countdown)
                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
                 bottomBar
             }
         }
         .environment(\.colorScheme, .dark)
+        .task { await loadDraftThumbnail() }
         .task {
             camera.onVideo = { url in
                 player?.stop()
@@ -141,6 +159,7 @@ struct CameraScreen: View {
 
     private var overlayControls: some View {
         VStack {
+            if camera.isRecording { recordingBar }
             HStack(alignment: .top) {
                 Button(action: onClose) { Image(systemName: "xmark").font(.title2.weight(.semibold)).frame(width: 44, height: 44) }
                     .accessibilityLabel(featureText("Schließen", "Close"))
@@ -152,13 +171,14 @@ struct CameraScreen: View {
             }
             HStack(alignment: .top) {
                 Spacer()
-                VStack(spacing: RVSpacing.xl) {
+                VStack(spacing: RVSpacing.l) {
                     CreateTool(icon: "arrow.triangle.2.circlepath", title: featureText("Drehen", "Flip")) { camera.flip() }
                     CreateTool(icon: camera.torchOn ? "bolt.fill" : "bolt.slash", title: featureText("Blitz", "Flash")) { camera.toggleTorch() }
                     CreateTool(icon: "timer", title: delay == 0 ? featureText("Timer", "Timer") : "\(delay) s") { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0 }
                     CreateTool(icon: "speedometer", title: featureText("Tempo", "Speed"), active: stickerOn) {
                         if stickerOn { showStickerStyles = true } else { showStickerNotice = true }
                     }
+                    CreateTool(icon: "squareshape.split.3x3", title: featureText("Raster", "Grid"), active: grid) { grid.toggle() }
                 }
                 .disabled(camera.isRecording)
             }
@@ -172,14 +192,84 @@ struct CameraScreen: View {
                 Label(featureText("Sound läuft beim Aufnehmen mit", "Sound plays while recording"), systemImage: "waveform")
                     .font(.caption.weight(.bold)).foregroundColor(AppColor.pulse).shadow(color: .black, radius: 3)
             }
-            if camera.isRecording {
-                Text(String(format: "%.1f s", camera.elapsed)).font(.headline.monospacedDigit()).foregroundColor(.white)
-            }
+            zoomBar
             modeBar.opacity(camera.isRecording ? 0 : 1)
             shutter.padding(.vertical, RVSpacing.l)
         }
         .foregroundColor(.white)
         .padding(RVSpacing.m)
+    }
+
+    private var maxSeconds: Int {
+        if case .video(let seconds) = mode { return seconds }
+        return 0
+    }
+
+    /// Fortschritt und verbleibende Zeit während der Aufnahme.
+    private var recordingBar: some View {
+        VStack(spacing: RVSpacing.s) {
+            ProgressView(value: min(camera.elapsed, Double(max(1, maxSeconds))), total: Double(max(1, maxSeconds)))
+                .tint(AppColor.pulse)
+            HStack(spacing: RVSpacing.s) {
+                Circle().fill(AppColor.signal).frame(width: 9, height: 9)
+                    .opacity(Int(camera.elapsed * 2) % 2 == 0 ? 1 : 0.3)
+                Text(clock(camera.elapsed) + " / " + clock(Double(maxSeconds)))
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+            }
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.xs)
+            .background(Color.black.opacity(0.55), in: Capsule())
+        }
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
+    }
+
+    private var zoomBar: some View {
+        HStack(spacing: RVSpacing.s) {
+            ForEach([1, 2, 3], id: \.self) { factor in
+                let active = Int(camera.zoom) == factor
+                Button { camera.setZoom(CGFloat(factor)); RVHaptic.light() } label: {
+                    Text(active ? String(format: "%.1f×", Double(camera.zoom)) : "\(factor)×")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundColor(active ? AppColor.pulse : .white)
+                        .frame(width: 44, height: 36)
+                        .background(Color.black.opacity(0.5), in: Capsule())
+                }
+            }
+        }
+        .opacity(camera.denied ? 0 : 1)
+    }
+
+    private var gridLines: some View {
+        GeometryReader { proxy in
+            Path { path in
+                for part in 1...2 {
+                    let x = proxy.size.width * CGFloat(part) / 3
+                    let y = proxy.size.height * CGFloat(part) / 3
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: proxy.size.height))
+                    path.move(to: CGPoint(x: 0, y: y))
+                    path.addLine(to: CGPoint(x: proxy.size.width, y: y))
+                }
+            }
+            .stroke(Color.white.opacity(0.4), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+    }
+
+    @MainActor private func loadDraftThumbnail() async {
+        guard hasDraft else { return }
+        if let url = ComposerDraft.video(user.uid) {
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 160, height: 160)
+            draftThumbnail = await Task.detached(priority: .utility) {
+                (try? generator.copyCGImage(at: .zero, actualTime: nil)).map { UIImage(cgImage: $0) }
+            }.value
+        } else if let data = ComposerDraft.image(user.uid) {
+            draftThumbnail = UIImage(data: data)
+        }
     }
 
     private var modeBar: some View {
@@ -211,7 +301,7 @@ struct CameraScreen: View {
                 else { Circle().fill(mode == .photo ? Color.white : Color(hex: 0xFF3B5C)).frame(width: 62, height: 62) }
             }
         }
-        .disabled(camera.denied || countdown > 0)
+        .disabled(camera.denied)
         .accessibilityLabel(camera.isRecording ? featureText("Aufnahme stoppen", "Stop recording") : featureText("Aufnehmen", "Record"))
     }
 
@@ -230,7 +320,13 @@ struct CameraScreen: View {
             if hasDraft {
                 Button(action: onDraft) {
                     VStack(spacing: 2) {
-                        Image(systemName: "tray.full").font(.title2)
+                        if let draftThumbnail {
+                            Image(uiImage: draftThumbnail).resizable().scaledToFill()
+                                .frame(width: 30, height: 30)
+                                .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                        } else {
+                            Image(systemName: "tray.full").font(.title2)
+                        }
                         Text(featureText("Entwurf", "Draft")).font(.caption2)
                     }
                     .frame(width: 70)
@@ -245,13 +341,17 @@ struct CameraScreen: View {
     }
 
     private func shutterTapped() {
+        RVHaptic.light()
         if camera.isRecording { camera.stopRecording(); return }
+        // Zweites Antippen bricht den Countdown ab.
+        if countdown > 0 { countdownTask?.cancel(); countdown = 0; return }
         countdownTask?.cancel()
         countdownTask = Task { @MainActor in
             var remaining = delay
             while remaining > 0 {
                 countdown = remaining
-                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { countdown = 0; return }
+                RVHaptic.light()
+                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
                 remaining -= 1
             }
             countdown = 0

@@ -275,7 +275,7 @@ struct GroupChatView: View {
     @ViewBuilder
     private var messageArea: some View {
         if let messages = vm.messages {
-            if messages.isEmpty {
+            if messages.isEmpty && vm.outbox.isEmpty {
                 EmptyStateView(message: featureText("Noch keine Nachrichten.", "No messages yet."), systemImage: "bubble.left.and.bubble.right")
             } else {
                 ScrollViewReader { proxy in
@@ -309,11 +309,18 @@ struct GroupChatView: View {
                                 }
                                 .id(message.id)
                             }
+                            ForEach(vm.waiting) { item in
+                                ChatOutgoingBubble(item: item, retry: { vm.enqueue(item) }, discard: { vm.discard(item) })
+                                    .id(item.id)
+                            }
                         }
                         .padding(.horizontal, 12).padding(.vertical, 12)
                     }
                     .onAppear { scrollToBottom(proxy, messages) }
                     .onChange(of: messages.count) { _ in scrollToBottom(proxy, messages) }
+                    .onChange(of: vm.outbox.count) { _ in
+                        if let id = vm.waiting.last?.id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) } }
+                    }
                 }
             }
         } else {
@@ -342,7 +349,7 @@ struct GroupChatView: View {
             .background(AppColor.glassTint)
         } else if let group = vm.group, group.isMember(me) {
             HStack(spacing: 10) {
-                LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 }, onLive: { until in Task { _ = await vm.send(featureText("📍 Ich teile meinen Live-Standort bis ", "📍 I am sharing my live location until ") + Date(timeIntervalSince1970: until / 1000).formatted(date: .omitted, time: .shortened) + featureText(" (Freunde-Karte).", " (friends map).")) } })
+                LocationShareButton(enabled: true, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 }, onLive: { until in Task { @MainActor in vm.send(featureText("📍 Ich teile meinen Live-Standort bis ", "📍 I am sharing my live location until ") + Date(timeIntervalSince1970: until / 1000).formatted(date: .omitted, time: .shortened) + featureText(" (Freunde-Karte).", " (friends map).")) } })
                 TextField(featureText("Nachricht", "Message"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.subheadline)
@@ -354,23 +361,19 @@ struct GroupChatView: View {
                         if value.count > ChatMessage.maxLength { draft = String(value.prefix(ChatMessage.maxLength)) }
                     }
                 Button {
-                    let text = draft
-                    Task {
-                        if await vm.send(text) {
-                            draft = ""
-                            RVHaptic.light()
-                        }
+                    if vm.send(draft) {
+                        draft = ""
+                        RVHaptic.light()
                     }
                 } label: {
                     ZStack {
-                        if vm.isSending { ProgressView().tint(AppColor.onBrand) }
-                        else { Image(systemName: "paperplane.fill").foregroundColor(AppColor.onBrand) }
+                        Image(systemName: "paperplane.fill").foregroundColor(AppColor.onBrand)
                     }
                     .frame(width: 40, height: 40)
                     .background(AppColor.brandGradient)
                     .clipShape(Circle())
                 }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || vm.isSending)
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(16)
         }

@@ -77,8 +77,13 @@ final class FeedViewModel: ObservableObject {
     @Published var rewardNudgeDue = false
 
     @Published var commentsItem: FeedItem?
-    @Published var comments: [Comment] = []
-    @Published var commentsLoading = false
+    /// Kommentare je Inhalt; bleiben im Speicher, damit sie beim erneuten Öffnen sofort da sind und im Hintergrund weitersenden.
+    private var threads: [String: CommentThread] = [:]
+    /// Neues seit dem letzten Besuch (`WelcomeBackPill`).
+    @Published var welcomeBack: WelcomeBack?
+    /// Nur der Feed-Tab zählt als Besuch, nicht einzeln geöffnete Videos.
+    var tracksVisits = false
+    private(set) var lastLoadAt = Date()
     @Published private(set) var currentUserUid: String?
     @Published private(set) var currentUserRole: UserRole = .member
 
@@ -139,7 +144,7 @@ final class FeedViewModel: ObservableObject {
 
     // MARK: - Sichtbare Inhalte
 
-    private func isVisible(_ item: FeedItem) -> Bool {
+    func isVisible(_ item: FeedItem) -> Bool {
         if item.isHiddenByModerator && item.authorUid != currentUserUid && currentUserRole == .member { return false }
         if blockedUids.contains(item.authorUid) { return false }
         if let selectedCategory { return item.vehicleCategory == selectedCategory }
@@ -334,7 +339,9 @@ final class FeedViewModel: ObservableObject {
     // MARK: - Laden
 
     func load(user: User) async {
+        if let currentUserUid, currentUserUid != user.uid { threads = [:]; items = [] }
         currentUserUid = user.uid
+        lastLoadAt = Date()
         chosenCategories = Set(user.vehicleCategories)
         hiddenIds = Set(UserDefaults.standard.stringArray(forKey: "hidden_\(user.uid)") ?? [])
         currentUserRole = user.role
@@ -346,30 +353,78 @@ final class FeedViewModel: ObservableObject {
             viewLimitReached = false
             viewLimitTimer?.cancel()
         } else {
-            await loadViewLimitConfiguration()
             refreshViewLimitState()
+            // Die Einstellungen kommen im Hintergrund; der Feed wartet nicht darauf.
+            Task { await loadViewLimitConfiguration() }
         }
         isLoading = true
         loadError = nil
         defer { isLoading = false }
 
+        // Zuerst der Stand vom Gerät (ohne Netz, sofort sichtbar), danach ersetzt ihn der Serverstand.
+        let warm = await showStoredFeed()
+
         async let blocked = social.getBlockedUids()
         async let following = social.getFollowingUids()
-        if let b = try? await blocked { blockedUids = b }
-        if let f = try? await following { followingUids = f }
-
-        await ReportVisibility.shared.refresh()
+        async let reports: Void = ReportVisibility.shared.refresh()
+        async let videoRows = feedRepo.getVideos()
+        async let postRows = feedRepo.getPosts()
+        async let mixedRows = feedRepo.getMixedVideos()
+        if let b = try? await blocked { blockedUids = b.union(pendingBlocks) }
+        if let f = try? await following { followingUids = withFollowWishes(f) }
+        await reports
         var loaded:[FeedItem]=[]
         videosLoadError=nil;postsLoadError=nil
         videosEnded=false;postsEnded=false
-        do {let page=try await feedRepo.getVideos();loaded += page;videoCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{videosEnded=true}}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
-        do {let page=try await feedRepo.getPosts();loaded += page;postCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{postsEnded=true}}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
-        if let mixed=try? await feedRepo.getMixedVideos(){let known=Set(loaded.map{$0.id});loaded += mixed.filter{!known.contains($0.id)}}
+        do {let page=try await videoRows;loaded += page;videoCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{videosEnded=true}}catch {videosLoadError=featureText("Videos konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load videos. Check your connection and try again.")}
+        do {let page=try await postRows;loaded += page;postCursor=page.map{$0.createdAtEpochMillis}.min();if page.count<Self.pageSize{postsEnded=true}}catch {postsLoadError=featureText("Beiträge konnten nicht geladen werden. Verbindung prüfen und erneut versuchen.","Could not load posts. Check your connection and try again.")}
+        if let mixed=try? await mixedRows{let known=Set(loaded.map{$0.id});loaded += mixed.filter{!known.contains($0.id)}}
+        // Ohne Verbindung bleibt der Stand vom Gerät stehen, statt ihn durch nichts zu ersetzen.
+        if !items.isEmpty && videosLoadError != nil && postsLoadError != nil {
+            errorToast=featureText("Keine Verbindung. Du siehst den letzten Stand.","No connection. Showing the last saved feed.")
+            return
+        }
+        if videosLoadError != nil || postsLoadError != nil {
+            // Nur ein Teil kam an: Vom anderen bleibt der bisherige Stand, ohne Doppelte.
+            let known=Set(loaded.map{$0.id})
+            loaded += items.filter{($0.isVideo ? videosLoadError : postsLoadError) != nil && !known.contains($0.id)}
+        }
         items=loaded.sorted{$0.createdAtEpochMillis>$1.createdAtEpochMillis}
-        rankedVideoIds.removeAll();rankedPostIds.removeAll();_ = videos
+        // Läuft schon ein Video vom Gerätestand, bleibt es mit allem davor stehen; nur was danach kommt, wird neu sortiert.
+        if warm,let activeVideoId,let index=rankedVideoIds.firstIndex(of:activeVideoId){rankedVideoIds=Array(rankedVideoIds.prefix(index+1))}
+        else {rankedVideoIds.removeAll()}
+        rankedPostIds.removeAll();_ = videos
+        updateWelcomeBack(uid:user.uid)
         if let ownVideos=try? await feedRepo.getShortsByAuthor(uid:user.uid){ownVideos.filter{$0.processingStatus=="processing"}.forEach{monitorProcessing(shortId:$0.id)}}
         if videosLoadError != nil && postsLoadError != nil {loadError=videosLoadError}
         refreshActivity(user: user)
+    }
+
+    /// Zeigt den zuletzt gespeicherten Feed. Nur beim ersten Laden, nie beim Aktualisieren.
+    private func showStoredFeed() async -> Bool {
+        guard items.isEmpty else { return false }
+        if let stored = try? await social.getBlockedUids(source: .cache) { blockedUids = stored.union(pendingBlocks) }
+        if let stored = try? await social.getFollowingUids(source: .cache) { followingUids = withFollowWishes(stored) }
+        let storedVideos = (try? await feedRepo.getVideos(source: .cache)) ?? []
+        let storedPosts = (try? await feedRepo.getPosts(source: .cache)) ?? []
+        guard items.isEmpty, !storedVideos.isEmpty else { return false }
+        items = (storedVideos + storedPosts).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
+        _ = videos
+        return true
+    }
+
+    /// Zählt, was seit dem letzten Besuch dazukam (nur sichtbare, fremde Inhalte der ersten Ladung).
+    private func updateWelcomeBack(uid: String) {
+        guard tracksVisits else { return }
+        let key = "feed_last_visit_\(uid)"
+        let last = (UserDefaults.standard.object(forKey: key) as? NSNumber)?.int64Value ?? 0
+        let now = Int64.nowMillis
+        UserDefaults.standard.set(NSNumber(value: now), forKey: key)
+        guard last > 0, now - last > WelcomeBack.minimumPauseMillis else { return }
+        let fresh = items.filter { $0.createdAtEpochMillis > last && $0.authorUid != uid && isVisible($0) }
+        let freshVideos = fresh.filter { $0.isVideo }
+        guard !fresh.isEmpty else { return }
+        welcomeBack = WelcomeBack(videos: freshVideos.count, posts: fresh.count - freshVideos.count, firstVideoId: freshVideos.first?.id)
     }
 
     // Nachladen: je Inhaltstyp ein eigener Zeitstempel-Cursor (ältester geladener Eintrag des Hauptfeeds), damit nichts übersprungen wird.
@@ -404,8 +459,8 @@ final class FeedViewModel: ObservableObject {
     }
 
     func refreshSocial() async {
-        if let blocked=try? await social.getBlockedUids(){blockedUids=blocked}
-        if let following=try? await social.getFollowingUids(){followingUids=following}
+        if let blocked=try? await social.getBlockedUids(){blockedUids=blocked.union(pendingBlocks)}
+        if let following=try? await social.getFollowingUids(){followingUids=withFollowWishes(following)}
     }
     func refreshFollowing() async {
         guard !followingLoading else{return};followingLoading=true;followingLoadError=nil
@@ -413,7 +468,7 @@ final class FeedViewModel: ObservableObject {
         do {
             let following=try await social.getFollowingUids()
             let fresh=try await feedRepo.getFollowingVideos(uids:following)
-            followingUids=following
+            followingUids=withFollowWishes(following)
             let byID=Dictionary(uniqueKeysWithValues:fresh.map{($0.id,$0)})
             let existing=Set(items.map(\.id))
             items=items.map{byID[$0.id] ?? $0}+fresh.filter{!existing.contains($0.id)}
@@ -622,7 +677,7 @@ final class FeedViewModel: ObservableObject {
     func toggleLike(_ item: FeedItem, user: User) async {
         guard let current = items.first(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
         let liked = !isLiked(current, uid: user.uid)
-        if liked { recordLikeInterest(current) }
+        if liked { recordLikeInterest(current); RVHaptic.light() }
         let intent = LikeIntent(collection: current.isVideo ? "shorts" : "posts", contentId: current.id, liked: liked)
         likeOverlay[intent.key] = liked
         likeOutbox.put(uid: user.uid, intent)
@@ -683,147 +738,152 @@ final class FeedViewModel: ObservableObject {
 
     // MARK: - Folgen / Blockieren / Löschen
 
+    /// Gewünschter Folgen-Zustand, solange der Server ihn nicht bestätigt hat.
+    private var followWishes: [String: Bool] = [:]
+    private var followsInFlight = Set<String>()
+    private var pendingBlocks = Set<String>()
+
+    private func withFollowWishes(_ server: Set<String>) -> Set<String> {
+        var result = server
+        for (uid, wanted) in followWishes { if wanted { result.insert(uid) } else { result.remove(uid) } }
+        return result
+    }
+
+    /// Schaltet sofort um. Je Person läuft höchstens eine Anfrage; schnelles Hin und Her sendet nur den letzten Wunsch nach.
     func toggleFollow(authorUid: String, user: User) async {
         guard authorUid != user.uid else { return }
-        let wasFollowing = followingUids.contains(authorUid)
-        recordFollowInterest(authorUid, following: !wasFollowing)
-        if wasFollowing { followingUids.remove(authorUid) } else { followingUids.insert(authorUid) }
-        do {
-            if wasFollowing {
-                try await social.unfollow(targetUid: authorUid)
-            } else {
-                try await social.follow(targetUid: authorUid)
+        let wanted = !followingUids.contains(authorUid)
+        recordFollowInterest(authorUid, following: wanted)
+        followWishes[authorUid] = wanted
+        followingUids = withFollowWishes(followingUids)
+        if wanted { RVHaptic.light() }
+        guard followsInFlight.insert(authorUid).inserted else { return }
+        defer { followsInFlight.remove(authorUid) }
+        var confirmed = !wanted
+        while let target = followWishes[authorUid], target != confirmed {
+            do {
+                if target { try await social.follow(targetUid: authorUid) } else { try await social.unfollow(targetUid: authorUid) }
+                confirmed = target
+            } catch {
+                followWishes[authorUid] = nil
+                if confirmed { followingUids.insert(authorUid) } else { followingUids.remove(authorUid) }
+                errorToast = featureText("Folgen konnte nicht gespeichert werden.", "Could not save the follow.")
+                return
             }
-        } catch {
-            if wasFollowing { followingUids.insert(authorUid) } else { followingUids.remove(authorUid) }
-            errorToast = "Folgen konnte nicht gespeichert werden."
         }
+        followWishes[authorUid] = nil
     }
 
     func blockUser(_ uid: String, user: User) async {
         guard uid != user.uid else { return }
+        pendingBlocks.insert(uid)
         blockedUids.insert(uid)
+        defer { pendingBlocks.remove(uid) }
         do {
             try await social.blockUser(blockedUid: uid)
-            toast = "Nutzer blockiert. Seine Beiträge werden nicht mehr angezeigt."
+            toast = featureText("Nutzer blockiert. Seine Beiträge werden nicht mehr angezeigt.", "User blocked. Their posts are no longer shown.")
         } catch {
             blockedUids.remove(uid)
-            errorToast = "Blockieren fehlgeschlagen: \(error.localizedDescription)"
+            errorToast = featureText("Blockieren fehlgeschlagen: ", "Blocking failed: ") + error.localizedDescription
         }
     }
 
     func deleteItem(_ item: FeedItem, user: User) async {
         guard item.authorUid == user.uid || user.role == .admin else { return }
-        items.removeAll { $0.id == item.id }
+        let index = items.firstIndex { $0.id == item.id && $0.isVideo == item.isVideo }
+        if let index { items.remove(at: index) }
         do {
             try await feedRepo.deleteItem(item)
         } catch {
-            errorToast = "Löschen fehlgeschlagen: \(error.localizedDescription)"
-            items = (try? await feedRepo.getFeed()) ?? items
+            // Der Rang bleibt gemerkt, das Video erscheint also wieder an seiner alten Stelle.
+            if let index, !items.contains(where: { $0.id == item.id && $0.isVideo == item.isVideo }) { items.insert(item, at: min(index, items.count)) }
+            errorToast = featureText("Löschen fehlgeschlagen: ", "Deleting failed: ") + error.localizedDescription
         }
     }
 
     /// Sound-Wiederverwendung (#73) für ein eigenes Video nachträglich an-/ausschalten.
     func setAllowSoundReuse(_ short: ShortVideo, allowed: Bool) async {
+        updateVideo(short.id) { $0.allowSoundReuse = allowed }
         do {
             try await feedRepo.setAllowSoundReuse(shortId: short.id, allowed: allowed)
-            var updated = short
-            updated.allowSoundReuse = allowed
-            replace(.video(updated))
             toast = allowed ? featureText("Andere dürfen den Ton wieder verwenden.", "Others may use the sound again.")
                              : featureText("Der Ton kann nicht mehr neu verwendet werden.", "The sound can no longer be newly reused.")
         } catch {
+            updateVideo(short.id) { $0.allowSoundReuse = !allowed }
             errorToast = featureText("Das hat nicht geklappt.", "That didn't work.")
+        }
+    }
+
+    /// Ändert nur ein Feld am aktuellen Stand, damit zwischenzeitlich eingetroffene Zahlen erhalten bleiben.
+    private func updateVideo(_ id: String, _ change: (inout ShortVideo) -> Void) {
+        guard let index = items.firstIndex(where: { $0.id == id && $0.isVideo }), case .video(var short) = items[index] else { return }
+        change(&short)
+        items[index] = .video(short)
+    }
+
+    private func setHiddenLocally(_ item: FeedItem, _ hidden: Bool) {
+        guard let index = items.firstIndex(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
+        switch items[index] {
+        case .video(var short): short.isHiddenByModerator = hidden; items[index] = .video(short)
+        case .post(var post): post.isHiddenByModerator = hidden; items[index] = .post(post)
         }
     }
 
     func setModeratorHidden(_ item: FeedItem, hidden: Bool, user: User) async {
         guard user.role != .member else { return }
+        setHiddenLocally(item, hidden)
         do {
             try await feedRepo.setModeratorHidden(item: item, hidden: hidden)
-            var updated = item
-            switch item {
-            case .video(var short):
-                short.isHiddenByModerator = hidden
-                updated = .video(short)
-            case .post(var post):
-                post.isHiddenByModerator = hidden
-                updated = .post(post)
-            }
-            replace(updated)
             toast = hidden ? "Beitrag für andere Nutzer gesperrt." : "Beitrag wieder freigegeben."
         } catch {
+            setHiddenLocally(item, !hidden)
             errorToast = "Moderation fehlgeschlagen: \(error.localizedDescription)"
         }
     }
 
     func reportContent(_ item: FeedItem) async {
         guard let reason = await ReportReasonPrompt.ask() else { return }
+        // Sofort einklappen; „gesendet“ steht erst da, wenn der Server die Meldung angenommen hat.
+        let key = (item.isVideo ? "shorts/" : "posts/") + item.id
+        ReportVisibility.shared.mark(key)
         do {
             try await feedRepo.reportContent(item: item, reason: reason)
-            ReportVisibility.shared.mark((item.isVideo ? "shorts/" : "posts/") + item.id)
+            ReportVisibility.shared.mark(key)
             toast = NSLocalizedString("reported_sent", comment: "Report submitted")
         } catch {
-            errorToast = "Meldung fehlgeschlagen: \(error.localizedDescription)"
+            ReportVisibility.shared.unmark(key)
+            errorToast = featureText("Meldung fehlgeschlagen: ", "Report failed: ") + error.localizedDescription
         }
-    }
-
-    func reportComment(_ comment: Comment) async {
-        guard let item = commentsItem, comment.authorUid != currentUserUid else { return }
-        guard let reason = await ReportReasonPrompt.ask() else { return }
-        do {
-            try await feedRepo.reportComment(item: item, commentId: comment.id, reason: reason)
-            ReportVisibility.shared.mark((item.isVideo ? "shorts/" : "posts/") + item.id + "/comments/" + comment.id)
-            toast = NSLocalizedString("reported_sent", comment: "Report submitted")
-        } catch { errorToast = "Meldung fehlgeschlagen: \(error.localizedDescription)" }
     }
 
     // MARK: - Kommentare
 
-    func openComments(_ item: FeedItem) async {
+    func openComments(_ item: FeedItem) {
         commentsItem = item
-        comments = []
-        commentsLoading = true
-        defer { commentsLoading = false }
-        comments = (try? await feedRepo.getComments(item: item)) ?? []
     }
 
     func closeComments() {
         commentsItem = nil
-        comments = []
     }
 
-    func sendComment(item:FeedItem,text:String,user:User,replyTo:Comment?=nil,stickerId:String?=nil,clientRequestId:String?=nil) async throws {
-        let saved=try await feedRepo.addComment(item:item,author:user,text:text.trimmingCharacters(in:.whitespacesAndNewlines),replyTo:replyTo,stickerId:stickerId,clientRequestId:clientRequestId)
-        applySignal(item, FeedSignals.comment)
-        if commentsItem?.id==item.id,!comments.contains(where:{$0.id==saved.id}) {
-            comments.append(saved)
-            bumpCommentCount(itemId:item.id,delta:1)
-        }
+    func thread(for item: FeedItem) -> CommentThread {
+        let key = likeKey(item)
+        if let known = threads[key] { return known }
+        let thread = CommentThread(item: item, feed: self)
+        threads[key] = thread
+        return thread
     }
 
-    func deleteComment(_ comment: Comment, user: User) async {
-        guard let item = commentsItem else { return }
-        guard comment.authorUid == user.uid || user.role == .admin else { return }
-        comments.removeAll { $0.id == comment.id }
-        do {
-            try await feedRepo.deleteComment(item: item, commentId: comment.id)
-            bumpCommentCount(itemId: item.id, delta: -1)
-        } catch {
-            errorToast = "Kommentar konnte nicht gelöscht werden."
-            comments = (try? await feedRepo.getComments(item: item)) ?? comments
-        }
-    }
+    func recordCommentInterest(_ item: FeedItem) { applySignal(item, FeedSignals.comment) }
 
-    private func bumpCommentCount(itemId: String, delta: Int) {
-        guard let current = items.first(where: { $0.id == itemId }) else { return }
-        switch current {
+    /// Kommentarzahl am Inhalt sofort mitführen; den gespeicherten Zähler ändert das Repository.
+    func bumpCommentCount(_ item: FeedItem, delta: Int) {
+        guard let index = items.firstIndex(where: { $0.id == item.id && $0.isVideo == item.isVideo }) else { return }
+        switch items[index] {
         case .video(var short):
-            short.commentCount = max(0, short.commentCount + delta)
-            replace(.video(short))
+            short.commentCount = max(0, short.commentCount + delta); items[index] = .video(short)
         case .post(var post):
-            post.commentCount = max(0, post.commentCount + delta)
-            replace(.post(post))
+            post.commentCount = max(0, post.commentCount + delta); items[index] = .post(post)
         }
     }
 

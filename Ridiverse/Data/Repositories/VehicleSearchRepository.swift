@@ -104,7 +104,7 @@ final class VehicleSearchRepository {
     /// Gibt die ID der neuen Suche zurück.
     func create(_ draft: VehicleSearchDraft, jpeg: Data, latitude: Double, longitude: Double) async throws -> String {
         let result = try await call("createVehicleSearch", [
-            "category": draft.category.rawValue,
+            "category": draft.category.serverValue,
             "stolen": draft.stolen,
             "title": draft.title,
             "details": draft.details,

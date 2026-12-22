@@ -28,7 +28,8 @@ struct ChatListView: View {
         var sortKey: Int64 { switch self { case .group(let g): return g.sortKey; case .chat(let c): return c.sortKey } }
     }
 
-    private var requestCount: Int { vm.incoming.count + vm.groupInvites.count }
+    private var openInvites: [ChatGroup] { vm.groupInvites.filter { !vm.answeredInvites.contains($0.id) } }
+    private var requestCount: Int { vm.incoming.filter { !$0.isDeclined }.count + openInvites.count }
 
     private var entries: [Entry] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -57,6 +58,15 @@ struct ChatListView: View {
                     (Tab.groups, featureText("Gruppen", "Groups")),
                     (Tab.requests, requestCount == 0 ? featureText("Anfragen", "Requests") : featureText("Anfragen", "Requests") + " \(requestCount)"),
                 ], selection: $tab)
+
+                // Offene Anfragen nicht hinter dem Filter verstecken.
+                if tab == .all && requestCount > 0 {
+                    Button { tab = .requests } label: {
+                        RVListRow(icon: "envelope.badge", title: featureText("Neue Anfragen", "New requests"), badge: "\(requestCount)")
+                    }
+                    .buttonStyle(RVPressStyle(scale: 0.98))
+                    .padding(.horizontal, RVSpacing.l)
+                }
 
                 if vm.isLoading {
                     ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -123,12 +133,12 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var requestsList: some View {
-        if vm.incoming.isEmpty && vm.outgoing.isEmpty && vm.groupInvites.isEmpty {
+        if vm.incoming.isEmpty && vm.outgoing.isEmpty && openInvites.isEmpty {
             EmptyStateView(message: "Keine Chat-Anfragen.", systemImage: "envelope.badge")
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(vm.groupInvites) { group in
+                    ForEach(openInvites) { group in
                         GroupInviteCard(group: group, vm: vm)
                     }
                     ForEach(vm.incoming) { conversation in
@@ -305,7 +315,7 @@ struct ChatView: View {
     @ViewBuilder
     private var messageArea: some View {
         if let messages = vm.messages {
-            if messages.isEmpty {
+            if messages.isEmpty && vm.outbox.isEmpty {
                 EmptyStateView(
                     message: "Schreib @\(vm.other.username) eine Nachricht. Die erste Nachricht wird als Chat-Anfrage gesendet – erst wenn sie angenommen wird, könnt ihr frei schreiben.",
                     systemImage: "bubble.left.and.bubble.right"
@@ -336,12 +346,19 @@ struct ChatView: View {
                                 }
                                     .id(message.id)
                             }
+                            ForEach(vm.waiting) { item in
+                                ChatOutgoingBubble(item: item, retry: { vm.enqueue(item) }, discard: { vm.discard(item) })
+                                    .id(item.id)
+                            }
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 12)
                     }
                     .onAppear { scrollToBottom(proxy, messages) }
                     .onChange(of: messages.count) { _ in scrollToBottom(proxy, messages) }
+                    .onChange(of: vm.outbox.count) { _ in
+                        if let id = vm.waiting.last?.id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) } }
+                    }
                 }
             }
         } else {
@@ -379,7 +396,7 @@ struct ChatView: View {
         } else {
             HStack(spacing: 10) {
                 if vm.conversation?.isAccepted == true { ChatPhotoButton(conversationId:vm.conversationId,onError:{vm.errorToast=$0}) }
-                LocationShareButton(enabled: !vm.isSending, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 }, onLive: { until in Task { _ = await vm.send(featureText("📍 Ich teile meinen Live-Standort bis ", "📍 I am sharing my live location until ") + Date(timeIntervalSince1970: until / 1000).formatted(date: .omitted, time: .shortened) + featureText(" (Freunde-Karte).", " (friends map).")) } })
+                LocationShareButton(enabled: true, onLocation: { lat, lng in Task { await vm.sendLocation(lat: lat, lng: lng) } }, onError: { vm.errorToast = $0 }, onLive: { until in Task { @MainActor in vm.send(featureText("📍 Ich teile meinen Live-Standort bis ", "📍 I am sharing my live location until ") + Date(timeIntervalSince1970: until / 1000).formatted(date: .omitted, time: .shortened) + featureText(" (Freunde-Karte).", " (friends map).")) } })
                 TextField(vm.conversation == nil ? featureText("Chat-Anfrage schreiben …", "Write a chat request …") : featureText("Nachricht", "Message"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.body)
@@ -390,28 +407,23 @@ struct ChatView: View {
                     .onChange(of: draft) { value in
                         if value.count > ChatMessage.maxLength { draft = String(value.prefix(ChatMessage.maxLength)) }
                     }
-                let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !vm.isSending
+                // Die erste Nachricht eröffnet die Anfrage; bis sie durch ist, folgt keine zweite.
+                let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && !(vm.conversation == nil && vm.outbox.contains { !$0.failed })
                 Button {
-                    let text = draft
-                    Task {
-                        if await vm.send(text) {
-                            draft = ""
-                            RVHaptic.light()
-                        }
+                    if vm.send(draft) {
+                        draft = ""
+                        RVHaptic.light()
                     }
                 } label: {
                     ZStack {
-                        if vm.isSending {
-                            ProgressView().tint(AppColor.onBrand)
-                        } else {
-                            Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)).foregroundColor(AppColor.onBrand)
-                        }
+                        Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)).foregroundColor(AppColor.onBrand)
                     }
                     .frame(width: 38, height: 38)
                     .background(AppColor.pulse, in: Circle())
                     // V3: Senden-Knopf erscheint federnd, sobald Text da ist (wie WhatsApp/iMessage).
-                    .scaleEffect(canSend || vm.isSending ? 1 : 0.82)
-                    .opacity(canSend || vm.isSending ? 1 : 0.45)
+                    .scaleEffect(canSend ? 1 : 0.82)
+                    .opacity(canSend ? 1 : 0.45)
                     .animation(RVMotion.press, value: canSend)
                 }
                 .disabled(!canSend)

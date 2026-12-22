@@ -7,10 +7,13 @@ struct ProfileView: View {
     @EnvironmentObject var auth: AuthViewModel
 
     @State private var avatarItem: PhotosPickerItem?
-    @State private var bannerItem: PhotosPickerItem?
-    @State private var showBannerActions = false
+    @State private var showBannerStudio = false
+    /// Sofort gezeigte neue Bilder, solange bzw. nachdem sie hochgeladen werden.
+    @State private var pendingBanner: UIImage?
+    @State private var pendingAvatar: UIImage?
+    @State private var bannerUpload: Task<Void, Never>?
+    @State private var avatarUpload: Task<Void, Never>?
     @State private var showAvatarActions = false
-    @State private var showBannerPicker = false
     @State private var showAvatarPicker = false
     @State private var myPosts:[Post]=[]
     @State private var myVideos: [ShortVideo] = []
@@ -57,10 +60,10 @@ struct ProfileView: View {
                             // Der Banner ist Teil des Scroll-Inhalts: Startposition unter der Dynamic Island,
                             // beim Hochwischen verschwindet er wie bei jedem anderen Profil.
                             banner(user)
-                                .frame(height: user.bannerUrl == nil ? 110 + Self.topInset : 150 + Self.topInset)
+                                .frame(height: user.bannerUrl == nil && pendingBanner == nil ? 110 + Self.topInset : 150 + Self.topInset)
                                 .ignoresSafeArea(edges: .top)
                             header(user)
-                            ProfileQuickLinks(user: user, likes: likeTotal.display(localSum: ownVideos.reduce(0) { $0 + $1.likeCount } + myPosts.reduce(0) { $0 + $1.likeCount })) { workshopSection = .garage; showWorkshop = true }
+                            ProfileQuickLinks(user: user, onBanner: { showBannerStudio = true }) { workshopSection = .garage; showWorkshop = true }
                             ProfileInsightsRow(videos: ownVideos)
                             if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }
                             ProfileMediaGrid(videos:ownVideos,posts:myPosts,own:true,onToggleSpotlight:toggleSpotlight)
@@ -111,20 +114,14 @@ struct ProfileView: View {
         .onChange(of: avatarItem) { item in
             Task { await uploadAvatar(item) }
         }
-        .onChange(of: bannerItem) { item in
-            Task { await uploadBanner(item) }
+        .sheet(isPresented: $showBannerStudio) {
+            BannerStudioView(hasBanner: auth.currentUser?.bannerUrl != nil || pendingBanner != nil,
+                             onApply: applyBanner, onRemove: removeBanner)
         }
-        .confirmationDialog(featureText("Profilbanner", "Profile banner"), isPresented: $showBannerActions, titleVisibility: .visible) {
-            Button(featureText("Neues Banner wählen", "Choose new banner")) { showBannerPicker = true }
-            if auth.currentUser?.bannerUrl != nil {
-                Button(featureText("Banner entfernen", "Remove banner"), role: .destructive) { Task { await auth.removeBanner() } }
-            }
-        }
-        .photosPicker(isPresented: $showBannerPicker, selection: $bannerItem, matching: .images)
         .confirmationDialog(featureText("Profilbild", "Profile picture"), isPresented: $showAvatarActions, titleVisibility: .visible) {
             Button(featureText("Neues Foto wählen", "Choose new photo")) { showAvatarPicker = true }
             if auth.currentUser?.avatarUrl != nil {
-                Button(featureText("Profilbild entfernen", "Remove profile picture"), role: .destructive) { Task { await auth.removeAvatar() } }
+                Button(featureText("Profilbild entfernen", "Remove profile picture"), role: .destructive) { pendingAvatar = nil; Task { await auth.removeAvatar() } }
             }
         }
         .photosPicker(isPresented: $showAvatarPicker, selection: $avatarItem, matching: .images)
@@ -132,7 +129,7 @@ struct ProfileView: View {
             if let image = cropImage {
                 AvatarCropView(image: image, onCancel: { cropImage = nil }) { cropped in
                     cropImage = nil
-                    if let jpeg = CreatePostSheet.downscaledJPEG(cropped, maxDimension: 800) { Task { await auth.updateAvatar(jpegData: jpeg) } }
+                    applyAvatar(cropped)
                 }
             }
         }
@@ -157,9 +154,14 @@ struct ProfileView: View {
     /// Profilbanner (wie TikTok/Instagram) – tippen öffnet ein Menü (neues Banner wählen / entfernen)
     /// statt direkt den Fotoauswähler zu öffnen oder einen kleinen, schwer zu findenden "..."-Knopf zu brauchen.
     private func banner(_ user: User) -> some View {
-        Button { showBannerActions = true } label: {
+        Button { showBannerStudio = true } label: {
             Group {
-                if let url = user.bannerUrl, let imageUrl = URL(string: url) {
+                if let pendingBanner {
+                    Color.clear.frame(maxWidth: .infinity).frame(height: 150 + Self.topInset)
+                        .overlay { Image(uiImage: pendingBanner).resizable().scaledToFill() }
+                        .clipped()
+                        .contentShape(Rectangle())
+                } else if let url = user.bannerUrl, let imageUrl = URL(string: url) {
                     RVBannerImage(url: imageUrl, height: 150 + Self.topInset)
                 } else {
                     RVBannerPlaceholder(height: 110 + Self.topInset)
@@ -183,8 +185,12 @@ struct ProfileView: View {
                     // Tippen auf das Profilbild öffnet ein Menü (neues Foto wählen / entfernen) statt direkt den
                     // Fotoauswähler zu öffnen oder einen kleinen, schwer zu findenden "..."-Knopf zu brauchen.
                     Button { showAvatarActions = true } label: {
-                        AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 84, uid: user.uid)
+                        AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 84)
+                            .overlay {
+                                if let pendingAvatar { Image(uiImage: pendingAvatar).resizable().scaledToFill().frame(width: 84, height: 84).clipShape(Circle()) }
+                            }
                             .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
+                            .overlay { AvatarEffectOverlay(uid: user.uid, size: 84) }
                             .overlay(alignment: .bottomTrailing) {
                                 Image(systemName: "pencil").font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
                                     .frame(width: 26, height: 26).background(AppColor.pulse, in: Circle())
@@ -276,15 +282,45 @@ struct ProfileView: View {
         cropImage = image
     }
 
-    private func uploadBanner(_ item: PhotosPickerItem?) async {
-        guard let item else { return }
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = UIImage(data: data),
-              let jpeg = CreatePostSheet.downscaledJPEG(image, maxDimension: 1600) else {
+    /// Neues Banner sofort zeigen, Upload im Hintergrund (nacheinander, damit die letzte Wahl gewinnt).
+    private func applyBanner(_ image: UIImage) {
+        guard let jpeg = CreatePostSheet.downscaledJPEG(image, maxDimension: 1600) else {
             auth.toastMessage = NSLocalizedString("Das Bild konnte nicht geladen werden.", comment: "")
             return
         }
-        await auth.updateBanner(jpegData: jpeg)
+        pendingBanner = image
+        RVHaptic.light()
+        let previous = bannerUpload
+        bannerUpload = Task { @MainActor in
+            await previous?.value
+            let saved = await auth.updateBanner(jpegData: jpeg)
+            if !saved && pendingBanner === image { pendingBanner = nil }
+        }
+    }
+
+    private func removeBanner() {
+        pendingBanner = nil
+        let previous = bannerUpload
+        bannerUpload = Task { @MainActor in
+            await previous?.value
+            pendingBanner = nil
+            await auth.removeBanner()
+        }
+    }
+
+    private func applyAvatar(_ image: UIImage) {
+        guard let jpeg = CreatePostSheet.downscaledJPEG(image, maxDimension: 800) else {
+            auth.toastMessage = NSLocalizedString("Das Bild konnte nicht geladen werden.", comment: "")
+            return
+        }
+        pendingAvatar = image
+        RVHaptic.light()
+        let previous = avatarUpload
+        avatarUpload = Task { @MainActor in
+            await previous?.value
+            let saved = await auth.updateAvatar(jpegData: jpeg)
+            if !saved && pendingAvatar === image { pendingAvatar = nil }
+        }
     }
 
     /// Video oder Beitrag als "Spotlight" anheften/lösen (siehe ProfileViewModel.toggleSpotlight, Android).
@@ -297,18 +333,28 @@ struct ProfileView: View {
             auth.toastMessage = String(format: NSLocalizedString("profile_spotlight_limit_reached", comment: "Spotlight limit"), spotlightLimit)
             return
         }
+        // Sofort anheften, bei einem Fehler wieder zurück.
+        setSpotlight(isVideo, id, turningOn)
+        RVHaptic.light()
         Task {
             do {
                 if isVideo {
                     try await feedRepo.setShortSpotlight(shortId: id, spotlight: turningOn)
-                    if let index = myVideos.firstIndex(where: { $0.id == id }) { myVideos[index].isSpotlight = turningOn }
                 } else {
                     try await feedRepo.setPostSpotlight(postId: id, spotlight: turningOn)
-                    if let index = myPosts.firstIndex(where: { $0.id == id }) { myPosts[index].isSpotlight = turningOn }
                 }
             } catch {
+                setSpotlight(isVideo, id, !turningOn)
                 auth.toastMessage = error.localizedDescription
             }
+        }
+    }
+
+    private func setSpotlight(_ isVideo: Bool, _ id: String, _ value: Bool) {
+        if isVideo {
+            if let index = myVideos.firstIndex(where: { $0.id == id }) { myVideos[index].isSpotlight = value }
+        } else if let index = myPosts.firstIndex(where: { $0.id == id }) {
+            myPosts[index].isSpotlight = value
         }
     }
 }

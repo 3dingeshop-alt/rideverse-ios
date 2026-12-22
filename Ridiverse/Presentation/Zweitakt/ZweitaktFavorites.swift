@@ -15,6 +15,8 @@ import SwiftUI
     func toggle(_ id: String) {
         if let index = ids.firstIndex(of: id) { ids.remove(at: index) } else { ids = Array((ids + [id]).suffix(Self.maxCount)) }
         UserDefaults.standard.set(ids, forKey: Self.key)
+        // Ohne Stern auch keine Erinnerung mehr.
+        if !ids.contains(id) { ZweitaktReminders.shared.remove(id) }
     }
 }
 

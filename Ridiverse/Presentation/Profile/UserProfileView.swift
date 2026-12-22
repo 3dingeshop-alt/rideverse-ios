@@ -18,6 +18,10 @@ final class UserProfileViewModel: ObservableObject {
     private let auth = AuthRepository()
     private let social = SocialRepository()
     private let feed = FeedRepository()
+    private var followSave: Task<Void, Never>?
+    private var friendSave: Task<Void, Never>?
+    private var friendRevision = 0
+    private var followRevision = 0
 
     init(uid: String) {
         self.uid = uid
@@ -33,44 +37,89 @@ final class UserProfileViewModel: ObservableObject {
             loadError = error.localizedDescription
         }
         isLoading = false
-        shorts = (try? await feed.getShortsByAuthor(uid: uid)) ?? []
-        posts = (try? await feed.getPostsByAuthor(uid: uid)) ?? []
-        isFollowing = (try? await social.isFollowing(targetUid: uid)) ?? false
-        isBlocked = ((try? await social.getBlockedUids()) ?? []).contains(uid)
-        friendState = (try? await FriendRepository.shared.status(uid: uid)) ?? .none
+        // Alles gleichzeitig laden, damit „Folge ich“ nicht erst nach den Videos erscheint.
+        let followRead = followRevision, friendRead = friendRevision
+        async let following = social.isFollowing(targetUid: uid)
+        async let blocked = social.getBlockedUids()
+        async let friendship = FriendRepository.shared.status(uid: uid)
+        async let videos = feed.getShortsByAuthor(uid: uid)
+        async let written = feed.getPostsByAuthor(uid: uid)
+        let isFollowingNow = (try? await following) ?? false
+        let blockedUids = (try? await blocked) ?? []
+        let friendNow: FriendState = (try? await friendship) ?? FriendState.none
+        // Hat inzwischen jemand getippt, gilt das Getippte.
+        if followRead == followRevision { isFollowing = isFollowingNow }
+        if friendRead == friendRevision { friendState = friendNow }
+        isBlocked = blockedUids.contains(uid)
+        shorts = (try? await videos) ?? []
+        posts = (try? await written) ?? []
     }
 
     /// Freund anfragen / Anfrage annehmen / Anfrage zurückziehen / Freundschaft beenden – je nach Zustand.
-    func friendAction() async {
-        do {
-            switch friendState {
-            case .none: friendState = try await FriendRepository.shared.request(uid: uid)
-            case .incoming: friendState = try await FriendRepository.shared.respond(uid: uid, accept: true)
-            case .requested, .friends: friendState = try await FriendRepository.shared.remove(uid: uid)
-            }
-        } catch { toast = error.localizedDescription }
+    /// Die Anzeige wechselt sofort, der Server bestätigt im Hintergrund.
+    func friendAction() {
+        let before = friendState
+        switch before {
+        case .none:
+            changeFriend(to: .requested) { [uid] in try await FriendRepository.shared.request(uid: uid) }
+        case .incoming:
+            changeFriend(to: .friends) { [uid] in try await FriendRepository.shared.respond(uid: uid, accept: true) }
+        case .requested, .friends:
+            changeFriend(to: .none) { [uid] in try await FriendRepository.shared.remove(uid: uid) }
+        }
     }
 
-    func declineFriendRequest() async {
-        do { friendState = try await FriendRepository.shared.respond(uid: uid, accept: false) } catch { toast = error.localizedDescription }
+    func declineFriendRequest() {
+        changeFriend(to: .none) { [uid] in try await FriendRepository.shared.respond(uid: uid, accept: false) }
     }
 
-    func toggleFollow() async {
-        let was = isFollowing
-        isFollowing = !was
-        do {
-            if was {
-                try await social.unfollow(targetUid: uid)
-            } else {
-                try await social.follow(targetUid: uid)
+    private func changeFriend(to expected: FriendState, _ operation: @escaping () async throws -> FriendState) {
+        let before = friendState
+        friendRevision += 1
+        let mine = friendRevision
+        friendState = expected
+        RVHaptic.light()
+        let previous = friendSave
+        friendSave = Task {
+            await previous?.value
+            do {
+                let result = try await operation()
+                if mine == friendRevision { friendState = result }
+            } catch {
+                if mine == friendRevision { friendState = before }
+                toast = error.localizedDescription
             }
-            if var current = user {
-                current.followerCount = max(0, current.followerCount + (was ? -1 : 1))
-                user = current
+        }
+    }
+
+    func toggleFollow() {
+        let target = !isFollowing
+        followRevision += 1
+        setFollowing(target)
+        RVHaptic.light()
+        let previous = followSave
+        followSave = Task {
+            await previous?.value
+            do {
+                if target {
+                    try await social.follow(targetUid: uid)
+                } else {
+                    try await social.unfollow(targetUid: uid)
+                }
+            } catch {
+                // Nur zurücknehmen, wenn seitdem nicht erneut getippt wurde.
+                if isFollowing == target { setFollowing(!target) }
+                toast = featureText("Folgen konnte nicht gespeichert werden.", "Could not save follow.")
             }
-        } catch {
-            isFollowing = was
-            toast = "Folgen konnte nicht gespeichert werden."
+        }
+    }
+
+    private func setFollowing(_ value: Bool) {
+        guard isFollowing != value else { return }
+        isFollowing = value
+        if var current = user {
+            current.followerCount = max(0, current.followerCount + (value ? 1 : -1))
+            user = current
         }
     }
 
@@ -187,7 +236,7 @@ struct UserProfileView: View {
                         .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
                     Spacer(minLength: 0)
                     HStack(spacing: RVSpacing.s) {
-                        Button { Task { await vm.toggleFollow() } } label: {
+                        Button { vm.toggleFollow() } label: {
                             actionLabel(vm.isFollowing ? "Folge ich" : "Folgen", primary: !vm.isFollowing)
                         }
                         if vm.isBlocked {
@@ -196,7 +245,7 @@ struct UserProfileView: View {
                             NavigationLink { ChatView(otherUid: user.uid) } label: { actionLabel("Nachricht", primary: false) }
                             if isOther {
                                 // Freundschaft mit Bestätigung: erst wenn beide zugestimmt haben, gilt man für die Freunde-Karte als Freund.
-                                Button { Task { await vm.friendAction() } } label: {
+                                Button { vm.friendAction() } label: {
                                     Image(systemName: vm.friendState == .friends ? "person.fill.checkmark" : vm.friendState == .requested ? "clock" : "person.badge.plus")
                                         .font(.subheadline.weight(.bold)).foregroundColor(AppColor.textPrimary)
                                         .frame(width: 44, height: 36)
@@ -214,8 +263,8 @@ struct UserProfileView: View {
                 }
                 if !vm.isBlocked && isOther && vm.friendState == .incoming {
                     HStack(spacing: RVSpacing.s) {
-                        Button { Task { await vm.friendAction() } } label: { actionLabel(LocalizedStringKey(featureText("Freundschaft annehmen", "Accept friend request")), primary: true) }
-                        Button { Task { await vm.declineFriendRequest() } } label: { actionLabel(LocalizedStringKey(featureText("Ablehnen", "Decline")), primary: false) }
+                        Button { vm.friendAction() } label: { actionLabel(LocalizedStringKey(featureText("Freundschaft annehmen", "Accept friend request")), primary: true) }
+                        Button { vm.declineFriendRequest() } label: { actionLabel(LocalizedStringKey(featureText("Ablehnen", "Decline")), primary: false) }
                     }
                     .buttonStyle(.plain)
                 } else if !vm.isBlocked && isOther && vm.friendState != .none {

@@ -50,9 +50,9 @@ final class SocialRepository {
         return try await db.collection("users").document(targetUid).collection("followers").document(me).getDocument().exists
     }
 
-    func getFollowingUids() async throws -> Set<String> {
+    func getFollowingUids(source: FirestoreSource = .default) async throws -> Set<String> {
         guard let me = myUid else { return [] }
-        let docs = try await db.collection("users").document(me).collection("following").getDocuments().documents
+        let docs = try await db.collection("users").document(me).collection("following").getDocuments(source: source).documents
         return Set(docs.map { $0.documentID })
     }
 
@@ -86,9 +86,9 @@ final class SocialRepository {
         try await db.collection("blockedUsers").document(blockDocId(me, blockedUid)).delete()
     }
 
-    func getBlockedUids() async throws -> Set<String> {
+    func getBlockedUids(source: FirestoreSource = .default) async throws -> Set<String> {
         guard let me = myUid else { return [] }
-        let docs = try await db.collection("blockedUsers").whereField("currentUserId", isEqualTo: me).getDocuments().documents
+        let docs = try await db.collection("blockedUsers").whereField("currentUserId", isEqualTo: me).getDocuments(source: source).documents
         return Set(docs.compactMap { $0.data()["blockedUserId"] as? String })
     }
 }

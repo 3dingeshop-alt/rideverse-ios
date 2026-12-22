@@ -17,6 +17,8 @@ final class ReportVisibility: ObservableObject {
         if ownerUid != uid { keys = []; ownerUid = uid; listener?.remove(); listener = nil }
         keys.insert(key)
     }
+    /// Nimmt eine sofort angezeigte Meldung zurück, wenn der Server sie nicht angenommen hat.
+    func unmark(_ key: String) { keys.remove(key) }
     func refresh() async {
         guard let uid = Auth.auth().currentUser?.uid else {
             listener?.remove(); listener = nil; ownerUid = nil; keys = []; return

@@ -36,6 +36,8 @@ final class ChatListViewModel: ObservableObject {
     @Published var isLoading = true
     @Published var loadError: String?
     @Published var toast: String?
+    /// Einladungen, die schon beantwortet sind und nur noch auf den Server warten (sofort ausgeblendet).
+    @Published private(set) var answeredInvites: Set<String> = []
 
     private let repo = ChatRepository()
     private let groupRepo = ChatGroupRepository()
@@ -89,11 +91,18 @@ final class ChatListViewModel: ObservableObject {
     }
 
     func acceptGroup(_ group: ChatGroup) async {
-        do { try await groupRepo.accept(id: group.id) } catch { toast = await GroupErrorMessages.accept(error, memberCount: group.members.count) }
+        answeredInvites.insert(group.id)
+        do { try await groupRepo.accept(id: group.id) }
+        catch { toast = await GroupErrorMessages.accept(error, memberCount: group.members.count) }
+        // Die Liste kennt den neuen Stand (oder der Versuch ist gescheitert und die Einladung kommt zurück).
+        answeredInvites.remove(group.id)
     }
 
     func declineGroup(_ group: ChatGroup) async {
-        do { try await groupRepo.decline(id: group.id) } catch { toast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+        answeredInvites.insert(group.id)
+        do { try await groupRepo.decline(id: group.id) }
+        catch { toast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+        answeredInvites.remove(group.id)
     }
 }
 
@@ -179,10 +188,11 @@ final class GroupChatViewModel: ObservableObject {
 
     @Published var group: ChatGroup?
     @Published var messages: [ChatMessage]?
-    @Published var isSending = false
+    @Published var outbox: [ChatOutgoing] = []
     @Published var errorToast: String?
     @Published var reportToast: String?
     @Published var left = false
+    private var sendChain: Task<Void, Never>?
 
     private let repo = ChatGroupRepository()
     private var groupListener: ListenerRegistration?
@@ -216,12 +226,37 @@ final class GroupChatViewModel: ObservableObject {
         groupListener = nil; messagesListener = nil
     }
 
-    func send(_ text: String) async -> Bool {
-        guard !isSending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        isSending = true
-        defer { isSending = false }
-        do { try await repo.sendMessage(groupId: groupId, text: text); return true }
-        catch { errorToast = error.localizedDescription; return false }
+    /// Die Nachricht erscheint sofort; gesendet wird der Reihe nach im Hintergrund.
+    @discardableResult func send(_ text: String) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        enqueue(ChatOutgoing(text: text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        return true
+    }
+
+    func enqueue(_ item: ChatOutgoing) {
+        if let index = outbox.firstIndex(where: { $0.id == item.id }) { outbox[index].failed = false }
+        else { outbox.append(item) }
+        let previous = sendChain
+        // Starke Referenz mit Absicht: Auch wer den Chat sofort schließt, verliert die Nachricht nicht.
+        sendChain = Task {
+            await previous?.value
+            guard self.outbox.contains(where: { $0.id == item.id }) else { return }
+            do {
+                try await self.repo.sendMessage(groupId: self.groupId, text: item.text, messageId: item.id)
+                self.outbox.removeAll { $0.id == item.id }
+            } catch {
+                if let index = self.outbox.firstIndex(where: { $0.id == item.id }) { self.outbox[index].failed = true }
+                self.errorToast = error.localizedDescription
+            }
+        }
+    }
+
+    func discard(_ item: ChatOutgoing) { outbox.removeAll { $0.id == item.id } }
+
+    /// Noch nicht im Verlauf angekommen (Firestore zeigt eigene Schreibvorgänge sofort – dann nicht doppelt anzeigen).
+    var waiting: [ChatOutgoing] {
+        let known = Set((messages ?? []).map(\.id))
+        return outbox.filter { !known.contains($0.id) }
     }
 
     func sendLocation(lat: Double, lng: Double) async {
@@ -264,7 +299,8 @@ final class ChatThreadViewModel: ObservableObject {
     @Published var conversation: Conversation?
     @Published var messages: [ChatMessage]?
     @Published var other: ChatParticipant
-    @Published var isSending = false
+    @Published var outbox: [ChatOutgoing] = []
+    private var sendChain: Task<Void, Never>?
     @Published var errorToast: String?
     @Published var reportToast: String?
     /// V3: Ende-zu-Ende-Verschlüsselung aktiv (beide erwachsen, beide mit V3-Schlüssel). Steuert Hinweis und Senden.
@@ -354,23 +390,42 @@ final class ChatThreadViewModel: ObservableObject {
         } catch { errorToast = error.localizedDescription }
     }
 
-    /// Gibt true zurück, wenn gesendet wurde (dann wird das Eingabefeld geleert).
-    func send(_ text: String) async -> Bool {
-        guard !isSending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        isSending = true
-        defer { isSending = false }
-        do {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if e2eActive, let sealed = await ChatE2E.shared.seal(trimmed, peerUid: otherUid) {
-                try await repo.sendSealed(to: otherUid, sealed: sealed)
-            } else {
-                try await repo.send(to: otherUid, text: text)
+    /// Die Nachricht erscheint sofort; gesendet wird der Reihe nach im Hintergrund.
+    @discardableResult func send(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        enqueue(ChatOutgoing(text: trimmed))
+        return true
+    }
+
+    func enqueue(_ item: ChatOutgoing) {
+        if let index = outbox.firstIndex(where: { $0.id == item.id }) { outbox[index].failed = false }
+        else { outbox.append(item) }
+        let previous = sendChain
+        // Starke Referenz mit Absicht: Auch wer den Chat sofort schließt, verliert die Nachricht nicht.
+        sendChain = Task {
+            await previous?.value
+            guard self.outbox.contains(where: { $0.id == item.id }) else { return }
+            do {
+                if self.e2eActive, let sealed = await ChatE2E.shared.seal(item.text, peerUid: self.otherUid) {
+                    try await self.repo.sendSealed(to: self.otherUid, sealed: sealed, messageId: item.id)
+                } else {
+                    try await self.repo.send(to: self.otherUid, text: item.text, messageId: item.id)
+                }
+                self.outbox.removeAll { $0.id == item.id }
+            } catch {
+                if let index = self.outbox.firstIndex(where: { $0.id == item.id }) { self.outbox[index].failed = true }
+                self.errorToast = error.localizedDescription
             }
-            return true
-        } catch {
-            errorToast = error.localizedDescription
-            return false
         }
+    }
+
+    func discard(_ item: ChatOutgoing) { outbox.removeAll { $0.id == item.id } }
+
+    /// Noch nicht im Verlauf angekommen (Firestore zeigt eigene Schreibvorgänge sofort – dann nicht doppelt anzeigen).
+    var waiting: [ChatOutgoing] {
+        let known = Set((messages ?? []).map(\.id))
+        return outbox.filter { !known.contains($0.id) }
     }
 
     func accept() async {

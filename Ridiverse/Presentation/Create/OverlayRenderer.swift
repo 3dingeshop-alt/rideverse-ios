@@ -15,6 +15,9 @@ struct CreateOverlay: Identifiable, Equatable {
     var frames: [CGImage] = []
     var duration: Double = 0
     var preview: UIImage?
+    var color = OverlayTextColor.white
+    /// Text mit farbigem Kasten statt Schatten.
+    var boxed = false
 
     /// Höhe geteilt durch Breite.
     var aspect: CGFloat {
@@ -24,6 +27,7 @@ struct CreateOverlay: Identifiable, Equatable {
 
     static func == (left: CreateOverlay, right: CreateOverlay) -> Bool {
         left.id == right.id && left.text == right.text && left.position == right.position && left.scale == right.scale && left.rotation == right.rotation
+            && left.color == right.color && left.boxed == right.boxed
     }
 
     static func label(_ value: String) -> CreateOverlay { CreateOverlay(text: value) }
@@ -127,19 +131,11 @@ enum OverlayRenderer {
         return output
     }
 
-    private static func textLayer(_ string: String, fontSize: CGFloat, center: CGPoint, width: CGFloat) -> CATextLayer {
-        let layer = CATextLayer()
-        let font = UIFont.systemFont(ofSize: fontSize, weight: .heavy)
-        layer.string = NSAttributedString(string: string, attributes: [.font: font, .foregroundColor: UIColor.white])
-        layer.alignmentMode = .center
-        layer.isWrapped = true
-        let height = fontSize * 2.8
-        layer.frame = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
-        layer.contentsScale = 2
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.85
-        layer.shadowRadius = 5
-        layer.shadowOffset = .zero
+    private static func textLayer(_ overlay: CreateOverlay, center: CGPoint, canvasWidth: CGFloat) -> CALayer {
+        let image = TextStamp.image(overlay, canvasWidth: canvasWidth)
+        let layer = CALayer()
+        layer.contents = image.cgImage
+        layer.frame = CGRect(x: center.x - image.size.width / 2, y: center.y - image.size.height / 2, width: image.size.width, height: image.size.height)
         return layer
     }
 
@@ -172,7 +168,7 @@ enum OverlayRenderer {
                 }
                 layer = sticker
             } else {
-                layer = textLayer(overlay.text, fontSize: size.width * overlay.scale, center: center, width: size.width * 0.9)
+                layer = textLayer(overlay, center: center, canvasWidth: size.width)
             }
             // Core Animation dreht andersherum als die Vorschau.
             layer.setAffineTransform(CGAffineTransform(rotationAngle: -overlay.rotation))
@@ -229,11 +225,6 @@ enum OverlayRenderer {
         format.scale = 1
         let result = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
-            let style = NSMutableParagraphStyle()
-            style.alignment = .center
-            let shadow = NSShadow()
-            shadow.shadowColor = UIColor.black.withAlphaComponent(0.85)
-            shadow.shadowBlurRadius = size.width * 0.012
             for overlay in overlays {
                 let center = CGPoint(x: overlay.position.x * size.width, y: overlay.position.y * size.height)
                 guard let context = UIGraphicsGetCurrentContext() else { continue }
@@ -244,10 +235,8 @@ enum OverlayRenderer {
                     let width = size.width * overlay.scale
                     UIImage(cgImage: first).draw(in: CGRect(x: -width / 2, y: -width * overlay.aspect / 2, width: width, height: width * overlay.aspect))
                 } else {
-                    let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size.width * overlay.scale, weight: .heavy), .foregroundColor: UIColor.white, .paragraphStyle: style, .shadow: shadow]
-                    let width = size.width * 0.9
-                    let box = (overlay.text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attributes, context: nil)
-                    (overlay.text as NSString).draw(with: CGRect(x: -width / 2, y: -box.height / 2, width: width, height: box.height), options: .usesLineFragmentOrigin, attributes: attributes, context: nil)
+                    let stamp = TextStamp.image(overlay, canvasWidth: size.width)
+                    stamp.draw(in: CGRect(x: -stamp.size.width / 2, y: -stamp.size.height / 2, width: stamp.size.width, height: stamp.size.height))
                 }
                 context.restoreGState()
             }

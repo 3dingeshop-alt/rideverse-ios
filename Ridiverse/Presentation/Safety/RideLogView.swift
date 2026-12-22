@@ -5,6 +5,7 @@ import MapKit
 /// Gleiche Inhalte wie Android `RideLogScreen`.
 struct RideLogView: View {
     @State private var rides = RideLog.load()
+    @State private var confirmClear = false
 
     private func kmh(_ mps: Double) -> String { String(format: "%.0f km/h", mps * 3.6) }
 
@@ -32,7 +33,7 @@ struct RideLogView: View {
                             }.buttonStyle(.plain)
                         }
                     }
-                    Button(featureText("Alle löschen", "Delete all")) { RideLog.clear(); rides = [] }
+                    Button(featureText("Alle löschen", "Delete all")) { confirmClear = true }
                         .font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.l)
                 }
             }
@@ -40,6 +41,12 @@ struct RideLogView: View {
         .background(AppColor.background.ignoresSafeArea())
         .navigationTitle(featureText("Meine Fahrten", "My rides"))
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(featureText("Alle Fahrten löschen?", "Delete all rides?"), isPresented: $confirmClear, titleVisibility: .visible) {
+            Button(featureText("Alle löschen", "Delete all"), role: .destructive) { RideLog.clear(); rides = [] }
+            Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(featureText("Auch Rekorde, Abzeichen und deine Wochenserie werden gelöscht. Das lässt sich nicht rückgängig machen.", "Records, badges and your weekly streak are deleted too. This cannot be undone."))
+        }
     }
 }
 

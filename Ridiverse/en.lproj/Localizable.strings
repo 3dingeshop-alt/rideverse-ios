@@ -186,7 +186,7 @@
 "vehicle_category_simson" = "Simson";
 "vehicle_category_other" = "Other";
 "common_all" = "All";
-"vehicle_categories_tagline" = "Moped · Simson · Motorbike · E-Scooter · Mountain Bike";
+"vehicle_categories_tagline" = "Moped · Simson · Motorbike · E-Scooter · Stunt Scooter · Mountain Bike";
 "app_name" = "Rideverse";
 "login_title" = "Welcome back";
 "login_email" = "Email";

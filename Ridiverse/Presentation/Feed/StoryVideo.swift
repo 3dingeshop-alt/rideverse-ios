@@ -2,7 +2,6 @@ import SwiftUI
 import PhotosUI
 import AVKit
 import FirebaseAuth
-import FirebaseFunctions
 
 /// Video-Storys: Zuschneiden auf höchstens 15 Sekunden und verkleinern vor dem Hochladen.
 /// Der Server prüft Typ, Länge und Größe erneut anhand der Datei.
@@ -64,7 +63,7 @@ struct StoryVideoSheet: View {
     @State private var start: Double = 0
     @State private var player = AVPlayer()
     @State private var loading = false
-    @State private var busy = false
+    @ObservedObject private var uploads = StoryUploads.shared
     @State private var error: String?
 
     init(onDone: @escaping () -> Void) { self.onDone = onDone }
@@ -86,7 +85,6 @@ struct StoryVideoSheet: View {
                             .font(.footnote).foregroundColor(AppColor.textSecondary)
                         Slider(value: $start, in: 0...(total - StoryVideoExport.maxSeconds))
                             .tint(AppColor.accent)
-                            .disabled(busy)
                     }
                 }
                 if let error { Text(error).font(.footnote).foregroundColor(AppColor.error).multilineTextAlignment(.center) }
@@ -94,27 +92,26 @@ struct StoryVideoSheet: View {
                     Text(source == nil ? featureText("Video auswählen", "Choose video") : featureText("Anderes Video", "Different video"))
                         .font(.headline).foregroundColor(AppColor.accent)
                 }
-                .disabled(busy || loading)
-                Button { Task { await publish() } } label: {
+                .disabled(loading)
+                Button { publish() } label: {
                     ZStack {
-                        if busy { ProgressView().tint(AppColor.onBrand) }
+                        if uploads.isBusy { ProgressView().tint(AppColor.onBrand) }
                         else { Text(featureText("Als Story teilen", "Share to story")).font(.headline).foregroundColor(AppColor.onBrand) }
                     }
                     .frame(maxWidth: .infinity).frame(height: 50).background(AppColor.pulse, in: Capsule())
                 }
-                .disabled(source == nil || busy || loading)
+                .disabled(source == nil || uploads.isBusy || loading)
             }
             .padding(RVSpacing.l)
             .navigationTitle(featureText("Video-Story", "Video story"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(featureText("Abbrechen", "Cancel")) { dismiss() }.disabled(busy)
+                    Button(featureText("Abbrechen", "Cancel")) { dismiss() }
                 }
             }
         }
         .rideverseAppearance()
-        .interactiveDismissDisabled(busy)
         .onChange(of: item) { value in Task { await load(value) } }
         .onChange(of: start) { value in
             player.seek(to: CMTime(seconds: value, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -145,32 +142,14 @@ struct StoryVideoSheet: View {
         }
     }
 
-    @MainActor private func publish() async {
-        guard !busy, let source, let uid = Auth.auth().currentUser?.uid else { return }
-        busy = true; error = nil
-        defer { busy = false }
+    /// Das Blatt schließt sofort; Zuschneiden und Hochladen laufen in `StoryUploads` weiter.
+    private func publish() {
+        guard let picked = source, !uploads.isBusy, let uid = Auth.auth().currentUser?.uid else { return }
         player.pause()
-        do {
-            let video = try await StoryVideoExport.video(from: source, start: start)
-            defer { try? FileManager.default.removeItem(at: video) }
-            let poster = try await StoryVideoExport.poster(of: video)
-            let data = try Data(contentsOf: video)
-            try await StoryRepository().publishVideo(data, poster: poster, expectedUid: uid)
-            onDone()
-            dismiss()
-        } catch {
-            self.error = message(for: error)
-        }
-    }
-
-    /// Ablehnungen des Servers (Länge, Format, Tageslimit) bringen ihren eigenen Text mit.
-    private func message(for error: Error) -> String {
-        let value = error as NSError
-        if value.domain == FunctionsErrorDomain,
-           value.code == FunctionsErrorCode.invalidArgument.rawValue || value.code == FunctionsErrorCode.resourceExhausted.rawValue {
-            return value.localizedDescription
-        }
-        return featureText("Story konnte nicht veröffentlicht werden. Prüfe die Verbindung.", "Could not publish story. Check your connection.")
+        source = nil
+        StoryUploads.shared.start(source: picked, from: start, uid: uid)
+        onDone()
+        dismiss()
     }
 }
 

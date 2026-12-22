@@ -369,25 +369,35 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
+    // Profiländerungen gelten sofort in der Oberfläche; scheitert das Speichern, kommt der alte Stand zurück.
+
     func updateVehicleCategories(_ categories: [VehicleCategory]) async {
         guard let uid = currentUser?.uid else { return }
+        let before = currentUser?.vehicleCategories ?? []
+        currentUser?.vehicleCategories = categories
         do {
             try await repository.updateVehicleCategories(uid: uid, categories: categories)
-            currentUser?.vehicleCategories = categories
-            toastMessage = "Gespeichert."
         } catch {
-            toastMessage = "Speichern fehlgeschlagen: \(error.localizedDescription)"
+            currentUser?.vehicleCategories = before
+            toastMessage = featureText("Speichern fehlgeschlagen: ", "Could not save: ") + error.localizedDescription
         }
     }
 
     func updateUsername(_ username: String) async {
         guard let uid = currentUser?.uid else { return }
+        let before = currentUser
+        let wanted = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        currentUser?.username = wanted
         do {
             let result = try await repository.updateUsername(uid: uid, username: username)
             currentUser?.username = result.username
             currentUser?.usernameLower = result.username.lowercased()
             currentUser?.usernameChangedAtEpochMillis = result.changedAt
         } catch {
+            if let before {
+                currentUser?.username = before.username
+                currentUser?.usernameLower = before.usernameLower
+            }
             toastMessage = error.localizedDescription
         }
     }
@@ -400,46 +410,61 @@ final class AuthViewModel: ObservableObject {
 
     func updateBio(_ bio: String) async {
         guard let uid = currentUser?.uid else { return }
+        let before = currentUser?.bio ?? ""
+        currentUser?.bio = bio
         do { currentUser?.bio = try await repository.updateBio(uid: uid, bio: bio) }
-        catch { toastMessage = error.localizedDescription }
-    }
-
-    func updateAvatar(jpegData: Data) async {
-        guard let uid = currentUser?.uid else { return }
-        do {
-            let url = try await repository.updateAvatar(uid: uid, jpegData: jpegData)
-            currentUser?.avatarUrl = url
-        } catch {
-            toastMessage = "Profilbild konnte nicht hochgeladen werden: \(error.localizedDescription)"
+        catch {
+            currentUser?.bio = before
+            toastMessage = error.localizedDescription
         }
     }
 
-    func updateBanner(jpegData: Data) async {
-        guard let uid = currentUser?.uid else { return }
+    @discardableResult
+    func updateAvatar(jpegData: Data) async -> Bool {
+        guard let uid = currentUser?.uid else { return false }
+        do {
+            let url = try await repository.updateAvatar(uid: uid, jpegData: jpegData)
+            currentUser?.avatarUrl = url
+            return true
+        } catch {
+            toastMessage = featureText("Profilbild konnte nicht hochgeladen werden: ", "Could not upload profile picture: ") + error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    func updateBanner(jpegData: Data) async -> Bool {
+        guard let uid = currentUser?.uid else { return false }
         do {
             let url = try await repository.updateBanner(uid: uid, jpegData: jpegData)
             currentUser?.bannerUrl = url
+            return true
         } catch {
             toastMessage = featureText("Banner konnte nicht hochgeladen werden: ", "Could not upload banner: ") + error.localizedDescription
+            return false
         }
     }
 
     func removeBanner() async {
         guard let uid = currentUser?.uid else { return }
+        let before = currentUser?.bannerUrl
+        currentUser?.bannerUrl = nil
         do {
             try await repository.removeBanner(uid: uid)
-            currentUser?.bannerUrl = nil
         } catch {
+            currentUser?.bannerUrl = before
             toastMessage = error.localizedDescription
         }
     }
 
     func removeAvatar() async {
         guard let uid = currentUser?.uid else { return }
+        let before = currentUser?.avatarUrl
+        currentUser?.avatarUrl = nil
         do {
             try await repository.removeAvatar(uid: uid)
-            currentUser?.avatarUrl = nil
         } catch {
+            currentUser?.avatarUrl = before
             toastMessage = error.localizedDescription
         }
     }

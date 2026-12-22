@@ -56,7 +56,17 @@ struct FollowListView: View {
             }
         }
         .sheet(isPresented: $showPrivacySettings) {
-            if let ownerProfile { PrivacySettingsView(user: ownerProfile) }
+            if let ownerProfile {
+                NavigationStack {
+                    PrivacySettingsView(user: ownerProfile)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(featureText("Fertig", "Done")) { showPrivacySettings = false }
+                            }
+                        }
+                }
+                .rideverseAppearance()
+            }
         }
         .task { await load() }
     }

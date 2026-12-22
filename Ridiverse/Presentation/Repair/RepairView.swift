@@ -4,7 +4,9 @@ import FirebaseFunctions
 
 @MainActor
 final class RepairViewModel: ObservableObject {
-    @Published var entries: [RepairEntry] = []
+    /// Alle geladenen Einträge; Suche und Filter laufen darauf direkt auf dem Gerät.
+    @Published private var all: [RepairEntry] = []
+    var entries: [RepairEntry] { RepairRepository.filter(all, query: query, vehicleCategory: vehicleFilter) }
     @Published var isLoading = false
     @Published var loadError: String?
     @Published var query = ""
@@ -59,7 +61,9 @@ final class RepairViewModel: ObservableObject {
     func prefill(user: User) async {
         historyOwner=user.uid
         recent=UserDefaults.standard.data(forKey:"repair-history-"+user.uid).flatMap {try? JSONDecoder().decode([RecentLookup].self,from:$0)} ?? []
-        let vehicles = (try? await garage.getScooters(ownerUid: user.uid)) ?? []
+        // Zuerst der Stand vom Gerät (sofort); nur ohne ihn auf den Server warten.
+        var vehicles = await garage.cachedScooters(ownerUid: user.uid)
+        if vehicles.isEmpty { vehicles = (try? await garage.getScooters(ownerUid: user.uid)) ?? [] }
         if let selected = vehicles.first(where: { $0.isSelected }) ?? vehicles.first {
             if lookupBrand != selected.brand || lookupModel != selected.model || lookupCategory != selected.vehicleCategory {
                 lookupGeneration += 1; lookupListener?.remove(); lookupListener = nil
@@ -76,12 +80,13 @@ final class RepairViewModel: ObservableObject {
         }
     }
 
-    func search() async {
+    func load() async {
         isLoading = true
         loadError = nil
         defer { isLoading = false }
+        if all.isEmpty { all = (try? await repo.entries(cached: true)) ?? [] }
         do {
-            entries = try await repo.search(query: query, vehicleCategory: vehicleFilter)
+            all = try await repo.entries(cached: false)
         } catch {
             loadError = error.localizedDescription
         }
@@ -127,8 +132,8 @@ final class RepairViewModel: ObservableObject {
                                 }
                                 guard self.lookupGeneration == generation else { return }
                                 self.lookupResult = result
-                                if !self.entries.contains(where: { $0.id == result.id }) {
-                                    self.entries.insert(result, at: 0)
+                                if !self.all.contains(where: { $0.id == result.id }) {
+                                    self.all.insert(result, at: 0)
                                 }
                                 self.lookupStatus = nil
                             } catch {
@@ -191,9 +196,7 @@ struct RepairView: View {
                         }.buttonStyle(.plain)
                     }
                 }.padding(.horizontal,20)
-                do {
-                    Text(featureText("KI kann Fehler machen.","AI can make mistakes.")).font(.subheadline.bold()).foregroundColor(AppColor.accent).padding(.horizontal,20)
-                }
+                Label(featureText("KI kann Fehler machen.","AI can make mistakes."),systemImage:"info.circle").font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary).padding(.horizontal,20)
                 switch mode {
                 case .lookup: lookupSection
                 case .database: databaseSection
@@ -204,7 +207,7 @@ struct RepairView: View {
         .navigationDestination(isPresented: $showAssistant) { AiChatView() }
         .task {
             if let user = auth.currentUser { await vm.prefill(user: user) }
-            await vm.search()
+            await vm.load()
         }
     }
 
@@ -280,13 +283,9 @@ struct RepairView: View {
         VStack(alignment: .leading, spacing: 12) {
             RidiverseTextField(label: "Fehlercode, Marke oder Modell suchen", text: $vm.query)
                 .padding(.horizontal, 20)
-                .onChange(of: vm.query) { _ in Task { await vm.search() } }
 
             HStack {
-                VehicleCategoryFilterMenu(selected: vm.vehicleFilter) { category in
-                    vm.vehicleFilter = category
-                    Task { await vm.search() }
-                }
+                VehicleCategoryFilterMenu(selected: vm.vehicleFilter) { vm.vehicleFilter = $0 }
                 Spacer()
             }
             .padding(.horizontal, 20)
@@ -294,7 +293,7 @@ struct RepairView: View {
             if vm.isLoading && vm.entries.isEmpty {
                 ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = vm.loadError, vm.entries.isEmpty {
-                ErrorStateView(message: error) { Task { await vm.search() } }
+                ErrorStateView(message: error) { Task { await vm.load() } }
             } else if vm.entries.isEmpty {
                 EmptyStateView(message: NSLocalizedString("Keine Einträge gefunden. Nutze den Reiter „Fehlercode“, um einen neuen Code nachzuschlagen.", comment: ""), systemImage: "wrench")
             } else {
@@ -324,7 +323,7 @@ struct RepairEntryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
-                withAnimation { expanded.toggle() }
+                withAnimation(RVMotion.settle) { expanded.toggle() }
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -411,11 +410,12 @@ private struct RepairFeedbackControl: View {
     var body:some View {
         VStack(alignment:.leading,spacing:6) {
             Button(reported ? featureText("Fehlercode gemeldet","Error code reported") : featureText("Falschen Fehlercode / Inhalt melden","Report incorrect error code / content")) {
-                busy=true
+                // Sofort als gemeldet zeigen; bei einem Fehler zurücknehmen.
+                busy=true;reported=true;message=nil
                 Task { defer{busy=false};do {
                     _=try await Functions.functions(region:"europe-west3").httpsCallable("submitContentReport").call(["targetType":"repair","targetId":entry.id,"reason":"Bitte Zuordnung, Fehlercode und Beschreibung prüfen: \(entry.errorCode)"])
-                    reported=true;message=featureText("Der Admin prüft deinen Hinweis. Der Eintrag bleibt bis zur Entscheidung verfügbar.","The admin will review your report. The entry remains available until a decision.")
-                }catch{message=featureText(error.localizedDescription,"The report could not be submitted.")} }
+                    message=featureText("Der Admin prüft deinen Hinweis. Der Eintrag bleibt bis zur Entscheidung verfügbar.","The admin will review your report. The entry remains available until a decision.")
+                }catch{reported=false;message=featureText(error.localizedDescription,"The report could not be submitted.")} }
             }.disabled(busy||reported||entry.id.isEmpty)
             if let message { Text(message).font(.caption).foregroundColor(AppColor.textSecondary) }
         }

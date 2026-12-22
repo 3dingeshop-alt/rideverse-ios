@@ -26,6 +26,7 @@ struct CreatePostDetailsStep: View {
                     captionEditor
                     MentionSuggestions(text: $flow.caption)
                     chips
+                    hashtagSuggestions
                     RVDivider()
                     if flow.kind == .video { editButton }
                     if flow.kind == .image { soundRow }
@@ -134,6 +135,39 @@ struct CreatePostDetailsStep: View {
         HStack(spacing: RVSpacing.s) {
             chip("number") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "#" : " #"; captionFocused = true }
             chip("at") { flow.caption += flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? "@" : " @"; captionFocused = true }
+        }
+    }
+
+    /// Antippen hängt den Hashtag an; höchstens so viele, wie der Server erlaubt.
+    @ViewBuilder
+    private var hashtagSuggestions: some View {
+        if flow.kind == .video {
+            let used = UploadFlowLogic.hashtagCount(flow.caption)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: RVSpacing.s) {
+                    Text("\(used)/\(UploadFlowLogic.maxHashtags) #")
+                        .font(.caption.weight(.semibold).monospacedDigit()).foregroundColor(AppColor.textSecondary)
+                    ForEach(suggestedTags.filter { !flow.caption.localizedCaseInsensitiveContains($0) }, id: \.self) { tag in
+                        let text = flow.caption.isEmpty || flow.caption.hasSuffix(" ") ? tag : " " + tag
+                        let fits = used < UploadFlowLogic.maxHashtags && flow.caption.count + text.count <= UploadFlowLogic.titleLimit
+                        RidiverseChip(title: tag, onDark: false) {
+                            if fits { flow.caption += text; RVHaptic.light() }
+                        }
+                        .opacity(fits ? 1 : 0.4)
+                    }
+                }
+            }
+        }
+    }
+
+    private var suggestedTags: [String] {
+        switch flow.category {
+        case .simson: return ["#Simson", "#Zweitakt", "#RideVerse"]
+        case .moped, .zuendapp, .hercules, .kreidler, .honda: return ["#Moped", "#Zweitakt", "#RideVerse"]
+        case .eScooter: return ["#EScooter", "#Scooter", "#RideVerse"]
+        case .eBike: return ["#MTB", "#Bike", "#RideVerse"]
+        case .eMotorcycle: return ["#Bike", "#EBike", "#RideVerse"]
+        default: return ["#RideVerse", "#Ride", "#Community"]
         }
     }
 
@@ -325,7 +359,6 @@ struct CreatePostDetailsStep: View {
                             .font(.caption).foregroundColor(AppColor.textSecondary)
                     }
                 }
-                Text(featureText("Bis zu 3 Hashtags; Vorschlag: #EScooter  #Xiaomi  #RideVerse", "Up to 3 hashtags; suggested: #EScooter  #Xiaomi  #RideVerse"))
             }
             .font(.footnote).foregroundColor(AppColor.textSecondary)
         }

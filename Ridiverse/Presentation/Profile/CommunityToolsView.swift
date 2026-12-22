@@ -61,8 +61,26 @@ struct BlockedCommunityProfile:Identifiable {let id:String;let user:User?}
         guard !busy else{return};busy=true;error=nil
         Task {do {try await operation()}catch {self.error=error.localizedDescription};busy=false}
     }
-    func unblock(_ uid:String) async throws {
-        try await SocialRepository().unblockUser(blockedUid:uid);blocked.removeAll{$0.id == uid}
+    /// Zeile sofort entfernen; scheitert es, kommt sie mit Fehlermeldung zurück.
+    func unblock(_ uid:String) {
+        guard let row=blocked.first(where:{$0.id == uid}) else{return}
+        blocked.removeAll{$0.id == uid};error=nil
+        Task {
+            do {try await SocialRepository().unblockUser(blockedUid:uid)}
+            catch {blocked.append(row);self.error=error.localizedDescription}
+        }
+    }
+    func toggleBadge(_ badgeId:String,target:String) {
+        let enabled = !awarded.contains(badgeId)
+        if enabled {awarded.insert(badgeId)} else {awarded.remove(badgeId)}
+        error=nil
+        Task {
+            do {_ = try await call("assignProfileBadge",["uid":target,"badgeId":badgeId,"enabled":enabled])}
+            catch {
+                if enabled {awarded.remove(badgeId)} else {awarded.insert(badgeId)}
+                self.error=error.localizedDescription
+            }
+        }
     }
 }
 
@@ -71,6 +89,7 @@ struct CommunityToolsView:View {
     var user:User?=nil
     var targetUid:String?=nil
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var auth:AuthViewModel
     @StateObject private var vm=CommunityToolsModel()
     @State private var draft=""
     @State private var item:PhotosPickerItem?
@@ -106,7 +125,26 @@ struct CommunityToolsView:View {
             RidiverseTextField(label:LocalizedStringKey(featureText("Anzeigename","Display name")),text:$draft)
             if nextChange > Date() {Text(featureText("Wieder änderbar: ","Change again: ")+nextChange.formatted()).font(.footnote).foregroundColor(AppColor.textSecondary)}
             RidiversePrimaryButton(title:LocalizedStringKey(featureText("Speichern","Save")),isEnabled:!vm.busy && (1...40).contains(draft.trimmingCharacters(in:.whitespacesAndNewlines).count) && nextChange <= Date()) {
-                vm.run{_ = try await vm.call("updateDisplayName",["displayName":draft]);dismiss()}
+                saveName()
+            }
+        }
+    }
+    /// Neuer Name gilt sofort; lehnt der Server ab, kommt der alte zurück.
+    private func saveName() {
+        let name = draft.trimmingCharacters(in:.whitespacesAndNewlines)
+        let before = auth.currentUser?.displayName ?? ""
+        let model = vm, session = auth
+        let changedBefore = session.currentUser?.displayNameChangedAtEpochMillis
+        session.currentUser?.displayName = name
+        session.currentUser?.displayNameChangedAtEpochMillis = Int64(Date().timeIntervalSince1970 * 1000)
+        RVHaptic.light()
+        dismiss()
+        Task { @MainActor in
+            do { _ = try await model.call("updateDisplayName",["displayName":name]) }
+            catch {
+                session.currentUser?.displayName = before
+                session.currentUser?.displayNameChangedAtEpochMillis = changedBefore
+                session.toastMessage = error.localizedDescription
             }
         }
     }
@@ -117,7 +155,7 @@ struct CommunityToolsView:View {
                 VStack(alignment:.leading,spacing:8){
                     UsernameLabel(username:row.user?.username ?? featureText("Gelöschtes Profil","Deleted profile"),isVerified:false,uid:row.id)
                     if let user=row.user {Text("@"+user.username).font(.caption).foregroundColor(AppColor.textSecondary)}
-                    RidiverseSecondaryButton(title:LocalizedStringKey(featureText("Entblockieren","Unblock")),isEnabled:!vm.busy){vm.run{try await vm.unblock(row.id)}}
+                    RidiverseSecondaryButton(title:LocalizedStringKey(featureText("Entblockieren","Unblock")),isEnabled:true){vm.unblock(row.id)}
                 }
             }
         }
@@ -130,7 +168,7 @@ struct CommunityToolsView:View {
                 CommunityBadgeRow(badges:[badge])
                 if let targetUid {
                     RidiverseSecondaryButton(title:LocalizedStringKey(vm.awarded.contains(badge.id) ? featureText("Entziehen","Remove") : featureText("Verleihen","Award")),isEnabled:!vm.busy) {
-                        vm.run {_ = try await vm.call("assignProfileBadge",["uid":targetUid,"badgeId":badge.id,"enabled":!vm.awarded.contains(badge.id)]);try await vm.load(mode,target:targetUid)}
+                        vm.toggleBadge(badge.id,target:targetUid)
                     }
                 }
             }

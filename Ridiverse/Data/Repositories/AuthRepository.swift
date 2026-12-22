@@ -291,7 +291,9 @@ final class AuthRepository {
                 "deviceKey": DeviceIdentity.key,
                 "username": username,
                 "birthDateEpochDay": birthDateEpochDay,
-                "vehicleCategories": vehicleCategories.map(\.rawValue),
+                // Grundkategorien für den bisherigen Server, die genauen Arten zusätzlich (neuer Server).
+                "vehicleCategories": Array(Set(vehicleCategories.map(\.serverValue))),
+                "vehicleCategoryDetails": vehicleCategories.map(\.rawValue),
                 "language": Locale.preferredLanguages.first ?? "en",
             ])
         } catch {

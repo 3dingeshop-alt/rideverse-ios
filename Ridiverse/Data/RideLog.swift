@@ -45,8 +45,14 @@ enum RideLog {
     /// Sehr kurze Fahrten (z. B. versehentlicher Start) werden nicht gespeichert.
     static func add(_ record: RideRecord) {
         guard record.distanceMeters >= minDistance, record.durationSeconds > 0 else { return }
+        RideProgressStore.sync() // ältere, noch nicht gezählte Fahrten zuerst – ohne Zuordnung zu einem Fahrzeug
         UserDefaults.standard.set(encode(([record] + load()).prefix(limit).map { $0 }), forKey: key)
+        RideProgressStore.sync(vehicleId: RideProgressStore.activeVehicleId)
     }
 
-    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+    /// Löscht die Fahrten und alles daraus Berechnete (Rekorde, Abzeichen, Serie).
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+        RideProgressStore.clear()
+    }
 }

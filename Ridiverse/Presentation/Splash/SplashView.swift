@@ -15,15 +15,11 @@ struct SplashView: View {
     @State private var minimumElapsed=false
     @State private var didFinish=false
 
-    /// „0.13.6“ → „V13.6“ (führende 0 entfällt, wie bisher angezeigt); ohne Versionsangabe „V“ + roher Wert.
+    /// Angezeigt wird nur die Hauptversion („0.15.1“ → „V15“). Die dritte Stelle braucht Apple für neue Uploads.
     static var versionLabel: String {
         let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let parts = raw.split(separator: ".")
-        // „0.14.0“ → „V14“: führende 0 und abschließende .0 entfallen.
-        if parts.count >= 3, parts[0] == "0" {
-            let rest = parts.dropFirst()
-            return "V" + (rest.last == "0" ? Array(rest.dropLast()) : Array(rest)).joined(separator: ".")
-        }
+        if parts.count >= 2, parts[0] == "0" { return "V" + parts[1] }
         return raw.isEmpty ? "" : "V" + raw
     }
 

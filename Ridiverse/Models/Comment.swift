@@ -17,6 +17,13 @@ struct Comment: Identifiable, Equatable {
     /// Antwort: ID des Hauptkommentars (Antworten werden auf eine Ebene zusammengefasst) und Name der angesprochenen Person.
     var parentCommentId: String? = nil
     var replyToUsername: String? = nil
+    /// Nur vom Server gepflegt (`setCommentLike`); Clients schreiben beide Felder nie.
+    var likeCount: Int = 0
+    var likedUids: [String] = []
+    /// Nur auf diesem Gerät: Der eigene Kommentar erscheint sofort und wird im Hintergrund gesendet.
+    var delivery: Delivery = .sent
+
+    enum Delivery: Equatable { case sending, sent, failed }
 
     init(
         id: String = "",
@@ -53,6 +60,8 @@ struct Comment: Identifiable, Equatable {
         self.isHiddenByModerator = data.bool("isHiddenByModerator")
         self.parentCommentId = data.str("parentCommentId")
         self.replyToUsername = data.str("replyToUsername")
+        self.likeCount = data.int("likeCount")
+        self.likedUids = data.strings("likedUids")
     }
 
     var asFirestoreData: [String: Any] {

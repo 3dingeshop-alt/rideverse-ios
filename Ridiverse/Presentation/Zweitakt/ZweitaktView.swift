@@ -14,13 +14,15 @@ struct ZweitaktView: View {
     // Kopfzeile → offizielles Konto des Zweitaktkalenders (Wunsch des Inhabers, 15.12.). Die Nutzer-ID wird beim ersten Tippen
     // über den Nutzernamen gefunden und danach auf dem Gerät gemerkt; ab dann öffnet das Profil ohne Suche.
     @State private var partnerUid: String? = UserDefaults.standard.string(forKey: ZweitaktView.partnerUidKey)
-    @State private var showPartner = false
+    // Ein einziger Navigationsweg für Termine und Partnerprofil: die Mischung aus `navigationDestination(for:)` und
+    // `navigationDestination(isPresented:)` ließ auf iOS einen Zurück-Knopf stehen.
+    @State private var path = NavigationPath()
     @State private var partnerLookupFailed = false
     private static let partnerUidKey = "zweitakt.partnerUid.v1"
     private static let partnerUsername = "paul.zweitaktkalender"
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 RVBackdrop()
                 if mode == .map {
@@ -38,6 +40,7 @@ struct ZweitaktView: View {
                             headerCard
                             poweredByRow
                             ZweitaktReviewCard()
+                            ZweitaktMyEventsSection(events: store.events)
                             viewModePicker
                             RVSearchField(placeholder: featureText("PLZ, Ort oder Treffen suchen", "Search postcode, place or event"), text: $store.searchText)
                             filterBar
@@ -51,9 +54,11 @@ struct ZweitaktView: View {
                     .refreshable { await store.refresh(manual: true) }
                 }
             }
+            // Auf der Startseite des Kalenders gibt es nie eine Leiste und nie einen Zurück-Knopf.
+            .navigationBarBackButtonHidden(true)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: ZweitaktEvent.self) { ZweitaktDetailView(event: $0) }
-            .navigationDestination(isPresented: $showPartner) { if let partnerUid { UserProfileView(uid: partnerUid) } }
+            .navigationDestination(for: ZweitaktEvent.self) { ZweitaktDetailView(event: $0).toolbar(.visible, for: .navigationBar) }
+            .navigationDestination(for: ZweitaktPartnerRoute.self) { UserProfileView(uid: $0.uid).toolbar(.visible, for: .navigationBar) }
         }
         .task { await store.onOpen() }
     }
@@ -76,7 +81,8 @@ struct ZweitaktView: View {
                 UserDefaults.standard.set(match.uid, forKey: Self.partnerUidKey)
             }
         }
-        if partnerUid != nil { showPartner = true } else { partnerLookupFailed = true }
+        // Doppeltes Antippen während der Suche öffnet das Profil nur einmal.
+        if let partnerUid { if path.isEmpty { path.append(ZweitaktPartnerRoute(uid: partnerUid)) } } else { partnerLookupFailed = true }
     }
 
     private var headerCard: some View {
@@ -303,6 +309,8 @@ struct ZweitaktView: View {
     }
 }
 
+private struct ZweitaktPartnerRoute: Hashable { let uid: String }
+
 /// Deutschlandkarte mit allen sichtbaren Terminen als Pins; ohne eigene Koordinaten kann ein
 /// Termin nicht einsortiert werden und bleibt nur in der Liste sichtbar.
 private struct ZweitaktMapView: View {
@@ -355,7 +363,12 @@ private struct ZweitaktMapView: View {
                                          span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span))
         } }
         .task { _ = await ownLocation.fetch() } // fragt die Standortfreigabe für den eigenen Punkt an
-        .sheet(item: $selected) { event in NavigationStack { ZweitaktDetailView(event: event) } }
+        .sheet(item: $selected) { event in
+            NavigationStack {
+                ZweitaktDetailView(event: event)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { selected = nil } } }
+            }
+        }
         .sheet(item: $group) { cluster in
             NavigationStack {
                 List(cluster.events) { event in
@@ -543,6 +556,7 @@ private struct ZweitaktMapView: View {
             save(CacheEntry(fetchedAt: stamp, events: list), for: target)
             guard center?.key == region.key else { return }
             events = list; fetchedAt = stamp; refreshFailed = false; sourceUnavailable = stale
+            ZweitaktReminders.shared.sync(list)
             if let filter, !availableTypes.contains(filter) { self.filter = nil }
         } catch {
             if center?.key == region.key { refreshFailed = true }

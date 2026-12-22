@@ -13,7 +13,9 @@ final class GarageRepository {
         db.collection("users").document(ownerUid).collection("garage")
     }
 
-    func updatePhoto(vehicleId: String, jpeg: Data) async throws {
+    /// Lädt das Foto hoch und gibt die neue Adresse zurück.
+    @discardableResult
+    func updatePhoto(vehicleId: String, jpeg: Data) async throws -> String {
         guard let uid = Auth.auth().currentUser?.uid, jpeg.count <= 5 * 1024 * 1024,
               try await garage(uid).document(vehicleId).getDocument().exists else { throw URLError(.noPermissionsToReadFile) }
         let ref = Storage.storage().reference().child("garageImages/\(uid)/\(vehicleId).jpg")
@@ -24,6 +26,7 @@ final class GarageRepository {
         let base = try await ref.downloadURL().absoluteString
         let url = base + (base.contains("?") ? "&" : "?") + "v=\(Int64(Date().timeIntervalSince1970 * 1000))"
         try await garage(uid).document(vehicleId).updateData(["photoUrl": url])
+        return url
     }
 
     func getScooters(ownerUid: String) async throws -> [ScooterProfile] {
@@ -31,16 +34,18 @@ final class GarageRepository {
         return docs.map { ScooterProfile(id: $0.documentID, data: $0.data()) }
     }
 
-    /// Legt ein Fahrzeug an und gibt die neue ID zurück (für ein direkt danach hochgeladenes Foto).
-    @discardableResult
-    func addScooter(_ scooter: ScooterProfile) async throws -> String {
-        let isFirst = try await garage(scooter.ownerUid).getDocuments().documents.isEmpty
-        let ref = garage(scooter.ownerUid).document()
-        var toSave = scooter
-        toSave.id = ref.documentID
-        toSave.isSelected = scooter.isSelected || isFirst
-        try await ref.setData(toSave.asFirestoreData)
-        return ref.documentID
+    /// Zuletzt auf dem Gerät gespeicherter Stand, ohne Netz. Leer, wenn die Garage hier noch nie geladen wurde.
+    func cachedScooters(ownerUid: String) async -> [ScooterProfile] {
+        guard let docs = try? await garage(ownerUid).getDocuments(source: .cache).documents else { return [] }
+        return docs.map { ScooterProfile(id: $0.documentID, data: $0.data()) }
+    }
+
+    /// Neue Fahrzeug-ID, die sofort (ohne Server) feststeht.
+    func newScooterId(ownerUid: String) -> String { garage(ownerUid).document().documentID }
+
+    /// Speichert ein neues Fahrzeug unter seiner bereits vergebenen ID.
+    func addScooter(_ scooter: ScooterProfile) async throws {
+        try await garage(scooter.ownerUid).document(scooter.id).setData(scooter.asFirestoreData)
     }
 
     /// Ändert nur den angezeigten Namen (Spitzname) eines eigenen Fahrzeugs; Marke/Modell bleiben.
@@ -48,18 +53,19 @@ final class GarageRepository {
         try await garage(ownerUid).document(scooterId).updateData(["nickname": String(nickname.prefix(40))])
     }
 
-    func deleteScooter(ownerUid: String, scooterId: String) async throws {
-        let wasSelected = try await garage(ownerUid).document(scooterId).getDocument().data()?["isSelected"] as? Bool == true
-        try await garage(ownerUid).document(scooterId).delete()
-        if wasSelected, let next = try await garage(ownerUid).getDocuments().documents.first { try await selectScooter(ownerUid: ownerUid, scooterId: next.documentID) }
+    /// Löscht ein Fahrzeug; `nextSelectedId` wird im selben Schritt das neue aktive Fahrzeug.
+    func deleteScooter(ownerUid: String, scooterId: String, nextSelectedId: String?) async throws {
+        let batch = db.batch()
+        batch.deleteDocument(garage(ownerUid).document(scooterId))
+        if let nextSelectedId { batch.updateData(["isSelected": true], forDocument: garage(ownerUid).document(nextSelectedId)) }
+        try await batch.commit()
     }
 
-    func selectScooter(ownerUid: String, scooterId: String) async throws {
-        let docs = try await garage(ownerUid).getDocuments().documents
+    /// Setzt das aktive Fahrzeug. `among` sind die bekannten Fahrzeuge; ohne vorheriges Lesen bleiben schnelle Wechsel in der
+    /// Reihenfolge, in der getippt wurde.
+    func selectScooter(ownerUid: String, scooterId: String, among ids: [String]) async throws {
         let batch = db.batch()
-        for doc in docs {
-            batch.updateData(["isSelected": doc.documentID == scooterId], forDocument: doc.reference)
-        }
+        for id in ids { batch.updateData(["isSelected": id == scooterId], forDocument: garage(ownerUid).document(id)) }
         try await batch.commit()
     }
 }
@@ -92,7 +98,7 @@ final class ShopRepository {
         // Filter clientseitig (wie auf Android): ältere, handkuratierte Einträge ohne Fahrzeug-Typ
         // bleiben für alle sichtbar.
         return items
-            .filter { vehicleCategory == nil || $0.vehicleCategory == nil || $0.vehicleCategory == vehicleCategory }
+            .filter { vehicleCategory == nil || $0.vehicleCategory == nil || vehicleCategory!.accepts($0.vehicleCategory!) }
             .filter { item in
                 guard let forModel, !forModel.isEmpty else { return true }
                 return item.curated || item.compatibleModels.contains { $0.caseInsensitiveCompare(forModel) == .orderedSame }
@@ -109,7 +115,7 @@ extension ShopRepository {
             "title": title, "description": description, "category": category,
             "priceLabel": priceLabel, "affiliateUrl": affiliateUrl, "imageUrl": imageUrl,
         ]
-        if let vehicleCategory { payload["vehicleCategory"] = vehicleCategory.rawValue }
+        if let vehicleCategory { payload["vehicleCategory"] = vehicleCategory.wireValue }
         _ = try await Functions.functions(region: "europe-west3").httpsCallable("addShopItem").call(payload)
     }
 }
@@ -127,12 +133,15 @@ final class RepairRepository {
     /// Gleiche Region wie die Cloud Functions (functions/index.js, REGION).
     private var functions: Functions { Functions.functions(region: "europe-west3") }
 
-    func search(query: String, vehicleCategory: VehicleCategory?) async throws -> [RepairEntry] {
-        let docs = try await db.collection("repairEntries").getDocuments().documents
-        var entries = docs.map { RepairEntry(id: $0.documentID, data: $0.data()) }
-        if let vehicleCategory {
-            entries = entries.filter { $0.vehicleCategory == vehicleCategory }
-        }
+    /// Alle Einträge; `cached` liest nur vom Gerät (sofort, ohne Netz).
+    func entries(cached: Bool) async throws -> [RepairEntry] {
+        let docs = try await db.collection("repairEntries").getDocuments(source: cached ? .cache : .default).documents
+        return docs.map { RepairEntry(id: $0.documentID, data: $0.data()) }
+    }
+
+    /// Filtert geladene Einträge auf dem Gerät – die Suche reagiert damit bei jedem Buchstaben sofort.
+    static func filter(_ all: [RepairEntry], query: String, vehicleCategory: VehicleCategory?) -> [RepairEntry] {
+        let entries = all.filter { entry in vehicleCategory.map { $0.accepts(entry.vehicleCategory) } ?? true }
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if needle.isEmpty { return entries }
         return entries.filter {
@@ -146,7 +155,7 @@ final class RepairRepository {
     /// Erst Firestore-Cache, bei Treffer-Miss die Cloud Function (Gemini + Bildersuche).
     func lookupErrorCode(vehicleCategory: VehicleCategory, brand: String, model: String, errorCode: String) async throws -> RepairEntry {
         let cached = try await db.collection("repairEntries")
-            .whereField("vehicleCategory", isEqualTo: vehicleCategory.rawValue)
+            .whereField("vehicleCategory", isEqualTo: vehicleCategory.serverValue)
             .whereField("brand", isEqualTo: brand)
             .whereField("model", isEqualTo: model)
             .whereField("errorCode", isEqualTo: errorCode)
@@ -159,7 +168,7 @@ final class RepairRepository {
             // Nutzung und stößt nach zehn Aufrufen leise eine Quellenprüfung an.
             Task {
                 _ = try? await functions.httpsCallable("trackRepairLookup").call([
-                    "vehicleCategory": vehicleCategory.rawValue,
+                    "vehicleCategory": vehicleCategory.serverValue,
                     "brand": brand,
                     "model": model,
                     "errorCode": errorCode,
@@ -169,7 +178,7 @@ final class RepairRepository {
         }
 
         let result = try await functions.httpsCallable("getRepairLookup").call([
-            "vehicleCategory": vehicleCategory.rawValue,
+            "vehicleCategory": vehicleCategory.serverValue,
             "brand": brand,
             "model": model,
             "errorCode": errorCode,

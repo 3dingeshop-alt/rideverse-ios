@@ -152,8 +152,7 @@ private struct ShortPage: View {
 
     @State private var playback = VideoPlayback()
     @State private var paused = false
-    @State private var heartBurst = 0
-    @State private var heartShown = false
+    @State private var hearts: [HeartTap] = []
 
     private var isOwn: Bool { item.authorUid == user.uid }
 
@@ -214,6 +213,7 @@ private struct ShortPage: View {
                     .background(Color.black.opacity(0.45))
                     .clipShape(Circle())
                     .allowsHitTesting(false)
+                    .transition(.scale(scale: 1.4).combined(with: .opacity))
             }
 
             infoColumn
@@ -223,20 +223,23 @@ private struct ShortPage: View {
             actionRail.padding(.trailing, 10).padding(.bottom, 24 + bottomInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
+        .animation(RVMotion.press, value: paused)
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) {
-            // Doppeltipp = Gefällt mir wie bei TikTok; Zurücknehmen geht nur über das Herz.
-            if !vm.isLiked(item, uid: user.uid) { Task { await vm.toggleLike(item, user: user) } }
-            heartBurst += 1; withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { heartShown = true }
-        }
-        .onTapGesture { paused.toggle(); vm.feedChromeQuiet = !paused }
-        .overlay {
-            if heartBurst > 0 {
-                Image(systemName: "heart.fill").font(.system(size: 96)).foregroundColor(AppColor.heart)
-                    .id(heartBurst).transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
-                    .task(id: heartBurst) { try? await Task.sleep(nanoseconds: 650_000_000); withAnimation { heartShown = false } }
-                    .opacity(heartShown ? 1 : 0)
+        .gesture(
+            SpatialTapGesture(count: 2).onEnded { tap in
+                // Doppeltipp = Gefällt mir wie bei TikTok; Zurücknehmen geht nur über das Herz.
+                if !vm.isLiked(item, uid: user.uid) { Task { await vm.toggleLike(item, user: user) } } else { RVHaptic.light() }
+                hearts = Array(hearts.suffix(4)) + [HeartTap(point: tap.location)]
             }
+            .exclusively(before: TapGesture().onEnded { paused.toggle(); vm.feedChromeQuiet = !paused })
+        )
+        .overlay {
+            ZStack {
+                ForEach(hearts) { tap in
+                    HeartTapView(tap: tap) { hearts.removeAll { $0.id == tap.id } }
+                }
+            }
+            .allowsHitTesting(false)
         }
         // Nach den Tipp-Gesten, damit Ziehen und Tippen auf dem Balken nicht pausieren oder liken.
         .overlay {
@@ -336,17 +339,24 @@ private struct ShortPage: View {
             }
             .padding(.bottom, isOwn ? 0 : 10)
 
-            RailButton(
-                systemImage: "heart.fill",
-                tint: vm.isLiked(item, uid: user.uid) ? AppColor.heart : .white,
-                count: vm.displayLikeCount(item, uid: user.uid),
-                pop: vm.isLiked(item, uid: user.uid)
-            ) {
+            Button {
                 Task { await vm.toggleLike(item, user: user) }
+            } label: {
+                VStack(spacing: 2) {
+                    LikeHeart(liked: vm.isLiked(item, uid: user.uid), size: 28, idleIcon: "heart.fill", idleColor: Color.white.opacity(0.92))
+                        .frame(width: 46, height: 46)
+                        .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                    RollingCount(value: vm.displayLikeCount(item, uid: user.uid))
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.white)
+                }
             }
+            .buttonStyle(RVPressStyle(scale: 0.88))
+            .accessibilityLabel(featureText("Gefällt mir", "Like"))
+            .accessibilityValue("\(vm.displayLikeCount(item, uid: user.uid))")
 
             RailButton(systemImage: "bubble.right.fill", tint: .white, count: item.commentCount) {
-                Task { await vm.openComments(item) }
+                vm.openComments(item)
             }
 
             if isOwn, case .video(let short) = item { VideoSaveButton(short: short) }
@@ -397,7 +407,7 @@ struct RailIcon: View {
                 .frame(width: 46, height: 46)
                 .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
             if let count {
-                Text("\(count)")
+                RollingCount(value: count)
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.white)
             }
@@ -409,26 +419,11 @@ struct RailButton: View {
     let systemImage: String
     let tint: Color
     let count: Int?
-    /// V3: Wechselt der Wert auf true (z. B. Like), federt das Symbol kurz auf – nicht beim ersten Anzeigen,
-    /// nicht bei „Bewegung reduzieren“ (Spiegel zu Android `RailIcon(pop = …)`).
-    var pop: Bool = false
     let action: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var popScale: CGFloat = 1
-
     var body: some View {
-        Button(action: action) {
-            RailIcon(systemImage: systemImage, tint: tint, count: count)
-                .scaleEffect(popScale)
-        }
-        .onChange(of: pop) { isOn in
-            guard isOn, !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 0.09)) { popScale = 1.3 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { popScale = 1 }
-            }
-        }
+        Button(action: action) { RailIcon(systemImage: systemImage, tint: tint, count: count) }
+            .buttonStyle(RVPressStyle(scale: 0.88))
     }
 }
 
@@ -448,6 +443,8 @@ struct FollowPill: View {
                 .background(following ? AnyShapeStyle(AppColor.surfaceElevated) : AnyShapeStyle(AppColor.brandGradient))
                 .clipShape(Capsule())
         }
+        .buttonStyle(RVPressStyle(scale: 0.92))
+        .animation(RVMotion.settle, value: following)
     }
 }
 

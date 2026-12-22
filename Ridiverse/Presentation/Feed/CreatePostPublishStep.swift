@@ -34,8 +34,17 @@ struct CreatePostPublishStep: View {
     private func working(_ status: String) -> some View {
         VStack(spacing: RVSpacing.m) {
             if flow.kind == .video, let progress = vm.uploadProgress {
-                ProgressView(value: progress).tint(AppColor.accent).frame(maxWidth: 280)
-                Text("\(Int((progress * 100).rounded())) %").font(.title3.monospacedDigit().weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                ZStack {
+                    Circle().stroke(AppColor.separator, lineWidth: 10)
+                    Circle().trim(from: 0, to: CGFloat(max(0.01, min(1, progress))))
+                        .stroke(AppColor.brandGradient, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.easeOut(duration: 0.3), value: progress)
+                    Text("\(Int((progress * 100).rounded())) %")
+                        .font(.title2.monospacedDigit().weight(.bold)).foregroundColor(AppColor.textPrimary)
+                }
+                .frame(width: 140, height: 140)
+                .padding(.bottom, RVSpacing.s)
             } else {
                 ProgressView().tint(AppColor.accent).scaleEffect(1.4).padding(RVSpacing.m)
             }

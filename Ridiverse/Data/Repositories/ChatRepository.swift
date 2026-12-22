@@ -101,17 +101,18 @@ final class ChatRepository {
 
     /// Schreibt [otherUid] an. Ohne bestehende Konversation entsteht eine Chat-Anfrage mit dieser
     /// ersten Nachricht; eine Anfrage an mich wird durch das Antworten angenommen.
-    func send(to otherUid: String, text raw: String) async throws {
+    /// `messageId` (optional, vom Gerät erzeugt): damit die sofort angezeigte Nachricht wiedererkannt wird.
+    func send(to otherUid: String, text raw: String, messageId: String? = nil) async throws {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw ChatError.empty }
         guard text.count <= ChatMessage.maxLength else { throw ChatError.tooLong }
-        try await writeMessage(to: otherUid, fields: ["text": text], preview: String(text.prefix(200)))
+        try await writeMessage(to: otherUid, fields: ["text": text], preview: String(text.prefix(200)), messageId: messageId)
     }
 
     /// V3: Ende-zu-Ende-verschlüsselte Nachricht (siehe `ChatE2E`). Der Server und die Chatliste sehen nur einen Hinweis.
-    func sendSealed(to otherUid: String, sealed: String) async throws {
+    func sendSealed(to otherUid: String, sealed: String, messageId: String? = nil) async throws {
         guard ChatE2E.isEncrypted(sealed), sealed.count <= ChatMessage.maxLength else { throw ChatError.tooLong }
-        try await writeMessage(to: otherUid, fields: ["text": sealed], preview: ChatE2E.previewText)
+        try await writeMessage(to: otherUid, fields: ["text": sealed], preview: ChatE2E.previewText, messageId: messageId)
     }
 
     /// Einmaliges Standort-Teilen (kein laufendes Tracking – dafür die bestehende „Freunde-Karte“).
@@ -120,7 +121,7 @@ final class ChatRepository {
     }
 
     /// Gemeinsamer Ablauf für Text- und Standort-Nachrichten (Pendant zu writeMessage in ChatRepositoryImpl.kt).
-    private func writeMessage(to otherUid: String, fields: [String: Any], preview: String) async throws {
+    private func writeMessage(to otherUid: String, fields: [String: Any], preview: String, messageId: String? = nil) async throws {
         guard let me = myUid else { throw ChatError.notSignedIn }
         guard !otherUid.isEmpty, otherUid != me else { throw ChatError.selfChat }
 
@@ -162,7 +163,8 @@ final class ChatRepository {
             if !conversation.isAccepted { try await accept(id: id) }
 
             let batch = db.batch()
-            batch.setData(messageData, forDocument: ref.collection("messages").document())
+            let messages = ref.collection("messages")
+            batch.setData(messageData, forDocument: messageId.map { messages.document($0) } ?? messages.document())
             batch.updateData([
                 "lastMessageText": preview,
                 "lastMessageSenderUid": me,

@@ -139,6 +139,9 @@ struct VideoEditorView: View {
     @State private var showSounds = false
     @State private var soundURL: URL?
     @State private var soundTitle = ""
+    @State private var position: Double = 0
+    @State private var scrubbing = false
+    @State private var muted = false
 
     private func time(_ seconds: Double) -> String { String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) }
 
@@ -153,18 +156,45 @@ struct VideoEditorView: View {
                     .disabled(exporting || duration <= 0 || end - start < 1)
             }
             .padding()
-            if exporting { ProgressView().progressViewStyle(.linear).tint(AppColor.accent).padding(.horizontal) }
+            if exporting {
+                HStack(spacing: RVSpacing.s) {
+                    ProgressView().tint(AppColor.accent)
+                    Text(featureText("Video wird gerendert …", "Rendering video …")).font(.footnote)
+                }
+                .padding(.horizontal)
+            }
             GeometryReader { geometry in
                 ScrollView {
             VideoPlayer(player: player).frame(height: min(420, max(160, geometry.size.height * 0.55)))
             VStack(alignment: .leading, spacing: 10) {
                 if failed { Text(featureText("Das Video konnte nicht bearbeitet werden. Du kannst das Original verwenden.", "The video could not be edited. You can use the original.")).font(.footnote).foregroundColor(AppColor.error) }
-                Text("\(featureText("Ausschnitt", "Trim")) \(time(start)) – \(time(end))").font(.footnote.weight(.semibold))
+                HStack {
+                    Text("\(featureText("Ausschnitt", "Trim")) \(time(start)) – \(time(end))")
+                    Spacer()
+                    Text(featureText("Ergebnis ", "Result ") + time(max(0, end - start) / speed))
+                        .foregroundColor(AppColor.textSecondary)
+                }
+                .font(.footnote.weight(.semibold).monospacedDigit())
                 if duration > 0 {
-                    Slider(value: $start, in: 0...max(0.1, duration)) { _ in if start > end - 1 { end = min(duration, start + 1) } }
-                    Slider(value: $end, in: 0...max(0.1, duration)) { _ in if end < start + 1 { start = max(0, end - 1) } }
+                    TrimBar(url: url, duration: duration, start: $start, end: $end, position: position,
+                            onScrub: { value in
+                                scrubbing = true
+                                player.pause()
+                                player.seek(to: CMTime(seconds: value, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                            },
+                            onScrubEnd: { scrubbing = false; seek() })
                 }
                 Text(featureText("Tempo", "Speed")).font(.footnote.weight(.semibold))
+                HStack(spacing: RVSpacing.s) {
+                    ForEach([(0.5, "0,5×"), (1.0, "1×"), (1.5, "1,5×"), (2.0, "2×")], id: \.0) { value, label in
+                        RidiverseChip(title: label, isSelected: speed == value, onDark: false, large: true) { if !exporting { speed = value } }
+                    }
+                }
+                Text(featureText("Ton", "Audio")).font(.footnote.weight(.semibold))
+                if soundURL == nil {
+                    Toggle(featureText("Originalton stumm", "Mute original audio"), isOn: $muted)
+                        .font(.body).tint(AppColor.accent)
+                }
                 Button(featureText("Sound hinzufügen", "Add sound")) { player.pause();showSounds=true }
                     .font(.body.weight(.semibold)).frame(minHeight: 44)
                 if soundURL != nil {
@@ -172,11 +202,6 @@ struct VideoEditorView: View {
                     Text(featureText("Der gewählte Sound ersetzt den Originalton.", "The selected sound replaces the original audio.")).font(.caption)
                     Button(featureText("Sound entfernen", "Remove sound")) { soundURL=nil;soundTitle="" }
                         .font(.body.weight(.semibold)).frame(minHeight: 44)
-                }
-                HStack(spacing: RVSpacing.s) {
-                    ForEach([(0.5, "0,5×"), (1.0, "1×"), (1.5, "1,5×"), (2.0, "2×")], id: \.0) { value, label in
-                        RidiverseChip(title: label, isSelected: speed == value, onDark: false, large: true) { if !exporting { speed = value } }
-                    }
                 }
                 Text(featureText("Filter", "Filter")).font(.footnote.weight(.semibold))
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -206,11 +231,12 @@ struct VideoEditorView: View {
             player.play()
             // Vorschau läuft im Ausschnitt in einer Schleife.
             observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { current in
+                if scrubbing { return }
+                position = current.seconds
                 if current.seconds >= end || current.seconds < start - 0.5 { seek() }
             }
         }
-        .onChange(of: start) { _ in seek() }
-        .onChange(of: end) { _ in seek() }
+        .onChange(of: muted) { value in player.isMuted = value }
         .onChange(of: speed) { _ in applyPreview() }
         .onChange(of: filter) { _ in applyPreview() }
         .onDisappear {
@@ -234,8 +260,9 @@ struct VideoEditorView: View {
 
     private func export() async {
         exporting = true; failed = false
+        RVHaptic.light()
         player.pause()
-        do { onDone(try await VideoEditor.export(url: url, edit: VideoEdit(start: start, end: end, speed: speed, filter: filter, soundURL:soundURL))) }
+        do { onDone(try await VideoEditor.export(url: url, edit: VideoEdit(start: start, end: end, speed: speed, filter: filter, soundURL: soundURL, micVolume: muted && soundURL == nil ? 0 : nil))) }
         catch { failed = true; player.play() }
         exporting = false
     }

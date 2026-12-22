@@ -15,110 +15,169 @@ struct ProfileMenuView: View {
     /// Solange das Menü offen ist, bleibt die Tab-Leiste ausgeblendet (auch auf den Unterseiten).
     @StateObject private var hidesTabBar = TabBarHider()
 
+    private func profileHeader(_ user: User) -> some View {
+        HStack(spacing: RVSpacing.l) {
+            AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 58, uid: user.uid)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(user.displayName.isEmpty ? user.username : user.displayName)
+                    .font(RVType.person).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, RVSpacing.l + RVSpacing.xs)
+        .padding(.top, RVSpacing.l)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func profileSection(_ user: User) -> some View {
+        RVSectionHeader(title: featureText("Dein Profil", "Your profile"))
+        RVGroup {
+            NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
+                RVListRow(icon: "pencil", title: featureText("Anzeigename ändern", "Change display name"), subtitle: featureText("Einmal alle 24 Stunden", "Once every 24 hours"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { AvatarEffectPickerView(uid: user.uid, username: user.username, avatarUrl: user.avatarUrl) } label: {
+                RVListRow(icon: "wand.and.stars", title: featureText("Profil-Animation", "Profile animation"), subtitle: featureText("Alle mit Live-Vorschau", "All with live preview"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { VehicleInterestsView() } label: {
+                RVListRow(icon: "scooter", title: featureText("Meine Fahrzeuge", "My vehicles"), subtitle: featureText("Interessen im Feed und Fahrzeuge in der Garage", "Feed interests and garage vehicles"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { WorkshopView() } label: {
+                RVListRow(icon: "wrench.and.screwdriver", title: featureText("Werkstatt", "Workshop"), subtitle: featureText("Garage und Reparatur", "Garage and repair"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { CreatorAccessView(user: user) } label: {
+                RVListRow(icon: "video.badge.plus", title: featureText("Längere Videos", "Longer videos"), subtitle: featureText("Bis zu 120 Sekunden freischalten", "Unlock up to 120 seconds"))
+            }.buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder private func privacySection(_ user: User) -> some View {
+        RVSectionHeader(title: featureText("Nachrichten & Privatsphäre", "Messages & privacy"))
+        RVGroup {
+            NavigationLink { ChatListView() } label: {
+                RVListRow(icon: "paperplane", title: featureText("Nachrichten", "Messages"), subtitle: featureText("Deine Chats und Chat-Anfragen", "Your chats and chat requests"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { NotificationSettingsView() } label: {
+                RVListRow(icon: "bell", title: featureText("Benachrichtigungen", "Notifications"), subtitle: featureText("Wähle, welche Meldungen du bekommst", "Choose which alerts you get"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { PrivacySettingsView(user: user) } label: {
+                RVListRow(icon: "hand.raised", title: featureText("Privatsphäre", "Privacy"), subtitle: featureText("Follower-Listen und Chat-Anfragen", "Follower lists and chat requests"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { CommunityToolsView(mode: "blocked") } label: {
+                RVListRow(icon: "person.crop.circle.badge.xmark", title: featureText("Blockierte Nutzer", "Blocked profiles"), subtitle: featureText("Blockierungen ansehen und aufheben", "Review and remove blocks"))
+            }.buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder private var lookSection: some View {
+        RVSectionHeader(title: featureText("Darstellung & Sprache", "Appearance & language"))
+        RVGroup {
+            NavigationLink { ColorWorldView() } label: {
+                RVListRow(icon: "paintpalette", title: featureText("Farbwelt", "Color world"), subtitle: featureText("Vorschläge oder eigene Farbe", "Presets or your own color"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            Picker(featureText("Darstellung", "Appearance"), selection: $appearance) {
+                ForEach(AppearanceSetting.allCases) { option in Text(option.title).tag(option.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .padding(RVSpacing.m)
+            RVDivider()
+            NavigationLink { AppIconPickerView() } label: {
+                RVListRow(icon: "app.badge", title: featureText("App-Symbol", "App icon"), subtitle: featureText("Sechs Symbole zur Auswahl", "Six icons to choose from"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            AppLanguageRow()
+        }
+    }
+
+    @ViewBuilder private var accountSection: some View {
+        RVSectionHeader(title: featureText("Konto & Sicherheit", "Account & safety"))
+        RVGroup {
+            NavigationLink { AccountStatusView() } label: {
+                RVListRow(icon: "checkmark.seal", title: featureText("Kontostatus", "Account status"), subtitle: featureText("Gut, mittel, schlecht oder gesperrt", "Good, fair, poor or blocked"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { SafetyPermissionsView() } label: {
+                RVListRow(icon: "bell.badge", title: featureText("Sicherheit einrichten", "Set up safety"), subtitle: featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { DevicesView() } label: {
+                RVListRow(icon: "iphone", title: featureText("Geräte & Sitzungen", "Devices & sessions"), subtitle: featureText("Wo du angemeldet bist", "Where you are signed in"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { DeviceTransferView() } label: {
+                RVListRow(icon: "iphone.and.arrow.forward", title: featureText("Handy wechseln", "Switch phone"), subtitle: featureText("Auf ein neues Gerät umziehen", "Move to a new device"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { DataExportView() } label: {
+                RVListRow(icon: "square.and.arrow.down", title: featureText("Daten exportieren", "Export data"), subtitle: featureText("Auszug deiner Daten als Datei", "Extract of your data as a file"))
+            }.buttonStyle(.plain)
+            if PasswordAccount.exists {
+                RVDivider()
+                NavigationLink { ChangePasswordView() } label: {
+                    RVListRow(icon: "key", title: featureText("Passwort ändern", "Change password"), subtitle: featureText("Ohne erneute Anmeldung", "No need to sign in again"))
+                }.buttonStyle(.plain)
+            }
+            // Kein Spendenlink unter iOS: App Store Richtlinie 3.1.1 erlaubt Zahlungen nur per In-App-Kauf.
+        }
+    }
+
+    @ViewBuilder private var helpSection: some View {
+        RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))
+        RVGroup {
+            NavigationLink { HelpView() } label: {
+                RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { FeedbackView() } label: {
+                RVListRow(icon: "text.bubble", title: "Feedback", subtitle: featureText("Idee, Problem oder Lob senden", "Send an idea, problem or praise"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { WhatsNewView() } label: {
+                RVListRow(icon: "sparkles", title: featureText("Neuerungen", "What's new"), subtitle: featureText("Was sich zuletzt geändert hat", "What changed recently"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            NavigationLink { CostsView() } label: {
+                RVListRow(icon: "eurosign.circle", title: featureText("Kosten", "Costs"), subtitle: featureText("Was RideVerse im Betrieb kostet", "What running RideVerse costs"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            Link(destination: URL(string: "https://apps.apple.com/app/id6843670410?action=write-review")!) {
+                RVListRow(icon: "star", title: featureText("App bewerten", "Rate the app"), subtitle: featureText("Im App Store", "In the App Store"))
+            }.buttonStyle(.plain)
+            RVDivider()
+            Link(destination: URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!) {
+                RVListRow(
+                    icon: "bubble.left.and.bubble.right",
+                    title: featureText("WhatsApp-Kanal", "WhatsApp channel"),
+                    subtitle: featureText("Updates, Ausfälle und Abstimmungen", "Updates, outages and polls")
+                )
+            }.buttonStyle(.plain)
+        }
+    }
+
     var body: some View {
         ScrollView {
             if let user = auth.currentUser {
                 VStack(spacing: 0) {
-                    // V3: wie die WhatsApp-Einstellungen – wenige, sinnvoll gebündelte Gruppen statt vieler Einzelzeilen.
-                    // Keine Funktion entfällt; nur Reihenfolge und Gruppierung sind neu.
-                    RVSectionHeader(title: featureText("Konto", "Account"))
-                    RVGroup {
-                        NavigationLink { AccountStatusView() } label: {
-                            RVListRow(icon: "checkmark.seal", title: featureText("Kontostatus", "Account status"), subtitle: featureText("Gut, mittel, schlecht oder gesperrt", "Good, fair, poor or blocked"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { CommunityToolsView(mode: "name", user: user) } label: {
-                            RVListRow(icon: "pencil", title: featureText("Anzeigename ändern", "Change display name"), subtitle: featureText("Einmal alle 24 Stunden", "Once every 24 hours"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { DevicesView() } label: {
-                            RVListRow(icon: "iphone", title: featureText("Geräte & Sitzungen", "Devices & sessions"), subtitle: featureText("Wo du angemeldet bist", "Where you are signed in"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { DataExportView() } label: {
-                            RVListRow(icon: "square.and.arrow.down", title: featureText("Daten exportieren", "Export data"), subtitle: featureText("Auszug deiner Daten als Datei", "Extract of your data as a file"))
-                        }.buttonStyle(.plain)
-                        if PasswordAccount.exists {
-                            RVDivider()
-                            NavigationLink { ChangePasswordView() } label: {
-                                RVListRow(icon: "key", title: featureText("Passwort ändern", "Change password"), subtitle: featureText("Ohne erneute Anmeldung", "No need to sign in again"))
-                            }.buttonStyle(.plain)
-                        }
-                        RVDivider()
-                        NavigationLink { VehicleInterestsView() } label: {
-                            RVListRow(icon: "scooter", title: featureText("Meine Fahrzeuge", "My vehicles"), subtitle: featureText("Interessen im Feed und Fahrzeuge in der Garage", "Feed interests and garage vehicles"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { WorkshopView() } label: {
-                            RVListRow(icon: "wrench.and.screwdriver", title: featureText("Werkstatt", "Workshop"), subtitle: featureText("Garage und Reparatur", "Garage and repair"))
-                        }.buttonStyle(.plain)
-                        // Kein Spendenlink unter iOS: App Store Richtlinie 3.1.1 erlaubt Zahlungen nur per In-App-Kauf.
-                    }
+                    // Sortiert nach dem, was man am häufigsten braucht: Profil, Privatsphäre, Aussehen, Konto, Hilfe.
+                    profileHeader(user)
 
-                    RVSectionHeader(title: featureText("Nachrichten & Privatsphäre", "Messages & privacy"))
-                    RVGroup {
-                        NavigationLink { ChatListView() } label: {
-                            RVListRow(icon: "paperplane", title: featureText("Nachrichten", "Messages"), subtitle: featureText("Deine Chats und Chat-Anfragen", "Your chats and chat requests"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { NotificationSettingsView() } label: {
-                            RVListRow(icon: "bell", title: featureText("Benachrichtigungen", "Notifications"), subtitle: featureText("Wähle, welche Meldungen du bekommst", "Choose which alerts you get"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { PrivacySettingsView(user: user) } label: {
-                            RVListRow(icon: "hand.raised", title: featureText("Privatsphäre", "Privacy"), subtitle: featureText("Follower-Listen und Chat-Anfragen", "Follower lists and chat requests"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { CommunityToolsView(mode: "blocked") } label: {
-                            RVListRow(icon: "person.crop.circle.badge.xmark", title: featureText("Blockierte Nutzer", "Blocked profiles"), subtitle: featureText("Blockierungen ansehen und aufheben", "Review and remove blocks"))
-                        }.buttonStyle(.plain)
-                    }
+                    profileSection(user)
 
-                    RVSectionHeader(title: featureText("Darstellung", "Appearance"))
-                    RVGroup {
-                        AppLanguageRow()
-                        RVDivider()
-                        NavigationLink { AppIconPickerView() } label: {
-                            RVListRow(icon: "app.badge", title: featureText("App-Symbol", "App icon"), subtitle: featureText("Sechs Symbole zur Auswahl", "Six icons to choose from"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        Picker(featureText("Darstellung", "Appearance"), selection: $appearance) {
-                            ForEach(AppearanceSetting.allCases) { option in Text(option.title).tag(option.rawValue) }
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(RVSpacing.m)
-                        RVDivider()
-                        NavigationLink { ColorWorldView() } label: {
-                            RVListRow(icon: "paintpalette", title: featureText("Farbwelt", "Color world"), subtitle: featureText("Vorschläge oder eigene Farbe", "Presets or your own color"))
-                        }.buttonStyle(.plain)
-                    }
+                    privacySection(user)
 
-                    RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))
-                    RVGroup {
-                        Link(destination: URL(string: "https://apps.apple.com/app/id6843670410?action=write-review")!) {
-                            RVListRow(icon: "star", title: featureText("App bewerten", "Rate the app"), subtitle: featureText("Im App Store", "In the App Store"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        Link(destination: URL(string: "https://whatsapp.com/channel/0029VbDt6zm17EmtQdLfk83W")!) {
-                            RVListRow(
-                                icon: "bubble.left.and.bubble.right",
-                                title: featureText("WhatsApp-Kanal", "WhatsApp channel"),
-                                subtitle: featureText("Updates, Ausfälle und Abstimmungen", "Updates, outages and polls")
-                            )
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { SafetyPermissionsView() } label: {
-                            RVListRow(icon: "bell.badge", title: featureText("Sicherheit einrichten", "Set up safety"), subtitle: featureText("Berechtigungen vor der Fahrt prüfen", "Check permissions before riding"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { FeedbackView() } label: {
-                            RVListRow(icon: "text.bubble", title: "Feedback", subtitle: featureText("Idee, Problem oder Lob senden", "Send an idea, problem or praise"))
-                        }.buttonStyle(.plain)
-                        RVDivider()
-                        NavigationLink { HelpView() } label: {
-                            RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
-                        }.buttonStyle(.plain)
-                    }
+                    lookSection
+
+                    accountSection
+
+                    helpSection
 
                     if user.canModerateReports || pendingEventVideos != nil {
                         RVSectionHeader(title: featureText("Verwaltung", "Administration"))
@@ -210,6 +269,7 @@ struct ProfileMenuView: View {
 /// Fahrzeug-Interessen (früher im aufklappbaren Profilbereich).
 struct VehicleInterestsView: View {
     @EnvironmentObject var auth: AuthViewModel
+    @Environment(\.dismiss) private var dismiss
     @State private var selected: Set<VehicleCategory> = []
 
     var body: some View {
@@ -218,7 +278,10 @@ struct VehicleInterestsView: View {
                 .font(.footnote).foregroundColor(AppColor.textSecondary)
             VehicleCategoryMultiSelectRow(selected: $selected)
             RidiversePrimaryButton(title: "Speichern", isEnabled: !selected.isEmpty) {
-                Task { await auth.updateVehicleCategories(Array(selected)) }
+                let categories = Array(selected)
+                RVHaptic.light()
+                dismiss()
+                Task { await auth.updateVehicleCategories(categories) }
             }
             Spacer()
         }

@@ -46,7 +46,7 @@ struct RVBannerPlaceholder: View {
             AppColor.surface
             AppColor.brandGradient.opacity(0.22)
             if showsHint {
-                Label(featureText("Banner hinzufügen", "Add banner"), systemImage: "plus")
+                Label(featureText("Banner gestalten", "Design your banner"), systemImage: "photo.badge.plus")
                     .font(.footnote.weight(.medium)).foregroundColor(AppColor.textSecondary)
             }
         }
