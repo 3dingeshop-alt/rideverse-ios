@@ -158,6 +158,8 @@ private struct ShortPage: View {
 
     var body: some View {
         ZStack {
+            // Tippen und Doppeltippen gelten nur für das Video; darüber liegende Knöpfe reagieren beim ersten Tipp.
+            ZStack {
             Color.black
 
             if case .video(let short) = item, let thumbnail = short.thumbnailUrl, let url = URL(string: thumbnail) {
@@ -204,6 +206,16 @@ private struct ShortPage: View {
             .frame(height: 260)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                SpatialTapGesture(count: 2).onEnded { tap in
+                    // Doppeltipp = Gefällt mir wie bei TikTok; Zurücknehmen geht nur über das Herz.
+                    if !vm.isLiked(item, uid: user.uid) { Task { await vm.toggleLike(item, user: user) } } else { RVHaptic.light() }
+                    hearts = Array(hearts.suffix(4)) + [HeartTap(point: tap.location)]
+                }
+                .exclusively(before: TapGesture().onEnded { paused.toggle(); vm.feedChromeQuiet = !paused })
+            )
 
             if paused {
                 Image(systemName: "play.fill")
@@ -224,15 +236,6 @@ private struct ShortPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
         .animation(RVMotion.press, value: paused)
-        .contentShape(Rectangle())
-        .gesture(
-            SpatialTapGesture(count: 2).onEnded { tap in
-                // Doppeltipp = Gefällt mir wie bei TikTok; Zurücknehmen geht nur über das Herz.
-                if !vm.isLiked(item, uid: user.uid) { Task { await vm.toggleLike(item, user: user) } } else { RVHaptic.light() }
-                hearts = Array(hearts.suffix(4)) + [HeartTap(point: tap.location)]
-            }
-            .exclusively(before: TapGesture().onEnded { paused.toggle(); vm.feedChromeQuiet = !paused })
-        )
         .overlay {
             ZStack {
                 ForEach(hearts) { tap in
