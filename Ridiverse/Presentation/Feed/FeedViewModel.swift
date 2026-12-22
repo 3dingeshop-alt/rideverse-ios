@@ -160,7 +160,7 @@ final class FeedViewModel: ObservableObject {
         return rankedVideoIds.compactMap { byId[$0] }
     }
 
-    /// Sorts Shorts by freshness, engagement, followed/liked creators, and feed diversity.
+    /// Neue Videos zuerst, dazwischen gut angekommene ältere (`NewFirstOrder`).
     private func recommendedOrder(_ candidates: [FeedItem]) -> [FeedItem] {
         guard candidates.count > 1 else { return candidates }
         let uid = currentUserUid
@@ -170,9 +170,7 @@ final class FeedViewModel: ObservableObject {
         }.map(\.authorUid))
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
         let seen = Set((UserDefaults.standard.string(forKey: "seen_\(uid ?? "guest")") ?? "").split(separator: ",").map(String.init))
-        var remaining = candidates.map { item -> (FeedItem, Double) in
-            let ageHours = Double(max(0, now - item.createdAtEpochMillis)) / 3_600_000
-            let freshness = exp(-log(2.0) * ageHours / 72.0)
+        let remaining = candidates.map { item -> (FeedItem, Double) in
             let views: Int64
             if case .video(let short) = item { views = max(0, short.viewCount) } else { views = 0 }
             // Geglättete Interaktionsrate: neue Videos mit wenigen Aufrufen werden nicht über- oder unterschätzt.
@@ -181,8 +179,9 @@ final class FeedViewModel: ObservableObject {
             let engagement: Double = min(1.0, max(0.0, smoothedRate * 4.0))
             let affinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_\(item.vehicleCategory.rawValue)") / 20.0))
             let authorAffinity = max(-1.0,min(1.0, UserDefaults.standard.double(forKey: "interest_\(uid ?? "guest")_author_\(item.authorUid)") / 20.0))
-            var score: Double = freshness * 0.32
-            score += engagement * 0.26
+            // Für die älteren Videos zählt vor allem, wie gut sie ankamen.
+            var score: Double = engagement * 0.40
+            score += min(1.0, log10(Double(max(0, item.likeCount)) + 1.0) / 2.0) * 0.30
             score += affinity * 0.12
             score += authorAffinity * 0.12
             score += categoryBias(item.vehicleCategory)
@@ -194,10 +193,11 @@ final class FeedViewModel: ObservableObject {
             return (item, score)
         }
 
-        return FeedDiversity.order(remaining, author: { $0.0.authorUid }, score: { $0.1 }, discovery: {
-            if case .video(let video) = $0.0 { return video.viewCount < 100 && !seen.contains(video.id) }
-            return false
-        }).map { $0.0 }
+        func isNew(_ item: FeedItem) -> Bool { now - item.createdAtEpochMillis < NewFirstOrder.freshMillis && !seen.contains(item.id) }
+        let new = FeedDiversity.order(remaining.filter { isNew($0.0) }.map { ($0.0, Double($0.0.createdAtEpochMillis)) },
+                                      author: { $0.0.authorUid }, score: { $0.1 }, discovery: { _ in false })
+        let older = FeedDiversity.order(remaining.filter { !isNew($0.0) }, author: { $0.0.authorUid }, score: { $0.1 }, discovery: { _ in false })
+        return NewFirstOrder.interleave(new: new.map(\.0), older: older.map(\.0))
     }
 
     /// Beiträge nutzen dieselben Signale wie Videos (Aktualität, Interaktion, Kategorie, Autor, Folgen) – ohne „gesehen“, weil es

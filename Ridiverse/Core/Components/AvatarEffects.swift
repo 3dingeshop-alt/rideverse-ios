@@ -4,7 +4,7 @@ import FirebaseFunctions
 
 /// Animationen über dem Profilrahmen. Welche jemand trägt, steht in `users/{uid}.avatarEffect` (schreibt nur der Server).
 enum AvatarEffect: String, CaseIterable, Identifiable {
-    case glow, orbit, sparks, speed, flames, polar, confetti, newyear2627
+    case glow, orbit, sparks, speed, polar, confetti, newyear2627
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,7 +12,6 @@ enum AvatarEffect: String, CaseIterable, Identifiable {
         case .orbit: return "Orbit"
         case .sparks: return featureText("Funken", "Sparks")
         case .speed: return "Speed"
-        case .flames: return featureText("Flammen", "Flames")
         case .polar: return featureText("Polarlicht", "Northern lights")
         case .confetti: return featureText("Konfetti", "Confetti")
         case .newyear2627: return "2026 → 2027"
@@ -73,7 +72,6 @@ struct AvatarEffectView: View {
                 case .orbit: orbit(time, colors: [AppColor.accent, .white], count: 3)
                 case .sparks: sparks(time, colors: [.yellow, .orange])
                 case .speed: speed(time)
-                case .flames: flames(time)
                 case .polar: polar(time)
                 case .confetti: confetti(time)
                 case .newyear2627: NewYearAvatarEffect(size: size, time: time)
@@ -132,20 +130,6 @@ struct AvatarEffectView: View {
         let degrees: Double = time * (260 - Double(index) * 50) + Double(index) * 120
         return Circle().trim(from: 0, to: 0.22).stroke(color, style: stroke)
             .frame(width: diameter, height: diameter).rotationEffect(.degrees(degrees))
-    }
-
-    private func flames(_ time: Double) -> some View {
-        ForEach(0..<12, id: \.self) { index in flame(index, time: time) }
-    }
-
-    private func flame(_ index: Int, time: Double) -> some View {
-        let angle: Double = Double(index) * 0.5236
-        let flicker: Double = 0.5 + 0.5 * sin(time * 9 + Double(index) * 1.7)
-        let radius: CGFloat = size * CGFloat(0.55 + flicker * 0.05)
-        return Image(systemName: "flame.fill").font(.system(size: size * CGFloat(0.13 + flicker * 0.07)))
-            .foregroundColor(index % 2 == 0 ? .orange : .red)
-            .offset(x: CGFloat(cos(angle)) * radius, y: CGFloat(sin(angle)) * radius)
-            .shadow(color: .orange.opacity(0.8), radius: size * 0.05)
     }
 
     private func polar(_ time: Double) -> some View {
