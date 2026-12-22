@@ -151,7 +151,7 @@ struct ClubMemberArea: View {
             if notice.authorUid != myUid {
                 Menu {
                     Button { Task { await hub.report("clubNotice", "notice") } } label: { Label(featureText("Melden", "Report"), systemImage: "flag") }
-                } label: { Image(systemName: "ellipsis").foregroundColor(AppColor.textSecondary).frame(width: 28, height: 28) }
+                } label: { Image(systemName: "ellipsis").foregroundColor(AppColor.textSecondary).frame(width: 28, height: 28).contentShape(Rectangle()) }
             }
         }
         .padding(RVSpacing.m)
@@ -217,7 +217,7 @@ struct ClubMemberArea: View {
                     if poll.creatorUid != myUid {
                         Button { Task { await hub.report("clubPoll", poll.id) } } label: { Label(featureText("Melden", "Report"), systemImage: "flag") }
                     }
-                } label: { Image(systemName: "ellipsis").foregroundColor(AppColor.textSecondary).frame(width: 28, height: 28) }
+                } label: { Image(systemName: "ellipsis").foregroundColor(AppColor.textSecondary).frame(width: 28, height: 28).contentShape(Rectangle()) }
             }
             ForEach(Array(poll.options.enumerated()), id: \.offset) { index, option in
                 pollOption(poll, index: index, option: option, total: total)

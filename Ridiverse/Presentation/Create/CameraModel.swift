@@ -17,6 +17,9 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     private let queue = DispatchQueue(label: "rideverse.camera")
     private var position: AVCaptureDevice.Position = .back
     private var videoInput: AVCaptureDeviceInput?
+    /// Nur vorhanden, solange ohne Sound aufgenommen wird. Wird ausschließlich auf `queue` benutzt.
+    private var audioInput: AVCaptureDeviceInput?
+    private var microphoneAllowed = false
     private var configured = false
     private var timer: Timer?
 
@@ -40,7 +43,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
 
     deinit { if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) } }
 
-    private static var headphonesConnected: Bool {
+    static var headphonesConnected: Bool {
         let ports: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothLE, .bluetoothHFP, .usbAudio]
         return AVAudioSession.sharedInstance().currentRoute.outputs.contains { ports.contains($0.portType) }
     }
@@ -67,18 +70,43 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
 
     func stopMusic() { music?.stop() }
 
-    /// Tonweg passend zur Aufnahme. Mit Sound bleibt der Lautsprecher stumm (auch Musik anderer Apps hält an), damit das
-    /// Mikrofon nichts davon aufnimmt; Bluetooth-Kopfhörer dienen nur zur Wiedergabe, aufgenommen wird mit dem iPhone.
+    /// Tonweg passend zur Aufnahme. Mit Sound nimmt das Mikrofon wie bei TikTok gar nicht auf (keine Tonspur im Video;
+    /// nachvertonen kann man in der Bearbeitung) und der Lautsprecher bleibt stumm. Ohne Sound wird mit Mikrofon aufgenommen.
     /// Schlägt ein Schritt fehl, wird trotzdem aufgenommen.
     func configureAudio(withSound: Bool) {
         let audio = AVAudioSession.sharedInstance()
         if withSound {
-            try? audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+            try? audio.setCategory(.playback, mode: .default)
         } else {
             try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetooth])
         }
         try? audio.setActive(true)
         DispatchQueue.main.async { self.updateRoute() }
+        queue.async { self.setMicrophone(!withSound) }
+    }
+
+    /// Nur auf `queue`. Ohne Mikrofon-Eingang schreibt iOS keine Tonspur; während einer Aufnahme bleibt alles, wie es ist.
+    private func setMicrophone(_ wanted: Bool) {
+        guard configured, !movieOutput.isRecording else { return }
+        if wanted {
+            guard microphoneAllowed, audioInput == nil else { return }
+            session.beginConfiguration()
+            addAudioInput()
+            session.commitConfiguration()
+        } else if let current = audioInput {
+            session.beginConfiguration()
+            session.removeInput(current)
+            session.commitConfiguration()
+            audioInput = nil
+        }
+    }
+
+    private func addAudioInput() {
+        guard let microphone = AVCaptureDevice.default(for: .audio),
+              let input = try? AVCaptureDeviceInput(device: microphone),
+              session.canAddInput(input) else { return }
+        session.addInput(input)
+        audioInput = input
     }
 
     func start() async {
@@ -97,9 +125,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
         session.automaticallyConfiguresApplicationAudioSession = false
         if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
         addVideoInput()
-        if withAudio, let microphone = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: microphone), session.canAddInput(input) {
-            session.addInput(input)
-        }
+        microphoneAllowed = withAudio
+        if withAudio { addAudioInput() }
         if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
         if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
         orientOutputs()

@@ -14,7 +14,7 @@ struct WhatsNewView: View {
             Entry(icon: "trophy", title: featureText("Top der Woche", "Top of the week"),
                   text: featureText("Die beliebtesten Videos der Woche. Bist du dabei, machst du daraus ein Video für TikTok.", "The most liked videos of the week. If you are ranked, turn it into a video for TikTok.")),
             Entry(icon: "waveform", title: featureText("Aufnehmen mit Sound", "Record with sound"),
-                  text: featureText("Mikrofon und Musik getrennt regeln; mit Kopfhörern hörst du die Musik beim Aufnehmen.", "Set microphone and music separately; with headphones you hear the music while recording.")),
+                  text: featureText("Mit gewähltem Sound bleibt das Mikrofon aus. Danach kannst du dein Video nachvertonen und jede Lautstärke einzeln regeln.", "With a sound selected, the microphone stays off. Afterwards you can add a voiceover and set each volume separately.")),
             Entry(icon: "video", title: featureText("Neue Kamera und Schnitt", "New camera and editing"),
                   text: featureText("Zoom, Countdown, Schnittleiste, farbiger Text und Video-Story direkt aus dem Editor.", "Zoom, countdown, trim bar, colored text and video stories right from the editor.")),
             Entry(icon: "number", title: featureText("Aktuelle Hashtags", "Current hashtags"),

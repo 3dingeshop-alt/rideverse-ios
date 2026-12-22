@@ -166,5 +166,6 @@ private struct BackgroundThumbnail: View {
         }
         .aspectRatio(16/9,contentMode:.fit)
         .clipShape(RoundedRectangle(cornerRadius:RVRadius.m))
+        .contentShape(Rectangle())
     }
 }

@@ -319,6 +319,7 @@ struct GarageView: View {
             }
             .frame(width: 56, height: 56)
             .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+            .contentShape(Rectangle())
         }
     }
 }

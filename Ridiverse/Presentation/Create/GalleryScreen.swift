@@ -29,7 +29,7 @@ struct GalleryScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button(action: onClose) { Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
+                Button(action: onClose) { Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel(featureText("Schließen", "Close"))
                 Text(featureText("Aktuell", "Recent")).font(.title3.weight(.bold))
                 Spacer()

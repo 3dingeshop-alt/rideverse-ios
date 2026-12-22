@@ -65,6 +65,7 @@ struct LinkPreviewCard: View {
                     }
                     .frame(width: 72, height: 72)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(loader.preview?.domain.isEmpty == false ? loader.preview!.domain : (url.host ?? ""))

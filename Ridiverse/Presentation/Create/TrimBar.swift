@@ -35,6 +35,7 @@ struct TrimBar: View {
                 .frame(width: inner, height: height, alignment: .leading)
                 .background(Color.gray.opacity(0.3))
                 .offset(x: handle)
+                .allowsHitTesting(false)
 
                 Color.black.opacity(0.65).frame(width: max(0, left - handle), height: height).offset(x: handle)
                 Color.black.opacity(0.65).frame(width: max(0, handle + inner - right), height: height).offset(x: right)

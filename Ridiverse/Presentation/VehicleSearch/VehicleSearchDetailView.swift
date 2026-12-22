@@ -139,7 +139,7 @@ struct VehicleSearchDetailView: View {
                                 do { try await repository.deleteHint(searchId, hintId: hint.id); await load() }
                                 catch { toast = error.localizedDescription }
                             }
-                        } label: { Image(systemName: "trash").foregroundColor(AppColor.textSecondary).frame(width: 34, height: 34) }
+                        } label: { Image(systemName: "trash").foregroundColor(AppColor.textSecondary).frame(width: 34, height: 34).contentShape(Rectangle()) }
                             .accessibilityLabel(featureText("Hinweis löschen", "Delete tip"))
                     }
                     .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s)

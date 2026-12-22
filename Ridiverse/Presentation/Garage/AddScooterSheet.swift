@@ -143,6 +143,8 @@ struct AddScooterSheet: View {
             .background(AppColor.fieldGlass)
             .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous).stroke(AppColor.separator, style: StrokeStyle(lineWidth: 1, dash: photoData == nil ? [6, 4] : [])))
+            // Das gewählte Foto darf keine Tipps auf die Felder darüber und darunter abfangen.
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

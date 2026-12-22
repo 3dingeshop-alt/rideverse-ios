@@ -188,7 +188,7 @@ struct ProfileView: View {
                     Button { showAvatarActions = true } label: {
                         AuthorAvatar(avatarUrl: user.avatarUrl, username: user.username, size: 84)
                             .overlay {
-                                if let pendingAvatar { Image(uiImage: pendingAvatar).resizable().scaledToFill().frame(width: 84, height: 84).clipShape(Circle()) }
+                                if let pendingAvatar { Image(uiImage: pendingAvatar).resizable().scaledToFill().frame(width: 84, height: 84).clipShape(Circle()).allowsHitTesting(false) }
                             }
                             .overlay(Circle().stroke(AppColor.background, lineWidth: 2))
                             .overlay { AvatarEffectOverlay(uid: user.uid, size: 84) }

@@ -210,6 +210,7 @@ struct VideoSoundPicker: View {
             Image(systemName: playingId == sound.id ? "pause.fill" : "play.fill").foregroundColor(AppColor.onMedia).shadow(radius: 2)
         }
         .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+        .contentShape(Rectangle())
     }
 
     private func detail(_ sound: VideoSound) -> String {

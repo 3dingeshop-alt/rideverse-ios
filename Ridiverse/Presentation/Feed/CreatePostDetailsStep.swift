@@ -95,6 +95,7 @@ struct CreatePostDetailsStep: View {
                             Image(uiImage: image).resizable().scaledToFill()
                                 .frame(width: 100, height: 132).clipped()
                                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                                .allowsHitTesting(false)
                                 .overlay(alignment: .topTrailing) {
                                     if offset > 0 {
                                         Button { flow.extraImages.remove(at: offset - 1) } label: {
@@ -204,7 +205,7 @@ struct CreatePostDetailsStep: View {
             }.buttonStyle(.plain)
             if flow.soundFile != nil {
                 Button { flow.soundFile = nil; flow.soundTitle = "" } label: {
-                    Image(systemName: "xmark").foregroundColor(AppColor.textSecondary).frame(width: 32, height: 32)
+                    Image(systemName: "xmark").foregroundColor(AppColor.textSecondary).frame(width: 32, height: 32).contentShape(Rectangle())
                 }.accessibilityLabel(featureText("Sound entfernen", "Remove sound"))
             }
         }

@@ -548,6 +548,7 @@ private struct PrizeShelf: View {
                                     }
                                 }
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .contentShape(Rectangle())
                             Text(label(prize)).font(.caption.weight(.semibold)).foregroundColor(AdventColor.gold)
                             Text(prize.title).font(.footnote).foregroundColor(AdventColor.snow).lineLimit(2).frame(width: 150, alignment: .leading)
                             if wonKeys.contains(prize.key) { Text(featureText("Gewonnen!", "You won!")).font(.caption.weight(.bold)).foregroundColor(AdventColor.pineDeep).padding(.horizontal, 8).padding(.vertical, 2).background(AdventColor.gold, in: Capsule()) }

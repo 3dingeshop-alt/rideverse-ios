@@ -84,6 +84,7 @@ struct SponsorStatsView: View {
             } placeholder: { AppColor.surfaceElevated }
                 .frame(width: RVSpacing.xxxl * 2, height: RVSpacing.xxxl * 3)
                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                .contentShape(Rectangle())
             VStack(alignment: .leading, spacing: RVSpacing.xs) {
                 Text(item.caption.isEmpty ? featureText("Ohne Beschreibung", "No caption") : item.caption)
                     .font(.subheadline).foregroundColor(AppColor.textPrimary).lineLimit(2)

@@ -44,6 +44,7 @@ struct GarageBackdrop: View {
             }
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 

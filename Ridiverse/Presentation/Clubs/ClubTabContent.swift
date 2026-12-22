@@ -191,7 +191,7 @@ struct ClubTabContent: View {
                 Button(action: report) { Label(featureText("Melden", "Report"), systemImage: "flag") }
             }
         } label: {
-            Image(systemName: "ellipsis").foregroundColor(AppColor.textSecondary).frame(width: 28, height: 28)
+            Image(systemName: "ellipsis").foregroundColor(AppColor.textSecondary).frame(width: 28, height: 28).contentShape(Rectangle())
         }
     }
 }

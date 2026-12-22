@@ -219,7 +219,7 @@ struct GroupChatView: View {
         .toolbar {
             ToolbarItem(placement: .principal) { titleView }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button { showInfo = true } label: { Image(systemName: "info.circle").foregroundColor(AppColor.accent) }
+                Button { showInfo = true } label: { Image(systemName: "info.circle").foregroundColor(AppColor.accent).frame(width: 40, height: 40).contentShape(Rectangle()) }
                     .accessibilityLabel(featureText("Gruppeninfo", "Group info"))
             }
         }
@@ -267,6 +267,7 @@ struct GroupChatView: View {
                         .font(.caption).foregroundColor(AppColor.textSecondary)
                 }
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(vm.group == nil)
@@ -372,6 +373,7 @@ struct GroupChatView: View {
                     .frame(width: 40, height: 40)
                     .background(AppColor.brandGradient)
                     .clipShape(Circle())
+                    .contentShape(Rectangle())
                 }
                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }

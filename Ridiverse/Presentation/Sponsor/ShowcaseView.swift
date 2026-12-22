@@ -122,6 +122,7 @@ struct ShowcaseView: View {
         }
         .frame(width: 56, height: 80)
         .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+        .contentShape(Rectangle())
         .accessibilityHidden(true)
     }
 }

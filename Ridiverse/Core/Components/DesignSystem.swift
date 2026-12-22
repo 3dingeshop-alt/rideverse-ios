@@ -20,11 +20,13 @@ enum RVRadius {
     static let xl: CGFloat = 26
 }
 
-/// Federndes Drücken (97 %) für Buttons, Chips und Zeilen.
+/// Federndes Drücken (97 %) für Buttons, Chips und Zeilen. Die ganze Fläche des Knopfs reagiert: Lücken zwischen Symbol und Text
+/// gehören dazu, und ein randfüllendes Bild fängt keine Tipps außerhalb des Knopfs ab (`.clipped()` begrenzt nur die Anzeige).
 struct RVPressStyle: ButtonStyle {
     var scale: CGFloat = 0.97
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? scale : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(RVMotion.press, value: configuration.isPressed)
@@ -48,7 +50,10 @@ struct RVSearchField: View {
                 .submitLabel(.search)
                 .onSubmit(onSubmit)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary) }
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.textSecondary)
+                        .frame(width: 32, height: 38).contentShape(Rectangle())
+                }
                     .accessibilityLabel(featureText("Suche leeren", "Clear search"))
             }
         }

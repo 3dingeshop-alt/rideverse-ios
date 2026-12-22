@@ -179,6 +179,7 @@ private struct PublicVehicleCard: View {
                 }
                 .frame(width: 64, height: 64)
                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                .contentShape(Rectangle())
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(vehicle.name).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)

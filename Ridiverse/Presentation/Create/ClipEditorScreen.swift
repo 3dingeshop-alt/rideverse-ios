@@ -11,7 +11,7 @@ enum CreateMedia: Equatable {
     case photo(Data)
 }
 
-/// Bearbeiten wie bei TikTok: Sound oben, rechts Schneiden/Text/Sticker/Filter/Stimme, unten „Deine Story“ und „Weiter“.
+/// Bearbeiten wie bei TikTok: Sound oben, rechts Schneiden/Text/Sticker/Filter/Nachvertonen, unten „Deine Story“ und „Weiter“.
 struct ClipEditorScreen: View {
     @Binding var media: CreateMedia
     @Binding var soundURL: URL?
@@ -28,6 +28,14 @@ struct ClipEditorScreen: View {
     @State private var filter: VideoFilter = .none
     @State private var voiceURL: URL?
     @State private var recorder: AVAudioRecorder?
+    /// Zwischen Antippen und Beginn der Aufnahme, damit ein zweiter Tipp nichts doppelt startet.
+    @State private var startingVoice = false
+    @State private var voiceVolume = 1.0
+    @State private var voicePlayer = AVPlayer()
+    /// Lautstärken vor dem Nachvertonen; nach dem Löschen der Stimme gelten sie wieder.
+    @State private var volumesBeforeVoice: VoiceFreeVolumes?
+    /// Hat das Video eine eigene Tonspur? Mit Sound aufgenommene Videos haben keine.
+    @State private var hasOriginalAudio = true
     @State private var player = AVPlayer()
     @State private var loopObserver: NSObjectProtocol?
     @State private var aspect: CGFloat = 9.0 / 16.0
@@ -58,13 +66,20 @@ struct ClipEditorScreen: View {
 
     private var micVolume: Double { micLevel ?? (soundURL == nil ? 1 : 0) }
 
+    private struct VoiceFreeVolumes {
+        let mic: Double?
+        let sound: Double
+    }
+
+    private var isRecordingVoice: Bool { recorder != nil || startingVoice }
+
     private var isVideo: Bool { if case .video = media { return true }; return false }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                canvas
-                controls
+                canvas.allowsHitTesting(!isRecordingVoice)
+                observedControls
                 if working {
                     VStack(spacing: RVSpacing.m) {
                         ProgressView().tint(.white).scaleEffect(1.3)
@@ -80,9 +95,10 @@ struct ClipEditorScreen: View {
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .task(id: media) { await prepare() }
-        .onDisappear { stopVoice(); player.pause(); soundPlayer.pause(); removeLoop() }
+        .onDisappear { stopVoice(); player.pause(); soundPlayer.pause(); voicePlayer.pause(); removeLoop() }
         .onReceive(player.publisher(for: \.timeControlStatus)) { status in
             if status == .playing && soundURL != nil { soundPlayer.play() } else { soundPlayer.pause() }
+            if status == .playing && voiceURL != nil && recorder == nil { voicePlayer.play() } else { voicePlayer.pause() }
         }
         .onChange(of: soundURL) { url in
             // Ohne Sound gilt wieder der Originalton in voller Lautstärke.
@@ -93,7 +109,9 @@ struct ClipEditorScreen: View {
         .onChange(of: soundVolume) { _ in applyVolumes() }
         .sheet(isPresented: $showMix) {
             AudioMixSheet(micVolume: Binding(get: { micVolume }, set: { micLevel = $0 }),
-                          soundVolume: $soundVolume, hasSound: soundURL != nil)
+                          soundVolume: $soundVolume,
+                          voiceVolume: Binding(get: { voiceVolume }, set: { voiceVolume = $0; voicePlayer.volume = Float($0) }),
+                          hasOriginal: hasOriginalAudio, hasSound: soundURL != nil, hasVoice: voiceURL != nil)
         }
         .onChange(of: filter) { _ in applyFilter(); Task { await updatePhotoPreview() } }
         .sheet(item: $textEdit, onDismiss: { player.play() }) { draft in
@@ -172,14 +190,30 @@ struct ClipEditorScreen: View {
         }
     }
 
+    /// Beim Einsprechen: Kopfhörer an- oder abgesteckt, App in den Hintergrund gelegt.
+    private var observedControls: some View {
+        let center = NotificationCenter.default
+        let route = center.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)
+        let background = center.publisher(for: UIApplication.didEnterBackgroundNotification)
+        return controls
+            .onReceive(route) { _ in if recorder != nil { muteForVoice() } }
+            .onReceive(background) { _ in
+                guard recorder != nil else { return }
+                stopVoice()
+                player.pause()
+                voicePlayer.pause()
+            }
+    }
+
     private var controls: some View {
         VStack {
             HStack(alignment: .top) {
-                Button(action: onBack) { Image(systemName: "chevron.left").font(.title2.weight(.semibold)).frame(width: 44, height: 44) }
+                Button(action: onBack) { Image(systemName: "chevron.left").font(.title2.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel(featureText("Zurück", "Back"))
                 Spacer()
                 if isVideo {
                     SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { player.pause(); showSounds = true }, onRemove: { soundURL = nil; soundTitle = ""; soundSourceVideoId = nil; soundSourceUid = nil; soundSourceUsername = nil })
+                        .disabled(isRecordingVoice)
                 }
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)
@@ -187,26 +221,15 @@ struct ClipEditorScreen: View {
             HStack(alignment: .top) {
                 Spacer()
                 VStack(spacing: RVSpacing.l) {
-                    if isVideo { CreateTool(icon: "slider.horizontal.3", title: featureText("Ton", "Audio")) { showMix = true } }
-                    if isVideo { CreateTool(icon: "scissors", title: featureText("Schneiden", "Trim")) { stopVoice(); player.pause(); showTrim = true } }
-                    CreateTool(icon: "textformat", title: "Text") { player.pause(); textEdit = TextDraft() }
-                    CreateTool(icon: "face.smiling", title: "Sticker") { player.pause(); showStickers = true }
-                    CreateTool(icon: "camera.filters", title: filter == .none ? featureText("Filter", "Filter") : filter.title, active: filter != .none) {
-                        showFilters.toggle()
-                        RVHaptic.light()
-                    }
-                    if isVideo {
-                        CreateTool(icon: recorder == nil ? "mic" : "stop.circle.fill", title: recorder == nil ? featureText("Stimme", "Voice") : featureText("Stopp", "Stop"), active: voiceURL != nil || recorder != nil) {
-                            if recorder == nil { Task { await startVoice() } } else { stopVoice() }
-                        }
-                        if voiceURL != nil && recorder == nil {
-                            CreateTool(icon: "trash", title: featureText("Stimme löschen", "Delete voice")) { voiceURL = nil }
-                        }
-                    }
+                    // Beim Einsprechen läuft das Video durch; andere Werkzeuge würden es anhalten.
+                    if !isRecordingVoice { editTools }
+                    if isVideo { voiceTools }
                 }
             }
             Spacer()
-            if showFilters {
+            if recorder != nil {
+                voiceHint
+            } else if showFilters {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: RVSpacing.s) {
                         ForEach(VideoFilter.allCases) { item in
@@ -231,6 +254,42 @@ struct ClipEditorScreen: View {
         .disabled(working)
     }
 
+    @ViewBuilder private var editTools: some View {
+        if isVideo { CreateTool(icon: "slider.horizontal.3", title: featureText("Ton", "Audio")) { showMix = true } }
+        if isVideo { CreateTool(icon: "scissors", title: featureText("Schneiden", "Trim")) { player.pause(); showTrim = true } }
+        CreateTool(icon: "textformat", title: "Text") { player.pause(); textEdit = TextDraft() }
+        CreateTool(icon: "face.smiling", title: "Sticker") { player.pause(); showStickers = true }
+        CreateTool(icon: "camera.filters", title: filter == .none ? featureText("Filter", "Filter") : filter.title, active: filter != .none) {
+            showFilters.toggle()
+            RVHaptic.light()
+        }
+    }
+
+    /// Nachvertonen: über das laufende Video sprechen, neu aufnehmen oder löschen.
+    @ViewBuilder private var voiceTools: some View {
+        if recorder != nil {
+            CreateTool(icon: "stop.circle.fill", title: featureText("Stopp", "Stop"), active: true) { stopVoice() }
+        } else {
+            CreateTool(icon: "mic.fill", title: voiceTitle, active: voiceURL != nil) { Task { await startVoice() } }
+                .disabled(startingVoice)
+            if voiceURL != nil {
+                CreateTool(icon: "trash", title: featureText("Stimme löschen", "Delete voice")) { deleteVoice() }
+            }
+        }
+    }
+
+    private var voiceTitle: String {
+        voiceURL == nil ? featureText("Nachvertonen", "Voiceover") : featureText("Neu sprechen", "Redo voice")
+    }
+
+    private var voiceHint: some View {
+        Label(featureText("Sprich jetzt. Am Ende des Videos stoppt die Aufnahme von selbst.", "Speak now. Recording stops by itself at the end of the video."), systemImage: "mic.fill")
+            .font(.caption.weight(.bold))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+            .background(AppColor.heart.opacity(0.85), in: Capsule())
+    }
+
     private var bottomButtons: some View {
         HStack(spacing: RVSpacing.m) {
             if canStory {
@@ -247,7 +306,7 @@ struct ClipEditorScreen: View {
             }
         }
         .padding(RVSpacing.m)
-        .disabled(working || recorder != nil)
+        .disabled(working || isRecordingVoice)
         .opacity(working ? 0.5 : 1)
     }
 
@@ -411,6 +470,7 @@ struct ClipEditorScreen: View {
         let asset = AVURLAsset(url: url)
         let length = (try? await asset.load(.duration).seconds) ?? 0
         seconds = length.isFinite ? length : 0
+        if let tracks = try? await asset.loadTracks(withMediaType: .audio) { hasOriginalAudio = !tracks.isEmpty }
         if let track = try? await asset.loadTracks(withMediaType: .video).first,
            let natural = try? await track.load(.naturalSize), let transform = try? await track.load(.preferredTransform) {
             let turned = CGRect(origin: .zero, size: natural).applying(transform)
@@ -421,11 +481,25 @@ struct ClipEditorScreen: View {
         applyFilter()
         removeLoop()
         loopObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem, queue: .main) { _ in
-            player.seek(to: .zero)
-            soundPlayer.seek(to: .zero)
-            player.play()
+            // Die Sprachaufnahme reicht höchstens bis zum Ende des Videos.
+            Task { @MainActor in
+                if recorder != nil { stopVoice() } else { replay() }
+            }
         }
+        replay()
+    }
+
+    /// Video, Musik und Stimme gemeinsam von vorn.
+    private func replay() {
+        player.seek(to: .zero)
+        rewindTracks()
         player.play()
+        if voiceURL != nil && recorder == nil { voicePlayer.play() }
+    }
+
+    private func rewindTracks() {
+        soundPlayer.seek(to: .zero)
+        voicePlayer.seek(to: .zero)
     }
 
     private func loadSound() {
@@ -437,6 +511,7 @@ struct ClipEditorScreen: View {
     private func applyVolumes() {
         player.volume = Float(micVolume)
         soundPlayer.volume = Float(soundVolume)
+        voicePlayer.volume = Float(voiceVolume)
     }
 
     private func removeLoop() {
@@ -448,27 +523,60 @@ struct ClipEditorScreen: View {
         if isVideo, let item = player.currentItem { item.videoComposition = filter.composition(for: item.asset) }
     }
 
-    // MARK: Sprachaufnahme
+    // MARK: Nachvertonen
+
+    /// Ohne Kopfhörer bleibt die App beim Einsprechen stumm, sonst nähme das Mikrofon Video und Musik mit auf.
+    private func muteForVoice() {
+        let silent = !CameraModel.headphonesConnected
+        player.isMuted = silent
+        soundPlayer.isMuted = silent
+    }
+
+    private func unmute() {
+        player.isMuted = false
+        soundPlayer.isMuted = false
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+    }
+
+    private func deleteVoice() {
+        voicePlayer.pause()
+        voicePlayer.replaceCurrentItem(with: nil)
+        voiceURL = nil
+        voiceVolume = 1
+        if let before = volumesBeforeVoice {
+            micLevel = before.mic
+            soundVolume = before.sound
+            volumesBeforeVoice = nil
+        }
+    }
 
     @MainActor private func startVoice() async {
+        guard recorder == nil, !startingVoice else { return }
+        startingVoice = true
+        defer { startingVoice = false }
         guard await AVCaptureDevice.requestAccess(for: .audio) else {
             message = featureText("Erlaube das Mikrofon in den Einstellungen.", "Allow microphone access in Settings.")
             return
         }
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+            try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try AVAudioSession.sharedInstance().setActive(true)
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
             let settings: [String: Any] = [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 1]
             let next = try AVAudioRecorder(url: url, settings: settings)
-            player.isMuted = true
-            soundPlayer.isMuted = true
+            next.prepareToRecord()
+            showFilters = false
+            player.pause()
+            voicePlayer.pause()
+            muteForVoice()
             await player.seek(to: .zero)
-            player.play()
-            next.record()
+            rewindTracks()
+            guard next.record() else { throw CocoaError(.fileWriteUnknown) }
             recorder = next
-            voiceURL = url
+            player.play()
         } catch {
+            unmute()
+            player.play()
             message = featureText("Die Aufnahme konnte nicht starten.", "Recording could not start.")
         }
     }
@@ -477,9 +585,17 @@ struct ClipEditorScreen: View {
         guard let active = recorder else { return }
         active.stop()
         recorder = nil
-        player.isMuted = false
-        soundPlayer.isMuted = false
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        unmute()
+        // Erste Stimme: Originalton und Musik leiser, damit man sie versteht. Unter „Ton“ frei änderbar.
+        if voiceURL == nil {
+            volumesBeforeVoice = VoiceFreeVolumes(mic: micLevel, sound: soundVolume)
+            micLevel = min(micVolume, 0.35)
+            soundVolume = min(soundVolume, 0.35)
+        }
+        voiceURL = active.url
+        voicePlayer.replaceCurrentItem(with: AVPlayerItem(url: active.url))
+        applyVolumes()
+        replay()
     }
 
     // MARK: Fertigstellen
@@ -497,7 +613,7 @@ struct ClipEditorScreen: View {
                     let seconds = try await AVURLAsset(url: url).load(.duration).seconds
                     current = try await VideoEditor.export(url: url, edit: VideoEdit(start: 0, end: seconds, speed: 1, filter: filter, soundURL: soundURL, micVolume: mic, soundVolume: soundVolume))
                 }
-                return .video(try await OverlayRenderer.video(current, overlays: overlays, samples: samples, voice: voiceURL))
+                return .video(try await OverlayRenderer.video(current, overlays: overlays, samples: samples, voice: voiceURL, voiceVolume: voiceVolume))
             } catch { return nil }
         }
     }

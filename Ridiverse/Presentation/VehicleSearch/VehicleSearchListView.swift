@@ -100,6 +100,7 @@ struct VehicleSearchListView: View {
                 .frame(width: 60, height: 60)
                 .background(AppColor.surfaceRaised)
                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                .contentShape(Rectangle())
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title).font(.headline).foregroundColor(AppColor.textPrimary).lineLimit(1)
                     Text(subtitle(item)).font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(2)

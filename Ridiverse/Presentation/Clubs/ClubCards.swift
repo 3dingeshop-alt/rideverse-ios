@@ -16,6 +16,7 @@ struct ClubImage<Placeholder: View>: View {
             }
         }
         .clipped()
+        .contentShape(Rectangle())
     }
 }
 

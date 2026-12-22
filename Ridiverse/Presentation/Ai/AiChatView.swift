@@ -195,9 +195,10 @@ struct AiChatView: View {
                         ForEach(Array(vm.images.enumerated()), id: \.offset) { index, data in
                             if let image = UIImage(data: data) {
                                 ZStack(alignment: .topTrailing) {
-                                    Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).allowsHitTesting(false)
                                     Button { vm.images.remove(at: index) } label: {
                                         Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.accent).background(Circle().fill(AppColor.onBrand))
+                                            .frame(width: 32, height: 32, alignment: .topTrailing).contentShape(Rectangle())
                                     }
                                 }
                             }
@@ -217,7 +218,7 @@ struct AiChatView: View {
             // Foto anhängen ist für alle möglich, Senden nur mit Plus (der Server prüft es zusätzlich).
             if !isPlus || (vm.status?.imagesLeft ?? 0) > 0 {
                 PhotosPicker(selection: $picked, maxSelectionCount: maxImages, matching: .images) {
-                    Image(systemName: "photo.badge.plus").font(.system(size: 22)).foregroundColor(AppColor.accent).frame(width: 32, height: 32)
+                    Image(systemName: "photo.badge.plus").font(.system(size: 22)).foregroundColor(AppColor.accent).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
             } else {
                 Button {
@@ -239,7 +240,7 @@ struct AiChatView: View {
                 let text = draft
                 Task { if await vm.send(text) { draft = "" } }
             } label: {
-                Image(systemName: "paperplane.fill").font(.system(size: 20)).foregroundColor(canSend ? AppColor.accent : AppColor.textSecondary).frame(width: 32, height: 32)
+                Image(systemName: "paperplane.fill").font(.system(size: 20)).foregroundColor(canSend ? AppColor.accent : AppColor.textSecondary).frame(width: 32, height: 32).contentShape(Rectangle())
             }.disabled(!canSend)
         }
         .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)

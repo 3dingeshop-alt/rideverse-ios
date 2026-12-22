@@ -28,6 +28,8 @@ struct AuthorAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        // `clipShape` begrenzt nur die Anzeige: ein breites Foto würde sonst Tipps neben dem Profilbild abfangen.
+        .contentShape(Circle())
         .overlay { if let uid { AvatarEffectOverlay(uid: uid, size: size) } }
     }
 

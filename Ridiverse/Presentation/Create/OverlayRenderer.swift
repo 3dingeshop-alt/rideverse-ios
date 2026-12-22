@@ -62,7 +62,7 @@ struct CreateOverlay: Identifiable, Equatable {
 enum OverlayRenderer {
     enum Failure: Error { case noVideo, export }
 
-    static func video(_ source: URL, overlays: [CreateOverlay], samples: [RideStickerSample], voice: URL?) async throws -> URL {
+    static func video(_ source: URL, overlays: [CreateOverlay], samples: [RideStickerSample], voice: URL?, voiceVolume: Double = 1) async throws -> URL {
         if overlays.isEmpty && samples.isEmpty && voice == nil { return source }
         let asset = AVURLAsset(url: source)
         let duration = try await asset.load(.duration)
@@ -84,8 +84,8 @@ enum OverlayRenderer {
            let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
             try track.insertTimeRange(full, of: audio, at: .zero)
             let parameters = AVMutableAudioMixInputParameters(track: track)
-            // Originalton leiser, damit die Sprachaufnahme verständlich bleibt.
-            parameters.setVolume(voice == nil ? 1 : 0.35, at: .zero)
+            // Originalton und Musik sind hier schon mit ihren gewählten Lautstärken gemischt.
+            parameters.setVolume(1, at: .zero)
             audioParameters.append(parameters)
         }
         if let voice {
@@ -96,7 +96,7 @@ enum OverlayRenderer {
                 let length = CMTimeMinimum(recorded, duration)
                 try track.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: audio, at: .zero)
                 let parameters = AVMutableAudioMixInputParameters(track: track)
-                parameters.setVolume(1, at: .zero)
+                parameters.setVolume(Float(voiceVolume), at: .zero)
                 audioParameters.append(parameters)
             }
         }

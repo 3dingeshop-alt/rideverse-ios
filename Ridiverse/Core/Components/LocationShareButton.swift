@@ -62,6 +62,7 @@ struct LocationShareButton: View {
             .frame(width: 40, height: 40)
             .background(AppColor.surfaceElevated)
             .clipShape(Circle())
+            .contentShape(Rectangle())
         }
         .disabled(!enabled || busy)
         .accessibilityLabel(featureText("Standort teilen", "Share location"))

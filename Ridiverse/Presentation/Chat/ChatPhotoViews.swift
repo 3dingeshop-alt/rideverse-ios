@@ -8,7 +8,11 @@ struct ChatPhotoButton: View {
     @State private var busy = false
     var body: some View {
         PhotosPicker(selection:$picked, matching:.images) {
-            if busy { ProgressView() } else { Image(systemName:"photo").foregroundColor(AppColor.accent) }
+            ZStack {
+                if busy { ProgressView() } else { Image(systemName:"photo").foregroundColor(AppColor.accent) }
+            }
+            .frame(width: 40, height: 40)
+            .contentShape(Rectangle())
         }.disabled(busy).accessibilityLabel(featureText("Foto senden · 7 Tage verfügbar", "Send photo · available for 7 days"))
         .onChange(of:picked) { item in
             guard let item else { return }; busy = true
@@ -37,7 +41,7 @@ struct ChatPhotoBubble: View {
                 Button {
                     busy = true
                     Task { defer { busy = false }; do { bytes = try await ChatPhotoRepository.shared.load(id:id) } catch { self.error = error.localizedDescription } }
-                } label: { Label(featureText("Foto öffnen", "Open photo"), systemImage:"photo") }.disabled(busy)
+                } label: { Label(featureText("Foto öffnen", "Open photo"), systemImage:"photo").frame(minHeight: 36).contentShape(Rectangle()) }.disabled(busy)
             }
             if busy { ProgressView() }
             if let error { Text(error).font(.caption) }

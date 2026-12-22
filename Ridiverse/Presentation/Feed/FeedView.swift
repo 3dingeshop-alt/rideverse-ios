@@ -287,20 +287,25 @@ struct FeedView: View {
             }
             .font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 8)
             .background(headerInk.opacity(0.1), in: Capsule())
+            .padding(.vertical, Self.filterTapInset)
+            .contentShape(Rectangle())
         }
     }
 
+    /// So weit reicht die Tippfläche der Filterzeile über die sichtbaren Pillen hinaus (oben und unten).
+    private static let filterTapInset: CGFloat = 6
+
     private var header: some View {
-        VStack(spacing:10) {
+        VStack(spacing: 10 - Self.filterTapInset) {
             HStack(spacing:RVSpacing.l) {
                 headerTab(featureText("Für dich","For you"), id: "forYou", selected: !vm.showsPosts && !vm.followingOnly) {vm.openVideos(following: false)}
                 headerTab(featureText("Gefolgt","Following"), id: "following", selected: !vm.showsPosts && vm.followingOnly) {vm.openVideos(following: true);Task {await vm.refreshFollowing()}}
                 headerTab(featureText("Beiträge","Posts"), id: "posts", selected: vm.showsPosts) {vm.openPosts()}
                 Spacer(minLength:0)
-                HStack(spacing:RVSpacing.xs) {
-                    Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
+                HStack(spacing: 0) {
+                    Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:40,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
                     Button { onOpenInbox() } label: {
-                        Image(systemName:"bubble.left").font(.title3).frame(width:34,height:40)
+                        Image(systemName:"bubble.left").font(.title3).frame(width:40,height:40)
                             .overlay(alignment:.topTrailing) {
                                 if chatBadge.count + storySeen.unseen > 0 {
                                     Text(chatBadge.count + storySeen.unseen > 9 ? "9+" : "\(chatBadge.count + storySeen.unseen)").font(.caption2.weight(.bold)).foregroundColor(.white)
@@ -323,14 +328,17 @@ struct FeedView: View {
                 // Sponsoren-Showcase: freigegebene Werbevideos, immer als „Gesponsert“ gekennzeichnet.
                 Button { showShowcase = true } label: {
                     Image(systemName: "megaphone").font(.caption.weight(.semibold)).frame(width: 32, height: 32).background(headerInk.opacity(0.1), in: Circle())
+                        .padding(.vertical, Self.filterTapInset)
                 }.buttonStyle(RVPressStyle(scale: 0.9)).accessibilityLabel(featureText("Showcase", "Showcase"))
                 // Neues Design: Erstellen läuft nur noch über das große „+“ der Tab-Leiste; Glocke und Plus-Hinweis entfallen.
                 Spacer(minLength: 0)
             }.foregroundColor(headerInk).lineLimit(1)
                 .opacity(!vm.showsPosts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
-        }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
+        }.padding(.horizontal,16).padding(.top,4).padding(.bottom, 6 - Self.filterTapInset)
         .frame(maxWidth:.infinity,alignment:.leading)
+        // Knapp danebengetippt: Das Video bzw. Bild unter der Kopfleiste darf den Tipp nicht bekommen (Pause, Like).
+        .background(Color.clear.contentShape(Rectangle()).onTapGesture {})
         .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
         .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
     }
@@ -344,6 +352,7 @@ struct FeedView: View {
                 .overlay(alignment: .topTrailing) {
                     if !weeklyTopSeen { Circle().fill(AppColor.pulse).frame(width: 9, height: 9) }
                 }
+                .padding(.vertical, Self.filterTapInset)
         }.buttonStyle(RVPressStyle(scale: 0.94))
         .sheet(isPresented: $showWeeklyTop, onDismiss: {
             guard createAfterWeeklyTop else { return }

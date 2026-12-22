@@ -180,6 +180,7 @@ struct WeeklyTopView: View {
                 }
             }
             .clipped()
+            .contentShape(Rectangle())
     }
 
     // MARK: - Eigener Stand

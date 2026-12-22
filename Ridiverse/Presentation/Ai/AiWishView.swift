@@ -129,8 +129,9 @@ struct AiWishView: View {
                         ForEach(Array(vm.images.enumerated()), id: \.offset) { index, data in
                             if let image = UIImage(data: data) {
                                 ZStack(alignment: .topTrailing) {
-                                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    Button { vm.images.remove(at: index) } label: { Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.accent).background(Circle().fill(AppColor.onBrand)) }
+                                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).allowsHitTesting(false)
+                                    Button { vm.images.remove(at: index) } label: { Image(systemName: "xmark.circle.fill").foregroundColor(AppColor.accent).background(Circle().fill(AppColor.onBrand))
+                                            .frame(width: 32, height: 32, alignment: .topTrailing).contentShape(Rectangle()) }
                                 }
                             }
                         }

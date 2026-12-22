@@ -87,6 +87,7 @@ struct ChatListView: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 NavigationLink { NewGroupView() } label: {
                     Image(systemName: "square.and.pencil").font(.body.weight(.semibold)).foregroundColor(AppColor.accent)
+                        .frame(width: 40, height: 40).contentShape(Rectangle())
                 }
                 .accessibilityLabel(featureText("Gruppe erstellen", "Create group"))
             }
@@ -421,6 +422,7 @@ struct ChatView: View {
                     }
                     .frame(width: 38, height: 38)
                     .background(AppColor.pulse, in: Circle())
+                    .contentShape(Rectangle())
                     // V3: Senden-Knopf erscheint federnd, sobald Text da ist (wie WhatsApp/iMessage).
                     .scaleEffect(canSend ? 1 : 0.82)
                     .opacity(canSend ? 1 : 0.45)

@@ -265,6 +265,7 @@ struct ShopView: View {
                 .frame(height: 160)
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(Rectangle())
             }
             HStack(alignment: .top) {
                 Text(item.title)

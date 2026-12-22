@@ -64,6 +64,7 @@ struct EventVideoThumbnail: View {
             }
             .frame(width: 108, height: 150)
             .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(featureText("Video öffnen", "Open video"))
     }
@@ -129,6 +130,7 @@ struct EventVideoSubmitView: View {
             }
             .frame(height: 160)
             .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+            .contentShape(Rectangle())
         }
         .disabled(busy)
     }

@@ -36,7 +36,7 @@ struct AdventPrizeAdminView: View {
                             CachedAsyncImage(url: url) { phase in
                                 if let image = phase.image { image.resizable().scaledToFill() } else { Color.gray.opacity(0.2) }
                             }
-                            .frame(height: 120).frame(maxWidth: .infinity).clipped().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .frame(height: 120).frame(maxWidth: .infinity).clipped().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).allowsHitTesting(false)
                         }
                         PhotosPicker(selection: Binding(get: { picks[slot.key] }, set: { picks[slot.key] = $0 }), matching: .images) {
                             Label(picks[slot.key] == nil ? featureText("Foto wählen", "Choose photo") : featureText("Foto gewählt", "Photo chosen"), systemImage: "photo")

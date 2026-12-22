@@ -88,7 +88,7 @@ struct EventFlyerEditor: View {
                         Button { Task { await load(entry.url) } } label: {
                             CachedAsyncImage(url: url) { phase in
                                 if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceRaised }
-                            }.frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: RVRadius.s))
+                            }.frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: RVRadius.s)).contentShape(Rectangle())
                         }.accessibilityLabel(featureText("Foto vom Termin", "Event photo"))
                     }
                 }

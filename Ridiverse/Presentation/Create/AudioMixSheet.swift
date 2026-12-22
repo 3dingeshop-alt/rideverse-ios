@@ -1,24 +1,24 @@
 import SwiftUI
 
-/// Ton abmischen: zwei unabhängige Regler für Mikrofon bzw. Originalton und für die Musik.
+/// Ton abmischen: unabhängige Regler für Mikrofon bzw. Originalton, für die Musik und für die eigene Stimme (Nachvertonen).
 struct AudioMixSheet: View {
     @Binding var micVolume: Double
     @Binding var soundVolume: Double
+    @Binding var voiceVolume: Double
+    /// Mit gewähltem Sound aufgenommene Videos haben keine eigene Tonspur.
+    let hasOriginal: Bool
     let hasSound: Bool
+    let hasVoice: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    row(featureText("Mikrofon/Originalton", "Microphone/original audio"), icon: "mic.fill", $micVolume)
+                    if hasOriginal { row(featureText("Mikrofon/Originalton", "Microphone/original audio"), icon: "waveform", $micVolume) }
                     if hasSound { row(featureText("Musik", "Music"), icon: "music.note", $soundVolume) }
-                } footer: {
-                    if hasSound {
-                        Text(featureText("Die Musik wird als eigene Spur dazugemischt. Beim Aufnehmen bleibt der Lautsprecher stumm, damit das Mikrofon sie nicht aufnimmt.",
-                                         "Music is mixed in as its own track. The speaker stays silent while recording so the microphone does not pick it up."))
-                    }
-                }
+                    if hasVoice { row(featureText("Deine Stimme", "Your voice"), icon: "mic.fill", $voiceVolume) }
+                } footer: { Text(hint) }
             }
             .tint(AppColor.accent)
             .navigationTitle(featureText("Ton", "Audio"))
@@ -26,6 +26,18 @@ struct AudioMixSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(featureText("Fertig", "Done")) { dismiss() } } }
         }
         .presentationDetents([.medium])
+    }
+
+    private var hint: String {
+        if hasVoice {
+            return featureText("Jede Spur hat ihre eigene Lautstärke. Damit man dich versteht, sind die anderen beim Nachvertonen leiser gestellt.",
+                               "Each track has its own volume. The others are turned down for your voiceover so you can be understood.")
+        }
+        if hasSound {
+            return featureText("Mit gewähltem Sound nimmt die Kamera ohne Mikrofon auf. Deine Stimme kannst du mit „Nachvertonen“ dazusprechen.",
+                               "With a sound selected, the camera records without the microphone. Use “Voiceover” to add your voice.")
+        }
+        return featureText("Mit „Nachvertonen“ sprichst du nachträglich über dein Video.", "Use “Voiceover” to speak over your video afterwards.")
     }
 
     private func row(_ title: String, icon: String, _ value: Binding<Double>) -> some View {

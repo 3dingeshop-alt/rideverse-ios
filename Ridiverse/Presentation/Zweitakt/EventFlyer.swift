@@ -65,11 +65,11 @@ struct FlyerPage: View {
     @ViewBuilder private func picture(width: CGFloat, height: CGFloat, fit: Bool = false) -> some View {
         if let photo, fit {
             ZStack {
-                Image(uiImage: photo).resizable().scaledToFill().frame(width: width, height: height).blur(radius: 18).clipped()
+                Image(uiImage: photo).resizable().scaledToFill().frame(width: width, height: height).blur(radius: 18).clipped().allowsHitTesting(false)
                 Image(uiImage: photo).resizable().scaledToFit().frame(width: width, height: height)
             }.frame(width: width, height: height).clipped()
         } else if let photo {
-            Image(uiImage: photo).resizable().scaledToFill().frame(width: width, height: height).clipped()
+            Image(uiImage: photo).resizable().scaledToFill().frame(width: width, height: height).clipped().allowsHitTesting(false)
         } else {
             LinearGradient(colors: [color, ink], startPoint: .topLeading, endPoint: .bottomTrailing).frame(width: width, height: height)
         }

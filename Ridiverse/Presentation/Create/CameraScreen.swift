@@ -99,6 +99,8 @@ struct CameraScreen: View {
         }
         // Auch bei abgebrochener Aufnahme verstummt die Musik.
         .onChange(of: camera.isRecording) { recording in if !recording { camera.stopMusic() } }
+        // Sound gewählt = Mikrofon aus, Sound entfernt = Mikrofon wieder an. Bei offener Auswahl erst nach dem Schließen.
+        .onChange(of: soundURL) { url in if !showSounds { camera.configureAudio(withSound: url != nil) } }
         .onDisappear { countdownTask?.cancel(); camera.stopMusic(); camera.stop(); tracker.stop() }
         .onChange(of: scenePhase) { phase in
             if phase == .background { camera.stopRecording() }
@@ -165,7 +167,7 @@ struct CameraScreen: View {
         VStack {
             if camera.isRecording { recordingBar }
             HStack(alignment: .top) {
-                Button(action: onClose) { Image(systemName: "xmark").font(.title2.weight(.semibold)).frame(width: 44, height: 44) }
+                Button(action: onClose) { Image(systemName: "xmark").font(.title2.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel(featureText("Schließen", "Close"))
                 Spacer()
                 SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { showSounds = true }, onRemove: { soundURL = nil; soundTitle = ""; soundSourceVideoId = nil; soundSourceUid = nil; soundSourceUsername = nil })
@@ -193,7 +195,7 @@ struct CameraScreen: View {
                 }
             }
             if soundURL != nil {
-                Label(soundHint, systemImage: camera.headphones ? "headphones" : "speaker.slash.fill")
+                Label(soundHint, systemImage: "mic.slash.fill")
                     .font(.caption.weight(.bold)).foregroundColor(AppColor.pulse)
                     .multilineTextAlignment(.center)
                     .shadow(color: .black, radius: 3)
@@ -208,8 +210,10 @@ struct CameraScreen: View {
 
     private var soundHint: String {
         camera.headphones
-            ? featureText("Du hörst die Musik über deine Kopfhörer", "You hear the music through your headphones")
-            : featureText("Handy bleibt stumm – mit Kopfhörern hörst du die Musik", "Phone stays silent – use headphones to hear the music")
+            ? featureText("Mikrofon aus – du hörst die Musik über Kopfhörer.\nEinsprechen kannst du danach mit „Nachvertonen“.",
+                          "Microphone off – you hear the music through your headphones.\nAdd your voice afterwards with “Voiceover”.")
+            : featureText("Mikrofon aus – mit Kopfhörern hörst du die Musik.\nEinsprechen kannst du danach mit „Nachvertonen“.",
+                          "Microphone off – use headphones to hear the music.\nAdd your voice afterwards with “Voiceover”.")
     }
 
     private var maxSeconds: Int {
@@ -312,6 +316,7 @@ struct CameraScreen: View {
                 if camera.isRecording { RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0xFF3B5C)).frame(width: 32, height: 32) }
                 else { Circle().fill(mode == .photo ? Color.white : Color(hex: 0xFF3B5C)).frame(width: 62, height: 62) }
             }
+            .contentShape(Circle())
         }
         .disabled(camera.denied)
         .accessibilityLabel(camera.isRecording ? featureText("Aufnahme stoppen", "Stop recording") : featureText("Aufnehmen", "Record"))
@@ -325,6 +330,7 @@ struct CameraScreen: View {
                     Text(featureText("Galerie", "Gallery")).font(.caption2)
                 }
                 .frame(width: 70)
+                .contentShape(Rectangle())
             }
             Spacer()
             Text(featureText("KAMERA", "CAMERA")).font(.subheadline.weight(.bold))
@@ -336,12 +342,14 @@ struct CameraScreen: View {
                             Image(uiImage: draftThumbnail).resizable().scaledToFill()
                                 .frame(width: 30, height: 30)
                                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
+                                .allowsHitTesting(false)
                         } else {
                             Image(systemName: "tray.full").font(.title2)
                         }
                         Text(featureText("Entwurf", "Draft")).font(.caption2)
                     }
                     .frame(width: 70)
+                    .contentShape(Rectangle())
                 }
             } else {
                 Color.clear.frame(width: 70, height: 1)
@@ -392,18 +400,24 @@ struct SoundPill: View {
     let onRemove: () -> Void
 
     var body: some View {
-        HStack(spacing: RVSpacing.s) {
+        // Die Abstände gehören zu den Knöpfen, damit die ganze Pille reagiert.
+        HStack(spacing: 0) {
             Button(action: onPick) {
                 Label(title ?? featureText("Sound hinzufügen", "Add sound"), systemImage: "music.note")
                     .font(.subheadline.weight(.bold)).lineLimit(1)
+                    .padding(.leading, RVSpacing.l).padding(.trailing, title == nil ? RVSpacing.l : RVSpacing.xs)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
             }
             if title != nil {
-                Button(action: onRemove) { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                    .accessibilityLabel(featureText("Sound entfernen", "Remove sound"))
+                Button(action: onRemove) {
+                    Image(systemName: "xmark").font(.caption.weight(.bold))
+                        .frame(width: 40, height: 38).contentShape(Rectangle())
+                }
+                .accessibilityLabel(featureText("Sound entfernen", "Remove sound"))
             }
         }
         .foregroundColor(.white)
-        .padding(.horizontal, RVSpacing.l).padding(.vertical, 10)
         .frame(maxWidth: 220)
         .background(Color.black.opacity(0.5), in: Capsule())
     }
@@ -420,10 +434,11 @@ struct CreateTool: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.system(size: 24, weight: .semibold)).frame(height: 28)
-                Text(title).font(.caption2.weight(.semibold)).lineLimit(1)
+                Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundColor(active ? AppColor.pulse : .white)
             .frame(width: 60)
+            .contentShape(Rectangle())
             .shadow(color: .black.opacity(0.6), radius: 3)
         }
         .accessibilityLabel(title)

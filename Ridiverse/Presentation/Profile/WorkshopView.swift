@@ -26,7 +26,7 @@ struct WorkshopView: View {
                 if isPresented {
                     HStack {
                         Button { dismiss() } label: {
-                            Image(systemName: "chevron.left").font(.title3.weight(.semibold)).foregroundColor(AppColor.textPrimary).frame(width: 44, height: 44)
+                            Image(systemName: "chevron.left").font(.title3.weight(.semibold)).foregroundColor(AppColor.textPrimary).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .accessibilityLabel(featureText("Zurück", "Back"))
                         Spacer()
