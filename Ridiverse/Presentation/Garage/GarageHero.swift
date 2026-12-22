@@ -90,10 +90,8 @@ struct GarageHero: View {
                 if let image {
                     image.resizable().scaledToFit()
                         .accessibilityLabel(featureText("Foto von ", "Photo of ") + scooter.displayName)
-                        // Das Foto selbst wird nicht abgerundet: Der Rahmen hält so viel Abstand, dass weder seine Rundung noch die
-                        // der Listenzeile (ab iOS 26 größer) eine Ecke des Fahrzeugs abschneidet.
-                        .padding(RVSpacing.s)
-                        .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                        // Ohne Rahmen und so groß wie möglich; nur leicht abgerundet, damit vom Fahrzeug nichts fehlt.
+                        .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
                         .overlay(alignment: .bottomTrailing) { photoButton }
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else {
@@ -117,7 +115,7 @@ struct GarageHero: View {
             }
             .frame(width: 38, height: 38)
             .background(.ultraThinMaterial, in: Circle())
-            .padding(RVSpacing.l)
+            .padding(RVSpacing.s)
         }
         .buttonStyle(RVPressStyle(scale: 0.9))
         .disabled(isUploading)

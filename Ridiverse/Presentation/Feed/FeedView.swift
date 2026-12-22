@@ -7,12 +7,13 @@ private struct HeaderHeightKey: PreferenceKey {
     }
 }
 
-/// Feed-Tab: oben „Für dich“/„Gefolgt“ und Fahrzeug-Filter, darunter ein gemeinsamer Vollbild-Pager mit Videos und Beiträgen.
+/// Feed-Tab: oben „Für dich“/„Gefolgt“/„Beiträge“ und Fahrzeug-Filter, darunter der Vollbild-Pager mit Videos (sehr selten ein Bild)
+/// oder die Beitragsliste.
 struct FeedView: View {
     @EnvironmentObject var auth: AuthViewModel
     @ObservedObject private var contentLinks=ContentLinkRouter.shared
     @StateObject private var vm = FeedViewModel()
-    /// Höhe der Tab-Leiste (nur der Feed läuft darunter weiter; Unterseiten enden darüber).
+    /// Höhe der Tab-Leiste (nur der Videofeed läuft darunter weiter; Beitragsliste und Unterseiten enden darüber).
     @Environment(\.rvTabBarHeight) private var tabBarHeight
 
     /// Wird aufgerufen, wenn der Nutzer auf sein EIGENES Profil tippt (-> Profil-Tab).
@@ -60,14 +61,22 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                Color.black.ignoresSafeArea()
-                // Vollbild-Seiten, die Kopfleiste liegt darüber. Immer dunkle Darstellung (wie TikTok),
-                // unabhängig von Hell/Dunkel – Texte bleiben lesbar.
-                Group {
-                    content
-                    header
+                backdrop
+                if vm.showsPosts {
+                    // Kopfleiste und Liste untereinander, damit nichts die Knöpfe eines Beitrags verdeckt.
+                    VStack(spacing: 0) {
+                        header
+                        content
+                    }
+                } else {
+                    // Vollbild-Seiten, die Kopfleiste liegt darüber. Immer dunkle Darstellung (wie TikTok),
+                    // unabhängig von Hell/Dunkel – Texte bleiben lesbar.
+                    Group {
+                        content
+                        header
+                    }
+                    .environment(\.colorScheme, .dark)
                 }
-                .environment(\.colorScheme, .dark)
                 uploadOverlay
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -158,7 +167,7 @@ struct FeedView: View {
 
     private func openNews(_ news: WelcomeBack) {
         vm.welcomeBack = nil
-        vm.followingOnly = false
+        vm.openVideos(following: false)
         if let id = news.firstId { vm.focus(id) }
     }
 
@@ -170,6 +179,8 @@ struct FeedView: View {
             } else {
                 uploadBanner = vm.lastUploadWasVideo ? NSLocalizedString("upload_accepted", comment: "Upload completion") : "Veröffentlicht!"
             }
+            // Beiträge laufen nicht im Videofeed; der eigene neue Beitrag ist dort zu sehen, wo er steht.
+            if !vm.lastUploadWasVideo { vm.openPosts() }
             vm.resetUploadState()
         case .failure(let message):
             vm.errorToast = "Fehlgeschlagen: \(message)"
@@ -197,6 +208,11 @@ struct FeedView: View {
     // MARK: - Inhalt
 
     @ViewBuilder
+    private var backdrop: some View {
+        if vm.showsPosts { RVBackdrop().ignoresSafeArea() } else { Color.black.ignoresSafeArea() }
+    }
+
+    @ViewBuilder
     private var content: some View {
         contentBody
             // Freiwilliges Belohnungs-Angebot alle 10 Videos: gegen eine kurze Werbung 5 weitere Videos.
@@ -217,16 +233,18 @@ struct FeedView: View {
                 ErrorStateView(message: error) {
                     Task { await vm.load(user: user) }
                 }
+            } else if vm.showsPosts {
+                postsBody(user)
             } else {
                 let stream = vm.stream
                 if vm.followingOnly && vm.followingLoading && stream.isEmpty {ProgressView().tint(AppColor.accent).frame(maxWidth:.infinity,maxHeight:.infinity)}
                 else if vm.followingOnly,let error=vm.followingLoadError,stream.isEmpty {ErrorStateView(message:error){Task{await vm.refreshFollowing()}}}
-                else if !vm.followingOnly,let error=vm.videosLoadError ?? vm.postsLoadError,stream.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
+                else if !vm.followingOnly,let error=vm.videosLoadError,stream.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
                 else if vm.viewLimitReached {
                     ViewLimitBlocker(remainingSeconds: vm.viewLimitSecondsRemaining, onOpenProfile: onOpenOwnProfile,
                                      onWatchAd: AdConfig.feedAdsEnabled && !user.isPlus ? { Task { await vm.watchAdForMoreViews(user: user) } } : nil)
                 } else if stream.isEmpty {
-                    EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos und Beiträge du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch nichts Passendes.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos and posts here.":"Your followed profiles have nothing matching here yet."):featureText("Noch nichts in dieser Kategorie.","Nothing in this category yet."),systemImage:"play.square.stack")
+                    EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch nichts Passendes.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have nothing matching here yet."):featureText("Noch nichts in dieser Kategorie.","Nothing in this category yet."),systemImage:"play.square.stack")
                 } else {
                     ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate, onAuthorTap: openAuthor)
                 }
@@ -234,16 +252,50 @@ struct FeedView: View {
         }
     }
 
+    @ViewBuilder
+    private func postsBody(_ user: User) -> some View {
+        let posts = vm.posts
+        if !posts.isEmpty {
+            PostListView(items: posts, user: user, vm: vm, topInset: 0, onAuthorTap: openAuthor)
+                .padding(.bottom, tabBarHeight)
+        } else if let error = vm.postsLoadError {
+            ErrorStateView(message: error) { Task { await vm.load(user: user) } }
+        } else {
+            EmptyStateView(message: featureText("Noch keine Beiträge. Poste ein Bild oder einen Text, zum Beispiel für ein Treffen.", "No posts yet. Share a picture or a text, for example for a meetup."), systemImage: "text.bubble")
+        }
+    }
+
     // MARK: - Kopfleiste
 
-    /// Textfarbe der Kopfleiste: liegt immer über Videos und Bildern.
-    private var headerInk: Color { AppColor.onMedia }
+    /// Textfarbe der Kopfleiste: über Videos immer hell, in der Beitragsliste folgt sie Hell/Dunkel.
+    private var headerInk: Color { vm.showsPosts ? AppColor.textPrimary : AppColor.onMedia }
+
+    private var showsImages: Binding<Bool> {
+        Binding(get: { vm.showsImages }, set: { vm.setShowsImages($0) })
+    }
+
+    private var vehicleMenu: some View {
+        Menu {
+            Button(VehicleCategory.allVehiclesLabel) { vm.selectCategory(nil) }
+            vehicleCategoryMenuGroups { vm.selectCategory($0) }
+            Divider()
+            Toggle(featureText("Bilder im Videofeed zeigen", "Show images in the video feed"), isOn: showsImages)
+        } label: {
+            HStack(spacing: 5) {
+                Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 8)
+            .background(headerInk.opacity(0.1), in: Capsule())
+        }
+    }
 
     private var header: some View {
         VStack(spacing:10) {
             HStack(spacing:RVSpacing.l) {
-                headerTab(featureText("Für dich","For you"), id: "forYou", selected: !vm.followingOnly) {vm.followingOnly=false}
-                headerTab(featureText("Gefolgt","Following"), id: "following", selected: vm.followingOnly) {vm.followingOnly=true;Task {await vm.refreshFollowing()}}
+                headerTab(featureText("Für dich","For you"), id: "forYou", selected: !vm.showsPosts && !vm.followingOnly) {vm.openVideos(following: false)}
+                headerTab(featureText("Gefolgt","Following"), id: "following", selected: !vm.showsPosts && vm.followingOnly) {vm.openVideos(following: true);Task {await vm.refreshFollowing()}}
+                headerTab(featureText("Beiträge","Posts"), id: "posts", selected: vm.showsPosts) {vm.openPosts()}
                 Spacer(minLength:0)
                 HStack(spacing:RVSpacing.xs) {
                     Button {showSearch=true} label: {Image(systemName:"magnifyingglass").font(.title3).frame(width:34,height:40)}.accessibilityLabel(featureText("Suchen","Search"))
@@ -264,11 +316,9 @@ struct FeedView: View {
             }.foregroundColor(headerInk).lineLimit(1).minimumScaleFactor(0.75)
                 // Nur der Strich gleitet; der Pager darunter wechselt ohne Animation.
                 .animation(reduceMotion ? nil : RVMotion.settle, value: vm.followingOnly)
+                .animation(reduceMotion ? nil : RVMotion.settle, value: vm.showsPosts)
             HStack(spacing:RVSpacing.s) {
-                Menu {
-                    Button(VehicleCategory.allVehiclesLabel) {vm.selectCategory(nil)}
-                    vehicleCategoryMenuGroups { vm.selectCategory($0) }
-                } label: {HStack(spacing:5) {Text(vm.selectedCategory?.localizedLabel ?? VehicleCategory.allVehiclesLabel);Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))}.font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,8).background(headerInk.opacity(0.1),in:Capsule())}
+                vehicleMenu
                 weeklyTopButton
                 // Sponsoren-Showcase: freigegebene Werbevideos, immer als „Gesponsert“ gekennzeichnet.
                 Button { showShowcase = true } label: {
@@ -277,7 +327,7 @@ struct FeedView: View {
                 // Neues Design: Erstellen läuft nur noch über das große „+“ der Tab-Leiste; Glocke und Plus-Hinweis entfallen.
                 Spacer(minLength: 0)
             }.foregroundColor(headerInk).lineLimit(1)
-                .opacity(vm.feedChromeQuiet ? 0.5 : 1)
+                .opacity(!vm.showsPosts && vm.feedChromeQuiet ? 0.5 : 1)
                 .animation(.easeInOut(duration: 0.25), value: vm.feedChromeQuiet)
         }.padding(.horizontal,16).padding(.top,4).padding(.bottom,6)
         .frame(maxWidth:.infinity,alignment:.leading)

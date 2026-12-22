@@ -25,25 +25,60 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     /// Die Aufnahme läuft wirklich; erst jetzt startet die Musik, damit sie später zum Bild passt.
     var onRecordingStarted: (() -> Void)?
 
-    /// Tonweg passend zur Aufnahme. Ohne Sound wie bisher. Mit Sound läuft die Musik über Lautsprecher oder Kopfhörer
-    /// und soll möglichst nicht im Mikrofon landen: Mit Kopfhörern nimmt das iPhone-Mikrofon sie gar nicht erst auf
-    /// (Bluetooth nur zur Wiedergabe), über den Lautsprecher nutzt iOS ab 18.2 auf neueren Geräten die Echounterdrückung.
+    /// Kopfhörer sind verbunden: Nur dann ist die Musik beim Aufnehmen zu hören.
+    @Published private(set) var headphones = false
+    /// Musik der laufenden Aufnahme. Sie läuft immer mit, über den Lautsprecher aber mit Lautstärke 0.
+    private var music: AVAudioPlayer?
+    private var routeObserver: NSObjectProtocol?
+
+    override init() {
+        super.init()
+        routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.updateRoute()
+        }
+    }
+
+    deinit { if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) } }
+
+    private static var headphonesConnected: Bool {
+        let ports: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothLE, .bluetoothHFP, .usbAudio]
+        return AVAudioSession.sharedInstance().currentRoute.outputs.contains { ports.contains($0.portType) }
+    }
+
+    /// Nur auf dem Hauptthread. Werden Kopfhörer während der Aufnahme abgesteckt, verstummt die Musik.
+    private func updateRoute() {
+        let connected = Self.headphonesConnected
+        music?.volume = connected ? 1 : 0
+        if headphones != connected { headphones = connected }
+    }
+
+    func prepareMusic(_ url: URL?) {
+        music?.stop()
+        music = url.flatMap { try? AVAudioPlayer(contentsOf: $0) }
+        music?.numberOfLoops = -1
+        updateRoute()
+        music?.prepareToPlay()
+    }
+
+    func playMusic() {
+        updateRoute()
+        music?.play()
+    }
+
+    func stopMusic() { music?.stop() }
+
+    /// Tonweg passend zur Aufnahme. Mit Sound bleibt der Lautsprecher stumm (auch Musik anderer Apps hält an), damit das
+    /// Mikrofon nichts davon aufnimmt; Bluetooth-Kopfhörer dienen nur zur Wiedergabe, aufgenommen wird mit dem iPhone.
     /// Schlägt ein Schritt fehl, wird trotzdem aufgenommen.
     func configureAudio(withSound: Bool) {
         let audio = AVAudioSession.sharedInstance()
         if withSound {
-            try? audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
+            try? audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
         } else {
             try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetooth])
         }
         try? audio.setActive(true)
-        #if compiler(>=6.0.3)
-        if #available(iOS 18.2, *), audio.isEchoCancelledInputAvailable {
-            let headphones: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothLE, .bluetoothHFP, .usbAudio]
-            let onHeadphones = audio.currentRoute.outputs.contains { headphones.contains($0.portType) }
-            try? audio.setPrefersEchoCancelledInput(withSound && !onHeadphones)
-        }
-        #endif
+        DispatchQueue.main.async { self.updateRoute() }
     }
 
     func start() async {

@@ -122,7 +122,10 @@ struct PostMediaCarousel: View {
     }
 
     private func start() {
-        if let value = post.soundUrl, let url = URL(string: value) { sound.play(post.id, url) }
+        guard let value = post.soundUrl, let url = URL(string: value) else { return }
+        let id = post.id
+        // Einen Schritt später: Beim Wechsel vom Videofeed hält dieser im selben Durchlauf noch alle Player an.
+        DispatchQueue.main.async { PhotoSoundPlayer.shared.play(id, url) }
     }
 
     private func toggle() {

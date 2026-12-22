@@ -67,8 +67,8 @@ struct AvatarEffectOverlay: View {
     }
 }
 
-/// Bewegt sich nur, wo man es sieht: Kleine Bilder in Listen zeigen ein Standbild, ebenso unsichtbare Seiten,
-/// der Stromsparmodus und ein warmes iPhone.
+/// Bewegt sich überall, wo man es sieht (Wunsch des Inhabers, 22.12.2026), klein mit weniger Bildern pro Sekunde.
+/// Still steht es nur auf unsichtbaren Seiten, im Stromsparmodus, bei stark überhitztem iPhone und bei „Bewegung reduzieren“.
 struct AvatarEffectView: View {
     let effect: AvatarEffect
     let size: CGFloat
@@ -79,10 +79,8 @@ struct AvatarEffectView: View {
 
     /// Zeitpunkt des Standbilds: Bei jeder Animation ist hier etwas zu sehen (bei „2026 → 2027“ steht die 27).
     private static let stillTime: Double = 3.7
-    private static let listSize: CGFloat = 40
-
-    private var moving: Bool { size > Self.listSize && onScreen && pageVisible && !reduceMotion && !energy.active }
-    private var interval: Double { size > 60 ? 1.0 / 20.0 : 1.0 / 15.0 }
+    private var moving: Bool { onScreen && pageVisible && !reduceMotion && !energy.active }
+    private var interval: Double { size > 60 ? 1.0 / 30.0 : 1.0 / 20.0 }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: interval, paused: !moving)) { context in

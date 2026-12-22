@@ -13,6 +13,8 @@ struct WeeklyTopEntry: Identifiable, Equatable {
 /// „Top der Woche“: die Videos der letzten sieben Tage mit den meisten Likes. Gezählt wird nur, was der Server führt.
 enum WeeklyTop {
     static let places = 10
+    /// Eindeutiger Nutzername des offiziellen Kontos (wie `functions/official-follow.js`); es und Admin-Konten nehmen nie teil.
+    static let officialUsername = "rideverse"
 
     /// Ohne Like kein Platz; bei Gleichstand zählen die Aufrufe, danach das ältere Video. Werbevideos nehmen nicht teil.
     static func ranked(_ videos: [ShortVideo]) -> [ShortVideo] {
@@ -79,9 +81,14 @@ final class WeeklyTopStore: ObservableObject {
         defer { isLoading = false }
         let memory = WeeklyTopMemory(uid: uid)
         let before = comparesDays ? memory.before : nil
-        if entries.isEmpty, let stored = try? await repo.getVideosOfWeek(source: .cache) { show(stored.filter(isVisible), uid: uid, before: before) }
+        // Ohne diese Angabe lieber keine Liste als eine mit dem offiziellen Konto.
+        guard let official = try? await repo.officialAccountUids() else { failed = entries.isEmpty; return }
+        if entries.isEmpty, let stored = try? await repo.getVideosOfWeek(source: .cache) {
+            show(stored.filter { !official.contains($0.authorUid) && isVisible($0) }, uid: uid, before: before)
+        }
         do {
-            let ranks = show(try await repo.getVideosOfWeek().filter(isVisible), uid: uid, before: before)
+            let videos = try await repo.getVideosOfWeek()
+            let ranks = show(videos.filter { !official.contains($0.authorUid) && isVisible($0) }, uid: uid, before: before)
             failed = false
             if comparesDays { memory.save(ranks) }
         } catch { failed = entries.isEmpty }

@@ -184,7 +184,10 @@ struct WeeklyTopView: View {
 
     // MARK: - Eigener Stand
 
+    private var isOfficial: Bool { user.role == .admin || user.username.lowercased() == WeeklyTop.officialUsername }
+
     private var ownText: String {
+        if isOfficial { return featureText("Das offizielle RideVerse-Konto nimmt nicht teil.", "The official RideVerse account does not take part.") }
         guard let own = store.own else {
             return featureText("Du bist diese Woche noch nicht dabei. Ein Video mit dem ersten Like reicht.", "You are not in this week's list yet. One video with its first like is enough.")
         }

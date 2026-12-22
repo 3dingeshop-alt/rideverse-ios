@@ -311,14 +311,27 @@ private struct CommentRow: View {
                 }
                 .accessibilityLabel(featureText("Mehr", "More"))
                 if thread.isLikedByCreator(comment, uid: user.uid) {
-                    Label(featureText("vom Ersteller", "by creator"), systemImage: "heart.fill")
-                        .font(.caption2.weight(.semibold)).foregroundColor(AppColor.heart).lineLimit(1)
-                        .transition(.scale.combined(with: .opacity))
+                    creatorLike.transition(.scale.combined(with: .opacity))
                 }
             }
             .font(.caption)
             .foregroundColor(AppColor.textSecondary)
         }
+    }
+
+    /// Wie bei TikTok: kleines Profilbild des Erstellers mit Herz.
+    private var creatorLike: some View {
+        AuthorAvatar(avatarUrl: thread.item.authorAvatarUrl, username: thread.item.authorUsername, size: 18)
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(AppColor.heart)
+                    .shadow(color: AppColor.surface, radius: 1)
+                    .offset(x: 5, y: 2)
+            }
+            .padding(.trailing, 5)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(featureText("Gefällt dem Ersteller", "Liked by the creator"))
     }
 
     private var likeButton: some View {

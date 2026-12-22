@@ -108,6 +108,25 @@ final class FeedRepository {
         let docs=try await db.collection("shorts").whereField("mixUntilEpochMillis",isGreaterThan:now).limit(to:20).getDocuments().documents
         return docs.map{.video(ShortVideo(id:$0.documentID,data:$0.data()))}
     }
+    private static var knownOfficialUids: Set<String>?
+    private static let officialUidsKey = "officialAccountUids"
+    /// UIDs des offiziellen Kontos (eindeutiger Nutzername) und aller Admin-Konten; einmal je App-Start vom Server gelesen.
+    /// Ohne Verbindung gilt der letzte bekannte Stand; ist gar keiner bekannt, wird ein Fehler geworfen statt geraten.
+    func officialAccountUids() async throws -> Set<String> {
+        if let known = Self.knownOfficialUids { return known }
+        let users = db.collection("users")
+        do {
+            let named = try await users.whereField("usernameLower", isEqualTo: WeeklyTop.officialUsername).limit(to: 1).getDocuments(source: .server)
+            let admins = try await users.whereField("role", isEqualTo: UserRole.admin.rawValue).limit(to: 20).getDocuments(source: .server)
+            let uids = Set((named.documents + admins.documents).map { $0.documentID })
+            Self.knownOfficialUids = uids
+            UserDefaults.standard.set(Array(uids), forKey: Self.officialUidsKey)
+            return uids
+        } catch {
+            guard let stored = UserDefaults.standard.stringArray(forKey: Self.officialUidsKey) else { throw error }
+            return Set(stored)
+        }
+    }
     /// Videos der letzten sieben Tage für „Top der Woche“ (Rangfolge: `WeeklyTop`).
     func getVideosOfWeek(source:FirestoreSource = .default) async throws -> [ShortVideo] {
         let since=Int64.nowMillis-7*86_400_000

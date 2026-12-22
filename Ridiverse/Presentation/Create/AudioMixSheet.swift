@@ -15,8 +15,8 @@ struct AudioMixSheet: View {
                     if hasSound { row(featureText("Musik", "Music"), icon: "music.note", $soundVolume) }
                 } footer: {
                     if hasSound {
-                        Text(featureText("Die Musik wird als eigene Spur dazugemischt. Hörst du sie beim Aufdrehen des Mikrofons doppelt, wurde sie über den Lautsprecher mit aufgenommen. Mit Kopfhörern passiert das nicht.",
-                                         "Music is mixed in as its own track. If you hear it twice when raising the microphone, it was picked up from the speaker. That does not happen with headphones."))
+                        Text(featureText("Die Musik wird als eigene Spur dazugemischt. Beim Aufnehmen bleibt der Lautsprecher stumm, damit das Mikrofon sie nicht aufnimmt.",
+                                         "Music is mixed in as its own track. The speaker stays silent while recording so the microphone does not pick it up."))
                     }
                 }
             }

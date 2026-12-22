@@ -122,6 +122,16 @@ struct RiderProfile: Equatable {
     var hasShowcase: Bool { !vehicles.isEmpty || !badgeIds.isEmpty || goalKm != nil || totalKm > 0 }
 }
 
+/// Eine Station auf dem Weg nach oben: Ab diesem Level gibt es eine neue Farbe, einen neuen Titel oder beides.
+struct RiderStep: Identifiable, Equatable {
+    let level: Int
+    /// `nil`, solange der Server die XP je Level noch nicht mitschickt.
+    let xp: Int?
+    let plate: RiderPlate?
+    let title: RiderTitle?
+    var id: Int { level }
+}
+
 /// Eigener Stand mit XP, Freischaltungen und Freigaben.
 struct RiderOwn: Equatable {
     var xp: Int
@@ -133,6 +143,10 @@ struct RiderOwn: Equatable {
     var actions: [RiderAction]
     var plateLevels: [String: Int]
     var titleLevels: [String: Int]
+    /// Level → XP, ab denen es beginnt (nur Level mit Freischaltung).
+    var levelXp: [Int: Int]
+    /// Beim Start des Level-Systems für frühere Beiträge gutgeschrieben.
+    var earlierXp: Int
     var publicVehicleIds: Set<String>
     var sharesBadges: Bool
     var sharesGoal: Bool
@@ -151,6 +165,12 @@ struct RiderOwn: Equatable {
         }
         plateLevels = Self.levels(data.featureRows("plates"))
         titleLevels = Self.levels(data.featureRows("titles"))
+        var starts: [Int: Int] = [:]
+        for row in data.featureRows("plates") + data.featureRows("titles") {
+            if let start = row.optInt("xp") { starts[row.int("level")] = start }
+        }
+        levelXp = starts
+        earlierXp = data.int("earlierXp")
         publicVehicleIds = Set(data.strings("publicVehicleIds"))
         sharesBadges = data.bool("sharesBadges")
         sharesGoal = data.bool("sharesGoal")
@@ -171,6 +191,17 @@ struct RiderOwn: Equatable {
     func isUnlocked(_ plate: RiderPlate) -> Bool { level >= (plateLevels[plate.rawValue] ?? Int.max) }
     func isUnlocked(_ title: RiderTitle) -> Bool { level >= (titleLevels[title.rawValue] ?? Int.max) }
 
-    /// Nächstes Level, auf dem es etwas Neues gibt.
-    var nextUnlock: Int? { (Array(plateLevels.values) + Array(titleLevels.values)).filter { $0 > level }.min() }
+    /// Alle Stationen, nach Level sortiert.
+    var steps: [RiderStep] {
+        var plates: [Int: RiderPlate] = [:]
+        var titles: [Int: RiderTitle] = [:]
+        for plate in RiderPlate.allCases {
+            if let from = plateLevels[plate.rawValue] { plates[from] = plate }
+        }
+        for title in RiderTitle.allCases {
+            if let from = titleLevels[title.rawValue] { titles[from] = title }
+        }
+        let levels = Set(plates.keys).union(titles.keys).sorted()
+        return levels.map { RiderStep(level: $0, xp: levelXp[$0], plate: plates[$0], title: titles[$0]) }
+    }
 }

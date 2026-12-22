@@ -177,12 +177,49 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Gemeinsamer Feed (Videos und Beiträge)
+    // MARK: - Videofeed und Beiträge
 
-    var streamKind: FeedStreamKind { FeedStreamKind(following: followingOnly, category: selectedCategory) }
+    /// Reiter „Beiträge“ ist offen (statt „Für dich“/„Gefolgt“).
+    @Published private(set) var showsPosts = false
+    private static let showsImagesKey = "feedShowsImages"
+    /// „Bilder im Videofeed zeigen“: gilt für dieses Gerät, ab Werk an.
+    @Published private(set) var showsImages = UserDefaults.standard.object(forKey: FeedViewModel.showsImagesKey) as? Bool ?? true
+
+    private var videoKind: FeedStreamKind { FeedStreamKind(following: followingOnly, category: selectedCategory) }
+    private var postsKind: FeedStreamKind { FeedStreamKind(posts: true, category: selectedCategory) }
+    var streamKind: FeedStreamKind { showsPosts ? postsKind : videoKind }
+
+    func openVideos(following: Bool) {
+        showsPosts = false
+        followingOnly = following
+    }
+
+    /// Die Liste beginnt beim Öffnen oben, deshalb ist noch keine Stelle fest.
+    func openPosts() {
+        if !showsPosts { activeIds[postsKind] = nil }
+        followingOnly = false
+        showsPosts = true
+        loadMoreIfNeeded(after: nil)
+    }
+
+    /// Wirkt ab der nächsten Seite; Gezeigtes und die laufende Seite bleiben stehen, damit der Pager nicht springt.
+    func setShowsImages(_ on: Bool) {
+        guard on != showsImages else { return }
+        UserDefaults.standard.set(on, forKey: Self.showsImagesKey)
+        showsImages = on
+        if on { resetUpcomingOrder(); return }
+        let postIds = Set(items.filter { !$0.isVideo }.map { $0.id })
+        for (kind, ids) in rankedIds where !kind.posts {
+            var keep = 0
+            if let active = activeIds[kind], let index = ids.firstIndex(of: active) { keep = index + 1 }
+            let upcoming: [String] = ids.dropFirst(keep).filter { !postIds.contains($0) }
+            rankedIds[kind] = Array(ids.prefix(keep)) + upcoming
+        }
+    }
 
     private func belongs(_ item: FeedItem, to kind: FeedStreamKind) -> Bool {
         guard isShowable(item) else { return false }
+        if kind.posts && item.isVideo { return false }
         if let category = kind.category, item.vehicleCategory != category { return false }
         return !kind.following || followingUids.contains(item.authorUid)
     }
@@ -190,18 +227,32 @@ final class FeedViewModel: ObservableObject {
     /// Bei einer gezielt gewählten Fahrzeugart ist alles Passende gewollt, sonst nur die eigenen Fahrzeugarten.
     private func isWanted(_ item: FeedItem, in kind: FeedStreamKind) -> Bool { kind.category != nil || matchesOwnVehicles(item) }
 
-    /// Videos und Beiträge in einem Strom. Erst alles aus den eigenen Fahrzeugarten, danach der Rest (`FeedStreamOrder`);
+    /// Nur echte Bildbeiträge dürfen in den Videofeed, keine Texte.
+    private func isFeedImage(_ item: FeedItem) -> Bool {
+        guard case .post(let post) = item else { return false }
+        return post.type == .image && !post.mediaUrls.isEmpty
+    }
+
+    /// Inhalt des offenen Reiters.
+    var stream: [FeedItem] { ordered(streamKind) }
+
+    /// Erst alles aus den eigenen Fahrzeugarten, danach der Rest (`FeedStreamOrder`);
     /// später geladene Inhalte ändern nie die laufende oder eine schon gezeigte Seite.
-    var stream: [FeedItem] {
-        let kind = streamKind
+    private func ordered(_ kind: FeedStreamKind) -> [FeedItem] {
         let candidates = items.filter { belongs($0, to: kind) }
         let byId = Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var known = Set(rankedIds[kind] ?? [])
-        let fresh = candidates.filter { known.insert($0.id).inserted }
+        // Im Videofeed lösen nur neue Videos eine Einsortierung aus; Bilder werden dabei selten mit eingestreut.
+        let fresh = candidates.filter { $0.isVideo != kind.posts && known.insert($0.id).inserted }
         if !fresh.isEmpty {
             let now = Int64.nowMillis
+            var images: [FeedItem]?
+            if !kind.posts {
+                images = []
+                if showsImages { images = candidates.filter { isFeedImage($0) && !known.contains($0.id) } }
+            }
             rankedIds[kind] = FeedStreamOrder.merge(
-                ranked: rankedIds[kind] ?? [], active: activeIds[kind], byId: byId, fresh: fresh,
+                ranked: rankedIds[kind] ?? [], active: activeIds[kind], byId: byId, fresh: fresh, images: images,
                 first: { $0.authorUid == self.currentUserUid && now - $0.createdAtEpochMillis < 10 * 60_000 },
                 preferred: { self.matchesOwnVehicles($0) },
                 order: { self.recommendedOrder($0) }
@@ -210,8 +261,16 @@ final class FeedViewModel: ObservableObject {
         return (rankedIds[kind] ?? []).compactMap { byId[$0] }
     }
 
-    var videos: [FeedItem] { stream.filter { $0.isVideo } }
-    var posts: [FeedItem] { stream.filter { !$0.isVideo } }
+    var videos: [FeedItem] { ordered(videoKind).filter { $0.isVideo } }
+    var posts: [FeedItem] { ordered(postsKind) }
+
+    /// Merkt sich den am weitesten gesehenen Beitrag, damit die Liste beim Nachladen darüber nicht umsortiert.
+    func onPostShown(_ item: FeedItem) {
+        let kind = postsKind
+        guard let ids = rankedIds[kind], let index = ids.firstIndex(of: item.id) else { return }
+        if let active = activeIds[kind], let seen = ids.firstIndex(of: active), seen >= index { return }
+        activeIds[kind] = item.id
+    }
 
     /// Behält nur die festen Seiten; alles danach wird beim nächsten Zugriff neu sortiert.
     private func resetUpcomingOrder() {
@@ -234,6 +293,7 @@ final class FeedViewModel: ObservableObject {
 
     /// Springt zu einem Inhalt. Er rückt direkt hinter die laufende Seite, damit danach nichts übersprungen wird.
     func focus(_ id: String) {
+        if let item = items.first(where: { $0.id == id }) { showsPosts = !item.isVideo }
         _ = stream
         let kind = streamKind
         if var ids = rankedIds[kind], let from = ids.firstIndex(of: id) {
@@ -329,7 +389,7 @@ final class FeedViewModel: ObservableObject {
             applySignal(item, FeedSignals.watch(dwell: Date().timeIntervalSince(activeSince), durationSeconds: duration))
         }
         activeVideoId = next
-        activeIds[streamKind] = next
+        activeIds[videoKind] = next
         activeSince = Date()
     }
     /// Likes, Teilen und Folgen als starke Interessen-Signale.
@@ -470,12 +530,15 @@ final class FeedViewModel: ObservableObject {
     /// Höchstens so viele Seiten je Anlauf, bis genug Passendes gefunden ist; der nächste Wisch sucht weiter.
     private static let pagesPerLoad = 3
     private static let enoughAhead = 6
-    private var hasMorePages: Bool { (!videosEnded && videoCursor != nil) || (!postsEnded && postCursor != nil) }
+    /// Jeder Reiter lädt nur seine eigene Art nach; für die wenigen Bilder im Videofeed reicht die erste Ladung.
+    private func hasMorePages(_ kind: FeedStreamKind) -> Bool {
+        kind.posts ? (!postsEnded && postCursor != nil) : (!videosEnded && videoCursor != nil)
+    }
 
     /// Lädt nach, solange hinter der laufenden Seite kaum noch Inhalte aus den eigenen Fahrzeugarten warten – so kommen andere
     /// erst, wenn wirklich alles Eigene gezeigt ist.
     func loadMoreIfNeeded(after id: String?) {
-        guard allowsLoadMore, hasMorePages, !loadingMore else { return }
+        guard allowsLoadMore, hasMorePages(streamKind), !loadingMore else { return }
         let list = stream
         var start = 0
         if let id, let index = list.firstIndex(where: { $0.id == id }) { start = index + 1 }
@@ -485,36 +548,36 @@ final class FeedViewModel: ObservableObject {
     }
 
     func loadMore() {
-        guard allowsLoadMore, !loadingMore, !isLoading, !items.isEmpty, hasMorePages else { return }
+        let kind = streamKind
+        guard allowsLoadMore, !loadingMore, !isLoading, !items.isEmpty, hasMorePages(kind) else { return }
         loadingMore = true
         Task {
             defer { loadingMore = false }
             var found = 0
             for _ in 0..<Self.pagesPerLoad {
-                guard hasMorePages, let page = await nextPage() else { return }
+                guard hasMorePages(kind), let page = await nextPage(kind) else { return }
                 // Inzwischen neu geladen oder nur noch Profil-Wiedergabe: Das Ergebnis passt nicht mehr dazu.
                 guard allowsLoadMore, !isLoading else { return }
                 let known = Set(items.map { $0.id })
                 let additions = page.filter { !known.contains($0.id) }
                 if !additions.isEmpty { items = (items + additions).sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis } }
-                let kind = streamKind
                 found += additions.filter { belongs($0, to: kind) && isWanted($0, in: kind) }.count
                 if found >= Self.enoughAhead { return }
             }
         }
     }
 
-    /// Nächste Seite beider Inhaltsarten; `nil`, wenn nichts ankam (keine Verbindung).
-    private func nextPage() async -> [FeedItem]? {
+    /// Nächste Seite des Reiters; `nil`, wenn nichts ankam (keine Verbindung).
+    private func nextPage(_ kind: FeedStreamKind) async -> [FeedItem]? {
         var fresh: [FeedItem] = []
         var arrived = false
-        if !videosEnded, let cursor = videoCursor, let page = try? await feedRepo.getVideos(before: cursor) {
+        if !kind.posts, !videosEnded, let cursor = videoCursor, let page = try? await feedRepo.getVideos(before: cursor) {
             arrived = true
             if page.count < Self.pageSize { videosEnded = true }
             if let oldest = page.map({ $0.createdAtEpochMillis }).min() { videoCursor = oldest }
             fresh += page
         }
-        if !postsEnded, let cursor = postCursor, let page = try? await feedRepo.getPosts(before: cursor) {
+        if kind.posts, !postsEnded, let cursor = postCursor, let page = try? await feedRepo.getPosts(before: cursor) {
             arrived = true
             if page.count < Self.pageSize { postsEnded = true }
             if let oldest = page.map({ $0.createdAtEpochMillis }).min() { postCursor = oldest }
@@ -666,7 +729,7 @@ final class FeedViewModel: ObservableObject {
         refreshViewLimitState()
     }
 
-    /// Eine Seite des gemeinsamen Feeds ist zu sehen. Aufrufe zählt der Server nur für Videos.
+    /// Eine Seite des Videofeeds ist zu sehen. Aufrufe zählt der Server nur für Videos.
     func onItemViewed(_ item: FeedItem) {
         guard !item.isVideo else { onVideoViewed(item.id); return }
         recordDwell(next: item.id)
@@ -1104,6 +1167,8 @@ final class FeedViewModel: ObservableObject {
                 soundFile: soundFile,
                 soundTitle: soundTitle
             )
+            // Der eigene neue Beitrag steht oben, auch wenn die Liste schon weiter gescrollt ist.
+            if let ids = rankedIds[postsKind] { rankedIds[postsKind] = [post.id] + ids }
             items.insert(.post(post), at: 0)
             ComposerDraft.clear(user.uid)
             uploadState = .success

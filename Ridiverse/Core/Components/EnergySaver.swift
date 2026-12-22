@@ -11,7 +11,7 @@ extension EnvironmentValues {
     }
 }
 
-/// true im Stromsparmodus oder wenn das iPhone schon warm ist: Daueranimationen zeigen dann ein Standbild.
+/// true im Stromsparmodus oder bei stark überhitztem iPhone: Daueranimationen zeigen dann ein Standbild.
 @MainActor final class EnergySaver: ObservableObject {
     static let shared = EnergySaver()
     @Published private(set) var active = false
@@ -27,7 +27,7 @@ extension EnvironmentValues {
 
     private func update() {
         let info = ProcessInfo.processInfo
-        let hot = info.thermalState == .serious || info.thermalState == .critical
+        let hot = info.thermalState == .critical
         let value = info.isLowPowerModeEnabled || hot
         if active != value { active = value }
     }

@@ -40,7 +40,6 @@ struct CameraScreen: View {
     @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var showSounds = false
     @State private var showLongInfo = false
-    @State private var player: AVAudioPlayer?
     @AppStorage("rideverse.camera.grid") private var grid = false
     @State private var pinchBase: CGFloat?
     @State private var draftThumbnail: UIImage?
@@ -89,18 +88,18 @@ struct CameraScreen: View {
         .task { await loadDraftThumbnail() }
         .task {
             camera.onVideo = { url in
-                player?.stop()
+                camera.stopMusic()
                 tracker.endRecording()
                 onVideo(url, stickerOn ? tracker.samples : [])
             }
             camera.onPhoto = { data in onPhoto(data) }
-            camera.onRecordingStarted = { player?.play() }
+            camera.onRecordingStarted = { camera.playMusic() }
             await camera.start()
             camera.configureAudio(withSound: soundURL != nil)
         }
         // Auch bei abgebrochener Aufnahme verstummt die Musik.
-        .onChange(of: camera.isRecording) { recording in if !recording { player?.stop() } }
-        .onDisappear { countdownTask?.cancel(); player?.stop(); camera.stop(); tracker.stop() }
+        .onChange(of: camera.isRecording) { recording in if !recording { camera.stopMusic() } }
+        .onDisappear { countdownTask?.cancel(); camera.stopMusic(); camera.stop(); tracker.stop() }
         .onChange(of: scenePhase) { phase in
             if phase == .background { camera.stopRecording() }
         }
@@ -194,15 +193,10 @@ struct CameraScreen: View {
                 }
             }
             if soundURL != nil {
-                VStack(spacing: 2) {
-                    Label(featureText("Sound läuft beim Aufnehmen mit", "Sound plays while recording"), systemImage: "waveform")
-                        .font(.caption.weight(.bold)).foregroundColor(AppColor.pulse)
-                    if !camera.isRecording {
-                        Label(featureText("Mit Kopfhörern bleibt dein Mikrofon sauber", "With headphones your mic stays clean"), systemImage: "headphones")
-                            .font(.caption2.weight(.semibold))
-                    }
-                }
-                .shadow(color: .black, radius: 3)
+                Label(soundHint, systemImage: camera.headphones ? "headphones" : "speaker.slash.fill")
+                    .font(.caption.weight(.bold)).foregroundColor(AppColor.pulse)
+                    .multilineTextAlignment(.center)
+                    .shadow(color: .black, radius: 3)
             }
             zoomBar
             modeBar.opacity(camera.isRecording ? 0 : 1)
@@ -210,6 +204,12 @@ struct CameraScreen: View {
         }
         .foregroundColor(.white)
         .padding(RVSpacing.m)
+    }
+
+    private var soundHint: String {
+        camera.headphones
+            ? featureText("Du hörst die Musik über deine Kopfhörer", "You hear the music through your headphones")
+            : featureText("Handy bleibt stumm – mit Kopfhörern hörst du die Musik", "Phone stays silent – use headphones to hear the music")
     }
 
     private var maxSeconds: Int {
@@ -378,13 +378,7 @@ struct CameraScreen: View {
             if stickerOn { tracker.beginRecording() }
             // Kopfhörer können inzwischen an- oder abgesteckt sein.
             camera.configureAudio(withSound: soundURL != nil)
-            player = nil
-            if let soundURL {
-                player = try? AVAudioPlayer(contentsOf: soundURL)
-                player?.numberOfLoops = -1
-                player?.volume = 1
-                player?.prepareToPlay()
-            }
+            camera.prepareMusic(soundURL)
             camera.startRecording(maxSeconds: seconds)
         case .text: onText()
         }

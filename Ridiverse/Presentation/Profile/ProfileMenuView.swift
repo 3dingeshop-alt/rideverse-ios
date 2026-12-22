@@ -119,6 +119,7 @@ struct ProfileMenuView: View {
             NavigationLink { DataExportView() } label: {
                 RVListRow(icon: "square.and.arrow.down", title: featureText("Daten exportieren", "Export data"), subtitle: featureText("Auszug deiner Daten als Datei", "Extract of your data as a file"))
             }.buttonStyle(.plain)
+            birthDateRow
             if PasswordAccount.exists {
                 RVDivider()
                 NavigationLink { ChangePasswordView() } label: {
@@ -126,6 +127,15 @@ struct ProfileMenuView: View {
                 }.buttonStyle(.plain)
             }
             // Kein Spendenlink unter iOS: App Store Richtlinie 3.1.1 erlaubt Zahlungen nur per In-App-Kauf.
+        }
+    }
+
+    private var birthDateRow: some View {
+        VStack(spacing: 0) {
+            RVDivider()
+            NavigationLink { BirthDateView() } label: {
+                RVListRow(icon: "calendar", title: featureText("Geburtsdatum ändern", "Change date of birth"), subtitle: featureText("Einmal alle 90 Tage", "Once every 90 days"))
+            }.buttonStyle(.plain)
         }
     }
 

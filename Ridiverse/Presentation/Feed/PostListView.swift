@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Beiträge als Karten beim Öffnen aus einem Profil; im Feed laufen sie im gemeinsamen Pager (`PostPageMedia`). [topInset] schiebt den
+/// Beiträge als Karten: im Reiter „Beiträge“ und beim Öffnen aus einem Profil. [topInset] schiebt den
 /// ersten Beitrag unter die Kopfleiste, damit er nicht verdeckt wird.
 struct PostListView: View {
     let items: [FeedItem]
@@ -25,7 +25,11 @@ struct PostListView: View {
                             ReportedContent(key: "posts/\(post.id)") {
                                 PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
                             }
-                            .onAppear { vm.watchLikes(item); if items.suffix(5).contains(where: { $0.id == item.id }) { vm.loadMore() } }
+                            .onAppear {
+                                vm.watchLikes(item)
+                                vm.onPostShown(item)
+                                vm.loadMoreIfNeeded(after: item.id)
+                            }
                         }
                     }
                 }
