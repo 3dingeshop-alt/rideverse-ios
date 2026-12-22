@@ -29,11 +29,34 @@ enum FeedStreamOrder {
         let waiting: [FeedItem] = ranked.dropFirst(frozen).compactMap { byId[$0] }
         let mine: [FeedItem] = fresh.filter { first($0) }.sorted { $0.createdAtEpochMillis > $1.createdAtEpochMillis }
         let others: [FeedItem] = fresh.filter { !first($0) }
-        var next: [FeedItem] = mine
-        next += waiting.filter { preferred($0) }
+        var next: [FeedItem] = waiting.filter { preferred($0) }
         next += order(others.filter { preferred($0) })
         next += waiting.filter { !preferred($0) }
         next += order(others.filter { !preferred($0) })
-        return Array(ranked.prefix(frozen)) + next.map { $0.id }
+        let shownFrozen: [FeedItem] = ranked.prefix(frozen).compactMap { byId[$0] }
+        return Array(ranked.prefix(frozen)) + (mine + spacePosts(next, after: shownFrozen)).map { $0.id }
+    }
+
+    /// So viele Videos liegen mindestens zwischen zwei Bildern/Beiträgen.
+    static let videosPerPost = 8
+
+    /// Bilder und Beiträge kommen nur selten; die Videos behalten ihre Reihenfolge. Sind keine Videos mehr da, folgt der Rest.
+    static func spacePosts(_ items: [FeedItem], after shown: [FeedItem]) -> [FeedItem] {
+        let videos = items.filter { $0.isVideo }
+        let posts = items.filter { !$0.isVideo }
+        var since = shown.reversed().prefix { $0.isVideo }.count
+        var result: [FeedItem] = []
+        var nextPost = 0
+        for video in videos {
+            result.append(video)
+            since += 1
+            if since >= videosPerPost, nextPost < posts.count {
+                result.append(posts[nextPost])
+                nextPost += 1
+                since = 0
+            }
+        }
+        result.append(contentsOf: posts.dropFirst(nextPost))
+        return result
     }
 }
