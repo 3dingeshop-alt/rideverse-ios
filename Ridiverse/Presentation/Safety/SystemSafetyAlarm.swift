@@ -12,6 +12,26 @@ import AlarmKit
         #endif
         return false
     }
+    /// false vor iOS 26: Dort gibt es keinen Systemalarm, also auch nichts zu erlauben.
+    static var isSupported: Bool {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) { return true }
+        #endif
+        return false
+    }
+    static var isAuthorized: Bool {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) { return AlarmManager.shared.authorizationState == .authorized }
+        #endif
+        return false
+    }
+    /// Noch nie gefragt: Dann kann iOS den Dialog zeigen; sonst hilft nur noch die Einstellungen-App.
+    static var isUndetermined: Bool {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) { return AlarmManager.shared.authorizationState == .notDetermined }
+        #endif
+        return false
+    }
     static func start(seconds: Double,incoming:Bool=false) {
         stop()
         #if canImport(AlarmKit)
@@ -20,7 +40,7 @@ import AlarmKit
             Task {
                 let presentation = AlarmPresentation.Alert(title: "RideVerse SOS", stopButton: AlarmButton(text: "OK", textColor: .white, systemImageName: "stop.circle"))
                 let attributes = AlarmAttributes<SafetyAlarmMetadata>(presentation: AlarmPresentation(alert: presentation), tintColor: AppColor.accent)
-                let configuration = AlarmManager.AlarmConfiguration<SafetyAlarmMetadata>(schedule: .fixed(Date().addingTimeInterval(1)), attributes: attributes, sound:incoming ? .named(AlarmVoice.incoming + ".caf") : UserDefaults.standard.string(forKey:"sos-system-tone")=="rideverse" ? .named("rideverse-alarm.wav") : .default)
+                let configuration = AlarmManager.AlarmConfiguration<SafetyAlarmMetadata>(schedule: .fixed(Date().addingTimeInterval(1)), attributes: attributes, sound:incoming ? .named(AlarmVoice.incoming + ".caf") : UserDefaults.standard.string(forKey:"sos-system-tone") != "system" ? .named("rideverse-alarm.wav") : .default)
                 do {
                     _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
                     guard active == id else { try? AlarmManager.shared.cancel(id: id); return }

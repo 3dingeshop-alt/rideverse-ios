@@ -230,6 +230,8 @@ struct SafetyContactInboxView: View {
             _ = try await vm.call("answerSafetyContactRequest", data)
             code = ""; codeOwner = ""
             vm.message = accept ? featureText("Du bist jetzt Notfallkontakt.", "You are now an emergency contact.") : featureText("Abgelehnt.", "Declined.")
+            // Gegenseitig angenommen: Damit ist auch das eigene SOS eingerichtet.
+            try? await vm.refreshNow()
         }
         await load()
     }

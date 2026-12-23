@@ -142,9 +142,16 @@ struct MapHomeView: View {
         .onChange(of: sosRequest) { _ in openRequested() }
         .task(id: isActive) {
             guard isActive else { return }
+            var opened = true
             while !Task.isCancelled {
                 // Während einer Fahrt läuft die App im Hintergrund weiter; die Karte sieht dann niemand.
-                if UIApplication.shared.applicationState != .background { await model.load() }
+                if UIApplication.shared.applicationState != .background {
+                    await model.load()
+                    // Nur solange SOS noch nicht bereit ist: beim Öffnen des Tabs, danach nur bei offener Kontaktanfrage
+                    // (die andere Person nimmt auf ihrem Handy an).
+                    if !SOSButton.ready(safety.safety) && (opened || !safety.safety.featureRows("contacts").isEmpty) { try? await safety.refreshNow() }
+                    opened = false
+                }
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
             }
         }

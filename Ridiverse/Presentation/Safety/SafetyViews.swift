@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import FirebaseFunctions
 import UIKit
 
@@ -36,9 +37,16 @@ extension Dictionary where Key == String, Value == Any {
     private var searchCursor = ""
     private var searchIndexed = 0
     private let api = Functions.functions(region: "europe-west3")
+    /// Karte, SOS-Bildschirm und Einrichtung haben je ein eigenes ViewModel; ein neuer Stand gilt für alle.
+    private static let statusChanged = Notification.Name("rideverse.safetyStatusChanged")
+    private var statusObserver: AnyCancellable?
     init() {
         // Zuletzt bekannte SOS-Einstellungen sofort anzeigen – auch offline, bevor der Server antwortet.
         if let cached = SafetyStatusCache.load() { safety = cached; postal = cached; LocalRideSettings.cache(cached) }
+        statusObserver = NotificationCenter.default.publisher(for: Self.statusChanged).sink { [weak self] note in
+            guard let self, note.object as? SafetyViewModel !== self, let state = note.userInfo?["state"] as? [String: Any] else { return }
+            self.safety = state; self.postal = state
+        }
     }
     func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         let result = try await api.httpsCallable(name).call(data)
@@ -49,7 +57,7 @@ extension Dictionary where Key == String, Value == Any {
         do { try await action() } catch { message = featureText(error.localizedDescription, "This action could not be completed. Please check the setup and try again.") }
     }
     func refresh() async { await perform { try await refreshNow() } }
-    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; SafetyStatusCache.save(safety); LocalRideSettings.cache(safety); OfflineSOS.shared.rememberEligibility(safety); RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn")) }
+    func refreshNow() async throws { safety = try await call("getSafetyStatus"); postal = safety; SafetyStatusCache.save(safety); NotificationCenter.default.post(name: Self.statusChanged, object: self, userInfo: ["state": safety]);LocalRideSettings.cache(safety); OfflineSOS.shared.rememberEligibility(safety); RideSafetyMonitor.shared.setFallDetection(safety.featureBool("fallDetectionEnabled"), optIn: safety.featureBool("fallDetectionOptIn")) }
     func request(_ data: [String: Any]) async { await perform { _ = try await call("requestPostalVerification", data); try await refreshNow(); message = featureText("Dein kostenloser Brief ist angefragt.", "Your free letter has been requested.") } }
     func verify(_ code: String) async { await perform { _ = try await call("verifyPostalCode", ["code": code]); try await refreshNow() } }
     func invite(_ email: String) async { await perform { _ = try await call("inviteSafetyContact", ["email": email]); try await refreshNow() } }

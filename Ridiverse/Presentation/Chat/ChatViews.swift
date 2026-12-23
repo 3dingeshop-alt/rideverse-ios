@@ -197,11 +197,10 @@ private struct ConversationRow: View {
                             // V3 (wie WhatsApp): Zeit in Akzentfarbe, solange ungelesen.
                             .foregroundColor(marked ? .white.opacity(0.85) : (unread ? AppColor.accent : AppColor.textSecondary))
                     }
-                    HStack(alignment: .top, spacing: RVSpacing.xs) {
+                    HStack(alignment: .firstTextBaseline, spacing: RVSpacing.xs) {
                         // V3: Lesestatus der eigenen letzten Nachricht direkt in der Liste (aus vorhandenem readAt, keine Zusatzabfrage).
                         if conversation.isAccepted && conversation.lastMessageSenderUid == myUid && !marked {
                             ChatReadStatusIcon(status: ChatReadStatus.of(messageAt: conversation.lastMessageAtEpochMillis, otherReadAt: conversation.readAt[conversation.otherUid(myUid)]))
-                                .padding(.top, 2)
                         }
                         Text(preview)
                             .font(unread ? .subheadline.weight(.semibold) : .subheadline)
@@ -209,7 +208,7 @@ private struct ConversationRow: View {
                             .lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if unread {
-                            Circle().fill(AppColor.accent).frame(width: 10, height: 10).padding(.top, 4)
+                            Circle().fill(AppColor.accent).frame(width: 10, height: 10)
                         }
                     }
                 }
@@ -470,17 +469,16 @@ struct MessageBubble: View {
                     meta(onBubble: false).padding(.horizontal, 6)
                 } else {
                     // V3 wie WhatsApp: Uhrzeit und Haken unten rechts IN der Blase; runde Blase, eigene in Akzentfarbe.
-                    VStack(alignment: .trailing, spacing: 3) {
-                        HStack(alignment: .top, spacing: RVSpacing.xs) {
-                            if ChatE2E.isEncrypted(message.text) {
-                                Image(systemName: "lock.fill").font(.caption2).foregroundColor(isMine ? AppColor.onBrand.opacity(0.7) : AppColor.textSecondary)
-                            }
-                            Text(shownText)
-                                .font(.body)
-                                .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
+                    // Kurze Nachricht: Uhrzeit und Haken in derselben Zeile, sonst darunter rechtsbündig.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .lastTextBaseline, spacing: RVSpacing.s) {
+                            bubbleText
+                            meta(onBubble: isMine).fixedSize()
                         }
-                        meta(onBubble: isMine)
+                        VStack(alignment: .trailing, spacing: 3) {
+                            bubbleText
+                            meta(onBubble: isMine)
+                        }
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
@@ -493,8 +491,20 @@ struct MessageBubble: View {
         }
     }
 
+    private var bubbleText: some View {
+        HStack(alignment: .firstTextBaseline, spacing: RVSpacing.xs) {
+            if ChatE2E.isEncrypted(message.text) {
+                Image(systemName: "lock.fill").font(.caption2).foregroundColor(isMine ? AppColor.onBrand.opacity(0.7) : AppColor.textSecondary)
+            }
+            Text(shownText)
+                .font(.body)
+                .foregroundColor(isMine ? AppColor.onBrand : AppColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func meta(onBubble: Bool) -> some View {
-        HStack(spacing: 3) {
+        HStack(alignment: .firstTextBaseline, spacing: RVSpacing.xs) {
             Text(chatTimeLabel(message.createdAtEpochMillis))
                 .font(.caption2)
                 .foregroundColor(onBubble ? AppColor.onBrand.opacity(0.75) : AppColor.textSecondary)

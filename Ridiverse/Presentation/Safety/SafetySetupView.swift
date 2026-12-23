@@ -23,7 +23,9 @@ struct SafetySetupView: View {
 
     private var contacts: [[String: Any]] { vm.safety.featureRows("contacts") }
     private var confirmed: Bool { contacts.contains { $0.featureString("status") == "CONFIRMED" } }
-    private var permissionsReady: Bool { !permissionsLoaded || (permissions.notifications && (permissions.locationGranted || !locationOn)) }
+    /// Den Systemalarm gibt es erst ab iOS 26; davor zählt er nicht.
+    private var alarmReady: Bool { !SystemSafetyAlarm.isSupported || permissions.alarm }
+    private var permissionsReady: Bool { !permissionsLoaded || (permissions.notifications && alarmReady && (permissions.locationGranted || !locationOn)) }
 
     private var step: Step {
         if !vm.safety.featureBool("profileReady") { return .guardian }
@@ -147,14 +149,17 @@ struct SafetySetupView: View {
 
     private var permissionStep: some View {
         SafetySetupStep(icon: "bell.and.waves.left.and.right.fill", tint: AppColor.warning, title: featureText("Noch schnell erlauben", "Just allow this"),
-                        text: askedPermissions ? featureText("In den Einstellungen Mitteilungen und Standort einschalten.", "Turn on notifications and location in Settings.")
-                                               : featureText("Tippe bei jeder Frage auf „Erlauben“.", "Tap “Allow” on every question.")) {
-            HStack(spacing: RVSpacing.xl) {
+                        text: opensSettings ? (SystemSafetyAlarm.isSupported
+                                                  ? featureText("In den Einstellungen Mitteilungen, Standort und Wecker einschalten.", "Turn on notifications, location and alarms in Settings.")
+                                                  : featureText("In den Einstellungen Mitteilungen und Standort einschalten.", "Turn on notifications and location in Settings."))
+                                            : featureText("Tippe bei jeder Frage auf „Erlauben“.", "Tap “Allow” on every question.")) {
+            HStack(alignment: .top, spacing: RVSpacing.s) {
                 permission(featureText("Mitteilungen", "Notifications"), "bell.fill", permissions.notifications)
                 if locationOn { permission(featureText("Standort", "Location"), "location.fill", permissions.locationGranted) }
+                if SystemSafetyAlarm.isSupported { permission(featureText("Wecker", "Alarm"), "alarm.fill", permissions.alarm) }
             }.frame(maxWidth: .infinity)
             Button { allow() } label: {
-                label(askedPermissions ? featureText("Einstellungen öffnen", "Open settings") : featureText("Alles erlauben", "Allow all"), busy: askingPermissions)
+                label(opensSettings ? featureText("Einstellungen öffnen", "Open settings") : featureText("Alles erlauben", "Allow all"), busy: askingPermissions)
             }
             .buttonStyle(SafetyPrimaryStyle()).disabled(askingPermissions)
             Button(featureText("Später", "Later")) { permissionsLater = true }
@@ -165,8 +170,9 @@ struct SafetySetupView: View {
     private var doneStep: some View {
         SafetySetupStep(icon: "checkmark.seal.fill", tint: AppColor.success, title: featureText("Fertig!", "All set!"),
                         text: featureText("Ein Tipp auf SOS genügt. Kein Ersatz für 112.", "One tap on SOS is enough. Not a replacement for emergency services.")) {
+            secondary(featureText("Noch ein Kontakt", "Another contact"), "qrcode.viewfinder") { showScanner = true }
             HStack(spacing: RVSpacing.s) {
-                secondary(featureText("Noch ein Kontakt", "Another contact"), "qrcode.viewfinder") { showScanner = true }
+                secondary(featureText("Freund wählen", "Pick a friend"), "person.badge.plus") { showFriends = true }
                 secondary(featureText("Mein Code", "My code"), "qrcode") { showCode = true }
             }
             if !permissionsReady {
@@ -227,14 +233,17 @@ struct SafetySetupView: View {
     private func permission(_ title: String, _ icon: String, _ granted: Bool) -> some View {
         VStack(spacing: RVSpacing.xs) {
             RVIconTile(icon: granted ? "checkmark" : icon, tint: granted ? AppColor.success : AppColor.textSecondary, size: 48)
-            Text(title).font(.caption).foregroundColor(AppColor.textSecondary)
-        }.accessibilityElement(children: .combine)
+            Text(title).font(.caption).foregroundColor(AppColor.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
+        }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
     }
 
     // MARK: Aktionen
 
+    /// Schon einmal gefragt: Nur die Einstellungen helfen – außer der Wecker wurde noch nie abgefragt.
+    private var opensSettings: Bool { askedPermissions && !SystemSafetyAlarm.isUndetermined }
+
     private func allow() {
-        if askedPermissions {
+        if opensSettings {
             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             return
         }

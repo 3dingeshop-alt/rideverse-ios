@@ -183,17 +183,17 @@ enum ZweitaktGeo {
     }
 }
 
-/// Gültigkeit des lokalen Zwischenspeichers: 6 Stunden wie auf dem Server (4 Aktualisierungen am Tag, Beschluss 20.12.2026).
+/// Gültigkeit des lokalen Zwischenspeichers: 15 Minuten wie auf dem Server (Beschluss 23.12.2026: neu holen, wenn jemand nachfragt).
 /// Nach einem Fehlversuch frühestens nach 2 Minuten erneut (`minRetry`).
 enum ZweitaktCachePolicy {
-    static let ttl: TimeInterval = 6 * 3600
+    static let ttl: TimeInterval = 15 * 60
     static let minRetry: TimeInterval = 120
     static func isFresh(_ fetchedAt: Date?, now: Date = Date()) -> Bool {
         guard let fetchedAt else { return false }
         let age = now.timeIntervalSince(fetchedAt)
         return age >= 0 && age < ttl
     }
-    /// Neu laden nur ohne Stand oder wenn der Stand älter als 6 Stunden ist (Ziehen zum Aktualisieren ändert daran nichts).
+    /// Neu laden nur ohne Stand oder wenn der Stand älter als 15 Minuten ist (Ziehen zum Aktualisieren ändert daran nichts).
     static func shouldRefresh(_ fetchedAt: Date?, lastAttempt: Date?, now: Date = Date()) -> Bool {
         if let lastAttempt, now.timeIntervalSince(lastAttempt) >= 0, now.timeIntervalSince(lastAttempt) < minRetry { return false }
         return !isFresh(fetchedAt, now: now)

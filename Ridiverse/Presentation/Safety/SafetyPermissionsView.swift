@@ -12,6 +12,7 @@ import CoreLocation
     func refresh() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notifications = settings.authorizationStatus == .authorized
+        alarm = SystemSafetyAlarm.isAuthorized
         updateLocation()
     }
     private func updateLocation() {
@@ -50,7 +51,8 @@ import CoreLocation
 }
 /// Erlaubnisse als Liste: Haken = erledigt, sonst antippen.
 struct SafetyPermissionsView: View {
-    @AppStorage("sos-system-tone") private var tone="system"
+    /// Ohne eigene Wahl klingelt der RideVerse-Ton (gleicher Rückfall in `SystemSafetyAlarm.start`).
+    @AppStorage("sos-system-tone") private var tone="rideverse"
     @StateObject private var model = SafetyPermissionSetup()
     @State private var flash = false
     @Environment(\.scenePhase) private var scenePhase
