@@ -42,6 +42,8 @@ import FirebaseFunctions
     private var lastMoving = 0.0
     private var probeStarted = 0.0
     private var lastSent = 0.0
+    /// Gerade für Freunde eingeschaltet: die erste Position geht sofort raus, ohne auf eine Fahrt zu warten.
+    private var instantPending = false
     private var inFlight = false
     private var trackingEnded = -60.0
     private var expiry: Task<Void, Never>?
@@ -100,6 +102,12 @@ import FirebaseFunctions
         guard zone != nil || !club else {
             message = featureText("Lege zuerst deine private Zone fest.", "Set your private zone first."); return
         }
+        if friends && !self.friends {
+            instantPending = true
+            // Im Stand kommt sonst kein neuer Messwert: Ortung neu anstoßen.
+            if tracking { manager.stopUpdatingLocation(); manager.startUpdatingLocation(); probeStarted = ProcessInfo.processInfo.systemUptime }
+        }
+        if !friends { instantPending = false }
         self.friends = friends; self.club = club
         UserDefaults.standard.set(friends, forKey: key("friends"))
         UserDefaults.standard.set(club, forKey: key("club"))
@@ -252,7 +260,8 @@ import FirebaseFunctions
     private func endIfIdle(now: TimeInterval) -> Bool {
         if lastMoving == 0 {
             guard now - probeStarted > 90 else { return false }
-            endTracking(); return true
+            // Ohne Fahrt bleibt die sofort gesendete Position stehen, bis sie beim Server abläuft.
+            endTracking(keepRemote: true); return true
         }
         guard now - lastMoving > 300 else { return false }
         endTracking()
@@ -260,7 +269,7 @@ import FirebaseFunctions
         return true
     }
 
-    private func endTracking() {
+    private func endTracking(keepRemote: Bool = false) {
         watchdog?.cancel(); watchdog = nil
         if tracking {
             manager.stopUpdatingLocation()
@@ -268,7 +277,7 @@ import FirebaseFunctions
             trackingEnded = ProcessInfo.processInfo.systemUptime
         }
         tracking = false
-        if sending { stopRemote() }
+        if sending { if keepRemote { sending = false } else { stopRemote() } }
     }
 
     private func stopRemote() {
@@ -304,7 +313,8 @@ import FirebaseFunctions
         let now = ProcessInfo.processInfo.systemUptime
         if !tracking { beginTracking() }
         if value.speed >= 4 || (driving && value.speed >= 2) || RideSafetyMonitor.shared.rideActive { lastMoving = now }
-        if endIfIdle(now: now) || lastMoving == 0 { return }
+        let instant = instantPending && friends
+        if !instant && (endIfIdle(now: now) || lastMoving == 0) { return }
         insideZone = false
         // Schutzzone: nichts senden und eine laufende Freigabe sofort beenden. Die Ungenauigkeit zählt zugunsten der Zone.
         if let zone {
@@ -312,6 +322,7 @@ import FirebaseFunctions
             insideZone = distance <= zoneRadius + value.horizontalAccuracy
             if insideZone { if sending { stopRemote() }; return }
         }
+        if instant { instantPending = false; lastSent = -60 }
         send(value, now: now)
     }
 
