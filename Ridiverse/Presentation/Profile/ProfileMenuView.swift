@@ -144,10 +144,6 @@ struct ProfileMenuView: View {
     @ViewBuilder private var helpSection: some View {
         RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))
         RVGroup {
-            NavigationLink { SponsorDealsView(isAdmin: auth.currentUser?.role == .admin) } label: {
-                RVListRow(icon: "tag", title: featureText("Vorteile", "Deals"), subtitle: featureText("Rabattcodes unserer Partner", "Discount codes from our partners"))
-            }.buttonStyle(.plain)
-            RVDivider()
             NavigationLink { HelpView() } label: {
                 RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
             }.buttonStyle(.plain)

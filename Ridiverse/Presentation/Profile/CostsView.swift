@@ -10,9 +10,7 @@ struct CostsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RVSpacing.l) {
-                FeatureCard(title: featureText("Bisher zusammengekommen", "Raised so far")) {
-                    Text(total.map { money($0) } ?? "…").font(.largeTitle.weight(.black)).foregroundColor(AppColor.accent)
-                }
+                balanceCard
                 costCard(featureText("Serverkosten von gestern", "Yesterday's server costs"), firebase: "firebaseCents", video: "videoCents")
                 costCard(featureText("Serverkosten insgesamt bisher", "Server costs so far"), firebase: "firebaseTotalCents", video: "videoTotalCents")
                 Text(featureText("Wird täglich um 9 Uhr aktualisiert. Firebase in Euro, der Videoserver rechnet in US-Dollar ab. „–“ heißt: noch keine Daten.",
@@ -30,6 +28,24 @@ struct CostsView: View {
             } catch { message = error.localizedDescription }
         }
         .toast($message)
+    }
+
+    /// Zusammengekommen minus alle Serverkosten. Der Videoserver rechnet in US-Dollar ab; er zählt hier 1 : 1 als Euro.
+    private var spent: Double? {
+        guard costs["firebaseTotalCents"] != nil || costs["videoTotalCents"] != nil else { return nil }
+        return costs.featureNumber("firebaseTotalCents") + costs.featureNumber("videoTotalCents")
+    }
+
+    private var balanceCard: some View {
+        let balance: Double? = total.flatMap { raised in spent.map { raised - $0 } }
+        let isMinus = (balance ?? 0) < 0
+        return FeatureCard(title: isMinus ? featureText("Im Minus", "In the red") : featureText("Verfügbares Guthaben", "Available balance")) {
+            Text(balance.map { money($0) } ?? "–")
+                .font(.largeTitle.weight(.black))
+                .foregroundColor(isMinus ? AppColor.error : AppColor.accent)
+            HStack { Text(featureText("Zusammengekommen", "Raised")); Spacer(); Text(total.map { money($0) } ?? "…").monospacedDigit() }
+            HStack { Text(featureText("Ausgegeben (ungefähr)", "Spent (approx.)")); Spacer(); Text(spent.map { money($0) } ?? "–").monospacedDigit() }
+        }
     }
 
     private func money(_ cents: Double, _ currency: String = "EUR") -> String { (cents / 100).formatted(.currency(code: currency)) }

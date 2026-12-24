@@ -54,6 +54,7 @@ struct GroupRideError: LocalizedError {
     var errorDescription: String? {
         switch reason {
         case "NOT_MEMBER": return featureText("Du bist nicht (mehr) Mitglied dieser Gruppe.", "You are no longer a member of this group.")
+        case "AGE": return featureText("Die Gruppenfahrt gibt es ab 14 Jahren.", "Group rides are available from age 14.")
         case "RIDE_ENDED": return featureText("Die Gruppenfahrt ist schon zu Ende.", "The group ride has already ended.")
         case "RIDE_FULL": return featureText("Es können höchstens 20 Personen mitfahren.", "At most 20 people can join.")
         case "NOT_STARTER": return featureText("Nur wer die Fahrt gestartet hat, kann sie für alle beenden.", "Only the person who started the ride can end it for everyone.")

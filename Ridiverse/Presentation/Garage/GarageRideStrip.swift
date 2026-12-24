@@ -57,17 +57,10 @@ struct GarageRideStrip: View {
 
     var body: some View {
         if summary.hasRides {
-            VStack(alignment: .leading, spacing: RVSpacing.l) {
-                HStack(spacing: RVSpacing.l) {
-                    RideGoalRing(meters: summary.weekMeters, goalKm: goalKm, size: 84)
-                    RideWeekBars(days: summary.days).frame(height: 84)
-                }
-                HStack(alignment: .top, spacing: 0) {
-                    RVStat(value: RideSummary.km(summary.sevenDayMeters), label: featureText("km in 7 Tagen", "km in 7 days")).frame(maxWidth: .infinity)
-                    RVStat(value: RideSummary.kmh(summary.recentTopSpeedMps), label: featureText("km/h Spitze", "km/h top")).frame(maxWidth: .infinity)
-                    RVStat(value: RideSummary.km(summary.progress.totalMeters), label: featureText("km gesamt", "km total")).frame(maxWidth: .infinity)
-                }
-                if let note { Label(note.text, systemImage: note.icon).font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent) }
+            HStack(spacing: RVSpacing.l) {
+                RideGoalRing(meters: summary.weekMeters, goalKm: goalKm, size: 72)
+                RVStat(value: RideSummary.km(summary.sevenDayMeters), label: featureText("km in 7 Tagen", "km in 7 days")).frame(maxWidth: .infinity)
+                RVStat(value: RideSummary.km(summary.progress.totalMeters), label: featureText("km gesamt", "km total")).frame(maxWidth: .infinity)
             }
             .padding(.vertical, RVSpacing.xs)
         } else {
@@ -83,11 +76,6 @@ struct GarageRideStrip: View {
     }
 
     /// Höchstens ein Hinweis: neuer Rekord vor Serie.
-    private var note: (icon: String, text: String)? {
-        if summary.hasFreshRecord { return ("trophy.fill", featureText("Neuer Rekord: deine weiteste Fahrt", "New record: your longest ride")) }
-        if summary.streak > 1 { return ("flame.fill", featureText("\(summary.streak) Wochen in Folge gefahren", "Rode \(summary.streak) weeks in a row")) }
-        return nil
-    }
 }
 
 /// Ring für das Wochenziel (Montag bis Sonntag). Füllt sich beim Erscheinen einmal; bei „Bewegung reduzieren“ sofort.

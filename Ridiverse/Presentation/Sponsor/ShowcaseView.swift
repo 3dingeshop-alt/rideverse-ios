@@ -23,11 +23,6 @@ struct ShowcaseView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(featureText("Schließen", "Close")) { dismiss() }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink { SponsorDealsView(isAdmin: isAdmin) } label: {
-                        Text(featureText("Vorteile", "Deals"))
-                    }
-                }
             }
         }
         .rideverseAppearance()

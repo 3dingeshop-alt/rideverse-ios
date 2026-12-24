@@ -43,8 +43,6 @@ struct InboxStoryRow: View {
         }
         .background(GeometryReader { proxy in
             Color.clear
-                .onAppear { StorySeenStore.shared.rowFrame = proxy.frame(in: .global) }
-                .onChange(of: proxy.frame(in: .global)) { StorySeenStore.shared.rowFrame = $0 }
         })
         .task(id: uid) {
             store.reset()

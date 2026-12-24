@@ -4,7 +4,7 @@ import UIKit
 /// Schnellaktionen beim langen Druck auf das App-Symbol. Spiegel für Android: App-Shortcuts.
 /// SOS öffnet nur den SOS-Bildschirm und löst nie selbst etwas aus.
 enum QuickAction: String, CaseIterable {
-    case sos, camera, map, parking
+    case sos, camera, map
 
     private static let prefix = "com.scootverse.app.quick."
 
@@ -18,7 +18,6 @@ enum QuickAction: String, CaseIterable {
         case .sos: return "SOS"
         case .camera: return featureText("Kamera", "Camera")
         case .map: return featureText("Karte", "Map")
-        case .parking: return featureText("Parkplatz merken", "Save parking spot")
         }
     }
 
@@ -27,7 +26,6 @@ enum QuickAction: String, CaseIterable {
         case .sos: return "exclamationmark.octagon.fill"
         case .camera: return "camera.fill"
         case .map: return "map.fill"
-        case .parking: return "parkingsign"
         }
     }
 
@@ -71,19 +69,12 @@ struct QuickActionHandling: ViewModifier {
     let openSOS: () -> Void
     let openTab: (AppTab) -> Void
     @ObservedObject private var router = QuickActionRouter.shared
-    @State private var showParking = false
 
     private var trigger: String { "\(router.pending?.rawValue ?? "")|\(sessionKnown)|\(signedIn)|\(blocked)" }
 
     func body(content: Content) -> some View {
         content
             .task(id: trigger) { handle() }
-            .sheet(isPresented: $showParking) {
-                NavigationStack {
-                    ParkingView(saveOnAppear: true)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { showParking = false } } }
-                }
-            }
     }
 
     @MainActor private func handle() {
@@ -98,7 +89,6 @@ struct QuickActionHandling: ViewModifier {
         case .camera:
             openTab(.feed)
             CreateRequest.shared.pending = true
-        case .parking: showParking = true
         }
     }
 }

@@ -29,12 +29,10 @@ struct RootView: View {
     @State private var selectedTab: AppTab = TabMemory.last
     @State private var keyboardVisible = false
     @State private var tutorialNeeded=false
-    @State private var storyIntroNeeded=false
-    private var storyIntroVisible:Bool { storyIntroNeeded && !tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     @State private var sosMailNoticeNeeded=false
     /// Fahrer-Vorschläge kommen erst, wenn keine Einführung, kein Hinweis, kein Alarm und keine Fahrt im Weg ist.
     private var riderSuggestionsAllowed:Bool {
-        guard splashFinished, !tutorialNeeded, !storyIntroNeeded, !sosMailNoticeNeeded, !adventIntroVisible else { return false }
+        guard splashFinished, !tutorialNeeded, !sosMailNoticeNeeded, !adventIntroVisible else { return false }
         guard !legalConsent.mustAccept, !updateNotice.mustUpdate, suspension.user == nil else { return false }
         return rideSafety.countdownEndsAt == nil && receivedSafety.incidentId == nil && !rideMonitor.rideActive
     }
@@ -95,16 +93,8 @@ struct RootView: View {
                     tutorialNeeded=false
                 }.zIndex(5)
             }
-            if storyIntroVisible {
-                StoryIntroOverlay {
-                    if let uid=auth.currentUser?.uid {UserDefaults.standard.set(true,forKey:StoryIntroOverlay.key(uid))}
-                    storyIntroNeeded=false
-                }
-                .onAppear { selectedTab = .inbox }
-                .zIndex(5)
-            }
             // Einmalige Ankündigung zum Ende der SOS-E-Mails; nie über Zustimmung, Tutorial, Alarm oder Fahrt.
-            if sosMailNoticeNeeded && splashFinished && !tutorialNeeded && !storyIntroNeeded && auth.currentUser != nil && !auth.needsEmailVerification && !legalConsent.mustAccept
+            if sosMailNoticeNeeded && splashFinished && !tutorialNeeded && auth.currentUser != nil && !auth.needsEmailVerification && !legalConsent.mustAccept
                 && rideSafety.countdownEndsAt == nil && !rideMonitor.rideActive {
                 SosMailNoticeView(openContacts: { dismissSosNotice(); openSOS() }, done: { dismissSosNotice() }).zIndex(5)
             }
@@ -167,8 +157,6 @@ struct RootView: View {
             if !FeatureSwitch.advent { AdventReminders.cancelPending() }
             if auth.currentUser==nil{RideLiveActivity.end()}
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-61-"+$0.uid) } ?? false
-            // Nur Bestandskonten: Wer sich neu anmeldet, kennt die alte Stelle der Storys nicht.
-            storyIntroNeeded=auth.currentUser.map { $0.createdAtEpochMillis < StoryIntroOverlay.movedAtEpochMillis && !UserDefaults.standard.bool(forKey:StoryIntroOverlay.key($0.uid)) } ?? false
             sosMailNoticeNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:SosMailNotice.key($0.uid)) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
             await OfflineSOS.shared.refresh()
