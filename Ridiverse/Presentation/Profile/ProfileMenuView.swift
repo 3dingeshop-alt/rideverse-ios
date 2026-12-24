@@ -47,8 +47,8 @@ struct ProfileMenuView: View {
                 RVListRow(icon: "scooter", title: featureText("Meine Fahrzeuge", "My vehicles"), subtitle: featureText("Interessen im Feed und Fahrzeuge in der Garage", "Feed interests and garage vehicles"))
             }.buttonStyle(.plain)
             RVDivider()
-            NavigationLink { WorkshopView() } label: {
-                RVListRow(icon: "wrench.and.screwdriver", title: featureText("Werkstatt", "Workshop"), subtitle: featureText("Garage und Reparatur", "Garage and repair"))
+            NavigationLink { CostsView() } label: {
+                RVListRow(icon: "eurosign.circle", title: featureText("Kosten", "Costs"), subtitle: featureText("Was RideVerse im Betrieb kostet", "What running RideVerse costs"))
             }.buttonStyle(.plain)
             RVDivider()
             NavigationLink { CreatorAccessView(user: user) } label: {
@@ -154,10 +154,6 @@ struct ProfileMenuView: View {
             RVDivider()
             NavigationLink { WhatsNewView() } label: {
                 RVListRow(icon: "sparkles", title: featureText("Neuerungen", "What's new"), subtitle: featureText("Was sich zuletzt geändert hat", "What changed recently"))
-            }.buttonStyle(.plain)
-            RVDivider()
-            NavigationLink { CostsView() } label: {
-                RVListRow(icon: "eurosign.circle", title: featureText("Kosten", "Costs"), subtitle: featureText("Was RideVerse im Betrieb kostet", "What running RideVerse costs"))
             }.buttonStyle(.plain)
             RVDivider()
             Link(destination: URL(string: "https://apps.apple.com/app/id6843670410?action=write-review")!) {

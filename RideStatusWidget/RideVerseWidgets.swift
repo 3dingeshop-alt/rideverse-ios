@@ -1,7 +1,7 @@
 import WidgetKit
 import SwiftUI
 
-/// Startbildschirm-Widgets (Entwürfe vom 25.11.2026): SOS, Freunde einladen, Zweitaktkalender, 2-Takt-Mischung.
+/// Startbildschirm-Widgets (Entwürfe vom 25.11.2026): SOS, Spritpreise, Zweitaktkalender, 2-Takt-Mischung.
 /// Die Fahrt-Anzeige bleibt die Live Activity `RideStatusWidget`. Android-Spiegel: später (braucht Jetpack Glance).
 /// Widgets laufen in einer eigenen Erweiterung ohne Zugriff auf die Farbwelt der App; Farben sind daher fest.
 /// Garage, Meldungen und Fahrt-Status brauchen Daten aus der App (App Group) und sind noch nicht dabei.
@@ -10,7 +10,7 @@ import SwiftUI
         RideStatusWidget()
         SOSCountdownWidget()
         SOSWidget()
-        InviteWidget()
+        FuelPriceWidget()
         ZweitaktWidget()
         MixWidget()
     }
@@ -18,7 +18,7 @@ import SwiftUI
 
 // MARK: - Gemeinsames
 
-private enum WP {
+enum WP {
     static let ground = Color(red: 0.027, green: 0.031, blue: 0.047)
     static let card = Color(red: 0.106, green: 0.118, blue: 0.165)
     static let lime = Color(red: 0.77, green: 1.0, blue: 0.24)
@@ -30,19 +30,19 @@ private enum WP {
     static var background: LinearGradient { LinearGradient(colors: [card, ground], startPoint: .topLeading, endPoint: .bottomTrailing) }
 }
 
-private extension View {
+extension View {
     /// Widget-Hintergrund: ab iOS 17 Pflicht über `containerBackground`, davor ein normaler Hintergrund.
     @ViewBuilder func widgetBackground() -> some View {
         if #available(iOS 17.0, *) {
-            containerBackground(for: .widget) { WP.background }
+            containerBackground(for: .widget) { WidgetBackdrop() }
         } else {
-            background(WP.background)
+            padding().background(WidgetBackdrop())
         }
     }
 }
 
 /// Das echte App-Symbol (Asset „AppLogo“) mit abgerundeten Ecken.
-private struct AppLogo: View {
+struct AppLogo: View {
     var size: CGFloat = 22
     var body: some View {
         Image("AppLogo").resizable().scaledToFit()
@@ -51,7 +51,17 @@ private struct AppLogo: View {
     }
 }
 
-private struct WidgetHeader: View {
+/// Dunkler Verlauf mit einem dezenten Lichtschein oben rechts.
+struct WidgetBackdrop: View {
+    var body: some View {
+        ZStack {
+            WP.background
+            RadialGradient(colors: [WP.lime.opacity(0.14), .clear], center: .topTrailing, startRadius: 0, endRadius: 170)
+        }
+    }
+}
+
+struct WidgetHeader: View {
     let title: String
     var tint: Color = WP.mute
     var body: some View {
@@ -95,31 +105,6 @@ struct SOSWidget: Widget {
         }
         .configurationDisplayName("SOS")
         .description("Öffnet direkt den SOS-Bereich von RideVerse.")
-        .supportedFamilies([.systemSmall])
-    }
-}
-
-// MARK: - Freunde einladen
-
-struct InviteWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "RideVerseInviteWidget", provider: StaticProvider()) { _ in
-            VStack(alignment: .leading, spacing: 6) {
-                WidgetHeader(title: "Einladen")
-                Spacer(minLength: 0)
-                Text("Freunde einladen.").font(.system(size: 17, weight: .heavy)).foregroundColor(.white)
-                Text("Ihr beide bekommt 24 Stunden Plus.").font(.system(size: 12, weight: .semibold)).foregroundColor(WP.lime)
-                Spacer(minLength: 0)
-                Text("Link teilen")
-                    .font(.system(size: 13, weight: .heavy)).foregroundColor(WP.ground)
-                    .frame(maxWidth: .infinity).padding(.vertical, 7)
-                    .background(LinearGradient(colors: [WP.lime, WP.mint], startPoint: .leading, endPoint: .trailing), in: Capsule())
-            }
-            .widgetURL(URL(string: "rideverse://invite"))
-            .widgetBackground()
-        }
-        .configurationDisplayName("Freunde einladen")
-        .description("Öffnet „Freunde einladen“ mit deinem Link.")
         .supportedFamilies([.systemSmall])
     }
 }

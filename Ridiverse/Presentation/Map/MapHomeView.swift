@@ -205,6 +205,8 @@ struct MapHomeView: View {
             RVDivider()
             row("person.2", featureText("Freunde", "Friends"), featureText("Anfragen und einmalig teilen", "Requests and one-off sharing")) { FriendsMapView() }
             RVDivider()
+            row("arrow.triangle.turn.up.right.diamond", "Navi", featureText("Ziel wählen, Landstraße meiden", "Pick a destination, avoid main roads")) { NaviView() }
+            RVDivider()
             row("fuelpump", featureText("Tanken & Laden", "Fuel & charging"), featureText("Tankstellen und Ladesäulen", "Fuel stations and chargers")) { FuelStationsView() }
             RVDivider()
             row("chart.xyaxis.line", featureText("Meine Fahrten", "My rides"), featureText("Strecke, Route, Tempo", "Distance, route, speed")) { RideLogView() }

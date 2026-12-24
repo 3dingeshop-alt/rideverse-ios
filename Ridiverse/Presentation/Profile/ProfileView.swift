@@ -63,7 +63,7 @@ struct ProfileView: View {
                                 .frame(height: user.bannerUrl == nil && pendingBanner == nil ? 110 + Self.topInset : 150 + Self.topInset)
                                 .ignoresSafeArea(edges: .top)
                             header(user)
-                            ProfileQuickLinks(user: user, onBanner: { showBannerStudio = true }) { workshopSection = .garage; showWorkshop = true }
+                            ProfileQuickLinks(user: user, onBanner: { showBannerStudio = true })
                             RiderLevelRow(uid: user.uid)
                             ProfileInsightsRow(videos: ownVideos)
                             if FeatureSwitch.advent { AdventProfileCard { showAdvent = true } }

@@ -3,8 +3,10 @@ import UIKit
 
 /// Schnellaktionen beim langen Druck auf das App-Symbol. Spiegel für Android: App-Shortcuts.
 /// SOS öffnet nur den SOS-Bildschirm und löst nie selbst etwas aus.
-enum QuickAction: String, CaseIterable {
-    case sos, camera, map
+enum QuickAction: String, CaseIterable, Identifiable {
+    var id: String { rawValue }
+
+    case sos, camera, navi, fuel
 
     private static let prefix = "com.scootverse.app.quick."
 
@@ -17,7 +19,8 @@ enum QuickAction: String, CaseIterable {
         switch self {
         case .sos: return "SOS"
         case .camera: return featureText("Kamera", "Camera")
-        case .map: return featureText("Karte", "Map")
+        case .navi: return "Navi"
+        case .fuel: return featureText("Tanken", "Fuel")
         }
     }
 
@@ -25,7 +28,8 @@ enum QuickAction: String, CaseIterable {
         switch self {
         case .sos: return "exclamationmark.octagon.fill"
         case .camera: return "camera.fill"
-        case .map: return "map.fill"
+        case .navi: return "arrow.triangle.turn.up.right.diamond.fill"
+        case .fuel: return "fuelpump.fill"
         }
     }
 
@@ -69,12 +73,21 @@ struct QuickActionHandling: ViewModifier {
     let openSOS: () -> Void
     let openTab: (AppTab) -> Void
     @ObservedObject private var router = QuickActionRouter.shared
+    @State private var sheet: QuickAction?
 
     private var trigger: String { "\(router.pending?.rawValue ?? "")|\(sessionKnown)|\(signedIn)|\(blocked)" }
 
     func body(content: Content) -> some View {
         content
             .task(id: trigger) { handle() }
+            .sheet(item: $sheet) { action in
+                NavigationStack {
+                    Group {
+                        if action == .navi { NaviView() } else { FuelStationsView() }
+                    }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { sheet = nil } } }
+                }
+            }
     }
 
     @MainActor private func handle() {
@@ -85,7 +98,7 @@ struct QuickActionHandling: ViewModifier {
         if action != .sos && alarmActive { return }
         switch action {
         case .sos: openSOS()
-        case .map: openTab(.map)
+        case .navi, .fuel: sheet = action
         case .camera:
             openTab(.feed)
             CreateRequest.shared.pending = true

@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 
 enum AppTab: Hashable {
     case feed
@@ -170,6 +171,8 @@ struct RootView: View {
                 switch url.host {
                 case "ride": selectedTab = .map; return                  // Widgets: Fahrt / SOS (öffnet nur den Bereich, löst nichts aus)
                 case "sos": openSOS(); return
+                case "fuel": splashFinished = true; QuickActionRouter.shared.pending = .fuel; return
+                case "maps": Self.openInAppleMaps(url); return
                 case "club":
                     clubLink.clubId = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
                         .flatMap { $0.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil ? $0 : nil }
@@ -234,6 +237,16 @@ struct RootView: View {
             .task(id: auth.currentUser?.uid) { await StoreReviewPrompt.requestIfDue(isRiding: { rideMonitor.rideActive }) }
             .clubChatPushSheet(myUid: auth.currentUser?.uid)
             .riderSuggestions(user: auth.currentUser, allowed: riderSuggestionsAllowed)
+    }
+
+    /// Aus dem Spritpreis-Widget: Route zur angetippten Tankstelle in Apple Karten.
+    private static func openInAppleMaps(_ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        var values: [String: Double] = [:]
+        for item in items { if let text = item.value, let number = Double(text) { values[item.name] = number } }
+        guard let lat = values["lat"], let lon = values["lon"] else { return }
+        MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)))
+            .openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving])
     }
 
     private var quickActions: QuickActionHandling {
