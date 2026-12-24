@@ -18,6 +18,10 @@ struct NotificationSettingsView: View {
                     RVDivider()
                     toggleRow("heart", "Likes, Kommentare, Follower", "Wenn jemand deine Videos und Beiträge liked, kommentiert oder dir folgt", \.social)
                     RVDivider()
+                    toggleRow("person.2", featureText("Freundschaftsanfragen", "Friend requests"), featureText("Wenn dir jemand eine Freundschaftsanfrage schickt", "When someone sends you a friend request"), \.friends)
+                    RVDivider()
+                    toggleRow("person.3", featureText("Club-Chat", "Club chat"), featureText("Neue Nachrichten in deinen Clubs, höchstens alle 30 Minuten je Club", "New messages in your clubs, at most every 30 minutes per club"), \.clubs)
+                    RVDivider()
                     toggleRow("calendar", "Zweitaktkalender", "Hinweise auf Termine (kommt im Frühjahr)", \.events)
                 }
                 RVSectionHeader(title: featureText("Auf diesem Gerät", "On this device"))
@@ -77,6 +81,8 @@ struct NotificationPrefs: Equatable {
     var social = true
     var advent = true
     var events = true
+    var friends = true
+    var clubs = true
 }
 
 @MainActor final class NotificationPrefsModel: ObservableObject {
@@ -88,7 +94,8 @@ struct NotificationPrefs: Equatable {
     private func decode(_ response: Any?) -> NotificationPrefs {
         let data = (response as? [String: Any])?["prefs"] as? [String: Any] ?? [:]
         return NotificationPrefs(messages: data["messages"] as? Bool ?? true, social: data["social"] as? Bool ?? true,
-                                 advent: data["advent"] as? Bool ?? true, events: data["events"] as? Bool ?? true)
+                                 advent: data["advent"] as? Bool ?? true, events: data["events"] as? Bool ?? true,
+                                 friends: data["friends"] as? Bool ?? true, clubs: data["clubs"] as? Bool ?? true)
     }
 
     func load() async {
@@ -102,7 +109,7 @@ struct NotificationPrefs: Equatable {
     func set(_ key: WritableKeyPath<NotificationPrefs, Bool>, _ value: Bool) async {
         let before = prefs
         prefs[keyPath: key] = value
-        let payload: [String: Any] = ["prefs": ["messages": prefs.messages, "social": prefs.social, "advent": prefs.advent, "events": prefs.events]]
+        let payload: [String: Any] = ["prefs": ["messages": prefs.messages, "social": prefs.social, "advent": prefs.advent, "events": prefs.events, "friends": prefs.friends, "clubs": prefs.clubs]]
         do {
             prefs = decode(try await functions.httpsCallable("setNotificationPrefs").call(payload).data)
             message = nil

@@ -153,6 +153,13 @@ private struct ShortPage: View {
     @State private var playback = VideoPlayback()
     @State private var paused = false
     @State private var hearts: [HeartTap] = []
+    @ObservedObject private var energy = EnergySaver.shared
+
+    /// Heißes iPhone oder Stromsparmodus: Hinter dem Video steht das unscharfe Vorschaubild statt eines mitlaufenden Doppels.
+    private var stillBackdrop: Bool {
+        guard energy.warm || energy.active, case .video(let short) = item else { return false }
+        return !(short.thumbnailUrl ?? "").isEmpty
+    }
 
     private var isOwn: Bool { item.authorUid == user.uid }
 
@@ -167,6 +174,8 @@ private struct ShortPage: View {
                     CachedAsyncImage(url: url) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill().frame(width: geometry.size.width, height: geometry.size.height).blur(radius: 28).opacity(0.4).clipped()
+                                // Einmal fertig gerechnet statt bei jedem Videobild darüber neu weichgezeichnet.
+                                .drawingGroup()
                         } else { Color.black }
                     }
                 }.allowsHitTesting(false)
@@ -194,7 +203,7 @@ private struct ShortPage: View {
                     }
                 } else {
                     ShortVideoPlayer(url: url, isActive: isFeedActive && isActive && !paused,
-                                     playback: playback, onEnded: onVideoEnded)
+                                     playback: playback, onEnded: onVideoEnded, stillBackdrop: stillBackdrop)
                 }
             }
 
@@ -256,6 +265,8 @@ private struct ShortPage: View {
             if hasPlayableVideo { VideoPlaybackOverlay(playback: playback, bottomInset: bottomInset) }
         }
         .clipped()
+        // Vorgeladene Nachbarseiten und ein verdeckter Feed: Profil-Animationen stehen, bis die Seite zu sehen ist.
+        .environment(\.rvPageVisible, isFeedActive && isActive)
         .task(id:isFeedActive && isActive && !paused) {
             guard isFeedActive && isActive && !paused else {return}
             vm.feedChromeQuiet = false
@@ -479,9 +490,16 @@ final class PlayerLayerView: UIView {
 /// Video im Originalformat (scharf, `resizeAspect`) vor einem LIVE verschwommenen Hintergrund: derselbe Player läuft
 /// ein zweites Mal füllend (`resizeAspectFill`) unter einem Unschärfe-Effekt und passt sich dem Bild fortlaufend an.
 /// So gibt es oben, unten und unter der Tab-Leiste keine schwarzen Ränder.
+/// Weichgezeichnet werden nur die sichtbaren Ränder: Die Unschärfe wird für jedes Videobild neu gerechnet und kostet nach Fläche.
 final class PlayerContainerView: UIView {
     let backdropView = PlayerLayerView()
-    private let blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    /// Rand oben/links und Rand unten/rechts. Solange noch kein Bild da ist, deckt der erste die ganze Fläche.
+    private let leadingBlur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let trailingBlur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    /// So weit reicht die Unschärfe unter das scharfe Video, damit am Übergang keine Kante entsteht.
+    private static let blurOverlap: CGFloat = 40
+    /// true: kein mitlaufender Hintergrund; das Bild hinter dieser Ansicht (Vorschaubild) scheint durch.
+    private(set) var stillBackdrop = false
     private let dimView = UIView()
     private let mainView = PlayerLayerView()
     /// Der scharfe Vordergrund-Layer (Seitenverhältnis bleibt erhalten).
@@ -494,11 +512,11 @@ final class PlayerContainerView: UIView {
         super.init(frame: frame)
         backdropLayer.videoGravity = .resizeAspectFill
         dimView.backgroundColor = UIColor.black.withAlphaComponent(0.35)
-        for layerView in [backdropView, blurView, dimView, mainView] as [UIView] {
+        for layerView in [backdropView, leadingBlur, trailingBlur, dimView, mainView] as [UIView] {
             layerView.frame = bounds
-            layerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(layerView)
         }
+        for layerView in [backdropView, dimView, mainView] as [UIView] { layerView.autoresizingMask = [.flexibleWidth, .flexibleHeight] }
         spinner.color = .white
         errorLabel.textColor = .white
         errorLabel.textAlignment = .center
@@ -515,6 +533,53 @@ final class PlayerContainerView: UIView {
         errorLabel.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.85).isActive = true
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func setStillBackdrop(_ still: Bool) {
+        guard still != stillBackdrop else { return }
+        stillBackdrop = still
+        backdropLayer.player = still ? nil : playerLayer.player
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layoutBackdrop()
+    }
+
+    private func layoutBackdrop() {
+        let video: CGRect = playerLayer.isReadyForDisplay ? playerLayer.videoRect : .zero
+        let ready = video.width > 1 && video.height > 1
+        // `resizeAspect` lässt entweder oben und unten oder links und rechts Rand.
+        let first: CGFloat, second: CGFloat, stacked: Bool
+        if ready {
+            let vertical: CGFloat = bounds.height - video.height
+            let horizontal: CGFloat = bounds.width - video.width
+            stacked = vertical >= horizontal
+            first = max(0, stacked ? video.minY : video.minX)
+            second = max(0, stacked ? bounds.height - video.maxY : bounds.width - video.maxX)
+        } else {
+            stacked = true
+            first = bounds.height
+            second = 0
+        }
+        let overlap: CGFloat = ready ? Self.blurOverlap : 0
+        let hasFirst = first > 0.5 && !stillBackdrop
+        let hasSecond = second > 0.5 && !stillBackdrop
+        if hasFirst {
+            leadingBlur.frame = stacked ? CGRect(x: 0, y: 0, width: bounds.width, height: first + overlap)
+                                        : CGRect(x: 0, y: 0, width: first + overlap, height: bounds.height)
+        }
+        if hasSecond {
+            trailingBlur.frame = stacked ? CGRect(x: 0, y: bounds.height - second - overlap, width: bounds.width, height: second + overlap)
+                                         : CGRect(x: bounds.width - second - overlap, y: 0, width: second + overlap, height: bounds.height)
+        }
+        leadingBlur.isHidden = !hasFirst
+        trailingBlur.isHidden = !hasSecond
+        // Füllt das Video alles aus, braucht es gar keinen Hintergrund.
+        let needed = hasFirst || hasSecond
+        backdropView.isHidden = !needed
+        dimView.isHidden = !needed
+    }
 }
 
 /// Endlos-Schleife ohne Bedienelemente (wie bei TikTok); spielt nur, solange [isActive] gilt.
@@ -524,6 +589,18 @@ struct ShortVideoPlayer: UIViewRepresentable {
     /// Nur der Feed-Pager: Fortschritt/Spulen und Meldung am Videoende.
     var playback: VideoPlayback? = nil
     var onEnded: (() -> Void)? = nil
+    /// Nur setzen, wenn hinter dem Player ein eigenes Hintergrundbild liegt.
+    var stillBackdrop = false
+
+    /// Wartende Nachbarseiten laden nur wenige Sekunden voraus; das laufende Video puffert, wie iOS es für richtig hält (0).
+    private static let waitingBuffer: TimeInterval = 5
+
+    /// Mehr Bildpunkte als das Display (mindestens Full HD) zu dekodieren, sieht man nicht.
+    private static var maximumResolution: CGSize {
+        let native = UIScreen.main.nativeBounds.size
+        let side = max(1920, native.width, native.height)
+        return CGSize(width: side, height: side)
+    }
 
     final class Coordinator: NSObject {
         var player: AVPlayer?
@@ -532,6 +609,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
         var endObserver: NSObjectProtocol?
         var statusObserver: NSKeyValueObservation?
         var displayObserver: NSKeyValueObservation?
+        var sizeObserver: NSKeyValueObservation?
         var isActive = false
         var isHolding = false
         var playback: VideoPlayback?
@@ -575,6 +653,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
         view.addGestureRecognizer(holdGesture)
         context.coordinator.playback = playback
         context.coordinator.onEnded = onEnded
+        view.setStillBackdrop(stillBackdrop)
         attach(to: view, coordinator: context.coordinator)
         return view
     }
@@ -585,6 +664,11 @@ struct ShortVideoPlayer: UIViewRepresentable {
         playback?.wantsPlay = isActive
         if context.coordinator.currentURL != url {
             attach(to: uiView, coordinator: context.coordinator)
+        }
+        uiView.setStillBackdrop(stillBackdrop)
+        if let item = context.coordinator.player?.currentItem {
+            let buffer: TimeInterval = isActive ? 0 : Self.waitingBuffer
+            if item.preferredForwardBufferDuration != buffer { item.preferredForwardBufferDuration = buffer }
         }
         if isActive {
             // `play()` setzt das Tempo auf 1x zurück und liefe gegen das Spulen an.
@@ -600,6 +684,7 @@ struct ShortVideoPlayer: UIViewRepresentable {
         coordinator.playback?.unbind()
         coordinator.statusObserver = nil
         coordinator.displayObserver = nil
+        coordinator.sizeObserver = nil
         uiView.playerLayer.player = nil
         uiView.backdropLayer.player = nil
         if let pauseObserver = coordinator.pauseObserver {
@@ -618,6 +703,8 @@ struct ShortVideoPlayer: UIViewRepresentable {
             NotificationCenter.default.removeObserver(endObserver)
         }
         let item = AVPlayerItem(url: url)
+        item.preferredMaximumResolution = Self.maximumResolution
+        item.preferredForwardBufferDuration = isActive ? 0 : Self.waitingBuffer
         let player = AVPlayer(playerItem: item)
         player.actionAtItemEnd = .none
         coordinator.endObserver = NotificationCenter.default.addObserver(
@@ -636,7 +723,8 @@ struct ShortVideoPlayer: UIViewRepresentable {
         coordinator.playback?.bind(player)
         coordinator.currentURL = url
         view.playerLayer.player = player
-        view.backdropLayer.player = player
+        view.backdropLayer.player = view.stillBackdrop ? nil : player
+        view.setNeedsLayout()
         view.errorLabel.text = nil
         view.spinner.startAnimating()
         coordinator.statusObserver = item.observe(\.status, options: [.initial, .new]) { [weak view] item, _ in
@@ -654,7 +742,15 @@ struct ShortVideoPlayer: UIViewRepresentable {
             }
         }
         coordinator.displayObserver = view.playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak view] layer, _ in
-            if layer.isReadyForDisplay { DispatchQueue.main.async { view?.spinner.stopAnimating() } }
+            let ready = layer.isReadyForDisplay
+            DispatchQueue.main.async {
+                if ready { view?.spinner.stopAnimating() }
+                view?.setNeedsLayout()
+            }
+        }
+        // Erst mit der Videogröße steht fest, welche Ränder bleiben.
+        coordinator.sizeObserver = item.observe(\.presentationSize, options: [.new]) { [weak view] _, _ in
+            DispatchQueue.main.async { view?.setNeedsLayout() }
         }
     }
 }

@@ -116,39 +116,72 @@ enum FuelRanking {
     }
 }
 
-/// Tankstellen in der Nähe: Sorte antippen, die Empfehlung groß oben mit Route-Knopf, darunter die Rangliste.
+/// Tanken und Laden in der Nähe. Vorauswahl nach dem aktiven Fahrzeug; Tankstellen: Sorte antippen,
+/// die Empfehlung groß oben mit Route-Knopf, darunter die Rangliste.
 struct FuelStationsView: View {
     @StateObject private var vm = FuelStationsModel()
+    @StateObject private var charging = ChargingStationsModel()
+    /// `nil`, bis die Vorauswahl aus der Garage feststeht.
+    @State private var mode: NearbyMode?
 
     var body: some View {
         ScrollView {
             VStack(spacing: RVSpacing.m) {
-                fuelChips
-                if vm.busy {
-                    VStack(spacing: RVSpacing.m) {
-                        ProgressView().tint(AppColor.accent)
-                        Text(featureText("Suche Tankstellen in deiner Nähe …", "Finding stations near you …"))
-                            .font(.footnote).foregroundColor(AppColor.textSecondary)
-                    }
-                    .padding(RVSpacing.xxxl)
+                modePicker
+                switch mode {
+                case .some(.fuel): fuelContent
+                case .some(.charge): ChargingStationsView(vm: charging)
+                case .none: ProgressView().tint(AppColor.accent).padding(RVSpacing.xxxl)
                 }
-                if vm.searched && vm.stations.isEmpty && !vm.busy {
-                    VStack(spacing: RVSpacing.m) {
-                        Image(systemName: "fuelpump").font(.largeTitle).foregroundColor(AppColor.textSecondary)
-                        Text(featureText("Keine Stationen in deiner Nähe gefunden.", "No nearby stations found."))
-                            .foregroundColor(AppColor.textSecondary)
-                        Button(featureText("Erneut suchen", "Search again")) { vm.load() }.foregroundColor(AppColor.accent)
-                    }
-                    .padding(RVSpacing.xl)
-                }
-                if !vm.stations.isEmpty { results }
             }.padding(.vertical, RVSpacing.m)
         }
         .background(RVBackdrop()).foregroundColor(AppColor.textPrimary)
-        .navigationTitle(featureText("Tankstellen", "Fuel stations")).navigationBarTitleDisplayMode(.inline)
-        .refreshable { vm.load() }
-        .task { if !vm.searched { vm.load() } }
+        .navigationTitle(featureText("Tanken & Laden", "Fuel & charging")).navigationBarTitleDisplayMode(.inline)
+        .refreshable {
+            if mode == .charge { charging.load() } else { vm.load() }
+        }
+        .task {
+            guard mode == nil else { return }
+            let preset = await NearbyMode.preferred()
+            // Wer inzwischen selbst umgeschaltet hat, behält seine Wahl.
+            if mode == nil { mode = preset }
+        }
+        .task(id: mode) {
+            if mode == .fuel && !vm.searched { vm.load() }
+            if mode == .charge && !charging.searched { charging.load() }
+        }
         .toast($vm.message)
+    }
+
+    private var modePicker: some View {
+        Picker("", selection: Binding<NearbyMode?>(get: { mode }, set: { mode = $0 })) {
+            Text(featureText("Tanken", "Fuel")).tag(NearbyMode?.some(.fuel))
+            Text(featureText("Laden", "Charging")).tag(NearbyMode?.some(.charge))
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, RVSpacing.l)
+    }
+
+    @ViewBuilder private var fuelContent: some View {
+        fuelChips
+        if vm.busy {
+            VStack(spacing: RVSpacing.m) {
+                ProgressView().tint(AppColor.accent)
+                Text(featureText("Suche Tankstellen in deiner Nähe …", "Finding stations near you …"))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
+            }
+            .padding(RVSpacing.xxxl)
+        }
+        if vm.searched && vm.stations.isEmpty && !vm.busy {
+            VStack(spacing: RVSpacing.m) {
+                Image(systemName: "fuelpump").font(.largeTitle).foregroundColor(AppColor.textSecondary)
+                Text(featureText("Keine Stationen in deiner Nähe gefunden.", "No nearby stations found."))
+                    .foregroundColor(AppColor.textSecondary)
+                Button(featureText("Erneut suchen", "Search again")) { vm.load() }.foregroundColor(AppColor.accent)
+            }
+            .padding(RVSpacing.xl)
+        }
+        if !vm.stations.isEmpty { results }
     }
 
     private var fuelChips: some View {

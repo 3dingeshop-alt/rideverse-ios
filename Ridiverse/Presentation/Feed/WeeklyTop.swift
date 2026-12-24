@@ -11,6 +11,7 @@ struct WeeklyTopEntry: Identifiable, Equatable {
 }
 
 /// „Top der Woche“: die Videos der letzten sieben Tage mit den meisten Likes. Gezählt wird nur, was der Server führt.
+/// Wer teilnimmt, bestimmt ab V15.1 der Server; die Berechnung auf dem Gerät ist nur der Rückfall.
 enum WeeklyTop {
     static let places = 10
     /// Eindeutiger Nutzername des offiziellen Kontos (wie `functions/official-follow.js`); es und Admin-Konten nehmen nie teil.
@@ -74,6 +75,10 @@ final class WeeklyTopStore: ObservableObject {
     @Published private(set) var isLoading = true
     @Published private(set) var failed = false
     private let repo = FeedRepository()
+    /// Letzte Antwort des Servers, damit die Liste beim erneuten Öffnen sofort dasteht.
+    private static var lastServerList: (uid: String, videos: [ShortVideo])?
+    /// Beim Öffnen als entfernt erkannt; die Server-Liste kann sie noch einige Minuten enthalten.
+    private var gone = Set<String>()
 
     /// `comparesDays`: nur ohne Kategoriefilter, sonst wären die Plätze nicht vergleichbar.
     func load(uid: String, comparesDays: Bool, isVisible: (ShortVideo) -> Bool) async {
@@ -81,17 +86,39 @@ final class WeeklyTopStore: ObservableObject {
         defer { isLoading = false }
         let memory = WeeklyTopMemory(uid: uid)
         let before = comparesDays ? memory.before : nil
-        // Ohne diese Angabe lieber keine Liste als eine mit dem offiziellen Konto.
+        let removed = gone
+        let listed: (ShortVideo) -> Bool = { !removed.contains($0.id) }
+        if entries.isEmpty, let last = Self.lastServerList, last.uid == uid {
+            show(last.videos.filter { listed($0) && isVisible($0) }, uid: uid, before: before)
+        }
+        if let videos = try? await repo.getWeeklyTopFromServer() {
+            Self.lastServerList = (uid, videos)
+            let ranks = show(videos.filter { listed($0) && isVisible($0) }, uid: uid, before: before)
+            failed = false
+            if comparesDays { memory.save(ranks) }
+            return
+        }
+        // Rückfall, solange die Server-Funktion fehlt oder nicht erreichbar ist: Berechnung auf dem Gerät.
+        // Ohne die offiziellen Konten lieber keine Liste als eine mit ihnen.
         guard let official = try? await repo.officialAccountUids() else { failed = entries.isEmpty; return }
         if entries.isEmpty, let stored = try? await repo.getVideosOfWeek(source: .cache) {
-            show(stored.filter { !official.contains($0.authorUid) && isVisible($0) }, uid: uid, before: before)
+            show(stored.filter { !official.contains($0.authorUid) && listed($0) && isVisible($0) }, uid: uid, before: before)
         }
         do {
             let videos = try await repo.getVideosOfWeek()
-            let ranks = show(videos.filter { !official.contains($0.authorUid) && isVisible($0) }, uid: uid, before: before)
+            let ranks = show(videos.filter { !official.contains($0.authorUid) && listed($0) && isVisible($0) }, uid: uid, before: before)
             failed = false
             if comparesDays { memory.save(ranks) }
         } catch { failed = entries.isEmpty }
+    }
+
+    /// Stand zum Öffnen (mit eigenem Like). nil: gelöscht oder ausgeblendet. Ohne Verbindung der Stand aus der Liste.
+    func current(_ video: ShortVideo) async -> ShortVideo? {
+        do {
+            if let fresh = try await repo.getPublicShort(id: video.id), !fresh.isHiddenByModerator { return fresh }
+            gone.insert(video.id)
+            return nil
+        } catch { return video }
     }
 
     @discardableResult

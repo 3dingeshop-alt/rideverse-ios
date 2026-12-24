@@ -138,8 +138,16 @@ struct GarageView: View {
             .buttonStyle(RVPressStyle())
             .accessibilityLabel(featureText("Fahrzeug oder Hintergrund hinzufügen", "Add vehicle or background"))
             Spacer()
+            NavigationLink { ToolsView() } label: {
+                Label(featureText("Werkzeuge", "Tools"), systemImage: "wrench.adjustable")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(AppColor.textPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+                    .rvGlass(cornerRadius: RVRadius.l)
+            }
             NavigationLink { FuelStationsView() } label: {
-                Label(featureText("Tankstellen", "Fuel stations"), systemImage: "fuelpump.fill")
+                Label(featureText("Tanken & Laden", "Fuel & charging"), systemImage: "fuelpump.fill")
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(AppColor.textPrimary)
                     .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)

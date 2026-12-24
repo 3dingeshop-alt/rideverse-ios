@@ -8,6 +8,8 @@ import CoreLocation
     @Published var speedKmh: Double?
     @Published var authorized = false
     private let manager = CLLocationManager()
+    /// Die Ansicht ist zu sehen. iOS meldet die Berechtigung auch von sich aus; dann darf das GPS nicht ungefragt anlaufen.
+    private var wanted = false
 
     override init() {
         super.init()
@@ -17,13 +19,14 @@ import CoreLocation
     }
 
     func start() {
+        wanted = true
         let status = manager.authorizationStatus
         if status == .notDetermined { manager.requestWhenInUseAuthorization() }
         authorized = isAuthorized(status)
         if authorized { manager.startUpdatingLocation() }
     }
 
-    func stop() { manager.stopUpdatingLocation() }
+    func stop() { wanted = false; manager.stopUpdatingLocation() }
 
     private func isAuthorized(_ status: CLAuthorizationStatus) -> Bool {
         status == .authorizedWhenInUse || status == .authorizedAlways
@@ -37,7 +40,7 @@ import CoreLocation
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         authorized = isAuthorized(manager.authorizationStatus)
-        if authorized { manager.startUpdatingLocation() }
+        if authorized && wanted { manager.startUpdatingLocation() }
     }
 }
 
@@ -63,7 +66,7 @@ struct SpeedometerView: View {
             }
             .frame(maxWidth: .infinity).padding(.vertical, 20).padding(.horizontal, 16)
         }
-        .onAppear { model.start() }
+        .onAppear { if pageVisible { model.start() } }
         .onDisappear { model.stop() }
         // Beim Tabwechsel bleibt die Seite erhalten; ohne dies liefe das genaue GPS weiter.
         .onChange(of: pageVisible) { visible in if visible { model.start() } else { model.stop() } }

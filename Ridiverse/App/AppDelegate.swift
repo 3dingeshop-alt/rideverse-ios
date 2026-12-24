@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Schnellaktionen beim langen Druck auf das App-Symbol (Titel in der gewählten Sprache).
+        application.shortcutItems = QuickAction.items
         // Initialisiert den SOS-Monitor früh, damit der Abbrechen-Knopf der Live-Aktivität sofort wirkt.
         Task { @MainActor in _ = RideSafetyMonitor.shared }
         // Automatischer Standort: auch nach einem Start im Hintergrund (großer Ortswechsel) wieder anmelden.
@@ -34,6 +36,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ = BunnyBackgroundUploader.shared.session
         BunnyBackgroundUploader.shared.restorePendingStatuses()
         return true
+    }
+
+    /// Schnellaktion beim Kaltstart merken und für den laufenden Betrieb den eigenen Szenen-Delegaten anmelden.
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let item = options.shortcutItem { QuickActionRouter.shared.receive(item) }
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = QuickActionSceneDelegate.self
+        return configuration
     }
 
     func applicationDidBecomeActive(_ application:UIApplication) {
@@ -108,6 +119,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 else if data["type"] as? String == "safety_contact_accepted" {SafetyNotificationRouter.shared.open()}
                 else if let id=data["shortId"] as? String {ContentLinkRouter.shared.open(kind:"video",id:id)}
                 else if let id=data["postId"] as? String {ContentLinkRouter.shared.open(kind:"post",id:id)}
+                else if data["type"] as? String == "club_message",let id=data["clubId"] as? String {ClubChatPushRouter.shared.open(id)}
                 else if data["conversationId"] != nil,let uid=data["senderUid"] as? String {ContentLinkRouter.shared.open(kind:"chat",id:uid)}
                 else if let uid=data["authorUid"] as? String {ContentLinkRouter.shared.open(kind:"profile",id:uid)}
                 completionHandler()

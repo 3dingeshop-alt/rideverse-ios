@@ -225,7 +225,14 @@ struct WeeklyTopView: View {
     }
 
     private func open(_ entry: WeeklyTopEntry) {
-        dismiss()
-        onOpen(entry.video)
+        Task { @MainActor in
+            // Inzwischen entfernt: Liste neu laden statt ein fehlendes Video zu öffnen.
+            guard let video = await store.current(entry.video) else {
+                await load()
+                return
+            }
+            dismiss()
+            onOpen(video)
+        }
     }
 }

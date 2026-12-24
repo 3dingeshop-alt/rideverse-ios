@@ -80,7 +80,11 @@ struct AvatarEffectView: View {
     /// Zeitpunkt des Standbilds: Bei jeder Animation ist hier etwas zu sehen (bei „2026 → 2027“ steht die 27).
     private static let stillTime: Double = 3.7
     private var moving: Bool { onScreen && pageVisible && !reduceMotion && !energy.active }
-    private var interval: Double { size > 60 ? 1.0 / 30.0 : 1.0 / 20.0 }
+    /// Bilder pro Sekunde nach Größe; auf einem heißen iPhone weniger, aber nie Stillstand.
+    private var interval: Double {
+        let frames: Double = size > 60 ? 30 : (size > 40 ? 20 : 15)
+        return 1.0 / (energy.warm ? max(10, frames / 2) : frames)
+    }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: interval, paused: !moving)) { context in

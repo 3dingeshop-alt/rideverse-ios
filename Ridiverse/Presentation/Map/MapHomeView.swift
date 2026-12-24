@@ -54,7 +54,11 @@ import FirebaseFunctions
         async let riderData = call("getMapRiders", request)
         async let rideData = call("listMyClubRides")
         let (friends, riders, rides) = await (friendData, riderData, rideData)
-        if let allowed = (riders["mayShareWithEveryone"] as? NSNumber)?.boolValue { LiveShare.shared.mayShareWithEveryone = allowed }
+        // Karte inzwischen verlassen: abgebrochene Abfragen dürfen die Markierungen nicht leeren.
+        guard !Task.isCancelled else { return }
+        if let allowed = (riders["mayShareWithEveryone"] as? NSNumber)?.boolValue, LiveShare.shared.mayShareWithEveryone != allowed {
+            LiveShare.shared.mayShareWithEveryone = allowed
+        }
         var result: [RVMapPin] = []
         var seen = Set<String>()
         for row in friends.featureRows("friends") {
@@ -76,7 +80,7 @@ import FirebaseFunctions
             result.append(RVMapPin(id: "ride-" + row.featureString("id"), coordinate: point, title: row.featureString("title"),
                                    subtitle: row.featureString("clubName") + " · " + start, symbol: "flag.fill", tint: .systemOrange))
         }
-        pins = result
+        if pins != result { pins = result }
     }
 }
 
@@ -130,7 +134,9 @@ struct MapHomeView: View {
                 .frame(maxHeight: 380)
                 .background(AppColor.background)
                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.l * 1.5, style: .continuous))
-                .shadow(color: .black.opacity(0.25), radius: 12, y: -4)
+                // Schatten an einer einfachen Fläche statt am ganzen Inhalt: Über der bewegten Karte müsste iOS ihn sonst je Bild neu berechnen.
+                .background(RoundedRectangle(cornerRadius: RVRadius.l * 1.5, style: .continuous).fill(AppColor.background)
+                    .shadow(color: .black.opacity(0.25), radius: 12, y: -4))
                 .padding(.top, -RVSpacing.xl)
             }
             .background(AppColor.background.ignoresSafeArea())
@@ -140,8 +146,9 @@ struct MapHomeView: View {
         }
         .onAppear { share.restore(); model.locate(); openRequested(); Task { await safety.refresh() } }
         .onChange(of: sosRequest) { _ in openRequested() }
-        .task(id: isActive) {
-            guard isActive else { return }
+        // Nur solange die Karte selbst zu sehen ist, nicht unter Tankstellen, Clubs oder den Einstellungen; beim Zurückkommen sofort neu.
+        .task(id: isActive && mapVisible) {
+            guard isActive && mapVisible else { return }
             var opened = true
             while !Task.isCancelled {
                 // Während einer Fahrt läuft die App im Hintergrund weiter; die Karte sieht dann niemand.
@@ -198,7 +205,7 @@ struct MapHomeView: View {
             RVDivider()
             row("person.2", featureText("Freunde", "Friends"), featureText("Anfragen und einmalig teilen", "Requests and one-off sharing")) { FriendsMapView() }
             RVDivider()
-            row("fuelpump", featureText("Tankstellen", "Fuel stations"), featureText("Preise und Empfehlung", "Prices and recommendation")) { FuelStationsView() }
+            row("fuelpump", featureText("Tanken & Laden", "Fuel & charging"), featureText("Tankstellen und Ladesäulen", "Fuel stations and chargers")) { FuelStationsView() }
             RVDivider()
             row("chart.xyaxis.line", featureText("Meine Fahrten", "My rides"), featureText("Strecke, Route, Tempo", "Distance, route, speed")) { RideLogView() }
         }

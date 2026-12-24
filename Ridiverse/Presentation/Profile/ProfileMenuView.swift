@@ -9,6 +9,8 @@ struct ProfileMenuView: View {
     @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.system.rawValue
     @State private var confirmDelete = false
     @State private var confirmLogout = false
+    /// Vorschau der Startanimation zum Jahreswechsel (nur Admin).
+    @State private var showNewYearPreview = false
     @State private var passwordReauthInput = ""
     /// Nur gesetzt, wenn der Server das Prüfen erlaubt (Zweitaktkalender, Admin, offizielles Konto).
     @State private var pendingEventVideos: [EventVideo]?
@@ -142,6 +144,10 @@ struct ProfileMenuView: View {
     @ViewBuilder private var helpSection: some View {
         RVSectionHeader(title: featureText("Hilfe & Community", "Help & community"))
         RVGroup {
+            NavigationLink { SponsorDealsView(isAdmin: auth.currentUser?.role == .admin) } label: {
+                RVListRow(icon: "tag", title: featureText("Vorteile", "Deals"), subtitle: featureText("Rabattcodes unserer Partner", "Discount codes from our partners"))
+            }.buttonStyle(.plain)
+            RVDivider()
             NavigationLink { HelpView() } label: {
                 RVListRow(icon: "questionmark.circle", title: featureText("Hilfe & Über RideVerse", "Help & about RideVerse"), subtitle: featureText("App erklärt, Nutzungsbedingungen, Datenschutz", "App explained, terms, privacy"))
             }.buttonStyle(.plain)
@@ -231,6 +237,10 @@ struct ProfileMenuView: View {
                                 NavigationLink { SafetyControlView() } label: {
                                     RVListRow(icon: "shield.checkered", title: featureText("SOS-Verwaltung", "SOS administration"), subtitle: featureText("Sicherheitsbereich freischalten und verwalten", "Enable and manage safety features"))
                                 }.buttonStyle(.plain)
+                                RVDivider()
+                                Button { showNewYearPreview = true } label: {
+                                    RVListRow(icon: "party.popper", title: featureText("Jahreswechsel ansehen", "Preview New Year"), subtitle: featureText("Startanimation vom 31.12. und 1.1.", "Launch animation of Dec 31 and Jan 1"), showsChevron: false)
+                                }.buttonStyle(.plain)
                             }
                             }
                         }
@@ -252,6 +262,9 @@ struct ProfileMenuView: View {
         }
         .background(RVBackdrop())
         .task { pendingEventVideos = try? await EventVideoRepository().pending() }
+        .fullScreenCover(isPresented: $showNewYearPreview) {
+            NewYearSplashView(day: NewYearSplashSchedule.day(for: Date()) ?? .eve) { showNewYearPreview = false }
+        }
         .navigationTitle(featureText("Menü", "Menu"))
         .navigationBarTitleDisplayMode(.inline)
         // Alert (mittig) statt Aktionsblatt: das Blatt erschien ganz oben am Bildschirmrand.

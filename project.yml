@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.15.2"
-    CURRENT_PROJECT_VERSION: "148"
+    MARKETING_VERSION: "0.15.3"
+    CURRENT_PROJECT_VERSION: "149"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -45,7 +45,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # Versionsnummer dieses Stands im App Store; nur für den Update-Hinweis (die App selbst zählt 0.15.x).
-        RVStoreVersion: "1.4"
+        RVStoreVersion: "1.5"
+        # In der App angezeigter Stand (Startmarke, Neuerungen): „V15.1“.
+        RVDisplayVersion: "15.1"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations:
           - de
@@ -67,10 +69,10 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
-        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort f\u00FCr Fahrten, die Karte, Tankstellen, eine von dir eingeschaltete Standortfreigabe und Termine in deiner N\u00E4he."
+        NSLocationWhenInUseUsageDescription: "RideVerse nutzt deinen Standort f\u00FCr Fahrten, die Karte, Tankstellen, eine von dir eingeschaltete Standortfreigabe, Gruppenfahrten und Termine in deiner N\u00E4he."
         NSLocationAlwaysAndWhenInUseUsageDescription: "Nur wenn du es einschaltest, erkennt RideVerse im Hintergrund deine Fahrt und zeigt deinen Standort au\u00DFerhalb deiner privaten Zone den Personen, die du ausgew\u00E4hlt hast. Auch f\u00FCr Fahrterkennung und SOS."
         NSMotionUsageDescription: "RideVerse nutzt Bewegungssensoren w\u00E4hrend aktivierter Fahrten zur Fahrterkennung und zur Erkennung m\u00F6glicher St\u00FCrze."
-        NSMicrophoneUsageDescription: "RideVerse nutzt dein Mikrofon nur beim Aufnehmen eigener Videos und im Voice Chat einer Gruppe."
+        NSMicrophoneUsageDescription: "RideVerse nutzt dein Mikrofon nur beim Aufnehmen eigener Videos und im Funk einer Gruppe, dem du beitrittst – auch bei ausgeschaltetem Bildschirm, bis du ihn verlässt."
         NSAlarmKitUsageDescription: "RideVerse kann bei einem von dir gestarteten SOS oder einem m\u00F6glichen Sturz einen h\u00F6rbaren Systemalarm anzeigen."
         NSBluetoothAlwaysUsageDescription: "Nur mit deiner Zustimmung nutzt RideVerse Bluetooth, um verschl\u00FCsselte SOS-Pakete ohne Empfang mit RideVerse-Ger\u00E4ten in der N\u00E4he auszutauschen oder Werte deines eigenen Fahrzeugs anzuzeigen, und um beim Handywechsel deine lokalen Daten auf dein neues Handy zu übertragen."
         NSPhotoLibraryUsageDescription: "Rideverse braucht Zugriff auf deine Fotos, um Videos, Bilder und dein Profilbild hochzuladen."

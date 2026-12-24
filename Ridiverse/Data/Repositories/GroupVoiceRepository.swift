@@ -1,7 +1,7 @@
 import Foundation
 import FirebaseFunctions
 
-/// Antwort von `getGroupVoiceState`. `reason`: ok · creator-not-plus · disabled · not-member · not-configured.
+/// Antwort von `getGroupVoiceState`. `reason`: ok · disabled · not-member · not-configured · limit-month · limit-day.
 struct GroupVoiceState: Equatable {
     let available: Bool
     let reason: String
@@ -22,10 +22,12 @@ struct GroupVoiceError: LocalizedError {
     var errorDescription: String? {
         switch reason {
         case "NOT_MEMBER": return featureText("Du bist nicht (mehr) Mitglied dieser Gruppe.", "You are no longer a member of this group.")
-        case "VOICE_DISABLED", "VOICE_NOT_CONFIGURED": return featureText("Der Voice Chat ist bald verfügbar.", "Voice chat is coming soon.")
-        case "CREATOR_NOT_PLUS": return featureText("Voice Chat ist für diese Gruppe nicht verfügbar.", "Voice chat is not available for this group.")
+        case "VOICE_DISABLED", "VOICE_NOT_CONFIGURED": return featureText("Der Funk ist bald verfügbar.", "Voice chat is coming soon.")
+        case "VOICE_LIMIT_MONTH", "limit-month": return featureText("Das kostenlose Funk-Kontingent aller Gruppen ist für diesen Monat aufgebraucht. Am 1. geht es weiter.", "The free voice allowance shared by all groups is used up for this month. It resets on the 1st.")
+        case "VOICE_LIMIT_DAY", "limit-day": return featureText("Eure Gruppe hat heute genug gefunkt. Morgen geht es weiter.", "Your group has used its voice time for today. It resets tomorrow.")
+        case "VOICE_FULL": return featureText("Der Funk ist voll (höchstens 8 Personen).", "Voice chat is full (8 people at most).")
         case "RATE_LIMIT": return featureText("Zu viele Versuche. Bitte warte einen Moment.", "Too many attempts. Please wait a moment.")
-        default: return featureText("Keine Verbindung zum Voice Chat. Bitte versuche es erneut.", "Could not reach voice chat. Please try again.")
+        default: return featureText("Keine Verbindung zum Funk. Bitte versuche es erneut.", "Could not reach voice chat. Please try again.")
         }
     }
 }

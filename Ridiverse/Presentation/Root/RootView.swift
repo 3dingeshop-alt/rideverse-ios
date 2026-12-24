@@ -32,6 +32,12 @@ struct RootView: View {
     @State private var storyIntroNeeded=false
     private var storyIntroVisible:Bool { storyIntroNeeded && !tutorialNeeded && splashFinished && auth.currentUser != nil && !auth.isCheckingSession && !auth.needsEmailVerification && !legalConsent.mustAccept && !updateNotice.mustUpdate && suspension.user==nil && rideSafety.countdownEndsAt==nil && receivedSafety.incidentId==nil && !rideMonitor.rideActive }
     @State private var sosMailNoticeNeeded=false
+    /// Fahrer-Vorschläge kommen erst, wenn keine Einführung, kein Hinweis, kein Alarm und keine Fahrt im Weg ist.
+    private var riderSuggestionsAllowed:Bool {
+        guard splashFinished, !tutorialNeeded, !storyIntroNeeded, !sosMailNoticeNeeded, !adventIntroVisible else { return false }
+        guard !legalConsent.mustAccept, !updateNotice.mustUpdate, suspension.user == nil else { return false }
+        return rideSafety.countdownEndsAt == nil && receivedSafety.incidentId == nil && !rideMonitor.rideActive
+    }
     @State private var sosRequest = 0
     @ObservedObject private var contactRouter = SafetyContactRouter.shared
     @ObservedObject private var clubLink = ClubLinkRouter.shared
@@ -49,6 +55,8 @@ struct RootView: View {
     @ObservedObject private var tabBarVisibility = TabBarVisibility.shared
 
     private func openSOS() {
+        // SOS wartet nie auf eine Startanimation.
+        splashFinished = true
         selectedTab = .map
         sosRequest += 1
     }
@@ -71,13 +79,7 @@ struct RootView: View {
             } else if auth.needsEmailVerification {
                 EmailVerificationView()
             } else if auth.currentUser != nil {
-                mainTabs
-                    // Pflicht-Zustimmung zu Nutzungsbedingungen (neue Konten und neue Fassungen).
-                    .legalConsentGate(uid: auth.currentUser?.uid, model: legalConsent)
-                    // Bewertungsabfrage des Systems: erst nach Nutzung, selten, nie während einer Fahrt.
-                    // Schaltet den Kontostatus für dieses Konto frei; erst dann wertet die KI es.
-                    .task(id: auth.currentUser?.uid) { _ = try? await AccountStatusRepository().status() }
-                    .task(id: auth.currentUser?.uid) { await StoreReviewPrompt.requestIfDue(isRiding: { rideMonitor.rideActive }) }
+                signedInContent
             } else {
                 LoginView()
             }
@@ -129,6 +131,8 @@ struct RootView: View {
             if auth.currentUser != nil { OpenReminder.reschedule() } else { OpenReminder.cancel() }
         }
         .rideverseAppearance()
+        // Schnellaktionen vom App-Symbol (SOS öffnet nur den Bereich).
+        .modifier(quickActions)
         .sheet(isPresented: Binding(get: { clubLink.clubId != nil && auth.currentUser != nil }, set: { if !$0 { clubLink.clubId = nil } })) {
             if let id = clubLink.clubId {
                 NavigationStack {
@@ -231,6 +235,28 @@ struct RootView: View {
         }
     }
 
+    /// Eigene Eigenschaft statt im `body`: Der Swift-Typprüfer bricht bei zu langen Ausdrücken ab.
+    private var signedInContent: some View {
+        mainTabs
+            // Pflicht-Zustimmung zu Nutzungsbedingungen (neue Konten und neue Fassungen).
+            .legalConsentGate(uid: auth.currentUser?.uid, model: legalConsent)
+            // Schaltet den Kontostatus für dieses Konto frei; erst dann wertet die KI es.
+            .task(id: auth.currentUser?.uid) { _ = try? await AccountStatusRepository().status() }
+            // Bewertungsabfrage des Systems: erst nach Nutzung, selten, nie während einer Fahrt.
+            .task(id: auth.currentUser?.uid) { await StoreReviewPrompt.requestIfDue(isRiding: { rideMonitor.rideActive }) }
+            .clubChatPushSheet(myUid: auth.currentUser?.uid)
+            .riderSuggestions(user: auth.currentUser, allowed: riderSuggestionsAllowed)
+    }
+
+    private var quickActions: QuickActionHandling {
+        QuickActionHandling(sessionKnown: !auth.isCheckingSession,
+                            signedIn: auth.currentUser != nil && !auth.needsEmailVerification,
+                            blocked: legalConsent.mustAccept || updateNotice.mustUpdate || suspension.user != nil,
+                            alarmActive: rideSafety.countdownEndsAt != nil,
+                            openSOS: { openSOS() },
+                            openTab: { tab in splashFinished = true; selectedTab = tab })
+    }
+
     private struct InviteSheetItem: Identifiable { let code: String; var id: String { code } }
 
     /// Öffnet „Freunde einladen“ mit dem Code aus einem Einladungs-Link, sobald ein Konto angemeldet ist.
@@ -248,6 +274,7 @@ struct RootView: View {
         VStack(spacing: 0) {
             // Über dem Inhalt statt darauf, damit der Hinweis nie Knöpfe verdeckt.
             EveryoneShareBanner()
+            GroupActivityBanner()
             ZStack(alignment: .bottom) {
                 tabContent
                 if !keyboardVisible && !tabBarVisibility.hidden {

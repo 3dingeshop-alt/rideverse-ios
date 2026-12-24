@@ -1,19 +1,19 @@
 import Foundation
 import Combine
 
-/// Zustand und Logik des Gruppen-Voice-Chats. Verfügbarkeit entscheidet der Server (`getGroupVoiceState`),
-/// diese Klasse übersetzt nur in UI-Zustände und steuert die Sitzung (`GroupVoiceSession`).
+/// Zustand und Logik des Gruppen-Funks. Verfügbarkeit entscheidet der Server (`getGroupVoiceState`),
+/// diese Klasse übersetzt nur in UI-Zustände und steuert die app-weite Sitzung (`GroupVoiceSession.shared`).
 @MainActor
 final class GroupVoiceViewModel: ObservableObject {
     enum Availability: Equatable {
         /// Zustand wird noch geprüft.
         case checking
-        /// Nichts anzeigen (not-member, Fehler beim Abruf).
+        /// Nichts anzeigen (not-member).
         case hidden
-        /// Voice Chat (noch) nicht verfügbar (disabled, not-configured, unbekannter Grund): dezente Zeile, kein Knopf.
+        /// Funk (noch) nicht verfügbar (disabled, not-configured, unbekannter Grund): nur Anzeige.
         case comingSoon
-        /// Der Ersteller hat kein Plus: nur Hinweis.
-        case creatorNotPlus
+        /// Kontingent erschöpft; `reason` wie vom Server.
+        case limit(reason: String)
         /// Beitreten möglich.
         case ready
     }
@@ -22,7 +22,7 @@ final class GroupVoiceViewModel: ObservableObject {
     @Published private(set) var isJoining = false
     @Published var toast: String?
 
-    let session = GroupVoiceSession()
+    let session = GroupVoiceSession.shared
     private let groupId: String
     private let repo = GroupVoiceRepository.shared
     private var forwarding: AnyCancellable?
@@ -33,38 +33,39 @@ final class GroupVoiceViewModel: ObservableObject {
         forwarding = session.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
-    /// Fragt den Server nach dem Voice-Zustand der Gruppe. Eine laufende Sitzung bleibt unberührt.
+    /// Diese Gruppe funkt gerade (die Sitzung kann auch zu einer anderen Gruppe gehören).
+    var isConnected: Bool { session.phase == .connected && session.groupId == groupId }
+
+    /// Fragt den Server nach dem Funk-Zustand der Gruppe. Eine laufende Sitzung bleibt unberührt.
     func load() async {
-        guard session.phase == .idle else { return }
+        guard !session.isActive(in: groupId) else { availability = .ready; return }
         do {
-            let state = try await repo.state(groupId: groupId)
-            availability = Self.availability(for: state)
+            availability = Self.availability(for: try await repo.state(groupId: groupId))
         } catch {
-            // V3: Auch ein fehlgeschlagener Abruf (z. B. Voice-Funktion noch nicht deployt) zeigt „bald verfügbar“ statt nichts (wie Android).
+            // Auch ein fehlgeschlagener Abruf (z. B. Funktion noch nicht deployt) zeigt „bald verfügbar“ (wie Android).
             availability = .comingSoon
         }
     }
 
-    /// Wie Android (`VoiceMachine.phaseFor`): ok → Beitreten; creator-not-plus → Hinweis; not-member → ausgeblendet;
-    /// alles andere (disabled, not-configured, unbekannt) und ein fehlgeschlagener Abruf → „bald verfügbar“.
     static func availability(for state: GroupVoiceState) -> Availability {
         switch state.reason {
         case "ok": return state.available ? .ready : .comingSoon
-        case "creator-not-plus": return .creatorNotPlus
+        case "limit-month", "limit-day": return .limit(reason: state.reason)
         case "not-member": return .hidden
         default: return .comingSoon
         }
     }
 
-    func join() async {
-        guard availability == .ready, !isJoining, session.phase == .idle else { return }
+    func join(groupName: String) async {
+        guard availability == .ready, !isJoining, !session.isActive(in: groupId) else { return }
         isJoining = true
         defer { isJoining = false }
         // Das Mikrofonrecht wird erst jetzt angefragt (nicht beim Öffnen der Gruppe). Ohne Recht wird nur zugehört.
         let micAllowed = await VoiceAudioSession.requestMicrophone()
         do {
             let token = try await repo.token(groupId: groupId)
-            try await session.connect(url: token.url, token: token.token, wantsMic: micAllowed)
+            await session.leave()   // höchstens ein Funk zur gleichen Zeit
+            try await session.connect(groupId: groupId, groupName: groupName, url: token.url, token: token.token, wantsMic: micAllowed)
             if !micAllowed { toast = Self.microphoneDeniedText }
         } catch let error as GroupVoiceError {
             apply(error)
@@ -74,6 +75,9 @@ final class GroupVoiceViewModel: ObservableObject {
     }
 
     func leave() async { await session.leave() }
+
+    /// Beim Verlassen der Gruppe: nur den Funk dieser Gruppe beenden.
+    func leaveIfActive() async { if session.isActive(in: groupId) { await session.leave() } }
 
     func toggleMicrophone() async {
         if session.micOn {
@@ -85,15 +89,25 @@ final class GroupVoiceViewModel: ObservableObject {
         if !enabled { toast = Self.microphoneDeniedText }
     }
 
-    func noteConnectionDropped() {
-        toast = featureText("Der Voice Chat wurde beendet (Verbindung unterbrochen).", "Voice chat ended (connection lost).")
+    /// Zeigt einmal, warum der Funk ohne eigenes Zutun endete, und fragt den Zustand neu ab (z. B. Kontingent erschöpft).
+    func noteEnd() {
+        guard let reason = session.endReason else { return }
+        session.clearEndReason()
+        switch reason {
+        case .connectionLost: toast = featureText("Der Funk wurde beendet (Verbindung unterbrochen).", "Voice chat ended (connection lost).")
+        case .alone: toast = featureText("Der Funk wurde beendet, weil 5 Minuten niemand sonst dabei war.", "Voice chat ended because nobody else joined for 5 minutes.")
+        case .timeLimit: toast = featureText("Der Funk endet nach 2 Stunden. Du kannst sofort wieder beitreten.", "Voice chat ends after 2 hours. You can rejoin right away.")
+        case .closedByServer: toast = featureText("Der Funk wurde beendet (Zeit oder Kontingent aufgebraucht).", "Voice chat ended (time or allowance used up).")
+        }
+        Task { await load() }
     }
 
     private func apply(_ error: GroupVoiceError) {
         switch error.reason {
-        case "CREATOR_NOT_PLUS": availability = .creatorNotPlus
+        case "VOICE_LIMIT_MONTH": availability = .limit(reason: "limit-month")
+        case "VOICE_LIMIT_DAY": availability = .limit(reason: "limit-day")
         case "VOICE_DISABLED", "VOICE_NOT_CONFIGURED":
-            // Die Zeile „bald verfügbar“ ersetzt den Hinweis; kein zusätzlicher Toast.
+            // Die Anzeige „bald verfügbar“ ersetzt den Hinweis; kein zusätzlicher Toast.
             availability = .comingSoon
             return
         case "NOT_MEMBER": availability = .hidden

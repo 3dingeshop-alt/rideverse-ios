@@ -20,7 +20,9 @@ final class VideoPlayback: ObservableObject {
         let interval = CMTime(seconds: 0.1, preferredTimescale: 600)
         timeObserver = newPlayer.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             guard let self, !self.isScrubbing, let duration = self.duration else { return }
-            self.fraction = min(1, max(0, time.seconds / duration))
+            let next = min(1, max(0, time.seconds / duration))
+            // Unter einem Bildpunkt Unterschied nichts neu zeichnen (lange Videos).
+            if abs(next - self.fraction) >= 0.002 { self.fraction = next }
         }
     }
 

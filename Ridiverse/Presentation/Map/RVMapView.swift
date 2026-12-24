@@ -12,6 +12,7 @@ struct RVMapPin: Identifiable, Equatable {
     var tint: UIColor = .systemOrange
     static func == (a: RVMapPin, b: RVMapPin) -> Bool {
         a.id == b.id && a.coordinate.latitude == b.coordinate.latitude && a.coordinate.longitude == b.coordinate.longitude && a.subtitle == b.subtitle
+            && a.title == b.title && a.symbol == b.symbol && a.tint == b.tint
     }
 }
 
@@ -44,12 +45,15 @@ struct RVMapView: UIViewRepresentable {
     func updateUIView(_ map: MKMapView, context: Context) {
         let state = context.coordinator
         state.onCenterChange = onCenterChange
-        map.showsUserLocation = showsUser
-        map.layoutMargins = UIEdgeInsets(top: 8, left: 8, bottom: bottomInset, right: 8)
+        // Während einer Fahrt läuft das hier jede Sekunde: der Karte nur sagen, was sich wirklich geändert hat, sonst zeichnet sie neu.
+        if map.showsUserLocation != showsUser { map.showsUserLocation = showsUser }
+        if state.bottomInset != bottomInset {
+            state.bottomInset = bottomInset
+            map.layoutMargins = UIEdgeInsets(top: 8, left: 8, bottom: bottomInset, right: 8)
+        }
         if state.pins != pins {
             state.pins = pins
-            map.removeAnnotations(map.annotations.filter { $0 is Pin })
-            map.addAnnotations(pins.map(Pin.init))
+            updatePins(on: map)
         }
         let zoneKey = "\(zoneCenter?.latitude ?? 0),\(zoneCenter?.longitude ?? 0),\(zoneRadius),\(route.count)"
         if state.overlayKey != zoneKey {
@@ -70,16 +74,54 @@ struct RVMapView: UIViewRepresentable {
         }
     }
 
+    /// Vorhandene Markierungen werden verschoben bzw. neu beschriftet; nur neue kommen dazu und verschwundene gehen weg.
+    private func updatePins(on map: MKMapView) {
+        var existing: [String: Pin] = [:]
+        var outdated: [Pin] = []
+        for annotation in map.annotations {
+            guard let old = annotation as? Pin else { continue }
+            if existing[old.pin.id] == nil { existing[old.pin.id] = old } else { outdated.append(old) }
+        }
+        var added: [Pin] = []
+        for pin in pins {
+            if let old = existing.removeValue(forKey: pin.id) {
+                if old.pin.symbol == pin.symbol && old.pin.tint == pin.tint { old.update(pin); continue }
+                outdated.append(old)
+            }
+            added.append(Pin(pin))
+        }
+        outdated.append(contentsOf: existing.values)
+        if !outdated.isEmpty { map.removeAnnotations(outdated) }
+        if !added.isEmpty { map.addAnnotations(added) }
+    }
+
     final class Pin: NSObject, MKAnnotation {
-        let pin: RVMapPin
-        var coordinate: CLLocationCoordinate2D { pin.coordinate }
-        var title: String? { pin.title }
-        var subtitle: String? { pin.subtitle.isEmpty ? nil : pin.subtitle }
-        init(_ pin: RVMapPin) { self.pin = pin }
+        private(set) var pin: RVMapPin
+        // `dynamic`, damit die Karte Änderungen ohne Neuanlegen übernimmt.
+        @objc dynamic var coordinate: CLLocationCoordinate2D
+        @objc dynamic var title: String?
+        @objc dynamic var subtitle: String?
+
+        init(_ pin: RVMapPin) {
+            self.pin = pin
+            coordinate = pin.coordinate
+            title = pin.title
+            subtitle = pin.subtitle.isEmpty ? nil : pin.subtitle
+            super.init()
+        }
+
+        func update(_ next: RVMapPin) {
+            if coordinate.latitude != next.coordinate.latitude || coordinate.longitude != next.coordinate.longitude { coordinate = next.coordinate }
+            if title != next.title { title = next.title }
+            let text: String? = next.subtitle.isEmpty ? nil : next.subtitle
+            if subtitle != text { subtitle = text }
+            pin = next
+        }
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var pins: [RVMapPin] = []
+        var bottomInset: CGFloat?
         var overlayKey = ""
         var recenterToken = 0
         var zoomed = false

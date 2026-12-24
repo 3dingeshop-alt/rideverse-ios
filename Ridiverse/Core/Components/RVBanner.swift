@@ -20,6 +20,8 @@ struct RVBannerImage: View {
                     CachedAsyncImage(url: url) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill().blur(radius: 26, opaque: true).overlay(Color.black.opacity(0.25))
+                                // Einmal fertig gerechnet: Die Profil-Animation darüber löst sonst je Bild eine neue Weichzeichnung aus.
+                                .drawingGroup()
                         } else {
                             AppColor.surface
                         }

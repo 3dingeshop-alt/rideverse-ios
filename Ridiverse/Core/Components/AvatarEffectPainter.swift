@@ -94,12 +94,30 @@ struct AvatarEffectPainter {
         }
     }
 
+    /// Weicher Schein. Echte Weichzeichnung kostet bei jedem Bild viel Rechenzeit; an kleinen Profilbildern sind es nur
+    /// 1 bis 4 Punkt, dort sehen drei übereinanderliegende, verschieden breite Striche fast gleich aus.
+    private func softStroke(_ path: Path, with shading: GraphicsContext.Shading, lineWidth: CGFloat, blur: CGFloat, opacity: Double = 1) {
+        var layer = context
+        guard size <= 60 else {
+            layer.opacity = opacity
+            layer.addFilter(.blur(radius: blur))
+            layer.stroke(path, with: shading, lineWidth: lineWidth)
+            return
+        }
+        layer.opacity = opacity * 0.35
+        let widths: [CGFloat] = [lineWidth + blur * 2, lineWidth, max(1, lineWidth - blur * 2)]
+        for width in widths { layer.stroke(path, with: shading, lineWidth: width) }
+    }
+
     /// Ring mit Farbverlauf rundherum, der sich dreht.
     private func ring(radius: CGFloat, width: CGFloat, colors: [Color], degrees: CGFloat, blur: CGFloat = 0, opacity: Double = 1) {
+        let shading = GraphicsContext.Shading.conicGradient(Gradient(colors: colors), center: center, angle: .degrees(Double(degrees)))
+        if blur > 0 {
+            softStroke(circle(center, radius), with: shading, lineWidth: max(1.5, width), blur: blur, opacity: opacity)
+            return
+        }
         var layer = context
         layer.opacity = opacity
-        if blur > 0 { layer.addFilter(.blur(radius: blur)) }
-        let shading = GraphicsContext.Shading.conicGradient(Gradient(colors: colors), center: center, angle: .degrees(Double(degrees)))
         layer.stroke(circle(center, radius), with: shading, lineWidth: max(1.5, width))
     }
 
@@ -174,9 +192,7 @@ struct AvatarEffectPainter {
             let direction: CGFloat = index == 1 ? -1 : 1
             let degrees: CGFloat = time * (36 + CGFloat(index) * 21) * direction + CGFloat(index) * 110
             let shading = GraphicsContext.Shading.conicGradient(Gradient(colors: palettes[index]), center: center, angle: .degrees(Double(degrees)))
-            var soft = context
-            soft.addFilter(.blur(radius: size * 0.055))
-            soft.stroke(path, with: shading, lineWidth: max(3, size * 0.12))
+            softStroke(path, with: shading, lineWidth: max(3, size * 0.12), blur: size * 0.055)
             context.stroke(path, with: shading, lineWidth: max(1.5, size * 0.028))
         }
         for index in 0..<6 {
@@ -281,9 +297,7 @@ struct AvatarEffectPainter {
             let from: CGFloat = random(seed + 1) * Self.full
             let span: CGFloat = 0.6 + random(seed + 2) * 0.8
             let path = boltPath(from: from, span: span, seed: seed)
-            var soft = context
-            soft.addFilter(.blur(radius: size * 0.04))
-            soft.stroke(path, with: .color(.cyan), lineWidth: max(3, size * 0.09))
+            softStroke(path, with: .color(.cyan), lineWidth: max(3, size * 0.09), blur: size * 0.04)
             context.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: max(1, size * 0.022), lineCap: .round, lineJoin: .round))
         }
     }

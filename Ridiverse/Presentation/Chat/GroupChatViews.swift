@@ -191,12 +191,13 @@ struct GroupChatView: View {
     @StateObject private var hidesTabBar = TabBarHider()
     @StateObject private var vm: GroupChatViewModel
     @StateObject private var voice: GroupVoiceViewModel
+    @ObservedObject private var rideCenter = GroupRideCenter.shared
     @State private var draft = ""
     @State private var deletingMessage: ChatMessage?
     @State private var showInfo = false
     @State private var gates: PlusGates?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rvPageVisible) private var pageVisible
 
     init(groupId: String) {
         _vm = StateObject(wrappedValue: GroupChatViewModel(groupId: groupId))
@@ -205,11 +206,14 @@ struct GroupChatView: View {
 
     private var isMember: Bool { vm.group?.isMember(vm.myUid) == true }
 
-    var body: some View {
+    /// Aufbau getrennt vom Verhalten in `body`: kürzere Ausdrücke für den Swift-Typprüfer.
+    private var chatPage: some View {
         ZStack {
             RVBackdrop()
             VStack(spacing: 0) {
-                if isMember { GroupVoicePanel(voice: voice, isCreator: vm.isCreator, gates: gates) }
+                if isMember {
+                    GroupLivePanel(groupId: vm.groupId, groupName: vm.group?.name ?? "", voice: voice, lastMessage: vm.group?.lastMessageText ?? "") { vm.send($0) }
+                }
                 messageArea
                 bottomBar
             }
@@ -228,29 +232,37 @@ struct GroupChatView: View {
                 GroupInfoView(group: group, myUid: vm.myUid, gates: gates) { Task { await vm.leaveGroup() } }
             }
         }
+    }
+
+    var body: some View {
+        chatPage
         .toast($vm.errorToast, isError: true)
         .toast($vm.reportToast)
         .toast($voice.toast, isError: true)
+        .toast($rideCenter.notice, isError: true)
         .task { await vm.start() }
         .task(id: isMember) {
             guard isMember else { return }
             await voice.load()
             gates = try? await PlusGatesRepository.shared.gates()
         }
+        .onAppear { GroupChatPresence.shared.opened(vm.groupId) }
+        .onChange(of: pageVisible) { visible in
+            if visible { GroupChatPresence.shared.opened(vm.groupId) } else { GroupChatPresence.shared.closed(vm.groupId) }
+        }
+        // Funk und Gruppenfahrt laufen bei ausgeschaltetem Bildschirm und außerhalb des Chats weiter (`GroupActivityBanner`).
         .onDisappear {
             vm.stop()
-            Task { await voice.leave() }
+            GroupChatPresence.shared.closed(vm.groupId)
         }
-        // Keine Dauerhintergrundnutzung: im Hintergrund wird der Voice Chat beendet (Mikrofon und Audio-Session freigeben).
-        .onChange(of: scenePhase) { phase in
-            if phase == .background { Task { await voice.leave() } }
-        }
-        .onChange(of: voice.session.droppedUnexpectedly) { dropped in
-            if dropped { voice.noteConnectionDropped() }
+        .onChange(of: voice.session.endReason) { reason in
+            // Liegt die Karte der Fahrt darüber, zeigt sie den Hinweis.
+            if reason != nil && !rideCenter.mapVisible { voice.noteEnd() }
         }
         .onChange(of: vm.left) { left in
             if left {
-                Task { await voice.leave() }
+                Task { await voice.leaveIfActive() }
+                if rideCenter.groupId == vm.groupId { rideCenter.leave() }
                 dismiss()
             }
         }

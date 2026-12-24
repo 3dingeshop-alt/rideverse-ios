@@ -46,6 +46,10 @@ import FirebaseFunctions
     private var instantPending = false
     private var inFlight = false
     private var trackingEnded = -60.0
+    /// Konto, für das `restore()` schon gelaufen ist.
+    private var restoredFor: String?
+    /// So lange nach der letzten genauen Ortung misst bloßes Öffnen der Karte nicht erneut.
+    private static let probePause: TimeInterval = 180
     private var expiry: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
     private var retryingStop = false
@@ -63,7 +67,7 @@ import FirebaseFunctions
 
     private func key(_ name: String) -> String { "liveshare-\(uid ?? "guest")-\(name)" }
 
-    /// Beim App-Start (auch im Hintergrund) und nach dem Anmelden.
+    /// Beim App-Start (auch im Hintergrund), nach dem Anmelden und beim Öffnen der Karte.
     func restore() {
         let store = UserDefaults.standard
         friends = store.bool(forKey: key("friends"))
@@ -82,7 +86,11 @@ import FirebaseFunctions
         }
         scheduleExpiry()
         retryPublicStop()
-        apply()
+        // Jedes Öffnen der Karte startete sonst 90 Sekunden genaues GPS. Fahrten erkennt weiterhin die Bewegungserkennung
+        // von iOS bzw. ein großer Ortswechsel; während einer gestarteten Fahrt wird immer gemessen.
+        let recent = restoredFor == uid && ProcessInfo.processInfo.systemUptime - trackingEnded < Self.probePause
+        restoredFor = uid
+        apply(probe: !recent || RideSafetyMonitor.shared.rideActive)
     }
 
     func setZone(_ center: CLLocationCoordinate2D, radius: Double) {
@@ -209,10 +217,11 @@ import FirebaseFunctions
     func suspend() {
         expiry?.cancel(); expiry = nil
         friends = false; club = false; everyone = false; everyoneUntil = nil; stopUnconfirmed = false; zone = nil; mayShareWithEveryone = nil
+        restoredFor = nil
         apply()
     }
 
-    private func apply() {
+    private func apply(probe: Bool = true) {
         needsAlways = enabled && manager.authorizationStatus != .authorizedAlways
         guard enabled, uid != nil, [.authorizedAlways, .authorizedWhenInUse].contains(manager.authorizationStatus) else {
             manager.stopMonitoringSignificantLocationChanges()
@@ -233,7 +242,7 @@ import FirebaseFunctions
             }
         }
         // Kurz messen, ob gerade schon gefahren wird.
-        beginTracking()
+        if probe { beginTracking() }
     }
 
     private func beginTracking() {

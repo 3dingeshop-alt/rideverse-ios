@@ -15,6 +15,9 @@ extension EnvironmentValues {
 @MainActor final class EnergySaver: ObservableObject {
     static let shared = EnergySaver()
     @Published private(set) var active = false
+    /// true, sobald iOS das iPhone als heiß meldet (Stufe „serious“, vor dem Überhitzen): Animationen laufen weiter, aber mit
+    /// weniger Bildern pro Sekunde, und der Feed zeigt hinter dem Video ein ruhiges statt ein mitlaufendes Hintergrundbild.
+    @Published private(set) var warm = false
 
     private init() {
         update()
@@ -30,5 +33,7 @@ extension EnvironmentValues {
         let hot = info.thermalState == .critical
         let value = info.isLowPowerModeEnabled || hot
         if active != value { active = value }
+        let warmNow = hot || info.thermalState == .serious
+        if warm != warmNow { warm = warmNow }
     }
 }
