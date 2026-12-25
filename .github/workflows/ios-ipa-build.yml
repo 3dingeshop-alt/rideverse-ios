@@ -66,6 +66,8 @@ jobs:
           "$RUNNER_TEMP/new-year-checks"
           swiftc -parse-as-library Ridiverse/Core/Ads/FeedAdPolicy.swift Tests/FeedAdPolicyChecks.swift -o "$RUNNER_TEMP/feed-ad-checks"
           "$RUNNER_TEMP/feed-ad-checks"
+          swiftc -parse-as-library Ridiverse/Core/Ads/EffectAdPolicy.swift Tests/EffectAdPolicyChecks.swift -o "$RUNNER_TEMP/effect-ad-checks"
+          "$RUNNER_TEMP/effect-ad-checks"
 
       - name: App bauen (unsigniert, für ein echtes iPhone)
         # Sensor/Relay und Feed-Regeln werden vor dem Release gebaut und ausgeführt.

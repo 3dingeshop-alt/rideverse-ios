@@ -18,6 +18,9 @@ enum AdConfig {
     static var nativeFeedID: String { value("RVAdNativeFeedID") }
     /// Googles öffentlicher Testblock für native Anzeigen – bringt kein Geld und darf angetippt werden.
     static let nativeTestID = "ca-app-pub-3940256099942544/3986624511"
+    /// Video mit Prämie für besondere Profil-Animationen, dazu Googles öffentlicher Testblock.
+    static var rewardedEffectID: String { value("RVAdRewardedEffectID") }
+    static let rewardedTestID = "ca-app-pub-3940256099942544/1712485313"
     static var nativeFeedEnabled: Bool { isValid(nativeFeedID) && FeatureSwitch.feedAds }
     static var uploadAdsEnabled: Bool { isValid(rewardedUploadID) && FeatureSwitch.ads }
     static var feedAdsEnabled: Bool { isValid(rewardedFeedID) && FeatureSwitch.ads }
