@@ -56,6 +56,24 @@ final class AdService {
         return true
     }
 
+    /// Muss die App einen Weg anbieten, die Einwilligung zu ändern? Wer noch nie danach gefragt wurde, löst hier keine Abfrage bei Google aus.
+    func privacyOptionsRequired(for user: User) async -> Bool {
+        let info = UMPConsentInformation.sharedInstance
+        guard AdConfig.nativeFeedEnabled, info.consentStatus != .unknown else { return false }
+        let parameters = UMPRequestParameters()
+        parameters.tagForUnderAgeOfConsent = Self.ageFlags(for: user).0
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            info.requestConsentInfoUpdate(with: parameters) { _ in continuation.resume() }
+        }
+        return info.privacyOptionsRequirementStatus == .required
+    }
+
+    func showPrivacyOptions() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            UMPConsentForm.presentPrivacyOptionsForm(from: Self.topViewController()) { _ in continuation.resume() }
+        }
+    }
+
     private func startIfNeeded(for user: User) {
         let (underAge, childDirected) = Self.ageFlags(for: user)
         let configuration = GADMobileAds.sharedInstance().requestConfiguration

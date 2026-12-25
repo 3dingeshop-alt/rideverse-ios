@@ -54,6 +54,7 @@ struct PrivacySettingsView: View {
                         .foregroundStyle(.secondary)
                 } header: { Text(featureText("E-Mails", "Emails")) }
             }
+            AdConsentSection(user: user)
             if let errorMessage {
                 Section { Text(errorMessage).foregroundStyle(AppColor.error) }
             }
