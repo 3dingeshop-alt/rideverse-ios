@@ -10,7 +10,7 @@ struct ExperienceTutorial: View {
 
     private var pages: [Page] {[
         Page(icon: "hand.wave.fill", title: featureText("Willkommen bei RideVerse", "Welcome to RideVerse"),
-             text: featureText("Die Community für Simson, Moped, E-Scooter, E-Bike und Bike. Kostenlos, ohne Werbung.", "The community for Simson, moped, e-scooter, e-bike and bike riders. Free, no ads."),
+             text: featureText("Die Community für Simson, Moped, E-Scooter, E-Bike und Bike. Kostenlos.", "The community for Simson, moped, e-scooter, e-bike and bike riders. Free."),
              points: [featureText("Zeige deine Fahrzeuge und Fahrten", "Show your vehicles and rides"), featureText("Finde Leute und Treffen in deiner Nähe", "Find people and meetups near you"), featureText("Fahre sicherer mit SOS und Warnungen", "Ride safer with SOS and warnings")]),
         Page(icon: "play.rectangle.fill", title: featureText("Dein Feed", "Your feed"),
              text: featureText("Videos, Bilder und Beiträge aus der Community.", "Videos, pictures and posts from the community."),

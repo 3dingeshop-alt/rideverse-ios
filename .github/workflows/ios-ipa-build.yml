@@ -64,6 +64,8 @@ jobs:
           "$RUNNER_TEMP/relay-transport-checks" Tests/RelayPacketVector.json
           swiftc -parse-as-library Ridiverse/Presentation/Splash/NewYearSplashSchedule.swift Tests/NewYearSplashChecks.swift -o "$RUNNER_TEMP/new-year-checks"
           "$RUNNER_TEMP/new-year-checks"
+          swiftc -parse-as-library Ridiverse/Core/Ads/FeedAdPolicy.swift Tests/FeedAdPolicyChecks.swift -o "$RUNNER_TEMP/feed-ad-checks"
+          "$RUNNER_TEMP/feed-ad-checks"
 
       - name: App bauen (unsigniert, für ein echtes iPhone)
         # Sensor/Relay und Feed-Regeln werden vor dem Release gebaut und ausgeführt.

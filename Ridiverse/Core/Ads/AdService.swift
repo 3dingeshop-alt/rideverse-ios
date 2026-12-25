@@ -14,6 +14,11 @@ enum AdConfig {
     static var rewardedUploadID: String { value("RVAdRewardedUploadID") }
     static var rewardedFeedID: String { value("RVAdRewardedFeedID") }
     static var rewardedAdventID: String { value("RVAdRewardedAdventID") }
+    /// Native Anzeige im Videofeed.
+    static var nativeFeedID: String { value("RVAdNativeFeedID") }
+    /// Googles öffentlicher Testblock für native Anzeigen – bringt kein Geld und darf angetippt werden.
+    static let nativeTestID = "ca-app-pub-3940256099942544/3986624511"
+    static var nativeFeedEnabled: Bool { isValid(nativeFeedID) && FeatureSwitch.feedAds }
     static var uploadAdsEnabled: Bool { isValid(rewardedUploadID) && FeatureSwitch.ads }
     static var feedAdsEnabled: Bool { isValid(rewardedFeedID) && FeatureSwitch.ads }
     static var adventAdsEnabled: Bool { isValid(rewardedAdventID) && FeatureSwitch.ads }
@@ -27,9 +32,9 @@ final class AdService {
     private var preparing = false
 
     /// Klärt die Einwilligung und startet das SDK. Liefert true, wenn Anzeigen angefragt werden dürfen. Plus-Nutzer sehen nie Werbung.
-    /// `allowPlus`: nur für den Adventskalender – dort ist die Werbung die Erlaubnis zur Teilnahme, auch für Plus-Konten.
+    /// `allowPlus`: für den Adventskalender (dort ist die Werbung die Erlaubnis zur Teilnahme) und für Testanzeigen der Admins.
     func prepare(for user: User, allowPlus: Bool = false) async -> Bool {
-        guard allowPlus || !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled || AdConfig.adventAdsEnabled else { return false }
+        guard allowPlus || !user.isPlus, AdConfig.uploadAdsEnabled || AdConfig.feedAdsEnabled || AdConfig.adventAdsEnabled || AdConfig.nativeFeedEnabled else { return false }
         if UMPConsentInformation.sharedInstance.canRequestAds { startIfNeeded(for: user); return true }
         guard !preparing else { return false }
         preparing = true
@@ -60,6 +65,8 @@ final class AdService {
         if childDirected { configuration.tagForChildDirectedTreatment = true } else { configuration.tagForChildDirectedTreatment = false }
         guard !started else { return }
         started = true
+        // Der Ton gehört dem Feed: Anzeigen dürfen die Audio-Einstellungen der App nicht umstellen.
+        GADMobileAds.sharedInstance().audioVideoManager.audioSessionIsApplicationManaged = true
         GADMobileAds.sharedInstance().start(completionHandler: nil)
     }
 

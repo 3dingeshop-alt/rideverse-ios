@@ -21,6 +21,7 @@ struct FeedView: View {
     /// Postfach oben rechts (seit die untere Leiste „Karte“ hat).
     var onOpenInbox: () -> Void = {}
     @StateObject private var chatBadge = ChatBadgeViewModel()
+    @StateObject private var feedAds = FeedAdCoordinator()
     @ObservedObject private var storySeen = StorySeenStore.shared
     var isActive: Bool = true
 
@@ -246,7 +247,8 @@ struct FeedView: View {
                 } else if stream.isEmpty {
                     EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch nichts Passendes.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have nothing matching here yet."):featureText("Noch nichts in dieser Kategorie.","Nothing in this category yet."),systemImage:"play.square.stack")
                 } else {
-                    ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate && !showWeeklyTop && !showShowcase, onAuthorTap: openAuthor)
+                    ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate && !showWeeklyTop && !showShowcase,
+                                    ads: feedAds, adTopInset: headerHeight + DeviceSafeArea.top, onAuthorTap: openAuthor)
                 }
             }
         }

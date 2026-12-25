@@ -14,6 +14,9 @@ enum FeatureSwitch {
     /// Werbung (AdMob, Belohnungs-Anzeigen). 09.12.2026: dauerhaft aus – in der App wird nichts mehr verkauft
     /// und keine Werbung mehr gezeigt, Finanzierung läuft nur noch über freiwillige Spenden auf der Webseite.
     static let ads = false
+    /// Anzeigen im Videofeed (25.12.2026 beschlossen, `FeedAdCoordinator`). Unabhängig von `ads`: Die alte Werbung vor dem Hochladen
+    /// bleibt aus. Für Nutzer erscheint erst etwas, wenn Remote Config `feed_ads_enabled` auf true steht.
+    static let feedAds = true
     /// Adventskalender (Profil-Karte, Einführung, Erinnerungen, Pushes) ist dauerhaft ausgeblendet.
     static let advent = false
     /// „Freunde einladen“ (Profil-Schnellzugriff, ☰-Menü, Einladungs-Links/Deeplinks). 09.12.2026: nicht

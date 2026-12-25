@@ -50,7 +50,7 @@ struct LegalConsentView: View {
                     Text(isUpdate ? featureText("Neue Bedingungen", "Updated terms") : featureText("Willkommen bei RideVerse", "Welcome to RideVerse"))
                         .font(.title.bold()).foregroundColor(AppColor.textPrimary)
                     Text(isUpdate ? featureText("Wir haben unsere Nutzungsbedingungen aktualisiert. Schau kurz rein und stimme zu, dann geht es weiter.", "We updated our terms of use. Take a quick look and accept to continue.")
-                                  : featureText("Kurz die Regeln, dann geht es los. RideVerse ist kostenlos und ohne Werbung.", "Just the rules and you are good to go. RideVerse is free and ad-free."))
+                                  : featureText("Kurz die Regeln, dann geht es los. RideVerse ist kostenlos.", "Just the rules and you are good to go. RideVerse is free."))
                         .font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
                 }
                 .multilineTextAlignment(.center)
