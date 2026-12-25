@@ -18,7 +18,7 @@ struct FeedAdPage: View {
             Color.black
             NativeAdCard(ad: ad)
                 .padding(.horizontal, RVSpacing.l)
-                .padding(.top, topInset + RVSpacing.m)
+                .padding(.top, topInset + RVSpacing.xxl)
                 .padding(.bottom, bottomInset + RVSpacing.l)
         }
         .task(id: isActive && autoAdvance) {
@@ -46,6 +46,10 @@ private final class NativeAdCardView: GADNativeAdView {
     private let headline = UILabel()
     private let bodyLabel = UILabel()
     private let action = UIButton(type: .system)
+    /// Eigener Platz für Googles Pflichtzeichen (Dreieck), sonst setzt das SDK es winzig direkt unter die Kopfleiste.
+    private let choices = GADAdChoicesView()
+    private static let choicesSize: CGFloat = 24
+    private static let minTapSize: CGFloat = 44
 
     init() {
         super.init(frame: .zero)
@@ -53,6 +57,14 @@ private final class NativeAdCardView: GADNativeAdView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) wird nicht benutzt") }
+
+    /// Das Dreieck ist klein: Tipps knapp daneben zählen auch dafür, nicht für die Anzeige.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let extra = (Self.minTapSize - Self.choicesSize) / 2
+        if choices.convert(choices.bounds, to: self).insetBy(dx: -extra, dy: -extra).contains(point),
+           let target = choices.hitTest(CGPoint(x: choices.bounds.midX, y: choices.bounds.midY), with: event) { return target }
+        return super.hitTest(point, with: event)
+    }
 
     func show(_ ad: GADNativeAd) {
         guard nativeAd !== ad else { return }
@@ -108,12 +120,10 @@ private final class NativeAdCardView: GADNativeAdView {
         // Den Tipp wertet Google über die ganze Ansicht aus, nicht der Knopf selbst.
         action.isUserInteractionEnabled = false
 
-        // Rechts oben bleibt Platz für Googles AdChoices-Zeichen.
-        let top = UIStackView(arrangedSubviews: [badge, advertiserLabel])
+        advertiserLabel.setContentHuggingPriority(.init(1), for: .horizontal)
+        let top = UIStackView(arrangedSubviews: [badge, advertiserLabel, choices])
         top.spacing = RVSpacing.s
         top.alignment = .center
-        top.isLayoutMarginsRelativeArrangement = true
-        top.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: 0, trailing: RVSpacing.xxxl)
 
         let title = UIStackView(arrangedSubviews: [icon, headline])
         title.spacing = RVSpacing.m
@@ -130,6 +140,8 @@ private final class NativeAdCardView: GADNativeAdView {
             column.topAnchor.constraint(equalTo: topAnchor),
             column.bottomAnchor.constraint(equalTo: bottomAnchor),
             top.heightAnchor.constraint(greaterThanOrEqualToConstant: RVSpacing.xxl),
+            choices.widthAnchor.constraint(equalToConstant: Self.choicesSize),
+            choices.heightAnchor.constraint(equalToConstant: Self.choicesSize),
             icon.widthAnchor.constraint(equalToConstant: 44),
             icon.heightAnchor.constraint(equalToConstant: 44),
             // Unter 120 pt liefert Google keine Videoanzeigen aus.
@@ -142,6 +154,7 @@ private final class NativeAdCardView: GADNativeAdView {
         advertiserView = advertiserLabel
         iconView = icon
         callToActionView = action
+        adChoicesView = choices
     }
 }
 
