@@ -65,7 +65,8 @@ final class FeedAdCoordinator: ObservableObject {
         guard isOn(for: user), let index = items.firstIndex(where: { $0.id == id }) else { return }
         releaseStaleAnchor(currentIndex: index, items: items)
         let settings = Self.settings
-        let today = shownToday
+        // Testanzeigen der Admins zählen nicht gegen die Tagesgrenze, sonst ist nach acht Stück kein Prüfen mehr möglich.
+        let today = user.role == .admin ? 0 : shownToday
         if policy.shouldPlace(settings, shownToday: today), pendingAnchor == nil, let ad = takeReadyAd(), index + 1 < items.count {
             let anchor = items[index + 1].id
             if placed[anchor] == nil { placed[anchor] = ad; pendingAnchor = anchor } else { ready = (ad, Date()) }

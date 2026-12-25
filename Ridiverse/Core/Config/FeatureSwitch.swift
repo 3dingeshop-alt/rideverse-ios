@@ -17,7 +17,7 @@ enum FeatureSwitch {
     /// Anzeigen im Videofeed (25.12.2026 beschlossen, `FeedAdCoordinator`). Unabhängig von `ads`: Die alte Werbung vor dem Hochladen
     /// bleibt aus. Für Nutzer erscheint erst etwas, wenn Remote Config `feed_ads_enabled` auf true steht.
     static let feedAds = true
-    /// Video mit Prämie für besondere Profil-Animationen (`EffectAdGate`). Für Nutzer erst mit Remote Config `effect_ads_enabled`.
+    /// Video mit Prämie vor jedem Wechsel der Profil-Animation (`EffectAdGate`). Für Nutzer erst mit Remote Config `effect_ads_enabled`.
     static let effectAds = true
     /// Adventskalender (Profil-Karte, Einführung, Erinnerungen, Pushes) ist dauerhaft ausgeblendet.
     static let advent = false

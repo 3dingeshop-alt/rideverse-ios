@@ -236,6 +236,7 @@ struct RootView: View {
             // Bewertungsabfrage des Systems: erst nach Nutzung, selten, nie während einer Fahrt.
             .task(id: auth.currentUser?.uid) { await StoreReviewPrompt.requestIfDue(isRiding: { rideMonitor.rideActive }) }
             .clubChatPushSheet(myUid: auth.currentUser?.uid)
+            .groupVoiceCallSheet(myUid: auth.currentUser?.uid)
             .riderSuggestions(user: auth.currentUser, allowed: riderSuggestionsAllowed)
     }
 

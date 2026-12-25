@@ -14,7 +14,7 @@ struct AvatarEffectPickerView: View {
     @State private var revision = 0
     @State private var pending: Task<Void, Never>?
     @State private var message: String?
-    /// Besondere Animation, für die gerade nach dem Video gefragt wird.
+    /// Animation, für die gerade nach dem Video gefragt wird.
     @State private var offered: AvatarEffect?
     @State private var watching = false
     @EnvironmentObject private var auth: AuthViewModel
@@ -34,8 +34,8 @@ struct AvatarEffectPickerView: View {
                                  "All animations are free. “2026 → 2027” is only for people who opened the app between 8 pm on 31 Dec and 4 am on 1 Jan."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
                 if EffectAdGate.isOn(for: auth.currentUser) {
-                    Label(featureText("Animationen mit diesem Zeichen schaltest du mit einem kurzen Werbevideo für 7 Tage frei. Was du trägst, behältst du.",
-                                      "Unlock animations with this symbol for 7 days by watching a short video ad. You keep the one you are wearing."),
+                    Label(featureText("Vor jedem Wechsel siehst du ein kurzes Werbevideo. Ablegen geht immer ohne.",
+                                      "Each change starts with a short video ad. Removing the animation never needs one."),
                           systemImage: "play.rectangle.fill")
                         .font(.footnote).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l)
                 }
@@ -50,7 +50,7 @@ struct AvatarEffectPickerView: View {
             Button(featureText("Werbevideo ansehen", "Watch video ad")) { Task { await watch(effect) } }
             Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
         } message: { _ in
-            Text(featureText("Ein kurzes Werbevideo schaltet diese Animation für 7 Tage frei.", "A short video ad unlocks this animation for 7 days."))
+            Text(featureText("Nach einem kurzen Werbevideo trägst du diese Animation.", "You will wear this animation after a short video ad."))
         }
         .overlay { if watching { ProgressView().tint(AppColor.accent) } }
         .toast($message, isError: true)
@@ -95,7 +95,7 @@ struct AvatarEffectPickerView: View {
             .overlay(alignment: .topTrailing) {
                 if needsAd {
                     Image(systemName: "play.rectangle.fill").font(.caption).foregroundColor(AppColor.accent).padding(RVSpacing.s)
-                        .accessibilityLabel(featureText("Mit Werbevideo freischalten", "Unlock with a video ad"))
+                        .accessibilityLabel(featureText("Mit Werbevideo", "With a video ad"))
                 }
             }
             .contentShape(Rectangle())
@@ -125,9 +125,9 @@ struct AvatarEffectPickerView: View {
         guard let user = auth.currentUser, !watching else { return }
         watching = true
         defer { watching = false }
-        switch await EffectAdGate.watch(for: effect.rawValue, user: user) {
+        switch await EffectAdGate.watch(user: user) {
         // Hat Google gerade keine Anzeige, soll niemand leer ausgehen.
-        case .unlocked, .unavailable: choose(effect.rawValue)
+        case .watched, .unavailable: choose(effect.rawValue)
         case .cancelled: break
         }
     }

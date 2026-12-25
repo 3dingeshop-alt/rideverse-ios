@@ -199,7 +199,11 @@ struct GroupChatView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rvPageVisible) private var pageVisible
 
-    init(groupId: String) {
+    /// Aus einem Funk-Anruf geöffnet: direkt beitreten.
+    private let joinsVoice: Bool
+
+    init(groupId: String, joinsVoice: Bool = false) {
+        self.joinsVoice = joinsVoice
         _vm = StateObject(wrappedValue: GroupChatViewModel(groupId: groupId))
         _voice = StateObject(wrappedValue: GroupVoiceViewModel(groupId: groupId))
     }
@@ -244,6 +248,7 @@ struct GroupChatView: View {
         .task(id: isMember) {
             guard isMember else { return }
             await voice.load()
+            if joinsVoice { await voice.join(groupName: vm.group?.name ?? "") }
             gates = try? await PlusGatesRepository.shared.gates()
         }
         .onAppear { GroupChatPresence.shared.opened(vm.groupId) }

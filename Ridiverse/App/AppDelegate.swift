@@ -120,6 +120,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 else if let id=data["shortId"] as? String {ContentLinkRouter.shared.open(kind:"video",id:id)}
                 else if let id=data["postId"] as? String {ContentLinkRouter.shared.open(kind:"post",id:id)}
                 else if data["type"] as? String == "club_message",let id=data["clubId"] as? String {ClubChatPushRouter.shared.open(id)}
+                else if data["type"] as? String == "group_voice_call",let id=data["groupId"] as? String {GroupVoiceCallRouter.shared.open(id)}
                 else if data["conversationId"] != nil,let uid=data["senderUid"] as? String {ContentLinkRouter.shared.open(kind:"chat",id:uid)}
                 else if let uid=data["authorUid"] as? String {ContentLinkRouter.shared.open(kind:"profile",id:uid)}
                 completionHandler()
@@ -145,6 +146,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 ReceivedSafetyRouter.shared.ring(id,until:until)
                 completionHandler([.banner,.badge,.list]);return // Our loop already plays the sound.
             }
+            // Schon in diesem Funk: nicht noch einmal klingeln.
+            if data["type"] as? String == "group_voice_call",let id=data["groupId"] as? String,GroupVoiceSession.shared.isActive(in:id) {completionHandler([]);return}
             completionHandler([.banner,.badge,.sound,.list])
         }
     }

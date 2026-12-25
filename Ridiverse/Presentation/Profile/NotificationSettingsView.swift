@@ -22,6 +22,8 @@ struct NotificationSettingsView: View {
                     RVDivider()
                     toggleRow("person.3", featureText("Club-Chat", "Club chat"), featureText("Neue Nachrichten in deinen Clubs, höchstens alle 30 Minuten je Club", "New messages in your clubs, at most every 30 minutes per club"), \.clubs)
                     RVDivider()
+                    toggleRow("mic", featureText("Funk-Anrufe", "Voice chat calls"), featureText("Klingelt, wenn jemand in deiner Gruppe den Funk startet", "Rings when someone starts voice chat in your group"), \.voice)
+                    RVDivider()
                     toggleRow("calendar", "Zweitaktkalender", "Hinweise auf Termine (kommt im Frühjahr)", \.events)
                 }
                 RVSectionHeader(title: featureText("Auf diesem Gerät", "On this device"))
@@ -83,6 +85,7 @@ struct NotificationPrefs: Equatable {
     var events = true
     var friends = true
     var clubs = true
+    var voice = true
 }
 
 @MainActor final class NotificationPrefsModel: ObservableObject {
@@ -95,7 +98,7 @@ struct NotificationPrefs: Equatable {
         let data = (response as? [String: Any])?["prefs"] as? [String: Any] ?? [:]
         return NotificationPrefs(messages: data["messages"] as? Bool ?? true, social: data["social"] as? Bool ?? true,
                                  advent: data["advent"] as? Bool ?? true, events: data["events"] as? Bool ?? true,
-                                 friends: data["friends"] as? Bool ?? true, clubs: data["clubs"] as? Bool ?? true)
+                                 friends: data["friends"] as? Bool ?? true, clubs: data["clubs"] as? Bool ?? true, voice: data["voice"] as? Bool ?? true)
     }
 
     func load() async {
