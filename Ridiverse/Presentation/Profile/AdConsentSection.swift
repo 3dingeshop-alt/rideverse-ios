@@ -1,21 +1,14 @@
 import SwiftUI
 
-/// Werbe-Einwilligung nachträglich ändern (Pflicht in der EU). Erscheint nur, wenn Google für dieses Konto eine Auswahl verlangt.
+/// Werbe-Einwilligung nachträglich ändern (Pflicht in der EU). Die Einstellungsseite zeigt den Abschnitt nur,
+/// wenn Google für dieses Konto eine Auswahl verlangt (`AdService.privacyOptionsRequired`).
 struct AdConsentSection: View {
-    let user: User
-    @State private var available = false
-
     var body: some View {
-        Section {
-            if available {
-                Button(featureText("Werbe-Einwilligung ändern", "Change ad consent")) {
-                    Task { await AdService.shared.showPrivacyOptions() }
-                }
-                .foregroundStyle(AppColor.accent)
+        Section(featureText("Werbung", "Ads")) {
+            Button(featureText("Werbe-Einwilligung ändern", "Change ad consent")) {
+                Task { await AdService.shared.showPrivacyOptions() }
             }
-        } header: {
-            if available { Text(featureText("Werbung", "Ads")) }
+            .foregroundStyle(AppColor.accent)
         }
-        .task { available = await AdService.shared.privacyOptionsRequired(for: user) }
     }
 }
