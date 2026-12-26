@@ -64,10 +64,25 @@ jobs:
           "$RUNNER_TEMP/relay-transport-checks" Tests/RelayPacketVector.json
           swiftc -parse-as-library Ridiverse/Presentation/Splash/NewYearSplashSchedule.swift Tests/NewYearSplashChecks.swift -o "$RUNNER_TEMP/new-year-checks"
           "$RUNNER_TEMP/new-year-checks"
-          swiftc -parse-as-library Ridiverse/Core/Ads/FeedAdPolicy.swift Tests/FeedAdPolicyChecks.swift -o "$RUNNER_TEMP/feed-ad-checks"
-          "$RUNNER_TEMP/feed-ad-checks"
-          swiftc -parse-as-library Ridiverse/Core/Ads/EffectAdPolicy.swift Tests/EffectAdPolicyChecks.swift -o "$RUNNER_TEMP/effect-ad-checks"
-          "$RUNNER_TEMP/effect-ad-checks"
+
+      # Bilder der Danke-Animation zum Ansehen (Windows-PC kann SwiftUI nicht darstellen). Bricht den Bau nie ab.
+      - name: Danke-Animation als Bilder zeichnen
+        continue-on-error: true
+        run: |
+          swiftc -parse-as-library Tests/CoffeeFrames.swift Ridiverse/Core/Theme/RVType.swift \
+            Ridiverse/Presentation/Splash/SplashPalette.swift Ridiverse/Presentation/Splash/SplashScene.swift Ridiverse/Presentation/Splash/SplashBackdrop.swift \
+            Ridiverse/Presentation/Splash/SplashMoped.swift Ridiverse/Presentation/Splash/SplashWordmark.swift \
+            Ridiverse/Presentation/Coffee/CoffeeSize.swift Ridiverse/Presentation/Coffee/CoffeeMugDrawing.swift Ridiverse/Presentation/Coffee/CoffeeThanksDrawing.swift \
+            -o "$RUNNER_TEMP/coffee-frames"
+          mkdir -p coffee-frames
+          "$RUNNER_TEMP/coffee-frames" coffee-frames
+
+      - name: Bilder der Danke-Animation bereitstellen
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kaffee-Bilder
+          path: coffee-frames
 
       - name: App bauen (unsigniert, für ein echtes iPhone)
         # Sensor/Relay und Feed-Regeln werden vor dem Release gebaut und ausgeführt.

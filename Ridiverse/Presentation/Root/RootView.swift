@@ -51,6 +51,7 @@ struct RootView: View {
     @ObservedObject private var adventNotifications = AdventNotificationRouter.shared
     @ObservedObject private var rideSafety = RideSafetyMonitor.shared
     @State private var tabBarHeight: CGFloat = 0
+    @ObservedObject private var coffee = CoffeeStore.shared
     @ObservedObject private var tabBarVisibility = TabBarVisibility.shared
 
     private func openSOS() {
@@ -82,6 +83,7 @@ struct RootView: View {
             } else {
                 LoginView()
             }
+            if auth.currentUser != nil { coffeeLayer.zIndex(3) }
             if !splashFinished {
                 SplashView(contentReady:!auth.isCheckingSession && (auth.currentUser==nil || startup.ready)) {
                     withAnimation(.easeOut(duration:0.25)){splashFinished=true}
@@ -226,6 +228,21 @@ struct RootView: View {
         }
     }
 
+    /// Kaffee und Dankeschön: nie über Alarm, Fahrt oder einer Pflicht-Zustimmung.
+    private var coffeeLayer: some View {
+        CoffeeLayer(isAdmin: auth.currentUser?.role == .admin, blocked: coffeeBlocked)
+    }
+
+    private var coffeeBlocked: Bool {
+        if !splashFinished || auth.isCheckingSession || auth.needsEmailVerification { return true }
+        if legalConsent.mustAccept || updateNotice.mustUpdate || tutorialVisible { return true }
+        return rideSafety.countdownEndsAt != nil || receivedSafety.incidentId != nil || rideMonitor.rideActive
+    }
+
+    private var feedActive: Bool {
+        selectedTab == .feed && splashFinished && !tutorialVisible && !coffee.isOpen && coffee.thanks == nil
+    }
+
     /// Eigene Eigenschaft statt im `body`: Der Swift-Typprüfer bricht bei zu langen Ausdrücken ab.
     private var signedInContent: some View {
         mainTabs
@@ -235,6 +252,7 @@ struct RootView: View {
             .task(id: auth.currentUser?.uid) { _ = try? await AccountStatusRepository().status() }
             // Bewertungsabfrage des Systems: erst nach Nutzung, selten, nie während einer Fahrt.
             .task(id: auth.currentUser?.uid) { await StoreReviewPrompt.requestIfDue(isRiding: { rideMonitor.rideActive }) }
+            .task { CoffeeStore.shared.start() }
             .clubChatPushSheet(myUid: auth.currentUser?.uid)
             .groupVoiceCallSheet(myUid: auth.currentUser?.uid)
             .riderSuggestions(user: auth.currentUser, allowed: riderSuggestionsAllowed)
@@ -317,7 +335,7 @@ struct RootView: View {
 
     private var tabContent: some View {
         ZStack {
-            page(.feed) { FeedView(onOpenOwnProfile: { selectedTab = .profile }, onOpenInbox: { selectedTab = .inbox }, isActive: selectedTab == .feed && splashFinished && !tutorialVisible) }
+            page(.feed) { FeedView(onOpenOwnProfile: { selectedTab = .profile }, onOpenInbox: { selectedTab = .inbox }, isActive: feedActive) }
             page(.garage) { NavigationStack { WorkshopView() } }
             page(.inbox) { NavigationStack { ChatListView(asTab: true) } }
             page(.map) { MapHomeView(isActive: selectedTab == .map, sosRequest: sosRequest) }

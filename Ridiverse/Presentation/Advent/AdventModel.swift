@@ -246,7 +246,6 @@ final class AdventModel: ObservableObject {
     /// Quizfragen der Quiz-Türen.
     @Published private(set) var quizzes: [Int: AdventQuiz] = [:]
     private let repository = AdventRepository.shared
-    private let presenter = RewardedAdPresenter()
     private var uid = ""
     private var persisted: Set<Int> = []
 
@@ -278,44 +277,9 @@ final class AdventModel: ObservableObject {
         Task { if let value = try? await repository.saying(day: day) { sayings[day] = (value.de, value.en); kinds[day] = value.kind; if let quiz = value.quiz { quizzes[day] = quiz } } }
     }
 
-    /// Werbung ansehen → ein Los für diese Tür (für ALLE Konten, auch Plus: die Werbung ist die Erlaubnis zur Teilnahme):
-    /// Server reserviert eine Kennung, die Werbung läuft mit dieser Kennung, Google meldet das Ansehen an den Server, der Server
-    /// schreibt das Los gut. Danach fragt die App kurz nach.
+    /// Werbung gibt es seit 26.12.2026 nicht mehr, also auch kein Zusatz-Los. Der Kalender ist ausgeblendet (`FeatureSwitch.advent`).
     func watchAd(day: Int, user: User) async {
-        guard !busy else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            let nonce = try await repository.reserve(day: day)
-            guard await AdService.shared.prepare(for: user, allowPlus: true) else {
-                message = featureText("Gerade ist keine Werbung verfügbar. Bitte später erneut versuchen.", "No ad is available right now. Please try again later.")
-                return
-            }
-            switch await presenter.present(unitID: AdConfig.rewardedAdventID, userID: user.uid, customData: nonce) {
-            case .rewarded:
-                var credited = false
-                for _ in 0..<8 where !credited {
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    if let fresh = try? await repository.state() { state = fresh; AdventSeason.shared.apply(fresh); credited = fresh.tickets.contains(day) }
-                }
-                message = credited ? featureText("Los im Topf! Viel Glück.", "Ticket is in the pot! Good luck.") : featureText("Dein Los wird gleich gutgeschrieben.", "Your ticket will be credited shortly.")
-            case .cancelled:
-                message = featureText("Werbung nicht bis zum Ende angesehen – kein Los.", "Ad not watched to the end – no ticket.")
-            case .unavailable:
-                message = featureText("Gerade ist keine Werbung verfügbar. Bitte später erneut versuchen.", "No ad is available right now. Please try again later.")
-            }
-        } catch let error as AdventError {
-            switch error.reason {
-            case "HAS_TICKET": message = featureText("Für diese Tür liegt schon ein Los im Topf.", "There is already a ticket for this door.")
-            case "NOT_OPEN": message = featureText("Diese Tür ist noch nicht offen.", "This door isn't open yet.")
-            case "DAILY": message = featureText("Für heute reicht es. Morgen geht es weiter.", "That's enough for today. Continue tomorrow.")
-            case "AGE": message = featureText("Die Teilnahme ist erst ab 14 Jahren möglich.", "Taking part is possible from age 14.")
-            case "GUARDIAN": message = featureText("Für die Teilnahme fehlt die Zustimmung deiner Eltern.", "Your parents' consent is missing for taking part.")
-            default: message = featureText("Das hat gerade nicht geklappt. Bitte später erneut versuchen.", "That didn't work. Please try again later.")
-            }
-        } catch {
-            message = featureText("Das hat gerade nicht geklappt. Bitte später erneut versuchen.", "That didn't work. Please try again later.")
-        }
+        message = featureText("Zusatz-Lose gibt es nicht mehr.", "Extra tickets are no longer available.")
     }
 
     func canOpen(_ day: Int) -> Bool { preview || AdventDays.isOpenable(AdventDays.state(day, openUpTo: openUpTo)) }

@@ -14,7 +14,6 @@ struct PrivacySettingsView: View {
     @State private var errorMessage: String?
     /// Freiwillige Feedback-/Neuigkeiten-Mails (nil = noch nicht geladen bzw. Server nicht erreichbar).
     @State private var emailUpdates: Bool?
-    @State private var showsAdConsent = false
 
     init(user: User) {
         self.user = user
@@ -55,7 +54,6 @@ struct PrivacySettingsView: View {
                         .foregroundStyle(.secondary)
                 } header: { Text(featureText("E-Mails", "Emails")) }
             }
-            if showsAdConsent { AdConsentSection() }
             if let errorMessage {
                 Section { Text(errorMessage).foregroundStyle(AppColor.error) }
             }
@@ -64,7 +62,6 @@ struct PrivacySettingsView: View {
         .background(RVBackdrop())
         .foregroundStyle(AppColor.textPrimary)
         .task { emailUpdates = try? await LegalConsentRepository().load().emailUpdates }
-        .task { showsAdConsent = await AdService.shared.privacyOptionsRequired(for: user) }
         .navigationTitle(featureText("Privatsphäre", "Privacy"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

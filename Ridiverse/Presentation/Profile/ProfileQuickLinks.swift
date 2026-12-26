@@ -8,7 +8,7 @@ struct ProfileQuickLinks: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: RVSpacing.s) {
-                NavigationLink { CostsView() } label: { chip("eurosign.circle", featureText("Kosten", "Costs")) }
+                Button { CoffeeStore.shared.open() } label: { chip("cup.and.saucer.fill", featureText("Kaffee ausgeben", "Buy us a coffee")) }
                 NavigationLink { AvatarEffectPickerView(uid: user.uid, username: user.username, avatarUrl: user.avatarUrl) } label: { chip("wand.and.stars", featureText("Animation", "Animation")) }
                 Button(action: onBanner) { chip("photo.on.rectangle.angled", "Banner") }
                 NavigationLink { PrivatePostsView(uid: user.uid) } label: { chip("lock", featureText("Nur ich", "Only me")) }

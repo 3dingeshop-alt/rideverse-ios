@@ -49,7 +49,7 @@ struct RideverseTabBar: View {
         let icon: String
     }
 
-    /// Start · Karte · (+) · Garage · (Zweitakt) · Profil. Garage (mit Reparatur) ist immer da.
+    /// Start · Karte · (+) · Garage · (Zweitakt) · (Kaffee) · Profil. Garage (mit Reparatur) ist immer da.
     private var items: [Item] {
         [
             Item(tab: .feed, title: featureText("Start", "Home"), icon: "house"),
@@ -81,6 +81,10 @@ struct RideverseTabBar: View {
                 if index == 1 {
                     CreateButton { CreateRequest.shared.pending = true }
                 }
+                // Der Kaffee ist wie das „+“ eine Aktion und kein Tab; er steht immer direkt vor dem Profil.
+                if index == items.count - 2 {
+                    CoffeeButton { CoffeeStore.shared.open() }
+                }
             }
         }
         .padding(.horizontal, RVSpacing.xs)
@@ -109,6 +113,32 @@ struct RideverseTabBar: View {
             }
             .buttonStyle(RVPressStyle(scale: 0.88))
             .accessibilityLabel(Text(featureText("Neuen Beitrag erstellen", "Create a new post")))
+        }
+    }
+
+    /// Unterstützen: farbige Tasse, damit sie auffällt, ohne etwas zu verdecken.
+    private struct CoffeeButton: View {
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                VStack(spacing: 3) {
+                    Image(systemName: "cup.and.saucer.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(AppColor.orange)
+                        .frame(height: 28)
+                    Text(featureText("Kaffee", "Coffee"))
+                        .font(.system(size: 10, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundColor(AppColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(RVPressStyle(scale: 0.9))
+            .accessibilityLabel(Text(featureText("Kaffee ausgeben", "Buy us a coffee")))
         }
     }
 
