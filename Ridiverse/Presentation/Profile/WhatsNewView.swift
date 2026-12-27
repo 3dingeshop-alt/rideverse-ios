@@ -9,13 +9,8 @@ struct WhatsNewView: View {
         var id: String { title }
     }
 
-    private var coffeeEntry: Entry {
-        Entry(icon: "cup.and.saucer", title: featureText("Kaffee ausgeben", "Buy us a coffee"),
-                  text: featureText("Unterstütze RideVerse mit einem kleinen, mittleren oder großen Kaffee. Freiwillig und ohne Abo.", "Support RideVerse with a small, medium or large coffee. Voluntary, no subscription."))
-    }
-
     private var entries: [Entry] {
-        (CoffeeStore.isReleased ? [coffeeEntry] : []) + [
+        [
             Entry(icon: "dot.radiowaves.left.and.right", title: featureText("Funk", "Voice chat"),
                   text: featureText("Sprich in deiner Gruppe, auch bei ausgeschaltetem Bildschirm.", "Talk within your group, even with the screen off.")),
             Entry(icon: "person.3", title: featureText("Gruppenfahrt", "Group ride"),

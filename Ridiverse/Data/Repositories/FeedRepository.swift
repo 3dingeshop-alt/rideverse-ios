@@ -324,8 +324,9 @@ final class FeedRepository {
 
     /// Reserviert den Upload. Googles Bestätigung der Werbung (SSV) kann einige Sekunden nach dem Schließen der Anzeige eintreffen:
     /// Meldet der Server „AD_REWARD_PENDING“, wird kurz erneut gefragt (höchstens ca. 15 s). Wie Android.
-    private func reserveShortUpload(shortId: String, sponsored: Bool) async throws {
+    private func reserveShortUpload(shortId: String, adRewardNonce: String?, sponsored: Bool) async throws {
         var payload: [String: Any] = ["shortId": shortId, "platform": "ios"]
+        if let adRewardNonce { payload["adRewardNonce"] = adRewardNonce }
         // Sponsor-Video: Kontingent und Freigabe prüft allein der Server (Vertrag V2-Umbau-Vertrag-Sponsoren.md §2.3).
         if sponsored { payload["sponsored"] = true }
         for attempt in 0..<10 {
@@ -350,6 +351,7 @@ final class FeedRepository {
         fileURL: URL,
         durationSeconds: Int,
         maxDurationSeconds: Int,
+        adRewardNonce: String? = nil,
         sponsored: Bool = false,
         allowSoundReuse: Bool = true,
         soundSourceVideoId: String? = nil,
@@ -388,7 +390,7 @@ final class FeedRepository {
             soundSourceUid: soundSourceUid,
             soundSourceUsername: soundSourceUsername
         )
-        try await reserveShortUpload(shortId: shortId, sponsored: sponsored)
+        try await reserveShortUpload(shortId: shortId, adRewardNonce: adRewardNonce, sponsored: sponsored)
 
         var reservationFinalized = false
         do {
@@ -514,7 +516,7 @@ enum VideoPreparation {
     }
 
     /// Wandelt das Video in ein kompaktes MP4 um (kleiner Upload, überall abspielbar). Schlägt die
-    /// Umwandlung fehl, wird die Originaldatei zurückgegeben.
+    /// Umwandlung fehl, wird die Originaldatei zurückgegeben. HDR wird dabei zu normalem Farbraum (`HDRToSDR`).
     static func compressToMP4(_ url: URL, highQuality: Bool) async -> URL {
         let asset = AVURLAsset(url: url)
         // Upload quality is shared by free and Plus accounts; export still compresses to MP4.
@@ -528,9 +530,9 @@ enum VideoPreparation {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             session.exportAsynchronously { continuation.resume() }
         }
-        if session.status == .completed {
-            return output
-        }
-        return url
+        let compressed = session.status == .completed ? output : url
+        guard let normal = await HDRToSDR.convert(compressed) else { return compressed }
+        if compressed != url { try? FileManager.default.removeItem(at: compressed) }
+        return normal
     }
 }

@@ -36,6 +36,10 @@ struct ShortsPagerView: View {
     let user: User
     @ObservedObject var vm: FeedViewModel
     let isFeedActive: Bool
+    /// Anzeigen zwischen den Seiten; nur der Hauptfeed übergibt einen eigenen Koordinator.
+    @ObservedObject var ads: FeedAdCoordinator = .disabled
+    /// Höhe der Kopfleiste samt Statusleiste, die eine Anzeige nicht verdecken darf.
+    var adTopInset: CGFloat = 0
     let onAuthorTap: (String) -> Void
 
     @State private var activeId: String?
@@ -54,25 +58,15 @@ struct ShortsPagerView: View {
             ScrollViewReader { scrollProxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: 0) {
-                        ForEach(items) { item in
-                            ReportedContent(key: "\(item.isVideo ? "shorts" : "posts")/\(item.id)", fullscreen: true) { ShortPage(
-                                item: item,
-                                user: user,
-                                vm: vm,
-                                isFeedActive: isFeedActive,
-                                isActive: activeId == item.id,
-                                bottomInset: tabBarHeight + homeIndicatorInset,
-                                onAuthorTap: onAuthorTap,
-                                autoAdvance: $autoAdvance,
-                                onVideoEnded: { advance(after: item.id, proxy: scrollProxy) }
-                            ) }
+                        ForEach(ads.pages(items)) { page in
+                            pageContent(page, proxy: scrollProxy)
                             .frame(width: geo.size.width, height: geo.size.height)
-                            .id(item.id)
+                            .id(page.id)
                             .background(
                                 GeometryReader { proxy in
                                     Color.clear.preference(
                                         key: PageFramesKey.self,
-                                        value: [item.id: proxy.frame(in: .named("shortsPager"))]
+                                        value: [page.id: proxy.frame(in: .named("shortsPager"))]
                                     )
                                 }
                             )
@@ -108,7 +102,9 @@ struct ShortsPagerView: View {
         }
         // Nachladen, sobald hinter dieser Seite kaum noch Passendes wartet (sonst endet der Feed nach der ersten Ladung).
         .onChange(of: activeId) { id in
-            if let id { vm.loadMoreIfNeeded(after: id) }
+            guard let id else { return }
+            if id.hasPrefix(FeedPage.adPrefix) { vm.feedChromeQuiet = false } else { vm.loadMoreIfNeeded(after: id) }
+            ads.pageShown(id, items: items, user: user)
         }
         .onChange(of: isFeedActive) { active in
             if active { prepareSound() } else { pauseAllPlayers() }
@@ -119,11 +115,36 @@ struct ShortsPagerView: View {
         .onDisappear { pauseAllPlayers() }
     }
 
+    @ViewBuilder
+    private func pageContent(_ page: FeedPage, proxy: ScrollViewProxy) -> some View {
+        switch page {
+        case .item(let item):
+            ReportedContent(key: "\(item.isVideo ? "shorts" : "posts")/\(item.id)", fullscreen: true) {
+                ShortPage(
+                    item: item,
+                    user: user,
+                    vm: vm,
+                    isFeedActive: isFeedActive,
+                    isActive: activeId == item.id,
+                    bottomInset: tabBarHeight + homeIndicatorInset,
+                    onAuthorTap: onAuthorTap,
+                    autoAdvance: $autoAdvance,
+                    onVideoEnded: { advance(after: item.id, proxy: proxy) }
+                )
+            }
+        case .ad(let id, let ad):
+            FeedAdPage(ad: ad, isActive: isFeedActive && activeId == id, topInset: adTopInset,
+                       bottomInset: tabBarHeight + homeIndicatorInset, autoAdvance: autoAdvance,
+                       onEnded: { advance(after: id, proxy: proxy) })
+        }
+    }
+
     /// „Automatisch weiter“: nur für die sichtbare Seite und nicht, während Kommentare offen sind.
     private func advance(after id: String, proxy: ScrollViewProxy) {
+        let pages = ads.pages(items)
         guard autoAdvance, isFeedActive, activeId == id, vm.commentsItem == nil,
-              let index = items.firstIndex(where: { $0.id == id }), index + 1 < items.count else { return }
-        withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(items[index + 1].id, anchor: .center) }
+              let index = pages.firstIndex(where: { $0.id == id }), index + 1 < pages.count else { return }
+        withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(pages[index + 1].id, anchor: .center) }
     }
 
     /// Sicherheitshalber bei jedem Anzeigen: Wiedergabe mit Ton, auch mit Stummschalter.

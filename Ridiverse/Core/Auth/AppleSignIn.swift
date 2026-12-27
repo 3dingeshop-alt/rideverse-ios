@@ -89,6 +89,6 @@ final class AppleReauthenticator: NSObject, ASAuthorizationControllerDelegate, A
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        TopViewController.current()?.view.window ?? ASPresentationAnchor()
+        AdService.topViewController()?.view.window ?? ASPresentationAnchor()
     }
 }

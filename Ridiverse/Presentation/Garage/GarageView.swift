@@ -226,6 +226,12 @@ struct GarageView: View {
                 Text(vm.scooters.count == 1 ? featureText("Mein Fahrzeug", "My vehicle") : featureText("Meine \(vm.scooters.count) Fahrzeuge", "My \(vm.scooters.count) vehicles"))
                     .font(RVType.section).foregroundColor(AppColor.textPrimary).textCase(nil)
             }
+            if let user = auth.currentUser, InlineAdStore.isOn(.garage, for: user) {
+                Section { InlineAdSlot(place: .garage) }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)

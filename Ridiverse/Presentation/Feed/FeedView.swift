@@ -21,6 +21,7 @@ struct FeedView: View {
     /// Postfach oben rechts (seit die untere Leiste „Karte“ hat).
     var onOpenInbox: () -> Void = {}
     @StateObject private var chatBadge = ChatBadgeViewModel()
+    @StateObject private var feedAds = FeedAdCoordinator()
     @ObservedObject private var storySeen = StorySeenStore.shared
     var isActive: Bool = true
 
@@ -214,6 +215,18 @@ struct FeedView: View {
 
     @ViewBuilder
     private var content: some View {
+        contentBody
+            // Freiwilliges Belohnungs-Angebot alle 10 Videos: gegen eine kurze Werbung 5 weitere Videos.
+            .alert(featureText("5 weitere Videos?", "5 more videos?"), isPresented: $vm.rewardNudgeDue) {
+                Button(featureText("Ja, ansehen", "Yes, watch")) { if let user { Task { await vm.watchAdForMoreViews(user: user) } } }
+                Button(featureText("Später", "Later"), role: .cancel) { }
+            } message: {
+                Text(featureText("Sieh dir eine kurze Werbung an und schau 5 weitere Videos. Freiwillig.", "Watch a short ad and get 5 more videos. Optional."))
+            }
+    }
+
+    @ViewBuilder
+    private var contentBody: some View {
         if let user {
             if vm.isLoading && vm.items.isEmpty {
                 ContentLoadingView()
@@ -229,11 +242,13 @@ struct FeedView: View {
                 else if vm.followingOnly,let error=vm.followingLoadError,stream.isEmpty {ErrorStateView(message:error){Task{await vm.refreshFollowing()}}}
                 else if !vm.followingOnly,let error=vm.videosLoadError,stream.isEmpty {ErrorStateView(message:error){Task{await vm.load(user:user)}}}
                 else if vm.viewLimitReached {
-                    ViewLimitBlocker(remainingSeconds: vm.viewLimitSecondsRemaining, onOpenProfile: onOpenOwnProfile)
+                    ViewLimitBlocker(remainingSeconds: vm.viewLimitSecondsRemaining, onOpenProfile: onOpenOwnProfile,
+                                     onWatchAd: AdConfig.feedAdsEnabled && !user.isPlus ? { Task { await vm.watchAdForMoreViews(user: user) } } : nil)
                 } else if stream.isEmpty {
                     EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch nichts Passendes.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have nothing matching here yet."):featureText("Noch nichts in dieser Kategorie.","Nothing in this category yet."),systemImage:"play.square.stack")
                 } else {
-                    ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate && !showWeeklyTop && !showShowcase, onAuthorTap: openAuthor)
+                    ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate && !showWeeklyTop && !showShowcase,
+                                    ads: feedAds, adTopInset: headerHeight + DeviceSafeArea.top, onAuthorTap: openAuthor)
                 }
             }
         }
@@ -413,6 +428,8 @@ struct FeedView: View {
 private struct ViewLimitBlocker: View {
     let remainingSeconds: Int
     let onOpenProfile: () -> Void
+    /// Freiwillig: Werbung ansehen und 5 weitere Videos freischalten (nur Android-gleiches Verhalten, nicht Plus).
+    var onWatchAd: (() -> Void)?
 
     private var countdown: String {
         let minutes = remainingSeconds / 60
@@ -432,12 +449,23 @@ private struct ViewLimitBlocker: View {
                 .font(.subheadline)
                 .foregroundColor(AppColor.textSecondary)
                 .multilineTextAlignment(.center)
+            if let onWatchAd {
+                Button(action: onWatchAd) {
+                    Label(featureText("Werbung ansehen · 5 weitere Videos", "Watch an ad · 5 more videos"), systemImage: "play.rectangle.fill")
+                        .font(.headline)
+                        .foregroundColor(AppColor.onBrand)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .background(AppColor.brandGradient, in: Capsule())
+                }
+                .padding(.top, 4)
+            }
             Button("Zum Profil", action: onOpenProfile)
-                .font(.headline)
-                .foregroundColor(AppColor.onBrand)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .background(AppColor.brandGradient, in: Capsule())
+                .font(onWatchAd == nil ? .headline : .subheadline.weight(.semibold))
+                .foregroundColor(onWatchAd == nil ? AppColor.onBrand : AppColor.accent)
+                .padding(.horizontal, onWatchAd == nil ? 24 : 0)
+                .padding(.vertical, onWatchAd == nil ? 12 : 6)
+                .background(onWatchAd == nil ? AnyShapeStyle(AppColor.brandGradient) : AnyShapeStyle(Color.clear), in: Capsule())
                 .padding(.top, 4)
         }
         .padding(32)

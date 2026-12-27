@@ -519,7 +519,7 @@ final class AuthViewModel: ObservableObject {
         guard let user = Auth.auth().currentUser else { throw AuthRepositoryError.notSignedIn }
         let providers = Set(user.providerData.map(\.providerID))
         if providers.contains("google.com") {
-            guard let viewController = TopViewController.current() else { throw AuthRepositoryError.reauthenticationRequired }
+            guard let viewController = AdService.topViewController() else { throw AuthRepositoryError.reauthenticationRequired }
             let credential = try await googleCredential(presenting: viewController)
             try await user.reauthenticate(with: credential)
         } else if providers.contains("password"), let email = user.email {

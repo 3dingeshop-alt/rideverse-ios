@@ -106,6 +106,7 @@ struct ClubsView: View {
                             .font(.subheadline).foregroundColor(AppColor.textSecondary)
                     }
                 }
+                if showsClubs { InlineAdSlot(place: .clubs) }
             }
             .padding(RVSpacing.l)
         }
@@ -127,6 +128,11 @@ struct ClubsView: View {
         .task { await model.load(); await loadNearby() }
         .refreshable { await model.load(); await loadNearby() }
         .onChange(of: query) { text in Task { await model.search(text) } }
+    }
+
+    /// Werbung nur unter echten Clubs, nie auf einer leeren Seite.
+    private var showsClubs: Bool {
+        query.trimmingCharacters(in: .whitespaces).count >= 2 ? !model.results.isEmpty : !(model.popular.isEmpty && model.newest.isEmpty)
     }
 
     private func loadNearby() async {

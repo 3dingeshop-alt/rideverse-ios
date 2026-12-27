@@ -6,8 +6,6 @@ import SwiftUI
 enum RVType {
     /// Großer Seitentitel, Name des aktiven Fahrzeugs.
     static let display = Font.title.weight(.heavy).width(.expanded)
-    /// Ein einziges großes Wort in einem Vollbild-Moment (Dankeschön).
-    static let celebration = Font.largeTitle.weight(.black).width(.expanded)
     /// Überschrift über einer Gruppe.
     static let section = Font.footnote.weight(.bold).width(.expanded)
     /// Kennzahl (Follower, Kilometer).

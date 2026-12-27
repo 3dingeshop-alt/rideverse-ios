@@ -8,6 +8,7 @@ struct ProfileMenuView: View {
     @StateObject private var safety = SafetyViewModel()
     @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.system.rawValue
     @State private var confirmDelete = false
+    @State private var adMessage: String?
     @State private var confirmLogout = false
     /// Vorschau der Startanimation zum Jahreswechsel (nur Admin).
     @State private var showNewYearPreview = false
@@ -47,20 +48,14 @@ struct ProfileMenuView: View {
                 RVListRow(icon: "scooter", title: featureText("Meine Fahrzeuge", "My vehicles"), subtitle: featureText("Interessen im Feed und Fahrzeuge in der Garage", "Feed interests and garage vehicles"))
             }.buttonStyle(.plain)
             RVDivider()
+            if AdFreeRow.isOffered(for: user) {
+                AdFreeRow(user: user) { adMessage = $0 }
+                RVDivider()
+            }
             NavigationLink { CreatorAccessView(user: user) } label: {
                 RVListRow(icon: "video.badge.plus", title: featureText("Längere Videos", "Longer videos"), subtitle: featureText("Bis zu 120 Sekunden freischalten", "Unlock up to 120 seconds"))
             }.buttonStyle(.plain)
         }
-    }
-
-    /// Unterstützen läuft unter iOS nur über Käufe bei Apple (Richtlinie 3.1.1), nie über einen Link nach draußen.
-    private var coffeeRow: some View {
-        RVGroup {
-            Button { CoffeeStore.shared.open() } label: {
-                RVListRow(icon: "cup.and.saucer.fill", title: featureText("Kaffee ausgeben", "Buy us a coffee"), subtitle: featureText("Einmalig, kein Abo", "One-time, no subscription"), tint: AppColor.orange)
-            }.buttonStyle(.plain)
-        }
-        .padding(.top, RVSpacing.l)
     }
 
     @ViewBuilder private func privacySection(_ user: User) -> some View {
@@ -134,6 +129,7 @@ struct ProfileMenuView: View {
                     RVListRow(icon: "key", title: featureText("Passwort ändern", "Change password"), subtitle: featureText("Ohne erneute Anmeldung", "No need to sign in again"))
                 }.buttonStyle(.plain)
             }
+            // Kein Spendenlink unter iOS: App Store Richtlinie 3.1.1 erlaubt Zahlungen nur per In-App-Kauf.
         }
     }
 
@@ -176,13 +172,15 @@ struct ProfileMenuView: View {
     }
 
     var body: some View {
+        menu.toast($adMessage)
+    }
+
+    private var menu: some View {
         ScrollView {
             if let user = auth.currentUser {
                 VStack(spacing: 0) {
                     // Sortiert nach dem, was man am häufigsten braucht: Profil, Privatsphäre, Aussehen, Konto, Hilfe.
                     profileHeader(user)
-
-                    if CoffeeStore.isVisible(for: user) { coffeeRow }
 
                     profileSection(user)
 
