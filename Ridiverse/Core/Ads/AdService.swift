@@ -20,7 +20,7 @@ enum AdConfig {
     static let nativeTestID = "ca-app-pub-3940256099942544/3986624511"
     /// Video mit Prämie vor dem Wechsel der Profil-Animation, dazu Googles öffentlicher Testblock.
     static var rewardedEffectID: String { value("RVAdRewardedEffectID") }
-    /// Kleine Anzeige in Listen (Termine, Clubs, Garage) und freiwilliges Video für „24 Stunden ohne Werbung“.
+    /// Kleine Anzeige in Listen (Clubs, Garage) und freiwilliges Video für „24 Stunden ohne Werbung“.
     static var nativeListID: String { value("RVAdNativeListID") }
     static var rewardedAdFreeID: String { value("RVAdRewardedAdFreeID") }
     static let rewardedTestID = "ca-app-pub-3940256099942544/1712485313"

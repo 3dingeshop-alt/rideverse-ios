@@ -8,7 +8,6 @@ enum ZweitaktViewMode: String, CaseIterable { case list, map }
 /// Vorgabe des Partners: In diesem Bereich und auf dem Weg dorthin gibt es keine bezahlbaren Optionen, keine In-App-Zahlung
 /// und keine Plus-Hinweise – alles bleibt kostenlos. Die Farben folgen der gewählten Farbwelt (`AppColor`).
 struct ZweitaktView: View {
-    @EnvironmentObject private var auth: AuthViewModel
     @StateObject private var store = ZweitaktStore()
     @ObservedObject private var favorites = ZweitaktFavorites.shared
     @State private var mode: ZweitaktViewMode = .list
@@ -271,7 +270,6 @@ struct ZweitaktView: View {
                     ForEach(month.events) { event in
                         NavigationLink(value: event) { ZweitaktEventRow(event: event, distanceKm: store.distanceKm(event)) }
                             .buttonStyle(RVPressStyle(scale: 0.98))
-                        if event.id == adAnchorId { InlineAdListSlot(place: .zweitakt) }
                     }
                 }
                 if store.hiddenCount > 0 {
@@ -282,15 +280,7 @@ struct ZweitaktView: View {
                     }
                 }
             }
-            .preloadsInlineAd(.zweitakt, for: auth.currentUser)
         }
-    }
-
-    /// Termin, hinter dem die eine Anzeige der Liste steht.
-    private var adAnchorId: String? {
-        guard let user = auth.currentUser, InlineAdStore.isOn(.zweitakt, for: user) else { return nil }
-        let events = store.pagedEvents
-        return InlineAdPolicy.anchorIndex(count: events.count).map { events[$0].id }
     }
 
     private func monthHeader(_ month: ZweitaktMonth) -> some View {

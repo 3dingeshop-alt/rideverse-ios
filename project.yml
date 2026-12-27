@@ -118,7 +118,7 @@ targets:
         # Anzeigenblock "Videofeed nativ iOS" (25.12.2026). Eingeschaltet wird per Remote Config feed_ads_enabled.
         ADMOB_NATIVE_FEED_ID: "ca-app-pub-1601769539347166/2385077335"
         ADMOB_REWARDED_EFFECT_ID: "ca-app-pub-1601769539347166/1968621855"
-        # Kleine Anzeigen in Terminen, Clubs und Garage sowie Video fuer 24 Stunden ohne Werbung (27.12.2026).
+        # Kleine Anzeigen in Clubs und Garage sowie Video fuer 24 Stunden ohne Werbung (27.12.2026).
         ADMOB_NATIVE_LIST_ID: "ca-app-pub-1601769539347166/1076858345"
         ADMOB_REWARDED_AD_FREE_ID: "ca-app-pub-1601769539347166/3576909504"
     dependencies:
