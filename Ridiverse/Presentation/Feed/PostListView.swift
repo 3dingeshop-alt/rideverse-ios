@@ -7,6 +7,8 @@ struct PostListView: View {
     let user: User
     @ObservedObject var vm: FeedViewModel
     let topInset: CGFloat
+    /// Anzeigen zwischen den Beiträgen; nur der Reiter „Beiträge“ übergibt einen eigenen Koordinator.
+    @ObservedObject var ads: FeedAdCoordinator = .disabled
     let onAuthorTap: (String) -> Void
 
     private let topAnchorId = "feedTopAnchor"
@@ -20,16 +22,23 @@ struct PostListView: View {
                     Color.clear
                         .frame(height: topInset + 4)
                         .id(topAnchorId)
-                    ForEach(items) { item in
-                        if case .post(let post) = item {
-                            ReportedContent(key: "posts/\(post.id)") {
-                                PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
+                    ForEach(ads.pages(items)) { page in
+                        switch page {
+                        case .item(let item):
+                            if case .post(let post) = item {
+                                ReportedContent(key: "posts/\(post.id)") {
+                                    PostCard(post: post, user: user, vm: vm, onAuthorTap: onAuthorTap)
+                                }
+                                .onAppear {
+                                    vm.watchLikes(item)
+                                    vm.onPostShown(item)
+                                    vm.loadMoreIfNeeded(after: item.id)
+                                    ads.pageShown(item.id, items: items, user: user)
+                                }
                             }
-                            .onAppear {
-                                vm.watchLikes(item)
-                                vm.onPostShown(item)
-                                vm.loadMoreIfNeeded(after: item.id)
-                            }
+                        case .ad(let id, let ad):
+                            InlineAdCard(ad: ad, showsMedia: true)
+                                .onAppear { ads.pageShown(id, items: items, user: user) }
                         }
                     }
                 }

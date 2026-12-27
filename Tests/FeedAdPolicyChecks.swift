@@ -19,6 +19,10 @@ import Foundation
         precondition(positions(items: 200, settings: FeedAdSettings(), shownBefore: 7).count == 1)
         precondition(positions(items: 200, settings: FeedAdSettings(), shownBefore: 8).isEmpty)
 
+        // Reiter „Beiträge“: eigene Standardwerte, auch wenn Remote Config leer ist.
+        let posts = FeedAdSettings(first: 0, every: 0, perDay: 0, standard: FeedAdSettings(first: 5, every: 8, perDay: 5))
+        precondition(positions(items: 100, settings: posts) == [5, 13, 21, 29, 37])
+
         // Zurückblättern zählt nicht.
         var policy = FeedAdPolicy()
         for _ in 0..<50 { policy.itemSeen("gleich") }

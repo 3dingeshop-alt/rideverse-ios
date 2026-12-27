@@ -22,12 +22,11 @@ final class InlineAdStore: ObservableObject {
     private static let maxAge: TimeInterval = 55 * 60
 
     static func isOn(_ place: InlineAdPlace, for user: User) -> Bool {
-        guard FeatureSwitch.listAds, !AdFreePass.isActive(user.uid), !RideSafetyMonitor.shared.rideActive else { return false }
+        guard FeatureSwitch.listAds, !RideSafetyMonitor.shared.rideActive else { return false }
         return isOffered(place, for: user)
     }
 
-    /// Bekommt dieses Konto hier überhaupt Werbung (unabhängig von „24 Stunden ohne Werbung“)?
-    static func isOffered(_ place: InlineAdPlace, for user: User) -> Bool {
+    private static func isOffered(_ place: InlineAdPlace, for user: User) -> Bool {
         if user.role == .admin { return true }
         guard AdConfig.isValid(AdConfig.nativeListID), RemoteConfig.remoteConfig()[place.remoteKey].boolValue else { return false }
         return FeedAdPolicy.isEligible(isPlus: user.isPlus, isChildOrUnknown: AdService.ageFlags(for: user).1)

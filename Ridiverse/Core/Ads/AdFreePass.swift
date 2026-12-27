@@ -1,10 +1,10 @@
 import Foundation
 
-/// Laufzeit von „24 Stunden ohne Werbung“. Reine Logik, geprüft in `Tests/InlineAdPolicyChecks.swift`.
+/// Laufzeit von „1 Stunde ohne Werbung“ im Videofeed. Reine Logik, geprüft in `Tests/InlineAdPolicyChecks.swift`.
 enum AdFreePassPolicy {
-    static let seconds: TimeInterval = 24 * 60 * 60
+    static let seconds: TimeInterval = 60 * 60
 
-    /// Nie länger als 24 Stunden ab jetzt: Eine vorgestellte und wieder zurückgestellte Uhr verlängert nichts.
+    /// Nie länger als eine Stunde ab jetzt: Eine vorgestellte und wieder zurückgestellte Uhr verlängert nichts.
     static func isActive(until: TimeInterval, now: TimeInterval) -> Bool { until > now && until - now <= seconds }
 }
 

@@ -18,16 +18,31 @@ enum FeedPage: Identifiable {
     }
 }
 
-/// Entscheidet, wann und hinter welchem Beitrag eine Anzeige steht. Eingeschaltet wird über Remote Config (`feed_ads_enabled`).
+/// Entscheidet, wann und hinter welchem Beitrag eine Anzeige steht. Eingeschaltet wird über Remote Config (`feed_ads_enabled`, `post_ads_enabled`).
 /// Admin-Konten sehen immer Googles Testanzeigen: zum Prüfen vor dem Einschalten, und damit nie jemand vom Team echte Anzeigen antippt.
 @MainActor
 final class FeedAdCoordinator: ObservableObject {
+    /// Videofeed oder Reiter „Beiträge“: je eigene Schalter, Abstände und Tagesgrenze.
+    enum Place: String {
+        case videos = "feed_ads"
+        case posts = "post_ads"
+
+        /// Gilt, solange Remote Config nichts anderes sagt. Beiträge gibt es weniger als Videos.
+        var standard: FeedAdSettings {
+            switch self {
+            case .videos: return FeedAdSettings()
+            case .posts: return FeedAdSettings(first: 5, every: 8, perDay: 5)
+            }
+        }
+    }
+
     /// Für Pager ohne Werbung (Videos im Profil).
-    static let disabled = FeedAdCoordinator(allowed: false)
+    static let disabled = FeedAdCoordinator(.videos, allowed: false)
 
     /// Anzeige je Beitrag, hinter dem sie steht.
     @Published private var placed: [String: GADNativeAd] = [:]
 
+    private let place: Place
     private let allowed: Bool
     private let loader = FeedAdLoader()
     private var policy = FeedAdPolicy()
@@ -44,7 +59,10 @@ final class FeedAdCoordinator: ObservableObject {
     /// Google lässt geladene Anzeigen nach einer Stunde verfallen.
     private static let maxAge: TimeInterval = 55 * 60
 
-    init(allowed: Bool = true) { self.allowed = allowed }
+    init(_ place: Place, allowed: Bool = true) {
+        self.place = place
+        self.allowed = allowed
+    }
 
     func pages(_ items: [FeedItem]) -> [FeedPage] {
         guard !placed.isEmpty else { return items.map { .item($0) } }
@@ -61,15 +79,17 @@ final class FeedAdCoordinator: ObservableObject {
         requestConfig()
         if id.hasPrefix(FeedPage.adPrefix) { adShown(String(id.dropFirst(FeedPage.adPrefix.count))); return }
 
-        policy.itemSeen(id)
-        guard Self.isOffered(for: user), let index = items.firstIndex(where: { $0.id == id }) else { return }
+        let isNew = policy.itemSeen(id)
+        guard Self.isOffered(place, for: user), let index = items.firstIndex(where: { $0.id == id }) else { return }
         releaseStaleAnchor(currentIndex: index, items: items)
-        // „24 Stunden ohne Werbung“: auch die schon gesetzte, noch nicht gesehene Anzeige verschwindet (sie steht immer weiter hinten).
-        if AdFreePass.isActive(user.uid) {
+        // „1 Stunde ohne Werbung“ gilt nur im Videofeed: auch die schon gesetzte, noch nicht gesehene Anzeige verschwindet (sie steht immer weiter hinten).
+        if place == .videos, AdFreePass.isActive(user.uid) {
             if let anchor = pendingAnchor { placed[anchor] = nil; pendingAnchor = nil }
             return
         }
-        let settings = Self.settings
+        // Beim Zurückscrollen in der Beitragsliste würde eine neue Anzeige sichtbare Beiträge verschieben.
+        guard place == .videos || isNew else { return }
+        let settings = self.settings
         // Testanzeigen der Admins zählen nicht gegen die Tagesgrenze, sonst ist nach acht Stück kein Prüfen mehr möglich.
         let today = user.role == .admin ? 0 : shownToday
         if policy.shouldPlace(settings, shownToday: today), pendingAnchor == nil, let ad = takeReadyAd(), index + 1 < items.count {
@@ -122,7 +142,7 @@ final class FeedAdCoordinator: ObservableObject {
         let owner = user.uid
         Task {
             guard await AdService.shared.prepare(for: user, allowPlus: user.role == .admin) else { loading = false; return }
-            loader.load(unitID: Self.unitID(for: user)) { [weak self] ad in
+            loader.load(unitID: unitID(for: user)) { [weak self] ad in
                 Task { @MainActor in
                     guard let self else { return }
                     self.loading = false
@@ -134,22 +154,24 @@ final class FeedAdCoordinator: ObservableObject {
 
     // MARK: - Einstellungen
 
-    /// Bekommt dieses Konto Anzeigen im Feed (unabhängig von „24 Stunden ohne Werbung“)?
-    static func isOffered(for user: User) -> Bool {
+    /// Bekommt dieses Konto Anzeigen im Feed (unabhängig von „1 Stunde ohne Werbung“)?
+    static func isOffered(_ place: Place, for user: User) -> Bool {
         if user.role == .admin { return true }
-        guard AdConfig.nativeFeedEnabled, RemoteConfig.remoteConfig()["feed_ads_enabled"].boolValue else { return false }
+        guard AdConfig.nativeFeedEnabled, RemoteConfig.remoteConfig()["\(place.rawValue)_enabled"].boolValue else { return false }
         return FeedAdPolicy.isEligible(isPlus: user.isPlus, isChildOrUnknown: AdService.ageFlags(for: user).1)
     }
 
-    private static func unitID(for user: User) -> String {
-        user.role == .admin ? AdConfig.nativeTestID : AdConfig.nativeFeedID
+    private func unitID(for user: User) -> String {
+        if user.role == .admin { return AdConfig.nativeTestID }
+        return place == .videos ? AdConfig.nativeFeedID : AdConfig.nativeListID
     }
 
-    private static var settings: FeedAdSettings {
+    private var settings: FeedAdSettings {
         let config = RemoteConfig.remoteConfig()
-        return FeedAdSettings(first: config["feed_ads_first"].numberValue.intValue,
-                              every: config["feed_ads_every"].numberValue.intValue,
-                              perDay: config["feed_ads_per_day"].numberValue.intValue)
+        return FeedAdSettings(first: config["\(place.rawValue)_first"].numberValue.intValue,
+                              every: config["\(place.rawValue)_every"].numberValue.intValue,
+                              perDay: config["\(place.rawValue)_per_day"].numberValue.intValue,
+                              standard: place.standard)
     }
 
     /// Einmal je Start; Firebase selbst fragt höchstens im eingestellten Abstand beim Server nach.
@@ -161,8 +183,8 @@ final class FeedAdCoordinator: ObservableObject {
 
     // MARK: - Tagesgrenze (je Konto auf diesem Gerät)
 
-    private var countKey: String { "feed_ads_count_" + (uid ?? "") }
-    private var dayKey: String { "feed_ads_day_" + (uid ?? "") }
+    private var countKey: String { "\(place.rawValue)_count_" + (uid ?? "") }
+    private var dayKey: String { "\(place.rawValue)_day_" + (uid ?? "") }
     private static var today: String {
         let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
         return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"

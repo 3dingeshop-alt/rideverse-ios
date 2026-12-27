@@ -9,8 +9,7 @@ struct FeedAdSettings: Equatable {
     init() {}
 
     /// Fehlende Werte (0) ergeben den Standard. `perDay` darf nicht auf 0 stehen, zum Abschalten gibt es `feed_ads_enabled`.
-    init(first: Int, every: Int, perDay: Int) {
-        let standard = FeedAdSettings()
+    init(first: Int, every: Int, perDay: Int, standard: FeedAdSettings = FeedAdSettings()) {
         self.first = first > 0 ? min(max(first, 5), 100) : standard.first
         self.every = every > 0 ? min(max(every, 5), 100) : standard.every
         self.perDay = perDay > 0 ? min(perDay, 20) : standard.perDay
@@ -32,8 +31,12 @@ struct FeedAdPolicy {
     static func isEligible(isPlus: Bool, isChildOrUnknown: Bool) -> Bool { !isPlus && !isChildOrUnknown }
 
     /// Zurückblättern zählt nicht noch einmal.
-    mutating func itemSeen(_ id: String) {
-        if seen.insert(id).inserted { sinceLastAd += 1 }
+    /// - Returns: `true`, wenn dieser Beitrag zum ersten Mal gezeigt wird.
+    @discardableResult
+    mutating func itemSeen(_ id: String) -> Bool {
+        guard seen.insert(id).inserted else { return false }
+        sinceLastAd += 1
+        return true
     }
 
     mutating func adSeen() {

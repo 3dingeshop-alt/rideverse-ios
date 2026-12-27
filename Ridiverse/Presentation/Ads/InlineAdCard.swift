@@ -1,11 +1,12 @@
 import SwiftUI
 import GoogleMobileAds
 
-/// Kleine gekennzeichnete Anzeige im Stil einer Listenzeile: Bild, Titel, Text und Knopf.
+/// Gekennzeichnete Anzeige im Stil einer Listenzeile: Symbol, Titel, Text und Knopf; zwischen Beiträgen zusätzlich mit großem Bild.
 struct InlineAdCard: UIViewRepresentable {
     let ad: GADNativeAd
+    var showsMedia = false
 
-    func makeUIView(context: Context) -> InlineAdCardView { InlineAdCardView() }
+    func makeUIView(context: Context) -> InlineAdCardView { InlineAdCardView(showsMedia: showsMedia) }
     func updateUIView(_ view: InlineAdCardView, context: Context) { view.show(ad) }
     static func dismantleUIView(_ view: InlineAdCardView, coordinator: ()) { view.nativeAd = nil }
 
@@ -20,7 +21,10 @@ struct InlineAdCard: UIViewRepresentable {
 final class InlineAdCardView: LabeledNativeAdView {
     private static let iconSize: CGFloat = 48
 
-    init() {
+    /// Breite zu Höhe des großen Bildes; hohe Bilder stehen mittig darin.
+    private static let mediaRatio: CGFloat = 16 / 9
+
+    init(showsMedia: Bool) {
         super.init(textColor: UIColor(AppColor.textPrimary), mutedColor: UIColor(AppColor.textSecondary))
         backgroundColor = UIColor(AppColor.surface)
         layer.cornerRadius = RVRadius.l
@@ -50,6 +54,15 @@ final class InlineAdCardView: LabeledNativeAdView {
             icon.widthAnchor.constraint(equalToConstant: Self.iconSize),
             icon.heightAnchor.constraint(equalToConstant: Self.iconSize),
         ])
+        if showsMedia {
+            let media = GADMediaView()
+            media.contentMode = .scaleAspectFit
+            media.layer.cornerRadius = RVRadius.s
+            media.clipsToBounds = true
+            column.insertArrangedSubview(media, at: 1)
+            media.widthAnchor.constraint(equalTo: media.heightAnchor, multiplier: Self.mediaRatio).isActive = true
+            mediaView = media
+        }
         connect()
     }
 

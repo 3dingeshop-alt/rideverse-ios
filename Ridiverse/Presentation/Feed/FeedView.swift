@@ -1,12 +1,5 @@
 import SwiftUI
 
-private struct HeaderHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 /// Feed-Tab: oben „Für dich“/„Gefolgt“/„Beiträge“ und Fahrzeug-Filter, darunter der Vollbild-Pager mit Videos (sehr selten ein Bild)
 /// oder die Beitragsliste.
 struct FeedView: View {
@@ -21,11 +14,14 @@ struct FeedView: View {
     /// Postfach oben rechts (seit die untere Leiste „Karte“ hat).
     var onOpenInbox: () -> Void = {}
     @StateObject private var chatBadge = ChatBadgeViewModel()
-    @StateObject private var feedAds = FeedAdCoordinator()
+    @StateObject private var feedAds = FeedAdCoordinator(.videos)
+    @StateObject private var postAds = FeedAdCoordinator(.posts)
     @ObservedObject private var storySeen = StorySeenStore.shared
     var isActive: Bool = true
 
-    @State private var headerHeight: CGFloat = 0
+    /// Höhe bei normaler Schriftgröße, bis die echte gemessen ist (Reiter, Filterzeile und Abstände).
+    private static let standardHeaderHeight: CGFloat = 92
+    @State private var headerHeight: CGFloat = FeedView.standardHeaderHeight
     @State private var chatUid:String?
     @State private var openUid: String?
     /// Vorschläge für die Suche: die häufigsten Hashtags der geladenen Videos.
@@ -258,7 +254,7 @@ struct FeedView: View {
     private func postsBody(_ user: User) -> some View {
         let posts = vm.posts
         if !posts.isEmpty {
-            PostListView(items: posts, user: user, vm: vm, topInset: 0, onAuthorTap: openAuthor)
+            PostListView(items: posts, user: user, vm: vm, topInset: 0, ads: postAds, onAuthorTap: openAuthor)
                 .padding(.bottom, tabBarHeight)
         } else if let error = vm.postsLoadError {
             ErrorStateView(message: error) { Task { await vm.load(user: user) } }
@@ -341,8 +337,16 @@ struct FeedView: View {
         .frame(maxWidth:.infinity,alignment:.leading)
         // Knapp danebengetippt: Das Video bzw. Bild unter der Kopfleiste darf den Tipp nicht bekommen (Pause, Like).
         .background(Color.clear.contentShape(Rectangle()).onTapGesture {})
-        .background(GeometryReader {proxy in Color.clear.preference(key:HeaderHeightKey.self,value:proxy.size.height)})
-        .onPreferenceChange(HeaderHeightKey.self) {headerHeight=$0}
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear { measureHeader(proxy.size.height) }
+                .onChange(of: proxy.size.height) { measureHeader($0) }
+        })
+    }
+
+    /// Unter der Kopfleiste beginnen Anzeigen und Hinweise; 0 aus einem unfertigen Aufbau zählt nicht.
+    private func measureHeader(_ height: CGFloat) {
+        if height > 0 { headerHeight = height }
     }
 
     /// Bestenliste: der Punkt zeigt, dass man sie heute noch nicht angesehen hat.
