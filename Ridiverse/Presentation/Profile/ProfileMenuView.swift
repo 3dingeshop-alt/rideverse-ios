@@ -182,7 +182,7 @@ struct ProfileMenuView: View {
                     // Sortiert nach dem, was man am häufigsten braucht: Profil, Privatsphäre, Aussehen, Konto, Hilfe.
                     profileHeader(user)
 
-                    coffeeRow
+                    if CoffeeStore.isVisible(for: user) { coffeeRow }
 
                     profileSection(user)
 

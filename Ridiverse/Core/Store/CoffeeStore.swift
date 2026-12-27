@@ -8,6 +8,13 @@ import StoreKit
 final class CoffeeStore: ObservableObject {
     static let shared = CoffeeStore()
 
+    /// Schalter für alle Einstiege. Erst auf `true` stellen, wenn der Apple-Vertrag für bezahlte Apps aktiv ist und die drei
+    /// Käufe mit der Version eingereicht werden. Bis dahin sehen nur Admins den Kaffee: Apple lehnt sichtbare Funktionen ab,
+    /// die noch nicht gehen (Richtlinie 2.1, auch „bald verfügbar“).
+    static let isReleased = false
+
+    static func isVisible(for user: User?) -> Bool { isReleased || user?.role == .admin }
+
     enum LoadState { case idle, loading, ready, unavailable }
 
     @Published private(set) var products: [CoffeeSize: StoreKit.Product] = [:]

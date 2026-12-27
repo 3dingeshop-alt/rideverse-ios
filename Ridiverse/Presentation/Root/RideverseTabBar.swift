@@ -41,6 +41,8 @@ struct RideverseTabBar: View {
     let rideActive: Bool
     /// Zweitaktkalender nur für Nutzer mit Simson.
     var showsZweitakt: Bool = true
+    /// Kaffee erst, wenn die Käufe freigegeben sind (`CoffeeStore.isVisible`).
+    var showsCoffee: Bool = false
     @Namespace private var pillSpace
 
     private struct Item {
@@ -82,7 +84,7 @@ struct RideverseTabBar: View {
                     CreateButton { CreateRequest.shared.pending = true }
                 }
                 // Der Kaffee ist wie das „+“ eine Aktion und kein Tab; er steht immer direkt vor dem Profil.
-                if index == items.count - 2 {
+                if showsCoffee && index == items.count - 2 {
                     CoffeeButton { CoffeeStore.shared.open() }
                 }
             }

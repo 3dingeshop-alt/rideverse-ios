@@ -298,7 +298,7 @@ struct RootView: View {
             ZStack(alignment: .bottom) {
                 tabContent
                 if !keyboardVisible && !tabBarVisibility.hidden {
-                    RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive, showsZweitakt: showsZweitakt)
+                    RideverseTabBar(selection: $selectedTab, rideActive: rideMonitor.rideActive, showsZweitakt: showsZweitakt, showsCoffee: CoffeeStore.isVisible(for: auth.currentUser))
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
