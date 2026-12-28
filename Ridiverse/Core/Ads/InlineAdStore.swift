@@ -29,7 +29,7 @@ final class InlineAdStore: ObservableObject {
     private static func isOffered(_ place: InlineAdPlace, for user: User) -> Bool {
         if user.role == .admin { return true }
         guard AdConfig.isValid(AdConfig.nativeListID), RemoteConfig.remoteConfig()[place.remoteKey].boolValue else { return false }
-        return FeedAdPolicy.isEligible(isPlus: user.isPlus, isChildOrUnknown: AdService.ageFlags(for: user).1)
+        return FeedAdPolicy.isEligible(isPlus: user.isPlus)
     }
 
     func ad(_ place: InlineAdPlace, for user: User) -> GADNativeAd? {

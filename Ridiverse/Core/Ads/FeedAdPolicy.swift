@@ -29,8 +29,8 @@ struct FeedAdPolicy {
 
     init() {}
 
-    /// Unter 14 (Kinder-Modus), unbekanntes Alter und Plus: keine Werbung.
-    static func isEligible(isPlus: Bool, isChildOrUnknown: Bool) -> Bool { !isPlus && !isChildOrUnknown }
+    /// Plus: keine Werbung. Das Alter kennt die App nicht.
+    static func isEligible(isPlus: Bool) -> Bool { !isPlus }
 
     /// Zurückblättern zählt nicht noch einmal.
     /// - Returns: `true`, wenn dieser Beitrag zum ersten Mal gezeigt wird.

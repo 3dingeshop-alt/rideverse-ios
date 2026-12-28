@@ -11,7 +11,7 @@ enum EffectAdGate {
         guard let user, FeatureSwitch.effectAds else { return false }
         if user.role == .admin { return true }
         guard AdConfig.isValid(AdConfig.rewardedEffectID), RemoteConfig.remoteConfig()["effect_ads_enabled"].boolValue else { return false }
-        return FeedAdPolicy.isEligible(isPlus: user.isPlus, isChildOrUnknown: AdService.ageFlags(for: user).1)
+        return FeedAdPolicy.isEligible(isPlus: user.isPlus)
     }
 
     static func needsAd(_ effect: String, active: String, user: User?) -> Bool {

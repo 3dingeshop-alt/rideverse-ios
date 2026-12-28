@@ -35,9 +35,8 @@ import Foundation
         // Keine Grenze von 20 mehr: 30 am Tag vom Server gelten auch.
         precondition(FeedAdSettings(first: 8, every: 10, perDay: 30).perDay == 30)
 
-        precondition(FeedAdPolicy.isEligible(isPlus: false, isChildOrUnknown: false))
-        precondition(!FeedAdPolicy.isEligible(isPlus: true, isChildOrUnknown: false))
-        precondition(!FeedAdPolicy.isEligible(isPlus: false, isChildOrUnknown: true))
+        precondition(FeedAdPolicy.isEligible(isPlus: false))
+        precondition(!FeedAdPolicy.isEligible(isPlus: true))
         print("Feed ad policy checks passed")
     }
 }

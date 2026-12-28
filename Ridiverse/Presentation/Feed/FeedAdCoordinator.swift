@@ -158,7 +158,7 @@ final class FeedAdCoordinator: ObservableObject {
     static func isOffered(_ place: Place, for user: User) -> Bool {
         if user.role == .admin { return true }
         guard AdConfig.nativeFeedEnabled, RemoteConfig.remoteConfig()["\(place.rawValue)_enabled"].boolValue else { return false }
-        return FeedAdPolicy.isEligible(isPlus: user.isPlus, isChildOrUnknown: AdService.ageFlags(for: user).1)
+        return FeedAdPolicy.isEligible(isPlus: user.isPlus)
     }
 
     private func unitID(for user: User) -> String {
