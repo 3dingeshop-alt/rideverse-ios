@@ -536,6 +536,8 @@ enum VideoPreparation {
     /// Wandelt das Video in ein kompaktes MP4 um (kleiner Upload, überall abspielbar). Schlägt die
     /// Umwandlung fehl, wird die Originaldatei zurückgegeben. HDR wird dabei zu normalem Farbraum (`HDRToSDR`).
     static func compressToMP4(_ url: URL, highQuality: Bool) async -> URL {
+        // Videos aus der Bearbeitung sind schon fertig verkleinert; ein zweiter Durchgang kostet nur Schärfe und Akku.
+        if StudioReady.contains(url) { return url }
         let asset = AVURLAsset(url: url)
         // Upload quality is shared by free and Plus accounts; export still compresses to MP4.
         let preset = AVAssetExportPreset1920x1080

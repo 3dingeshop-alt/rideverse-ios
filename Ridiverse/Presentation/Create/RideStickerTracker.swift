@@ -42,11 +42,12 @@ final class RideStickerTracker: NSObject, ObservableObject, CLLocationManagerDel
         last = nil
     }
 
-    func beginRecording() {
+    /// Bei weiteren Abschnitten zählt die Strecke weiter.
+    func beginRecording(continuing: Bool) {
         recordingStart = Date()
-        meters = 0
-        km = 0
-        samples = [RideStickerSample(time: 0, kmh: kmh, km: 0)]
+        if !continuing { meters = 0 }
+        km = meters / 1000
+        samples = [RideStickerSample(time: 0, kmh: kmh, km: km)]
     }
 
     func endRecording() {

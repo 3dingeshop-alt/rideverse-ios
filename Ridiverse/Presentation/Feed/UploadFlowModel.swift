@@ -6,7 +6,7 @@ import FirebaseFunctions
 /// das eigentliche Hochladen übernimmt weiter `FeedViewModel` (bestehende Upload-Logik, kein neuer Server-Weg).
 @MainActor
 final class UploadFlowModel: ObservableObject {
-    @Published var step: UploadStep = .select
+    @Published var step: UploadStep = .details
     @Published var kind: UploadKind = .video
     @Published var category: VehicleCategory
     @Published var caption = ""
@@ -79,13 +79,16 @@ final class UploadFlowModel: ObservableObject {
 
     // MARK: Laden
 
-    func loadDraftAndAllowance(uid: String?) async {
-        if !draftLoaded, let uid {
-            draftLoaded = true
-            caption = ComposerDraft.caption(uid)
-            pickedVideoURL = ComposerDraft.video(uid)
-            pickedImageData = ComposerDraft.image(uid)
-        }
+    func loadDraft(uid: String?) {
+        guard !draftLoaded, let uid else { return }
+        draftLoaded = true
+        caption = ComposerDraft.caption(uid)
+        pickedVideoURL = ComposerDraft.video(uid)
+        pickedImageData = ComposerDraft.image(uid)
+        kind = pickedVideoURL != nil ? .video : .image
+    }
+
+    func loadServerState() async {
         await loadAllowance()
         await loadSponsor()
     }
@@ -104,41 +107,8 @@ final class UploadFlowModel: ObservableObject {
         if !canUseSponsorUpload { publishAsSponsor = false }
     }
 
-    // MARK: Auswahl
-
-    func loadPicked(_ item: PhotosPickerItem?, uid: String?) async {
-        guard let item else { return }
-        isLoadingMedia = true
-        errorText = nil
-        defer { isLoadingMedia = false }
-        do {
-            if kind == .video {
-                guard let movie = try await item.loadTransferable(type: PickedVideo.self) else {
-                    errorText = featureText("Das Video konnte nicht geladen werden.", "Could not load the video.")
-                    return
-                }
-                if let uid { pickedVideoURL = ComposerDraft.saveVideo(movie.url, uid) ?? movie.url } else { pickedVideoURL = movie.url }
-            } else {
-                guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
-                    errorText = featureText("Das Bild konnte nicht geladen werden.", "Could not load the image.")
-                    return
-                }
-                pickedImageData = CreatePostSheet.downscaledJPEG(image, maxDimension: 1600)
-                if let uid, let data = pickedImageData { ComposerDraft.saveImage(data, uid) }
-            }
-            // Wie bei TikTok: Nach der Auswahl geht es direkt mit der Beschreibung weiter.
-            step = .details
-        } catch {
-            errorText = featureText("Laden fehlgeschlagen: ", "Loading failed: ") + error.localizedDescription
-        }
-    }
-
     func saveCaption(uid: String?) {
         if let uid { ComposerDraft.saveCaption(caption, uid) }
-    }
-
-    func applyEditedVideo(_ edited: URL, uid: String?) {
-        if let uid { pickedVideoURL = ComposerDraft.saveVideo(edited, uid) ?? edited } else { pickedVideoURL = edited }
     }
 
     // MARK: Veröffentlichen

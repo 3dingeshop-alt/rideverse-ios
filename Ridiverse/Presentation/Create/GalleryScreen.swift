@@ -7,7 +7,8 @@ import UIKit
 struct GalleryScreen: View {
     let onClose: () -> Void
     let onVideo: (URL) -> Void
-    let onPhoto: (Data) -> Void
+    /// Ohne Foto-Rückruf (Clip anhängen) zeigt die Galerie nur Videos.
+    let onPhoto: ((Data) -> Void)?
 
     private enum Filter: Hashable { case all, videos, photos }
 
@@ -35,12 +36,14 @@ struct GalleryScreen: View {
                 Spacer()
             }
             .padding(.horizontal, RVSpacing.m)
-            HStack {
-                tab(.all, featureText("Alle", "All"))
-                tab(.videos, "Videos")
-                tab(.photos, featureText("Fotos", "Photos"))
+            if onPhoto != nil {
+                HStack {
+                    tab(.all, featureText("Alle", "All"))
+                    tab(.videos, "Videos")
+                    tab(.photos, featureText("Fotos", "Photos"))
+                }
+                .padding(.vertical, RVSpacing.s)
             }
-            .padding(.vertical, RVSpacing.s)
 
             if status == .denied || status == .restricted {
                 permissionHint(featureText("Erlaube den Zugriff auf Fotos in den Einstellungen.", "Allow photo access in Settings."))
@@ -111,7 +114,7 @@ struct GalleryScreen: View {
         let result = PHAsset.fetchAssets(with: options)
         var list: [PHAsset] = []
         result.enumerateObjects { asset, _, _ in
-            if asset.mediaType == .video || asset.mediaType == .image { list.append(asset) }
+            if asset.mediaType == .video || (asset.mediaType == .image && onPhoto != nil) { list.append(asset) }
         }
         assets = list
     }
@@ -126,7 +129,7 @@ struct GalleryScreen: View {
             }
             if let url { onVideo(url) } else { failed = true }
         } else {
-            if let data = await GalleryExport.photo(asset) { onPhoto(data) } else { failed = true }
+            if let data = await GalleryExport.photo(asset) { onPhoto?(data) } else { failed = true }
         }
     }
 }

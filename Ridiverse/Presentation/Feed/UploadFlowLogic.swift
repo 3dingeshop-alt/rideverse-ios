@@ -1,10 +1,9 @@
 import Foundation
 
-/// Die drei Schritte des Erstellen-Ablaufs (wie Android `UploadStep`): Auswahl, Beschreibung, Veröffentlichen.
+/// Die Schritte nach Kamera und Bearbeitung: Beschreibung, Veröffentlichen.
 enum UploadStep: Int, CaseIterable {
-    case select = 1
-    case details = 2
-    case publish = 3
+    case details = 1
+    case publish = 2
 }
 
 /// Fertiges Medium aus Kamera und Bearbeitung.

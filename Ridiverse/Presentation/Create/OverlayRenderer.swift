@@ -1,6 +1,6 @@
 import SwiftUI
-import AVFoundation
 import UIKit
+import CoreImage
 import ImageIO
 
 /// Text oder Sticker auf dem Video bzw. Foto. `position` ist der Mittelpunkt, 0…1 von links oben.
@@ -18,6 +18,11 @@ struct CreateOverlay: Identifiable, Equatable {
     var color = OverlayTextColor.white
     /// Text mit farbigem Kasten statt Schatten.
     var boxed = false
+    /// Sichtbar von … bis (Sekunden im fertigen Video); ohne Ende bis zum Schluss.
+    var start: Double = 0
+    var end: Double?
+
+    func isVisible(at time: Double) -> Bool { time >= start && time < (end ?? .greatestFiniteMagnitude) }
 
     /// Höhe geteilt durch Breite.
     var aspect: CGFloat {
@@ -27,7 +32,7 @@ struct CreateOverlay: Identifiable, Equatable {
 
     static func == (left: CreateOverlay, right: CreateOverlay) -> Bool {
         left.id == right.id && left.text == right.text && left.position == right.position && left.scale == right.scale && left.rotation == right.rotation
-            && left.color == right.color && left.boxed == right.boxed
+            && left.color == right.color && left.boxed == right.boxed && left.start == right.start && left.end == right.end
     }
 
     static func label(_ value: String) -> CreateOverlay { CreateOverlay(text: value) }
@@ -58,151 +63,8 @@ struct CreateOverlay: Identifiable, Equatable {
     }
 }
 
-/// Brennt Texte, Sticker und den Tempo-Verlauf ins Video bzw. Foto und mischt eine Sprachaufnahme dazu.
+/// Zeichnet Texte, Sticker und Filter ins Foto. Videos übernimmt `StudioExport`.
 enum OverlayRenderer {
-    enum Failure: Error { case noVideo, export }
-
-    static func video(_ source: URL, overlays: [CreateOverlay], samples: [RideStickerSample], voice: URL?, voiceVolume: Double = 1) async throws -> URL {
-        if overlays.isEmpty && samples.isEmpty && voice == nil { return source }
-        let asset = AVURLAsset(url: source)
-        let duration = try await asset.load(.duration)
-        guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.noVideo }
-        let natural = try await videoTrack.load(.naturalSize)
-        let transform = try await videoTrack.load(.preferredTransform)
-        let frameRate = try await videoTrack.load(.nominalFrameRate)
-        let turned = CGRect(origin: .zero, size: natural).applying(transform)
-        let size = CGSize(width: abs(turned.width), height: abs(turned.height))
-        let full = CMTimeRange(start: .zero, duration: duration)
-
-        let composition = AVMutableComposition()
-        guard let target = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw Failure.export }
-        try target.insertTimeRange(full, of: videoTrack, at: .zero)
-        target.preferredTransform = transform
-
-        var audioParameters: [AVMutableAudioMixInputParameters] = []
-        if let audio = try await asset.loadTracks(withMediaType: .audio).first,
-           let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            try track.insertTimeRange(full, of: audio, at: .zero)
-            let parameters = AVMutableAudioMixInputParameters(track: track)
-            // Originalton und Musik sind hier schon mit ihren gewählten Lautstärken gemischt.
-            parameters.setVolume(1, at: .zero)
-            audioParameters.append(parameters)
-        }
-        if let voice {
-            let voiceAsset = AVURLAsset(url: voice)
-            if let audio = try await voiceAsset.loadTracks(withMediaType: .audio).first,
-               let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-                let recorded = try await voiceAsset.load(.duration)
-                let length = CMTimeMinimum(recorded, duration)
-                try track.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: audio, at: .zero)
-                let parameters = AVMutableAudioMixInputParameters(track: track)
-                parameters.setVolume(Float(voiceVolume), at: .zero)
-                audioParameters.append(parameters)
-            }
-        }
-
-        let output = FileManager.default.temporaryDirectory.appendingPathComponent("created-\(UUID().uuidString).mp4")
-        guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw Failure.export }
-        export.outputURL = output
-        export.outputFileType = .mp4
-        if !audioParameters.isEmpty {
-            let mix = AVMutableAudioMix()
-            mix.inputParameters = audioParameters
-            export.audioMix = mix
-        }
-        if !overlays.isEmpty || !samples.isEmpty {
-            let instruction = AVMutableVideoCompositionInstruction()
-            instruction.timeRange = full
-            let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: target)
-            layer.setTransform(transform.concatenating(CGAffineTransform(translationX: -turned.minX, y: -turned.minY)), at: .zero)
-            instruction.layerInstructions = [layer]
-            let videoComposition = AVMutableVideoComposition()
-            videoComposition.renderSize = size
-            videoComposition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(frameRate > 0 ? frameRate.rounded() : 30))
-            videoComposition.instructions = [instruction]
-            let badges = await MainActor.run { () -> [(CGImage?, CGPoint)] in
-                samples.map { (RideStickerLook.shared.image($0, videoWidth: size.width), RideStickerLook.shared.position) }
-            }
-            videoComposition.animationTool = animationTool(size: size, overlays: overlays, samples: samples, badges: badges, duration: CMTimeGetSeconds(duration))
-            export.videoComposition = videoComposition
-        }
-        await export.export()
-        guard export.status == .completed else { throw Failure.export }
-        return output
-    }
-
-    private static func textLayer(_ overlay: CreateOverlay, center: CGPoint, canvasWidth: CGFloat) -> CALayer {
-        let image = TextStamp.image(overlay, canvasWidth: canvasWidth)
-        let layer = CALayer()
-        layer.contents = image.cgImage
-        layer.frame = CGRect(x: center.x - image.size.width / 2, y: center.y - image.size.height / 2, width: image.size.width, height: image.size.height)
-        return layer
-    }
-
-    private static func animationTool(size: CGSize, overlays: [CreateOverlay], samples: [RideStickerSample], badges: [(CGImage?, CGPoint)], duration: Double) -> AVVideoCompositionCoreAnimationTool {
-        let parent = CALayer()
-        let video = CALayer()
-        parent.frame = CGRect(origin: .zero, size: size)
-        video.frame = parent.frame
-        parent.addSublayer(video)
-
-        // Core-Animation-Koordinaten beginnen unten links, die Bearbeitung oben links.
-        for overlay in overlays {
-            let center = CGPoint(x: overlay.position.x * size.width, y: (1 - overlay.position.y) * size.height)
-            let layer: CALayer
-            if let first = overlay.frames.first {
-                let width = size.width * overlay.scale
-                let sticker = CALayer()
-                sticker.frame = CGRect(x: center.x - width / 2, y: center.y - width * overlay.aspect / 2, width: width, height: width * overlay.aspect)
-                sticker.contents = first
-                sticker.contentsGravity = .resizeAspect
-                if overlay.frames.count > 1 && overlay.duration > 0 {
-                    let animation = CAKeyframeAnimation(keyPath: "contents")
-                    animation.values = overlay.frames
-                    animation.calculationMode = .discrete
-                    animation.duration = overlay.duration
-                    animation.repeatCount = Float(ceil(duration / overlay.duration))
-                    animation.beginTime = AVCoreAnimationBeginTimeAtZero
-                    animation.isRemovedOnCompletion = false
-                    sticker.add(animation, forKey: "frames")
-                }
-                layer = sticker
-            } else {
-                layer = textLayer(overlay, center: center, canvasWidth: size.width)
-            }
-            // Core Animation dreht andersherum als die Vorschau.
-            layer.setAffineTransform(CGAffineTransform(rotationAngle: -overlay.rotation))
-            parent.addSublayer(layer)
-        }
-        for (index, sample) in samples.enumerated() {
-            let start = sample.time
-            let end = index + 1 < samples.count ? samples[index + 1].time : duration
-            guard end > start, start < duration else { continue }
-            guard index < badges.count, let badge = badges[index].0 else { continue }
-            let layer = CALayer()
-            let position = badges[index].1
-            let box = CGSize(width: CGFloat(badge.width), height: CGFloat(badge.height))
-            layer.contents = badge
-            layer.frame = CGRect(x: position.x * size.width - box.width / 2, y: (1 - position.y) * size.height - box.height / 2, width: box.width, height: box.height)
-            layer.opacity = 0
-            let visible = CABasicAnimation(keyPath: "opacity")
-            visible.fromValue = 1
-            visible.toValue = 1
-            visible.beginTime = start == 0 ? AVCoreAnimationBeginTimeAtZero : start
-            visible.duration = end - start
-            if index + 1 == samples.count {
-                visible.fillMode = .forwards
-                visible.isRemovedOnCompletion = false
-            } else {
-                visible.isRemovedOnCompletion = false
-                visible.fillMode = .removed
-            }
-            layer.add(visible, forKey: "visible")
-            parent.addSublayer(layer)
-        }
-        return AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: video, in: parent)
-    }
-
     /// Verkleinert ein Foto auf höchstens 1600 Pixel (ohne Standortdaten).
     static func jpeg(_ image: UIImage) -> Data? {
         let longest = max(image.size.width, image.size.height)
@@ -214,10 +76,10 @@ enum OverlayRenderer {
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }.jpegData(compressionQuality: 0.85)
     }
 
-    static func photo(_ data: Data, overlays: [CreateOverlay], filter: VideoFilter) -> Data? {
+    static func photo(_ data: Data, overlays: [CreateOverlay], filter: VideoFilter, strength: Double = 1) -> Data? {
         guard var image = UIImage(data: data) else { return nil }
         if filter != .none, let normalized = normalized(image).cgImage {
-            let filtered = filter.apply(CIImage(cgImage: normalized))
+            let filtered = filter.apply(CIImage(cgImage: normalized), strength: strength)
             if let result = CIContext().createCGImage(filtered, from: CIImage(cgImage: normalized).extent) { image = UIImage(cgImage: result) }
         }
         let size = image.size

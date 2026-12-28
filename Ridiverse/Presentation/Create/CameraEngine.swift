@@ -1,0 +1,428 @@
+import AVFoundation
+import UIKit
+
+/// Kamera für den Erstellen-Ablauf (nur AVFoundation). Zwei Betriebsarten:
+/// Normal nimmt mit `AVCaptureMovieFileOutput` in Full HD auf, mit allen Linsen und Stabilisierung.
+/// „Unschärfe“ nutzt Apples Kinomodus (ab iOS 26 auf passenden iPhones): Das angetippte Objekt bleibt scharf, der Hintergrund
+/// wird weich. Dabei schreibt `CameraWriter` die fertig gerechneten Bilder, weil die normale Datei nur Tiefendaten enthielte.
+/// Sitzungsarbeit läuft auf `queue`, Zustände werden auf dem Hauptthread gesetzt.
+final class CameraEngine: NSObject, ObservableObject {
+    @Published private(set) var denied = false
+    @Published private(set) var isRecording = false
+    @Published private(set) var torchOn = false
+    @Published private(set) var hasTorch = false
+    @Published private(set) var elapsed = 0.0
+    /// Zoom, wie er angezeigt wird (1 = normale Linse).
+    @Published private(set) var zoom: CGFloat = 1
+    @Published private(set) var lenses: [CGFloat] = [1]
+    @Published private(set) var isFront = false
+    /// Dieses iPhone kann den Hintergrund live unscharf rechnen.
+    @Published private(set) var blurSupported = false
+    @Published private(set) var blurOn = false
+    @Published private(set) var switching = false
+    /// Helligkeit in Blendenstufen.
+    @Published private(set) var exposure: Float = 0
+
+    let session = AVCaptureSession()
+    var onClip: ((URL) -> Void)?
+    var onPhoto: ((Data) -> Void)?
+    var onFailure: (() -> Void)?
+    /// Die Aufnahme läuft wirklich; erst jetzt startet die Musik, damit sie zum Bild passt.
+    var onRecordingStarted: (() -> Void)?
+
+    private let queue = DispatchQueue(label: "rideverse.camera")
+    private let sampleQueue = DispatchQueue(label: "rideverse.camera.samples", qos: .userInitiated)
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private let photoOutput = AVCapturePhotoOutput()
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private let audioOutput = AVCaptureAudioDataOutput()
+    private let writer = CameraWriter()
+
+    // Nur auf `queue`.
+    private var position: AVCaptureDevice.Position = .back
+    private var videoInput: AVCaptureDeviceInput?
+    private var audioInput: AVCaptureDeviceInput?
+    private var microphoneAllowed = false
+    private var microphoneWanted = true
+    private var configured = false
+    private var blurActive = false
+    /// Zoomwert der Kamera, der der normalen Linse entspricht (2 bei Kameras mit Ultraweitwinkel).
+    private var wideFactor: CGFloat = 1
+
+    private var timer: Timer?
+    private var music: AVAudioPlayer?
+
+    override init() {
+        super.init()
+        writer.onStarted = { [weak self] in self?.started() }
+        writer.onFinished = { [weak self] url in self?.finished(url) }
+    }
+
+    // MARK: Musik und Ton
+
+    /// Bei mehreren Abschnitten läuft der Sound dort weiter, wo der letzte Abschnitt aufgehört hat.
+    func prepareMusic(_ url: URL?, at offset: Double) {
+        music?.stop()
+        music = url.flatMap { try? AVAudioPlayer(contentsOf: $0) }
+        guard let music else { return }
+        music.numberOfLoops = -1
+        if music.duration > 0 { music.currentTime = offset.truncatingRemainder(dividingBy: music.duration) }
+        music.prepareToPlay()
+    }
+
+    func playMusic() { music?.play() }
+    func stopMusic() { music?.stop() }
+
+    /// Mit Sound nimmt das Mikrofon nicht auf und die Musik läuft laut mit. Ohne Sound wird mit Mikrofon aufgenommen.
+    func configureAudio(withSound: Bool) {
+        queue.async { [self] in
+            let audio = AVAudioSession.sharedInstance()
+            if withSound {
+                try? audio.setCategory(.playback, mode: .default)
+            } else {
+                try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
+            }
+            try? audio.setActive(true)
+            microphoneWanted = !withSound
+            guard configured, !recordingNow else { return }
+            session.beginConfiguration()
+            applyMicrophone()
+            session.commitConfiguration()
+        }
+    }
+
+    /// Ohne Mikrofon-Eingang schreibt iOS keine Tonspur.
+    private func applyMicrophone() {
+        if microphoneWanted, microphoneAllowed, audioInput == nil {
+            guard let device = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else { return }
+            session.addInput(input)
+            audioInput = input
+        } else if !microphoneWanted, let current = audioInput {
+            session.removeInput(current)
+            audioInput = nil
+        }
+    }
+
+    private var recordingNow: Bool { movieOutput.isRecording || writer.isActive }
+
+    // MARK: Start und Stopp
+
+    func start(withSound: Bool) async {
+        let video = await AVCaptureDevice.requestAccess(for: .video)
+        let audio = await AVCaptureDevice.requestAccess(for: .audio)
+        guard video else { await MainActor.run { self.denied = true }; return }
+        queue.async { [self] in
+            microphoneAllowed = audio
+            microphoneWanted = !withSound
+            if !configured { configure() }
+            if !session.isRunning { session.startRunning() }
+        }
+        configureAudio(withSound: withSound)
+    }
+
+    func stop() {
+        timer?.invalidate()
+        stopMusic()
+        queue.async { [self] in
+            if movieOutput.isRecording { movieOutput.stopRecording() }
+            sampleQueue.async { self.writer.stop() }
+            if session.isRunning { session.stopRunning() }
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        }
+    }
+
+    private func configure() {
+        videoOutput.setSampleBufferDelegate(writer, queue: sampleQueue)
+        audioOutput.setSampleBufferDelegate(writer, queue: sampleQueue)
+        session.automaticallyConfiguresApplicationAudioSession = false
+        rebuild(blur: false)
+        configured = true
+    }
+
+    /// Baut Eingang und Ausgänge für Kamera und Betriebsart neu auf.
+    private func rebuild(blur: Bool) {
+        session.beginConfiguration()
+        if #available(iOS 26.0, *), let old = videoInput, old.isCinematicVideoCaptureEnabled { old.isCinematicVideoCaptureEnabled = false }
+        for output in [movieOutput, videoOutput, audioOutput, photoOutput] as [AVCaptureOutput] where session.outputs.contains(output) { session.removeOutput(output) }
+        if let old = videoInput { session.removeInput(old); videoInput = nil }
+
+        let device = blur ? CameraDevices.blur(position) : CameraDevices.best(position)
+        if let device, let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) {
+            session.addInput(input)
+            videoInput = input
+        }
+        applyMicrophone()
+        blurActive = blur && enableBlur()
+        if !blurActive {
+            for preset in [AVCaptureSession.Preset.hd1920x1080, .hd1280x720, .high] where session.canSetSessionPreset(preset) {
+                session.sessionPreset = preset
+                break
+            }
+        }
+        if blurActive {
+            if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
+            if session.canAddOutput(audioOutput) { session.addOutput(audioOutput) }
+        } else if session.canAddOutput(movieOutput) {
+            session.addOutput(movieOutput)
+        }
+        if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
+        orientOutputs()
+        session.commitConfiguration()
+        prepareDevice()
+        publishState()
+    }
+
+    /// Schaltet Apples Kinomodus ein. Liefert `false`, wenn das iPhone ihn nicht kann; dann läuft die normale Kamera weiter.
+    private func enableBlur() -> Bool {
+        guard #available(iOS 26.0, *), let input = videoInput, let format = CameraDevices.blurFormat(input.device),
+              (try? input.device.lockForConfiguration()) != nil else { return false }
+        input.device.activeFormat = format
+        input.device.unlockForConfiguration()
+        guard input.isCinematicVideoCaptureSupported else { return false }
+        input.isCinematicVideoCaptureEnabled = true
+        // Etwas offener als die Voreinstellung, damit der Hintergrund deutlich weich wird.
+        input.simulatedAperture = max(format.minSimulatedAperture, format.defaultSimulatedAperture * 0.6)
+        return true
+    }
+
+    private func orientOutputs() {
+        for output in [movieOutput, videoOutput, photoOutput] as [AVCaptureOutput] {
+            guard let connection = output.connection(with: .video) else { continue }
+            if connection.isVideoOrientationSupported { connection.videoOrientation = .portrait }
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = position == .front
+            }
+            if output !== photoOutput, connection.isVideoStabilizationSupported, let format = videoInput?.device.activeFormat {
+                let modes: [AVCaptureVideoStabilizationMode] = [.cinematic, .standard]
+                connection.preferredVideoStabilizationMode = modes.first { format.isVideoStabilizationModeSupported($0) } ?? .auto
+            }
+        }
+    }
+
+    private func prepareDevice() {
+        guard let device = videoInput?.device, (try? device.lockForConfiguration()) != nil else { return }
+        wideFactor = CameraDevices.wideFactor(device)
+        device.videoZoomFactor = min(max(wideFactor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+        if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+        if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+        if device.isLowLightBoostSupported { device.automaticallyEnablesLowLightBoostWhenAvailable = true }
+        device.unlockForConfiguration()
+    }
+
+    private func publishState() {
+        let device = videoInput?.device
+        let lenses = device.map { CameraDevices.lenses($0, wideFactor: wideFactor) } ?? [1]
+        let supported = CameraDevices.blur(position) != nil
+        let torch = device?.hasTorch ?? false
+        let front = position == .front
+        let blur = blurActive
+        DispatchQueue.main.async { [self] in
+            self.lenses = lenses
+            blurSupported = supported
+            blurOn = blur
+            hasTorch = torch
+            isFront = front
+            zoom = 1
+            exposure = 0
+            torchOn = false
+            switching = false
+        }
+    }
+
+    // MARK: Bedienung
+
+    func flip() {
+        guard !isRecording, !switching else { return }
+        switching = true
+        queue.async { [self] in
+            position = position == .back ? .front : .back
+            rebuild(blur: blurActive && CameraDevices.blur(position) != nil)
+        }
+    }
+
+    func setBlur(_ on: Bool) {
+        guard !isRecording, !switching, on != blurOn else { return }
+        switching = true
+        queue.async { [self] in rebuild(blur: on) }
+    }
+
+    /// Stellt auf die angetippte Stelle scharf. Mit Unschärfe verfolgt die Kamera das Objekt dort und hält es scharf.
+    /// `device` ist für den normalen Fokus, `metadata` für den Kinomodus (beide liefert die Vorschau).
+    func focus(device point: CGPoint, metadata: CGPoint) {
+        queue.async { [self] in
+            guard let device = videoInput?.device, (try? device.lockForConfiguration()) != nil else { return }
+            defer { device.unlockForConfiguration() }
+            if #available(iOS 26.0, *), blurActive {
+                device.setCinematicVideoTrackingFocus(at: metadata, focusMode: .strong)
+            } else if device.isFocusPointOfInterestSupported {
+                device.focusPointOfInterest = point
+                if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+            }
+            if device.isExposurePointOfInterestSupported {
+                device.exposurePointOfInterest = point
+                if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+            }
+            device.setExposureTargetBias(0)
+            DispatchQueue.main.async { self.exposure = 0 }
+        }
+    }
+
+    func setExposure(_ value: Float) {
+        let wanted = min(2, max(-2, value))
+        exposure = wanted
+        queue.async { [self] in
+            guard let device = videoInput?.device, (try? device.lockForConfiguration()) != nil else { return }
+            device.setExposureTargetBias(min(device.maxExposureTargetBias, max(device.minExposureTargetBias, wanted)))
+            device.unlockForConfiguration()
+        }
+    }
+
+    /// Angezeigter Zoom; wechselt bei Bedarf selbst die Linse. `smooth` für die Linsenknöpfe.
+    func setZoom(_ factor: CGFloat, smooth: Bool = false) {
+        let wanted = min(10, max(lenses.first ?? 1, factor))
+        zoom = wanted
+        queue.async { [self] in
+            guard let device = videoInput?.device, (try? device.lockForConfiguration()) != nil else { return }
+            let target = min(device.maxAvailableVideoZoomFactor, max(device.minAvailableVideoZoomFactor, wanted * wideFactor))
+            if smooth { device.ramp(toVideoZoomFactor: target, withRate: 8) } else {
+                if device.isRampingVideoZoom { device.cancelVideoZoomRamp() }
+                device.videoZoomFactor = target
+            }
+            device.unlockForConfiguration()
+        }
+    }
+
+    func toggleTorch() {
+        let next = !torchOn
+        queue.async { [self] in
+            guard let device = videoInput?.device, device.hasTorch, device.isTorchAvailable, (try? device.lockForConfiguration()) != nil else { return }
+            device.torchMode = next ? .on : .off
+            device.unlockForConfiguration()
+            DispatchQueue.main.async { self.torchOn = next }
+        }
+    }
+
+    // MARK: Aufnahme
+
+    func startRecording(maxSeconds: Double) {
+        guard !isRecording, !switching, maxSeconds > 0.2 else { return }
+        isRecording = true
+        elapsed = 0
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("camera-\(UUID().uuidString).mov")
+        queue.async { [self] in
+            guard session.isRunning else { finished(nil); return }
+            if blurActive {
+                let settings = videoOutput.recommendedVideoSettingsForAssetWriter(writingTo: .mov)
+                let sound = audioInput == nil ? nil : audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov)
+                sampleQueue.async { self.writer.start(url, video: settings, audio: sound, maxSeconds: maxSeconds) }
+            } else {
+                guard movieOutput.connection(with: .video) != nil else { finished(nil); return }
+                movieOutput.maxRecordedDuration = CMTime(seconds: maxSeconds, preferredTimescale: 600)
+                movieOutput.startRecording(to: url, recordingDelegate: self)
+            }
+        }
+    }
+
+    func stopRecording() {
+        queue.async { [self] in
+            if movieOutput.isRecording { movieOutput.stopRecording() }
+            sampleQueue.async { self.writer.stop() }
+        }
+    }
+
+    func takePhoto() {
+        guard !switching else { return }
+        queue.async { [self] in
+            guard session.isRunning, photoOutput.connection(with: .video) != nil else { return }
+            photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+        }
+    }
+
+    private func started() {
+        DispatchQueue.main.async { [self] in
+            guard isRecording else { return }
+            let began = Date()
+            timer?.invalidate()
+            timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.elapsed = Date().timeIntervalSince(began) }
+            onRecordingStarted?()
+        }
+    }
+
+    private func finished(_ url: URL?) {
+        DispatchQueue.main.async { [self] in
+            timer?.invalidate()
+            stopMusic()
+            isRecording = false
+            elapsed = 0
+            if let url { onClip?(url) } else { onFailure?() }
+        }
+    }
+}
+
+extension CameraEngine: AVCaptureFileOutputRecordingDelegate, AVCapturePhotoCaptureDelegate {
+    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) { started() }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
+        // Beim Erreichen der Höchstdauer meldet iOS einen „Fehler“, die Datei ist trotzdem vollständig.
+        let complete = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
+        finished(complete ? outputFileURL : nil)
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let jpeg = error == nil ? photo.fileDataRepresentation().flatMap { UIImage(data: $0) }.flatMap { OverlayRenderer.jpeg($0) } : nil
+        DispatchQueue.main.async { if let jpeg { self.onPhoto?(jpeg) } else { self.onFailure?() } }
+    }
+}
+
+/// Auswahl der Kameras und Linsen.
+enum CameraDevices {
+    /// Kamera mit den meisten Linsen; iOS wechselt beim Zoomen selbst.
+    static func best(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+        let types: [AVCaptureDevice.DeviceType] = position == .front
+            ? [.builtInWideAngleCamera]
+            : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
+        for type in types {
+            if let device = AVCaptureDevice.default(type, for: .video, position: position) { return device }
+        }
+        return nil
+    }
+
+    /// Kamera für Apples Kinomodus oder `nil`, wenn dieses iPhone ihn nicht anbietet.
+    static func blur(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+        guard #available(iOS 26.0, *) else { return nil }
+        let type: AVCaptureDevice.DeviceType = position == .front ? .builtInTrueDepthCamera : .builtInDualWideCamera
+        guard let device = AVCaptureDevice.default(type, for: .video, position: position), blurFormat(device) != nil else { return nil }
+        return device
+    }
+
+    /// Full HD in normalen Farben; sonst das erste passende Format.
+    @available(iOS 26.0, *)
+    static func blurFormat(_ device: AVCaptureDevice) -> AVCaptureDevice.Format? {
+        let formats = device.formats.filter { $0.isCinematicVideoCaptureSupported }
+        return formats.first { format in
+            let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            let kind = CMFormatDescriptionGetMediaSubType(format.formatDescription)
+            return size.width == 1920 && size.height == 1080 && kind == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        } ?? formats.first
+    }
+
+    static func wideFactor(_ device: AVCaptureDevice) -> CGFloat {
+        let hasUltraWide = device.constituentDevices.contains { $0.deviceType == .builtInUltraWideCamera }
+        guard hasUltraWide, let first = device.virtualDeviceSwitchOverVideoZoomFactors.first else { return 1 }
+        return CGFloat(truncating: first)
+    }
+
+    /// Knöpfe für den Zoom, z. B. 0,5 · 1 · 2 · 5.
+    static func lenses(_ device: AVCaptureDevice, wideFactor: CGFloat) -> [CGFloat] {
+        var values: Set<CGFloat> = [1, 2]
+        let smallest = device.minAvailableVideoZoomFactor / wideFactor
+        if smallest < 0.95 { values.insert((smallest * 10).rounded() / 10) }
+        for factor in device.virtualDeviceSwitchOverVideoZoomFactors {
+            let shown = (CGFloat(truncating: factor) / wideFactor * 10).rounded() / 10
+            if shown > 2 { values.insert(shown) }
+        }
+        let largest = device.maxAvailableVideoZoomFactor / wideFactor
+        return values.filter { $0 <= largest }.sorted()
+    }
+}

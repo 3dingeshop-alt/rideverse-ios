@@ -6,9 +6,9 @@ import PhotosUI
 struct CreatePostDetailsStep: View {
     @ObservedObject var flow: UploadFlowModel
     @ObservedObject var vm: FeedViewModel
+    let onEditVideo: (URL) -> Void
     @EnvironmentObject var auth: AuthViewModel
     @Environment(\.dismiss) private var dismiss
-    @State private var showEditor = false
     @State private var showSounds = false
     @FocusState private var captionFocused: Bool
     @State private var morePhotos: [PhotosPickerItem] = []
@@ -62,14 +62,6 @@ struct CreatePostDetailsStep: View {
             }
             .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
             .background(.ultraThinMaterial)
-        }
-        .fullScreenCover(isPresented: $showEditor) {
-            if let source = flow.pickedVideoURL {
-                VideoEditorView(url: source, onCancel: { showEditor = false }, onDone: { edited in
-                    flow.applyEditedVideo(edited, uid: auth.currentUser?.uid)
-                    showEditor = false
-                })
-            }
         }
         .sheet(isPresented: $showSounds) {
             VideoSoundPicker { url, title, _, _, creator in
@@ -247,11 +239,11 @@ struct CreatePostDetailsStep: View {
         }
     }
 
-    /// Ausschnitt, Tempo, Filter: das Ergebnis ersetzt das gewählte Video; der Upload bleibt unverändert.
+    /// Zurück in die Bearbeitung mit Zeitleiste.
     @ViewBuilder
     private var editButton: some View {
-        if videoEditorEnabled, flow.pickedVideoURL != nil {
-            RidiverseSecondaryButton(title: LocalizedStringKey(featureText("Schneiden und bearbeiten", "Trim and edit"))) { showEditor = true }
+        if let url = flow.pickedVideoURL {
+            RidiverseSecondaryButton(title: LocalizedStringKey(featureText("Schneiden und bearbeiten", "Trim and edit"))) { onEditVideo(url) }
         }
     }
 

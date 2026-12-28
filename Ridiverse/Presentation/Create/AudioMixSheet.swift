@@ -34,10 +34,10 @@ struct AudioMixSheet: View {
                                "Each track has its own volume. The others are turned down for your voiceover so you can be understood.")
         }
         if hasSound {
-            return featureText("Mit gewähltem Sound nimmt die Kamera ohne Mikrofon auf. Deine Stimme kannst du mit „Nachvertonen“ dazusprechen.",
-                               "With a sound selected, the camera records without the microphone. Use “Voiceover” to add your voice.")
+            return featureText("Mit gewähltem Sound nimmt die Kamera ohne Mikrofon auf. Deine Stimme kannst du mit „Stimme“ dazusprechen.",
+                               "With a sound selected, the camera records without the microphone. Use “Voice” to add your voice.")
         }
-        return featureText("Mit „Nachvertonen“ sprichst du nachträglich über dein Video.", "Use “Voiceover” to speak over your video afterwards.")
+        return featureText("Mit „Stimme“ sprichst du nachträglich über dein Video.", "Use “Voice” to speak over your video afterwards.")
     }
 
     private func row(_ title: String, icon: String, _ value: Binding<Double>) -> some View {

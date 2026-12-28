@@ -9,252 +9,243 @@ enum CaptureMode: Hashable {
     case text
 }
 
-/// Erstellen-Kamera wie bei TikTok: Sound oben, Werkzeuge rechts, Dauer/Art über dem Auslöser, Galerie unten links.
+/// Erstellen-Kamera: mehrere Abschnitte hintereinander, Antippen stellt scharf (mit weichem Hintergrund, wo das iPhone es kann).
 struct CameraScreen: View {
     let isPlus: Bool
     let user: User
     let hasDraft: Bool
-    @Binding var soundURL: URL?
-    @Binding var soundTitle: String
-    @Binding var soundSourceVideoId: String?
-    @Binding var soundSourceUid: String?
-    @Binding var soundSourceUsername: String?
+    @Binding var sound: ChosenSound?
+    /// Schon aufgenommene Abschnitte; gehören dem Ablauf, damit sie beim Wechsel in die Bearbeitung bleiben.
+    @Binding var clips: [RecordedClip]
     let onClose: () -> Void
-    let onVideo: (URL, [RideStickerSample]) -> Void
+    let onDone: () -> Void
     let onPhoto: (Data) -> Void
     let onGallery: () -> Void
     let onText: () -> Void
     let onDraft: () -> Void
 
-    @StateObject private var camera = CameraModel()
+    @StateObject private var camera = CameraEngine()
     @StateObject private var tracker = RideStickerTracker()
+    @ObservedObject private var tempoLook = RideStickerLook.shared
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("rideverse.camera.grid") private var grid = false
+    /// Antippen macht den Hintergrund weich; über „Unschärfe“ abschaltbar.
+    @AppStorage("rideverse.camera.blur") private var autoBlur = true
+    @State private var link = CameraPreviewLink()
     @State private var mode: CaptureMode = .video(30)
     @State private var delay = 0
     @State private var countdown = 0
     @State private var countdownTask: Task<Void, Never>?
+    @State private var pinchBase: CGFloat?
+    @State private var focusPoint: CGPoint?
+    @State private var focusId = 0
+    @State private var pendingFocus = false
+    @State private var exposureBase: Float?
     @State private var stickerOn = false
     @State private var showStickerNotice = false
     @State private var showStickerStyles = false
     @State private var askRemoveTempo = false
-    @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var showSounds = false
-    @State private var recordingFailed = false
     @State private var showLongInfo = false
-    @AppStorage("rideverse.camera.grid") private var grid = false
-    @State private var pinchBase: CGFloat?
+    @State private var askDelete = false
+    @State private var askClose = false
+    @State private var message: String?
     @State private var draftThumbnail: UIImage?
 
+    private var recorded: Double { clips.reduce(0) { $0 + $1.duration } }
+    private var maxSeconds: Double { if case .video(let seconds) = mode { return Double(seconds) }; return 0 }
+
     private var modes: [(CaptureMode, String)] {
-        var list: [(CaptureMode, String)] = []
-        list.append((.video(ShortVideo.plusMaxDurationSeconds), featureText("2 Min.", "2 min")))
-        list.append((.video(ShortVideo.freeMaxDurationSeconds), featureText("30 Sek.", "30 s")))
-        list.append((.video(15), featureText("15 Sek.", "15 s")))
-        list.append((.photo, featureText("Foto", "Photo")))
-        list.append((.text, "Text"))
-        return list
+        [(.video(ShortVideo.plusMaxDurationSeconds), featureText("2 Min.", "2 min")),
+         (.video(ShortVideo.freeMaxDurationSeconds), featureText("30 Sek.", "30 s")),
+         (.video(15), featureText("15 Sek.", "15 s")),
+         (.photo, featureText("Foto", "Photo")),
+         (.text, "Text")]
     }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 0) {
-                ZStack {
-                    if camera.denied { deniedView }
-                    else {
-                        CameraPreview(session: camera.session)
-                            .onTapGesture(count: 2) { camera.flip() }
-                            .gesture(MagnificationGesture()
-                                .onChanged { value in
-                                    if pinchBase == nil { pinchBase = camera.zoom }
-                                    camera.setZoom((pinchBase ?? 1) * value)
-                                }
-                                .onEnded { _ in pinchBase = nil })
-                        if grid { gridLines }
-                    }
-                    overlayControls
-                    if countdown > 0 {
-                        Text("\(countdown)").font(.system(size: 96, weight: .black)).foregroundColor(.white).shadow(radius: 10)
-                            .id(countdown)
-                            .transition(.scale(scale: 1.6).combined(with: .opacity))
-                            .allowsHitTesting(false)
-                    }
+        layout
+            .sheet(isPresented: $showSounds, onDismiss: { camera.configureAudio(withSound: sound != nil) }) {
+                VideoSoundPicker { url, title, videoId, uid, username in
+                    sound = ChosenSound(url: url, title: title, videoId: videoId, uid: uid, username: username)
                 }
-                .animation(.easeOut(duration: 0.25), value: countdown)
-                .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
-                bottomBar
             }
-        }
-        .environment(\.colorScheme, .dark)
-        .task { await loadDraftThumbnail() }
-        .alert(featureText("Die Aufnahme konnte nicht gespeichert werden. Prüfe den freien Speicher.", "The recording could not be saved. Check your free storage."), isPresented: $recordingFailed) { Button("OK", role: .cancel) {} }
-        .task {
-            camera.onVideo = { url in
-                camera.stopMusic()
-                tracker.endRecording()
-                onVideo(url, stickerOn ? tracker.samples : [])
+            .sheet(isPresented: $showStickerStyles) {
+                RideStickerSheet(active: stickerOn, onPick: { stickerOn = true; tracker.start() }, onOff: { stickerOn = false; tracker.stop() })
             }
-            camera.onPhoto = { data in onPhoto(data) }
-            camera.onFailure = { tracker.endRecording(); recordingFailed = true }
-            camera.onRecordingStarted = { camera.playMusic() }
-            await camera.start()
-            camera.configureAudio(withSound: soundURL != nil)
-        }
-        // Auch bei abgebrochener Aufnahme verstummt die Musik.
-        .onChange(of: camera.isRecording) { recording in if !recording { camera.stopMusic() } }
-        // Sound gewählt = Mikrofon aus, Sound entfernt = Mikrofon wieder an. Bei offener Auswahl erst nach dem Schließen.
-        .onChange(of: soundURL) { url in if !showSounds { camera.configureAudio(withSound: url != nil) } }
-        .onDisappear { countdownTask?.cancel(); camera.stopMusic(); camera.stop(); tracker.stop() }
-        .onChange(of: scenePhase) { phase in
-            if phase == .background { camera.stopRecording() }
-        }
-        .overlay {
-            if stickerOn && !tracker.denied {
-                GeometryReader { geo in
-                    RideStickerBadge(sample: tracker.current)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if !camera.isRecording { askRemoveTempo = true } }
-                        .gesture(DragGesture(coordinateSpace: .named("tempoCamera")).onChanged { value in
-                            tempoLook.position = CGPoint(x: min(1, max(0, value.location.x / max(1, geo.size.width))),
-                                                         y: min(1, max(0, value.location.y / max(1, geo.size.height))))
-                        })
-                        .position(x: geo.size.width * tempoLook.position.x, y: geo.size.height * tempoLook.position.y)
+            .sheet(isPresented: $showLongInfo) {
+                NavigationStack {
+                    CreatorAccessView(user: user)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { showLongInfo = false } } }
                 }
-                .coordinateSpace(name: "tempoCamera")
+                .presentationDetents([.medium])
             }
-        }
-        .confirmationDialog(featureText("Tempo-Sticker", "Speed sticker"), isPresented: $askRemoveTempo, titleVisibility: .visible) {
-            Button(featureText("Sticker löschen", "Delete sticker"), role: .destructive) { stickerOn = false; tracker.stop() }
-            Button(featureText("Anderes Design", "Change style")) { showStickerStyles = true }
-        }
-        .sheet(isPresented: $showStickerStyles) {
-            RideStickerSheet(active: stickerOn, onPick: { stickerOn = true; tracker.start() }, onOff: { stickerOn = false; tracker.stop() })
-        }
-        // Die Vorschau in der Sound-Auswahl stellt den Ton auf reine Wiedergabe; danach wieder auf Aufnahme.
-        .sheet(isPresented: $showSounds, onDismiss: { camera.configureAudio(withSound: soundURL != nil) }) {
-            VideoSoundPicker { url, title, sourceVideoId, sourceUid, sourceUsername in
-                soundURL = url; soundTitle = title
-                soundSourceVideoId = sourceVideoId; soundSourceUid = sourceUid; soundSourceUsername = sourceUsername
+            .confirmationDialog(featureText("Tempo-Sticker", "Speed sticker"), isPresented: $askRemoveTempo, titleVisibility: .visible) {
+                Button(featureText("Sticker löschen", "Delete sticker"), role: .destructive) { stickerOn = false; tracker.stop() }
+                Button(featureText("Anderes Design", "Change style")) { showStickerStyles = true }
             }
-        }
-        .sheet(isPresented: $showLongInfo) {
-            NavigationStack {
-                CreatorAccessView(user: user)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { showLongInfo = false } } }
+            .confirmationDialog(featureText("Letzten Abschnitt löschen?", "Delete the last clip?"), isPresented: $askDelete, titleVisibility: .visible) {
+                Button(featureText("Löschen", "Delete"), role: .destructive) { if !clips.isEmpty { clips.removeLast() } }
             }
-            .presentationDetents([.medium])
-        }
-        .alert(featureText("Tempo im Video", "Speed in your video"), isPresented: $showStickerNotice) {
-            Button(featureText("Verstanden", "Got it")) { showStickerStyles = true }
-            Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
-        } message: {
-            Text(featureText("Halte dich an die Verkehrsregeln und bediene das Handy nicht während der Fahrt.", "Obey traffic laws and do not operate your phone while riding."))
-        }
+            .confirmationDialog(featureText("Aufnahme verwerfen?", "Discard recording?"), isPresented: $askClose, titleVisibility: .visible) {
+                Button(featureText("Verwerfen", "Discard"), role: .destructive, action: onClose)
+            }
+            .alert(featureText("Tempo im Video", "Speed in your video"), isPresented: $showStickerNotice) {
+                Button(featureText("Verstanden", "Got it")) { showStickerStyles = true }
+                Button(featureText("Abbrechen", "Cancel"), role: .cancel) {}
+            } message: {
+                Text(featureText("Halte dich an die Verkehrsregeln und bediene das Handy nicht während der Fahrt.", "Obey traffic laws and do not operate your phone while riding."))
+            }
+            .alert(featureText("Kamera", "Camera"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("OK") { message = nil }
+            } message: { Text(message ?? "") }
     }
 
-    private var deniedView: some View {
-        VStack(spacing: RVSpacing.m) {
-            Image(systemName: "camera.fill").font(.largeTitle)
-            Text(featureText("Erlaube die Kamera in den Einstellungen, um aufzunehmen.", "Allow camera access in Settings to record."))
-                .font(.subheadline).multilineTextAlignment(.center)
-            Button(featureText("Einstellungen öffnen", "Open Settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            }
-            .font(.headline).foregroundColor(AppColor.accent)
-        }
-        .foregroundColor(.white).padding(RVSpacing.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var overlayControls: some View {
-        VStack {
-            if camera.isRecording { recordingBar }
-            HStack(alignment: .top) {
-                Button(action: onClose) { Image(systemName: "xmark").font(.title2.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .accessibilityLabel(featureText("Schließen", "Close"))
-                Spacer()
-                SoundPill(title: soundURL == nil ? nil : soundTitle, onPick: { showSounds = true }, onRemove: { soundURL = nil; soundTitle = ""; soundSourceVideoId = nil; soundSourceUid = nil; soundSourceUsername = nil })
-                    .disabled(camera.isRecording)
-                Spacer()
-                Color.clear.frame(width: 44, height: 44)
-            }
-            HStack(alignment: .top) {
-                Spacer()
-                VStack(spacing: RVSpacing.l) {
-                    CreateTool(icon: "arrow.triangle.2.circlepath", title: featureText("Drehen", "Flip")) { camera.flip() }
-                    CreateTool(icon: camera.torchOn ? "bolt.fill" : "bolt.slash", title: featureText("Blitz", "Flash")) { camera.toggleTorch() }
-                    CreateTool(icon: "timer", title: delay == 0 ? featureText("Timer", "Timer") : "\(delay) s") { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0 }
-                    CreateTool(icon: "speedometer", title: featureText("Tempo", "Speed"), active: stickerOn) {
-                        if stickerOn { showStickerStyles = true } else { showStickerNotice = true }
-                    }
-                    CreateTool(icon: "squareshape.split.3x3", title: featureText("Raster", "Grid"), active: grid) { grid.toggle() }
-                }
-                .disabled(camera.isRecording)
-            }
-            Spacer()
-            if stickerOn {
-                if tracker.denied {
-                    Text(featureText("Ohne Standortberechtigung kein Tempo.", "No speed without location access.")).font(.footnote).foregroundColor(.white)
+    private var layout: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                if camera.denied { deniedView } else { viewfinder }
+                controls
+                if countdown > 0 {
+                    Text("\(countdown)").font(.system(size: 96, weight: .black)).shadow(radius: 10)
+                        .id(countdown)
+                        .transition(.scale(scale: 1.6).combined(with: .opacity))
+                        .allowsHitTesting(false)
                 }
             }
-            if soundURL != nil {
-                Label(soundHint, systemImage: "mic.slash.fill")
-                    .font(.caption.weight(.bold)).foregroundColor(AppColor.pulse)
-                    .multilineTextAlignment(.center)
-                    .shadow(color: .black, radius: 3)
-            }
-            zoomBar
-            modeBar.opacity(camera.isRecording ? 0 : 1)
-            shutter.padding(.vertical, RVSpacing.l)
+            .animation(.easeOut(duration: 0.25), value: countdown)
+            .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
+            bottom
         }
         .foregroundColor(.white)
-        .padding(RVSpacing.m)
-    }
-
-    private var soundHint: String {
-        featureText("Mikrofon aus – die Musik läuft mit.\nEinsprechen kannst du danach mit „Nachvertonen“.",
-                    "Microphone off – the music plays along.\nAdd your voice afterwards with “Voiceover”.")
-    }
-
-    private var maxSeconds: Int {
-        if case .video(let seconds) = mode { return seconds }
-        return 0
-    }
-
-    /// Fortschritt und verbleibende Zeit während der Aufnahme.
-    private var recordingBar: some View {
-        VStack(spacing: RVSpacing.s) {
-            ProgressView(value: min(camera.elapsed, Double(max(1, maxSeconds))), total: Double(max(1, maxSeconds)))
-                .tint(AppColor.pulse)
-            HStack(spacing: RVSpacing.s) {
-                Circle().fill(AppColor.signal).frame(width: 9, height: 9)
-                    .opacity(Int(camera.elapsed * 2) % 2 == 0 ? 1 : 0.3)
-                Text(clock(camera.elapsed) + " / " + clock(Double(maxSeconds)))
-                    .font(.subheadline.weight(.bold).monospacedDigit())
-            }
-            .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.xs)
-            .background(Color.black.opacity(0.55), in: Capsule())
+        .background(Color.black.ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
+        .task { await loadDraftThumbnail() }
+        .task { await begin() }
+        .onDisappear { countdownTask?.cancel(); camera.stop(); tracker.stop() }
+        .onChange(of: scenePhase) { phase in if phase == .background { countdownTask?.cancel(); countdown = 0; camera.stopRecording() } }
+        .onChange(of: sound) { value in if !showSounds { camera.configureAudio(withSound: value != nil) } }
+        .onChange(of: camera.switching) { busy in
+            if busy { if !pendingFocus { focusPoint = nil } } else if pendingFocus { Task { await focusAfterSwitch() } }
         }
     }
 
-    private func clock(_ seconds: Double) -> String {
-        String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
+    private func begin() async {
+        camera.onRecordingStarted = {
+            if stickerOn { tracker.beginRecording(continuing: !clips.isEmpty) }
+            camera.playMusic()
+        }
+        camera.onClip = { url in
+            tracker.endRecording()
+            let samples = stickerOn ? tracker.samples : []
+            Task { await add(url, samples: samples) }
+        }
+        camera.onPhoto = onPhoto
+        camera.onFailure = {
+            tracker.endRecording()
+            message = featureText("Die Aufnahme konnte nicht gespeichert werden. Prüfe den freien Speicher.", "The recording could not be saved. Check your free storage.")
+        }
+        await camera.start(withSound: sound != nil)
     }
 
-    private var zoomBar: some View {
-        HStack(spacing: RVSpacing.s) {
-            ForEach([1, 2, 3], id: \.self) { factor in
-                let active = Int(camera.zoom) == factor
-                Button { camera.setZoom(CGFloat(factor)); RVHaptic.light() } label: {
-                    Text(active ? String(format: "%.1f×", Double(camera.zoom)) : "\(factor)×")
-                        .font(.caption.weight(.bold).monospacedDigit())
-                        .foregroundColor(active ? AppColor.pulse : .white)
-                        .frame(width: 44, height: 36)
-                        .background(Color.black.opacity(0.5), in: Capsule())
-                }
+    @MainActor private func add(_ url: URL, samples: [RideStickerSample]) async {
+        guard let seconds = try? await AVURLAsset(url: url).load(.duration).seconds, seconds.isFinite, seconds >= ClipProject.minimumClip else { return }
+        clips.append(RecordedClip(url: url, duration: seconds, samples: samples))
+        // Zeit voll: direkt weiter zur Bearbeitung.
+        if maxSeconds > 0, recorded >= maxSeconds - 0.4 { onDone() }
+    }
+
+    // MARK: Sucher
+
+    private var viewfinder: some View {
+        ZStack(alignment: .topLeading) {
+            CameraPreview(session: camera.session, link: link)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { camera.flip() }
+                .onTapGesture { point in focus(at: point) }
+                .gesture(brightness)
+                .simultaneousGesture(pinch)
+            if grid { gridLines }
+            if let focusPoint {
+                FocusMark(exposure: camera.exposure).id(focusId).position(focusPoint)
+            }
+            if stickerOn && !tracker.denied { tempoBadge }
+            if camera.switching {
+                Color.black.opacity(0.35).allowsHitTesting(false)
             }
         }
-        .opacity(camera.denied ? 0 : 1)
+    }
+
+    private func focus(at point: CGPoint) {
+        guard !camera.switching else { return }
+        focusPoint = point
+        focusId += 1
+        RVHaptic.light()
+        if autoBlur && camera.blurSupported && !camera.blurOn && !camera.isRecording {
+            // Der Wechsel in die Unschärfe baut die Kamera kurz um; danach wird auf dieselbe Stelle scharf gestellt.
+            pendingFocus = true
+            camera.setBlur(true)
+        } else {
+            applyFocus()
+        }
+        hideFocusLater()
+    }
+
+    private func applyFocus() {
+        guard let focusPoint, let points = link.points(at: focusPoint) else { return }
+        camera.focus(device: points.device, metadata: points.metadata)
+    }
+
+    @MainActor private func focusAfterSwitch() async {
+        // Erst wenn wieder Bilder laufen, findet die Kamera das Objekt.
+        try? await Task.sleep(nanoseconds: 450_000_000)
+        pendingFocus = false
+        applyFocus()
+    }
+
+    private func hideFocusLater() {
+        let shown = focusId
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            if focusId == shown && exposureBase == nil { focusPoint = nil }
+        }
+    }
+
+    /// Nach dem Antippen: hoch wischen macht heller, runter dunkler.
+    private var brightness: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard focusPoint != nil, pinchBase == nil else { return }
+                if exposureBase == nil { exposureBase = camera.exposure }
+                camera.setExposure((exposureBase ?? 0) - Float(value.translation.height) / 110)
+            }
+            .onEnded { _ in
+                exposureBase = nil
+                if focusPoint != nil { hideFocusLater() }
+            }
+    }
+
+    private var pinch: some Gesture {
+        MagnificationGesture()
+            .onChanged { value in
+                if pinchBase == nil { pinchBase = camera.zoom }
+                camera.setZoom((pinchBase ?? 1) * value)
+            }
+            .onEnded { _ in pinchBase = nil }
+    }
+
+    private var tempoBadge: some View {
+        GeometryReader { geo in
+            RideStickerBadge(sample: tracker.current)
+                .contentShape(Rectangle())
+                .onTapGesture { if !camera.isRecording { askRemoveTempo = true } }
+                .gesture(DragGesture(coordinateSpace: .named("tempoCamera")).onChanged { value in
+                    tempoLook.position = CGPoint(x: min(1, max(0, value.location.x / max(1, geo.size.width))),
+                                                 y: min(1, max(0, value.location.y / max(1, geo.size.height))))
+                })
+                .position(x: geo.size.width * tempoLook.position.x, y: geo.size.height * tempoLook.position.y)
+        }
+        .coordinateSpace(name: "tempoCamera")
     }
 
     private var gridLines: some View {
@@ -269,96 +260,262 @@ struct CameraScreen: View {
                     path.addLine(to: CGPoint(x: proxy.size.width, y: y))
                 }
             }
-            .stroke(Color.white.opacity(0.4), lineWidth: 1)
+            .stroke(Color.white.opacity(0.35), lineWidth: 0.75)
         }
         .allowsHitTesting(false)
     }
 
-    @MainActor private func loadDraftThumbnail() async {
-        guard hasDraft else { return }
-        if let url = ComposerDraft.video(user.uid) {
-            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-            generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 160, height: 160)
-            draftThumbnail = await Task.detached(priority: .utility) {
-                (try? generator.copyCGImage(at: .zero, actualTime: nil)).map { UIImage(cgImage: $0) }
-            }.value
-        } else if let data = ComposerDraft.image(user.uid) {
-            draftThumbnail = UIImage(data: data)
+    private var deniedView: some View {
+        VStack(spacing: RVSpacing.m) {
+            Image(systemName: "camera.fill").font(.largeTitle)
+            Text(featureText("Erlaube die Kamera in den Einstellungen, um aufzunehmen.", "Allow camera access in Settings to record."))
+                .font(.subheadline).multilineTextAlignment(.center)
+            Button(featureText("Einstellungen öffnen", "Open Settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            .font(.headline).foregroundColor(AppColor.accent)
+        }
+        .padding(RVSpacing.xxl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: Bedienung über dem Bild
+
+    private var controls: some View {
+        VStack(spacing: RVSpacing.m) {
+            if maxSeconds > 0 && (camera.isRecording || !clips.isEmpty) { progress }
+            if !camera.isRecording {
+                HStack {
+                    Button { if clips.isEmpty { onClose() } else { askClose = true } } label: {
+                        Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(featureText("Schließen", "Close"))
+                    Spacer(minLength: 0)
+                    SoundPill(title: sound?.title, onPick: { showSounds = true }, onRemove: { sound = nil })
+                    Spacer(minLength: 0)
+                    Button { camera.flip() } label: {
+                        Image(systemName: "arrow.triangle.2.circlepath").font(.title3.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(featureText("Kamera wechseln", "Switch camera"))
+                }
+                .shadow(color: .black.opacity(0.4), radius: 3)
+                HStack {
+                    Spacer()
+                    tools
+                }
+            }
+            Spacer()
+            if !camera.isRecording { hint }
+            if !camera.denied && camera.lenses.count > 1 { lensBar }
+        }
+        .padding(RVSpacing.m)
+    }
+
+    private var tools: some View {
+        VStack(spacing: 0) {
+            CameraTool(icon: "camera.aperture", title: featureText("Unschärfe", "Blur"), active: camera.blurOn) { toggleBlur() }
+            if camera.hasTorch {
+                CameraTool(icon: camera.torchOn ? "bolt.fill" : "bolt.slash", title: featureText("Licht", "Light"), active: camera.torchOn) { camera.toggleTorch() }
+            }
+            CameraTool(icon: "timer", title: delay == 0 ? "Timer" : "\(delay) s", active: delay > 0) { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0 }
+            CameraTool(icon: "speedometer", title: featureText("Tempo", "Speed"), active: stickerOn) {
+                if stickerOn { showStickerStyles = true } else { showStickerNotice = true }
+            }
+            CameraTool(icon: "squareshape.split.3x3", title: featureText("Raster", "Grid"), active: grid) { grid.toggle() }
+        }
+        .padding(.vertical, RVSpacing.xs)
+        .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+    }
+
+    private func toggleBlur() {
+        guard camera.blurSupported else {
+            message = featureText("Den unscharfen Hintergrund gibt es ab iOS 26 auf neueren iPhones. Antippen stellt trotzdem scharf.",
+                                  "Background blur needs iOS 26 and a newer iPhone. Tapping still sets the focus.")
+            return
+        }
+        autoBlur = !camera.blurOn
+        camera.setBlur(!camera.blurOn)
+    }
+
+    @ViewBuilder private var hint: some View {
+        if stickerOn && tracker.denied {
+            hintText(featureText("Ohne Standortberechtigung kein Tempo.", "No speed without location access."))
+        } else if sound != nil {
+            hintText(featureText("Mit Musik ist das Mikrofon aus. Einsprechen geht danach.", "The microphone is off with music. You can add your voice afterwards."))
+        } else if camera.blurOn && focusPoint == nil {
+            hintText(featureText("Tippe an, was scharf bleiben soll", "Tap what should stay sharp"))
         }
     }
 
-    private var modeBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: RVSpacing.s) {
-                ForEach(modes.indices, id: \.self) { index in
-                    let item = modes[index]
-                    Button {
-                        if item.0 == .text { onText() }
-                        else if item.0 == .video(ShortVideo.plusMaxDurationSeconds) && !isPlus { showLongInfo = true }
-                        else { mode = item.0 }
-                    } label: {
-                        Text(item.1).font(.subheadline.weight(.bold))
-                            .foregroundColor(mode == item.0 ? .black : .white)
-                            .padding(.horizontal, RVSpacing.m).padding(.vertical, 6)
-                            .background(mode == item.0 ? Color.white : Color.clear, in: Capsule())
+    private func hintText(_ text: String) -> some View {
+        Text(text).font(.caption.weight(.semibold)).multilineTextAlignment(.center)
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, 6)
+            .background(Color.black.opacity(0.45), in: Capsule())
+            .allowsHitTesting(false)
+    }
+
+    /// Ein Strich je Abschnitt und die verbleibende Zeit.
+    private var progress: some View {
+        let running = camera.isRecording ? camera.elapsed : 0
+        let total = min(maxSeconds, recorded + running)
+        return VStack(spacing: RVSpacing.s) {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.3))
+                    Capsule().fill(AppColor.pulse).frame(width: proxy.size.width * CGFloat(total / max(1, maxSeconds)))
+                    ForEach(marks, id: \.self) { mark in
+                        Rectangle().fill(Color.black).frame(width: 2).offset(x: proxy.size.width * CGFloat(mark / max(1, maxSeconds)) - 1)
                     }
                 }
             }
-            .padding(.horizontal, RVSpacing.l)
+            .frame(height: 5)
+            HStack(spacing: 6) {
+                if camera.isRecording { Circle().fill(AppColor.signal).frame(width: 8, height: 8) }
+                Text(StudioTime.exact(total) + " / " + StudioTime.short(maxSeconds)).font(.caption.weight(.bold).monospacedDigit())
+            }
+            .padding(.horizontal, RVSpacing.m).padding(.vertical, 4)
+            .background(Color.black.opacity(0.45), in: Capsule())
         }
+    }
+
+    private var marks: [Double] {
+        var sum = 0.0
+        return clips.map { sum += $0.duration; return sum }
+    }
+
+    private var lensBar: some View {
+        let current = camera.lenses.last { $0 <= camera.zoom + 0.01 } ?? camera.lenses[0]
+        return HStack(spacing: RVSpacing.xs) {
+            ForEach(camera.lenses, id: \.self) { lens in
+                let active = lens == current
+                Button { camera.setZoom(lens, smooth: true); RVHaptic.light() } label: {
+                    Text(active ? zoomText(camera.zoom) + "×" : zoomText(lens))
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundColor(active ? AppColor.pulse : .white)
+                        .frame(width: active ? 42 : 34, height: active ? 42 : 34)
+                        .background(Color.black.opacity(active ? 0.6 : 0.35), in: Circle())
+                }
+                .accessibilityLabel(zoomText(lens) + "×")
+            }
+        }
+        .padding(4)
+        .background(Color.black.opacity(0.25), in: Capsule())
+    }
+
+    private func zoomText(_ value: CGFloat) -> String {
+        let rounded = (Double(value) * 10).rounded() / 10
+        let text = rounded == rounded.rounded() ? String(Int(rounded)) : String(format: "%.1f", rounded)
+        return featureText(text.replacingOccurrences(of: ".", with: ","), text)
+    }
+
+    // MARK: Unten
+
+    private var bottom: some View {
+        VStack(spacing: RVSpacing.m) {
+            HStack {
+                leftButton.frame(width: 84)
+                Spacer(minLength: 0)
+                shutter
+                Spacer(minLength: 0)
+                rightButton.frame(width: 84)
+            }
+            modeBar
+                .opacity(camera.isRecording ? 0 : 1)
+                .disabled(camera.isRecording)
+        }
+        .padding(.horizontal, RVSpacing.l).padding(.top, RVSpacing.m).padding(.bottom, RVSpacing.s)
+    }
+
+    @ViewBuilder private var leftButton: some View {
+        if camera.isRecording {
+            Color.clear.frame(height: 44)
+        } else if clips.isEmpty {
+            sideButton(featureText("Galerie", "Gallery"), action: onGallery) { Image(systemName: "photo.on.rectangle").font(.title2) }
+        } else {
+            sideButton(featureText("Löschen", "Delete"), action: { askDelete = true }) { Image(systemName: "delete.left").font(.title2) }
+        }
+    }
+
+    @ViewBuilder private var rightButton: some View {
+        if camera.isRecording {
+            Color.clear.frame(height: 44)
+        } else if !clips.isEmpty {
+            Button(action: onDone) {
+                Image(systemName: "checkmark").font(.title3.weight(.bold)).foregroundColor(AppColor.onBrand)
+                    .frame(width: 52, height: 52).background(AppColor.pulse, in: Circle())
+            }
+            .accessibilityLabel(featureText("Weiter zur Bearbeitung", "Continue to editing"))
+        } else if hasDraft {
+            sideButton(featureText("Entwurf", "Draft"), action: onDraft) {
+                if let draftThumbnail {
+                    Image(uiImage: draftThumbnail).resizable().scaledToFill().frame(width: 30, height: 30)
+                        .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous)).allowsHitTesting(false)
+                } else {
+                    Image(systemName: "tray.full").font(.title2)
+                }
+            }
+        }
+    }
+
+    private func sideButton<Icon: View>(_ title: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                icon().frame(height: 30)
+                Text(title).font(.caption2.weight(.medium)).lineLimit(1)
+            }
+            .frame(width: 84, height: 54)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
     }
 
     private var shutter: some View {
         Button(action: shutterTapped) {
             ZStack {
-                Circle().stroke(Color.white, lineWidth: 5).frame(width: 78, height: 78)
-                if camera.isRecording { RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0xFF3B5C)).frame(width: 32, height: 32) }
-                else { Circle().fill(mode == .photo ? Color.white : Color(hex: 0xFF3B5C)).frame(width: 62, height: 62) }
+                Circle().stroke(Color.white, lineWidth: 4).frame(width: 78, height: 78)
+                RoundedRectangle(cornerRadius: camera.isRecording ? 8 : 32, style: .continuous)
+                    .fill(mode == .photo ? Color.white : AppColor.signal)
+                    .frame(width: camera.isRecording ? 32 : 64, height: camera.isRecording ? 32 : 64)
             }
+            .animation(.easeOut(duration: 0.18), value: camera.isRecording)
             .contentShape(Circle())
         }
-        .disabled(camera.denied)
+        .buttonStyle(RVPressStyle())
+        .disabled(camera.denied || camera.switching)
         .accessibilityLabel(camera.isRecording ? featureText("Aufnahme stoppen", "Stop recording") : featureText("Aufnehmen", "Record"))
     }
 
-    private var bottomBar: some View {
-        HStack {
-            Button(action: onGallery) {
-                VStack(spacing: 2) {
-                    Image(systemName: "photo.on.rectangle").font(.title2)
-                    Text(featureText("Galerie", "Gallery")).font(.caption2)
+    private var modeBar: some View {
+        HStack(spacing: RVSpacing.xs) {
+            ForEach(modes, id: \.0) { item in
+                Button { select(item.0) } label: {
+                    Text(item.1).font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundColor(mode == item.0 ? .black : .white)
+                        .padding(.horizontal, 10).frame(height: 32)
+                        .background(mode == item.0 ? Color.white : Color.clear, in: Capsule())
+                        .contentShape(Capsule())
                 }
-                .frame(width: 70)
-                .contentShape(Rectangle())
-            }
-            Spacer()
-            Text(featureText("KAMERA", "CAMERA")).font(.subheadline.weight(.bold))
-            Spacer()
-            if hasDraft {
-                Button(action: onDraft) {
-                    VStack(spacing: 2) {
-                        if let draftThumbnail {
-                            Image(uiImage: draftThumbnail).resizable().scaledToFill()
-                                .frame(width: 30, height: 30)
-                                .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
-                                .allowsHitTesting(false)
-                        } else {
-                            Image(systemName: "tray.full").font(.title2)
-                        }
-                        Text(featureText("Entwurf", "Draft")).font(.caption2)
-                    }
-                    .frame(width: 70)
-                    .contentShape(Rectangle())
-                }
-            } else {
-                Color.clear.frame(width: 70, height: 1)
+                // Mit begonnener Aufnahme nur Längen, in die sie noch passt.
+                .disabled(!canSelect(item.0))
+                .opacity(canSelect(item.0) ? 1 : 0.35)
             }
         }
-        .foregroundColor(.white)
-        .padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
-        .disabled(camera.isRecording)
     }
+
+    private func canSelect(_ value: CaptureMode) -> Bool {
+        guard !clips.isEmpty else { return true }
+        if case .video(let seconds) = value { return Double(seconds) > recorded }
+        return false
+    }
+
+    private func select(_ value: CaptureMode) {
+        RVHaptic.light()
+        if value == .text { onText() }
+        else if value == .video(ShortVideo.plusMaxDurationSeconds) && !isPlus { showLongInfo = true }
+        else { mode = value }
+    }
+
+    // MARK: Auslösen
 
     private func shutterTapped() {
         RVHaptic.light()
@@ -380,15 +537,22 @@ struct CameraScreen: View {
     }
 
     private func capture() {
-        switch mode {
-        case .photo: camera.takePhoto()
-        case .video(let seconds):
-            if stickerOn { tracker.beginRecording() }
-            // Kopfhörer können inzwischen an- oder abgesteckt sein.
-            camera.configureAudio(withSound: soundURL != nil)
-            camera.prepareMusic(soundURL)
-            camera.startRecording(maxSeconds: seconds)
-        case .text: onText()
+        if mode == .photo { camera.takePhoto(); return }
+        let rest = maxSeconds - recorded
+        guard rest > 0.4 else { onDone(); return }
+        camera.prepareMusic(sound?.url, at: recorded)
+        camera.startRecording(maxSeconds: rest)
+    }
+
+    @MainActor private func loadDraftThumbnail() async {
+        guard hasDraft else { return }
+        if let url = ComposerDraft.video(user.uid) {
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 160, height: 160)
+            if let picture = try? await generator.image(at: .zero).image { draftThumbnail = UIImage(cgImage: picture) }
+        } else if let data = ComposerDraft.image(user.uid) {
+            draftThumbnail = UIImage(data: data)
         }
     }
 }
@@ -403,43 +567,43 @@ struct SoundPill: View {
         // Die Abstände gehören zu den Knöpfen, damit die ganze Pille reagiert.
         HStack(spacing: 0) {
             Button(action: onPick) {
-                Label(title ?? featureText("Sound hinzufügen", "Add sound"), systemImage: "music.note")
-                    .font(.subheadline.weight(.bold)).lineLimit(1)
+                Label(title ?? featureText("Sound", "Sound"), systemImage: "music.note")
+                    .font(.subheadline.weight(.semibold)).lineLimit(1)
                     .padding(.leading, RVSpacing.l).padding(.trailing, title == nil ? RVSpacing.l : RVSpacing.xs)
-                    .padding(.vertical, 10)
+                    .frame(height: 36)
                     .contentShape(Rectangle())
             }
+            .accessibilityLabel(title ?? featureText("Sound hinzufügen", "Add sound"))
             if title != nil {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark").font(.caption.weight(.bold))
-                        .frame(width: 40, height: 38).contentShape(Rectangle())
+                    Image(systemName: "xmark").font(.caption.weight(.bold)).frame(width: 36, height: 36).contentShape(Rectangle())
                 }
                 .accessibilityLabel(featureText("Sound entfernen", "Remove sound"))
             }
         }
         .foregroundColor(.white)
-        .frame(maxWidth: 220)
-        .background(Color.black.opacity(0.5), in: Capsule())
+        .frame(maxWidth: 200)
+        .background(Color.white.opacity(0.16), in: Capsule())
+        .background(Color.black.opacity(0.35), in: Capsule())
     }
 }
 
-/// Ein Werkzeug in der rechten Leiste.
-struct CreateTool: View {
+/// Ein Werkzeug in der rechten Leiste der Kamera.
+private struct CameraTool: View {
     let icon: String
     let title: String
     var active = false
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: icon).font(.system(size: 24, weight: .semibold)).frame(height: 28)
-                Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        Button { action(); RVHaptic.light() } label: {
+            VStack(spacing: 2) {
+                Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
+                Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundColor(active ? AppColor.pulse : .white)
-            .frame(width: 60)
+            .frame(width: 58, height: 50)
             .contentShape(Rectangle())
-            .shadow(color: .black.opacity(0.6), radius: 3)
         }
         .accessibilityLabel(title)
     }

@@ -1,107 +1,78 @@
 import SwiftUI
 
-/// Erstellen über „+“: Kamera → (Galerie) → Bearbeiten → bestehender Veröffentlichen-Schritt (`CreatePostSheet`).
+/// Erstellen über „+“: Kamera oder Galerie → Bearbeiten → Veröffentlichen (`CreatePostSheet`).
 /// Upload, Kontingente und Veröffentlichung bleiben unverändert.
 struct CreateFlowView: View {
     @ObservedObject var vm: FeedViewModel
     let user: User
+    private let reuseSound: ChosenSound?
     @Environment(\.dismiss) private var dismiss
 
     private enum Stage { case camera, gallery, editor, publish }
 
     @State private var stage: Stage = .camera
-    @State private var media: CreateMedia = .photo(Data())
     @State private var editorSource: Stage = .camera
     @State private var preset: UploadPreset?
-    @State private var soundURL: URL?
-    @State private var soundTitle = ""
-    /// Woher der aktuell gewählte Sound stammt (Sound-Wiederverwendung wie TikTok, #73): zunächst aus
-    /// „Diesen Sound verwenden“ übernommen, kann aber auch über die Soundbibliothek neu gesetzt werden.
-    @State private var soundSourceVideoId: String?
-    @State private var soundSourceUid: String?
-    @State private var soundSourceUsername: String?
-    @State private var samples: [RideStickerSample] = []
-    // Bearbeitung des aktuellen Clips; erst ein neuer Clip setzt sie zurück.
-    @State private var overlays: [CreateOverlay] = []
-    @State private var filter: VideoFilter = .none
-    @State private var voiceURL: URL?
-    @State private var voiceVolume = 1.0
-    @State private var soundVolume = 1.0
-    @State private var micLevel: Double?
+    @State private var clips: [RecordedClip] = []
+    @StateObject private var studio = StudioModel()
+    @State private var prepared = false
 
     init(vm: FeedViewModel, user: User, reuseSoundURL: URL? = nil, reuseSoundTitle: String = "",
         reuseSoundSourceVideoId: String? = nil, reuseSoundSourceUid: String? = nil, reuseSoundSourceUsername: String? = nil) {
         self.vm = vm
         self.user = user
-        _soundURL = State(initialValue: reuseSoundURL)
-        _soundTitle = State(initialValue: reuseSoundTitle)
-        _soundSourceVideoId = State(initialValue: reuseSoundSourceVideoId)
-        _soundSourceUid = State(initialValue: reuseSoundSourceUid)
-        _soundSourceUsername = State(initialValue: reuseSoundSourceUsername)
+        reuseSound = reuseSoundURL.map {
+            ChosenSound(url: $0, title: reuseSoundTitle, videoId: reuseSoundSourceVideoId, uid: reuseSoundSourceUid, username: reuseSoundSourceUsername)
+        }
     }
 
     private var defaultCategory: VehicleCategory { user.vehicleCategories.first ?? .eScooter }
+    private var longAllowed: Bool { user.longVideoEligible || user.isPlus }
 
     var body: some View {
         Group {
             switch stage {
             case .camera:
                 CameraScreen(
-                    isPlus: user.longVideoEligible || user.isPlus,
+                    isPlus: longAllowed,
                     user: user,
                     hasDraft: ComposerDraft.video(user.uid) != nil || ComposerDraft.image(user.uid) != nil,
-                    soundURL: $soundURL,
-                    soundTitle: $soundTitle,
-                    soundSourceVideoId: $soundSourceVideoId,
-                    soundSourceUid: $soundSourceUid,
-                    soundSourceUsername: $soundSourceUsername,
+                    sound: $studio.sound,
+                    clips: $clips,
                     onClose: { dismiss() },
-                    onVideo: { url, recorded in samples = recorded; edit(.video(url), from: .camera) },
-                    onPhoto: { data in samples = []; edit(.photo(data), from: .camera) },
+                    onDone: { studio.open(recorded: clips); edit(from: .camera) },
+                    onPhoto: { data in studio.open(photo: data); edit(from: .camera) },
                     onGallery: { stage = .gallery },
                     onText: { publish(.text) },
                     onDraft: { preset = nil; stage = .publish })
             case .gallery:
                 GalleryScreen(
                     onClose: { stage = .camera },
-                    onVideo: { url in samples = []; edit(.video(url), from: .gallery) },
-                    onPhoto: { data in samples = []; edit(.photo(data), from: .gallery) })
+                    onVideo: { url in Task { await studio.open(video: url); edit(from: .gallery) } },
+                    onPhoto: { data in studio.open(photo: data); edit(from: .gallery) })
             case .editor:
-                ClipEditorScreen(
-                    media: $media,
-                    soundURL: $soundURL,
-                    soundTitle: $soundTitle,
-                    soundSourceVideoId: $soundSourceVideoId,
-                    soundSourceUid: $soundSourceUid,
-                    soundSourceUsername: $soundSourceUsername,
-                    samples: $samples,
-                    overlays: $overlays,
-                    filter: $filter,
-                    voiceURL: $voiceURL,
-                    voiceVolume: $voiceVolume,
-                    soundVolume: $soundVolume,
+                StudioScreen(
+                    model: studio,
+                    maxSeconds: Double(longAllowed ? ShortVideo.plusMaxDurationSeconds : ShortVideo.freeMaxDurationSeconds),
                     onBack: { stage = editorSource },
-                    onNext: { result in
-                        switch result {
-                        case .video(let url): publish(.video(url))
-                        case .photo(let data): publish(.image(data))
-                        }
-                    },
-                    onStoryDone: { dismiss() },
-                    micLevel: $micLevel)
+                    onNext: { publish($0) },
+                    onStoryDone: { dismiss() })
             case .publish:
                 CreatePostSheet(vm: vm, defaultCategory: defaultCategory, preset: preset,
-                                onBackToEditor: { stage = (preset == nil || preset == .text) ? .camera : .editor },
-                                soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername,
-                                soundFile: soundURL, soundTitle: soundTitle)
+                                onBack: { stage = (preset == nil || preset == .text) ? .camera : .editor },
+                                onEditVideo: { url in Task { await editVideo(url) } },
+                                sound: preset == nil || preset == .text ? nil : studio.sound)
             }
         }
         .rideverseAppearance()
+        .onAppear {
+            guard !prepared else { return }
+            prepared = true
+            studio.sound = reuseSound
+        }
     }
 
-    private func edit(_ value: CreateMedia, from source: Stage) {
-        media = value
-        overlays = []; filter = .none; voiceURL = nil; voiceVolume = 1; soundVolume = 1; micLevel = nil
+    private func edit(from source: Stage) {
         editorSource = source
         stage = .editor
     }
@@ -109,5 +80,16 @@ struct CreateFlowView: View {
     private func publish(_ value: UploadPreset) {
         preset = value
         stage = .publish
+    }
+
+    /// „Bearbeiten“ aus der Beschreibung. Frisch bearbeitete Videos öffnen sich mit allen Schritten wieder; ein gespeicherter Entwurf
+    /// wird vorher kopiert, weil das neue Ergebnis seine Datei ersetzt.
+    private func editVideo(_ url: URL) async {
+        if case .video = preset { stage = .editor; return }
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString).mov")
+        do { try FileManager.default.copyItem(at: url, to: copy) } catch { return }
+        clips = []
+        await studio.open(video: copy)
+        edit(from: .camera)
     }
 }
