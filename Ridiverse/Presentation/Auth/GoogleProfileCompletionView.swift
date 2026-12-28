@@ -36,7 +36,8 @@ struct GoogleProfileCompletionView: View {
                         Text("Deine Fahrzeuge")
                             .font(.headline)
                             .foregroundColor(AppColor.textPrimary)
-                        VehicleCategoryMultiSelectRow(selected: $selectedCategories)                        Divider().background(AppColor.textSecondary.opacity(0.3))
+                        VehicleCategoryMultiSelectRow(selected: $selectedCategories)
+                        Divider().background(AppColor.textSecondary.opacity(0.3))
                         TermsAcceptanceRow(accepted: $acceptedTerms)
 
                         if let error = authViewModel.errorMessage {
