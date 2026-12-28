@@ -9,7 +9,6 @@ enum ZweitaktViewMode: String, CaseIterable { case list, map }
 /// und keine Plus-Hinweise – alles bleibt kostenlos. Die Farben folgen der gewählten Farbwelt (`AppColor`).
 struct ZweitaktView: View {
     @StateObject private var store = ZweitaktStore()
-    @ObservedObject private var favorites = ZweitaktFavorites.shared
     @State private var mode: ZweitaktViewMode = .list
     // Kopfzeile → offizielles Konto des Zweitaktkalenders (Wunsch des Inhabers, 15.12.). Die Nutzer-ID wird beim ersten Tippen
     // über den Nutzernamen gefunden und danach auf dem Gerät gemerkt; ab dann öffnet das Profil ohne Suche.
@@ -40,18 +39,19 @@ struct ZweitaktView: View {
                             headerCard
                             poweredByRow
                             ZweitaktReviewCard()
-                            ZweitaktMyEventsSection(events: store.events)
+                            ZweitaktMyEventsSection(events: store.currentEvents)
                             viewModePicker
                             RVSearchField(placeholder: featureText("PLZ, Ort oder Treffen suchen", "Search postcode, place or event"), text: $store.searchText)
-                            filterBar
+                            ZweitaktFilterBar(store: store)
                             statusHeader
-                            content
+                            ZweitaktEventList(store: store, placeName: placeName)
                         }
                         .padding(.horizontal, RVSpacing.l)
                         .padding(.top, RVSpacing.l)
                         .padding(.bottom, RVSpacing.xxl)
                     }
-                    .refreshable { await store.refresh(manual: true) }
+                    // Eigene Aufgabe: Zeichnet sich die Ansicht beim Laden neu, bricht iOS sonst den Abruf ab.
+                    .refreshable { await Task { await store.refresh(manual: true) }.value }
                 }
             }
             // Auf der Startseite des Kalenders gibt es nie eine Leiste und nie einen Zurück-Knopf.
@@ -99,7 +99,7 @@ struct ZweitaktView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Zweitaktkalender").font(.title2.weight(.heavy)).foregroundColor(AppColor.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
-                Text("Simson-Treffen in deiner Nähe").font(.subheadline).foregroundColor(AppColor.textSecondary)
+                Text(featureText("Simson-Treffen in deiner Nähe", "Simson meets near you")).font(.subheadline).foregroundColor(AppColor.textSecondary)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundColor(AppColor.textSecondary)
@@ -109,72 +109,17 @@ struct ZweitaktView: View {
         .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
     }
 
-    /// Region (feste 100 km) als Auswahlmenü – „Mein Standort“ oder eines der 16 Bundesländer –, Kalender-Abo und Art-Chips.
-    private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: RVSpacing.s) {
-                Menu {
-                    Button(featureText("Mein Standort", "My location")) { store.useMyLocation() }
-                    Button(featureText("Alle (ganz Deutschland)", "All (all of Germany)")) { store.chooseAll() }
-                    ForEach(ZweitaktGeo.regions, id: \.self) { region in
-                        Button(region) { store.chooseRegion(region) }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(regionTitle)
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(store.center == nil ? AppColor.onBrand : AppColor.textPrimary)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(store.center == nil ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.surfaceElevated), in: Capsule())
-                }
-                if let center = store.center, !center.isAll {
-                    Menu {
-                        ForEach(ZweitaktGeo.radiusOptions, id: \.self) { km in
-                            Button("\(km) km") { store.radiusKm = km }
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(featureText("Umkreis \(store.radiusKm) km", "Radius \(store.radiusKm) km"))
-                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundColor(AppColor.textPrimary)
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(AppColor.surfaceElevated, in: Capsule())
-                    }
-                }
-                // V3: „Kalender abonnieren“ entfällt (Wunsch des Inhabers). Einzelne Termine lassen sich weiter im Termin eintragen und teilen.
-                if store.availableTypes.count > 1 {
-                    chip(featureText("Alle Arten", "All types"), selected: store.filter == nil) { store.filter = nil }
-                    ForEach(store.availableTypes, id: \.self) { type in
-                        chip(ZweitaktStore.title(for: type), selected: store.filter == type) { store.filter = type }
-                    }
-                }
-                if !favorites.ids.isEmpty || store.onlyFavorites {
-                    chip(featureText("★ Gemerkt", "★ Saved"), selected: store.onlyFavorites) { store.onlyFavorites.toggle() }
-                }
-                if store.center != nil {
-                    // Zeitraum-Filter (Wunsch des Partners): erneutes Antippen hebt ihn wieder auf.
-                    ForEach(ZweitaktPeriod.allCases, id: \.self) { period in
-                        chip(period.title, selected: store.period == period) { store.period = store.period == period ? nil : period }
-                    }
-                }
-            }
-        }
-    }
-
-    private var regionTitle: String {
-        guard let center = store.center else { return featureText("Region wählen", "Choose region") }
-        if center.isAll { return featureText("Alle (ganz Deutschland)", "All (all of Germany)") }
-        if let name = center.regionName { return "\(store.radiusKm) km · \(name)" }
-        return featureText("\(store.radiusKm) km um dich", "\(store.radiusKm) km around you")
-    }
-
     private var placeName: String {
         if store.center?.isAll == true { return featureText("ganz Deutschland", "all of Germany") }
         return store.center?.regionName ?? featureText("deinen Standort", "your location")
+    }
+
+    /// Suche und „Gemerkt“ gelten für alle Termine, nicht nur für den Umkreis – die Überschrift sagt das auch.
+    private var statusTitle: String {
+        if mode == .list && store.isSearching { return featureText("SUCHE · GANZ DEUTSCHLAND", "SEARCH · ALL OF GERMANY") }
+        if store.onlyFavorites { return featureText("GEMERKTE TERMINE", "SAVED EVENTS") }
+        if store.center?.isAll == true { return featureText("NÄCHSTE TERMINE · GANZ DEUTSCHLAND", "UPCOMING · ALL OF GERMANY") }
+        return featureText("NÄCHSTE TERMINE · \(store.radiusKm) KM", "UPCOMING · \(store.radiusKm) KM")
     }
 
     /// „NÄCHSTE TERMINE · 100 KM“ und darunter der Stand des gespeicherten Abrufs (auch offline sichtbar).
@@ -182,8 +127,7 @@ struct ZweitaktView: View {
     private var statusHeader: some View {
         if store.center != nil {
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.center?.isAll == true ? featureText("NÄCHSTE TERMINE · GANZ DEUTSCHLAND", "UPCOMING · ALL OF GERMANY")
-                                                 : featureText("NÄCHSTE TERMINE · \(store.radiusKm) KM", "UPCOMING · \(store.radiusKm) KM"))
+                Text(statusTitle)
                     .font(.footnote.weight(.heavy)).tracking(1.2)
                     .foregroundColor(AppColor.accent)
                 if let fetchedAt = store.fetchedAt {
@@ -191,7 +135,7 @@ struct ZweitaktView: View {
                         .font(.footnote).foregroundColor(AppColor.textSecondary)
                 }
                 if store.refreshFailed || store.sourceUnavailable {
-                    ZweitaktOutageNotice(hasSnapshot: store.hasSnapshot)
+                    ZweitaktOutageNotice(hasSnapshot: store.hasSnapshot, isOffline: store.isOffline)
                         .padding(.top, RVSpacing.xs)
                 }
             }
@@ -206,91 +150,6 @@ struct ZweitaktView: View {
         formatter.dateFormat = today ? "HH:mm" : "dd.MM. HH:mm"
         let time = formatter.string(from: date)
         return today ? featureText("Stand heute, \(time)", "Updated today, \(time)") : featureText("Stand \(time)", "Updated \(time)")
-    }
-
-    private func hint(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
-    }
-
-    private func emptyWithAction(_ text: String, action title: String, perform: @escaping () -> Void) -> some View {
-        VStack(spacing: RVSpacing.m) {
-            Text(text).font(.subheadline).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
-            Button(action: perform) {
-                Text(title).font(.footnote.weight(.semibold)).foregroundColor(AppColor.onBrand)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(AppColor.pulse, in: Capsule())
-            }
-            .buttonStyle(RVPressStyle(scale: 0.95))
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
-    }
-
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.footnote.weight(.semibold))
-                .foregroundColor(selected ? AppColor.onBrand : AppColor.textPrimary)
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(selected ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.surfaceElevated), in: Capsule())
-        }
-        .buttonStyle(RVPressStyle(scale: 0.95))
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if store.center == nil {
-            hint(featureText("Wähle deine Region oder erlaube den Standort. Dann zeigen wir dir Termine im Umkreis von \(store.radiusKm) km.",
-                             "Choose your region or allow your location. We will then show events within \(store.radiusKm) km."))
-        } else if !store.hasSnapshot && store.isLoading {
-            ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxxl)
-        } else if !store.hasSnapshot {
-            VStack(spacing: RVSpacing.m) {
-                ZweitaktOutageNotice(hasSnapshot: false)
-                Button(featureText("Erneut versuchen", "Try again")) { Task { await store.refresh(manual: true) } }.foregroundColor(AppColor.accent)
-            }.frame(maxWidth: .infinity).padding(.vertical, RVSpacing.xxl)
-        } else if store.visibleEvents.isEmpty && store.onlyFavorites {
-            emptyWithAction(featureText("Noch kein Termin mit Stern gemerkt.", "No saved events yet."),
-                            action: featureText("Alle Termine zeigen", "Show all events")) { store.onlyFavorites = false }
-        } else if store.visibleEvents.isEmpty && !store.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-            hint(featureText("Kein Treffen zu dieser Suche gefunden.", "No event found for this search."))
-        } else if store.visibleEvents.isEmpty && store.period != nil {
-            emptyWithAction(featureText("Keine Termine in diesem Zeitraum.", "No events in this period."),
-                            action: featureText("Zeitraum zurücksetzen", "Clear period")) { store.period = nil }
-        } else if store.visibleEvents.isEmpty && store.center?.isAll == true {
-            hint(featureText("Aktuell sind keine Termine eingetragen. Schau später wieder vorbei.", "No events are listed right now. Check back later."))
-        } else if store.visibleEvents.isEmpty {
-            // Nächstgrößerer Umkreis; ist der größte erreicht, zeigt „erweitern“ alle Termine in Deutschland.
-            emptyWithAction(featureText("Gerade keine Treffen in \(store.radiusKm) km um \(placeName).",
-                                        "No events within \(store.radiusKm) km of \(placeName) right now."),
-                            action: featureText("Umkreis erweitern", "Widen the area")) { store.widenRadius() }
-        } else {
-            LazyVStack(spacing: RVSpacing.m) {
-                ForEach(ZweitaktMonth.group(store.pagedEvents)) { month in
-                    monthHeader(month)
-                    ForEach(month.events) { event in
-                        NavigationLink(value: event) { ZweitaktEventRow(event: event, distanceKm: store.distanceKm(event)) }
-                            .buttonStyle(RVPressStyle(scale: 0.98))
-                    }
-                }
-                if store.hiddenCount > 0 {
-                    Button { store.showMore() } label: {
-                        Text(featureText("Weitere Termine anzeigen (\(store.hiddenCount))", "Show more events (\(store.hiddenCount))"))
-                            .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
-                            .frame(maxWidth: .infinity).padding(.vertical, 12)
-                    }
-                }
-            }
-        }
-    }
-
-    private func monthHeader(_ month: ZweitaktMonth) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(month.title).font(.title3.weight(.heavy)).foregroundColor(AppColor.textPrimary)
-            Spacer(minLength: 0)
-            Image(systemName: "flag.checkered").font(.subheadline).foregroundColor(AppColor.accent).accessibilityHidden(true)
-        }
-        .padding(.top, RVSpacing.l)
-        .accessibilityAddTraits(.isHeader)
     }
 
     /// Quellenangabe („Powered by“) und „Event melden“ direkt unter dem Kopf, damit beides ohne Scrollen antippbar ist.
@@ -310,7 +169,7 @@ struct ZweitaktView: View {
             }
             Spacer(minLength: 0)
             Link(destination: ZweitaktFetcher.reportURL) {
-                Label("Event melden", systemImage: "plus")
+                Label(featureText("Event melden", "Report event"), systemImage: "plus")
                     .font(.footnote.weight(.bold)).foregroundColor(AppColor.onBrand)
                     .padding(.horizontal, 14).padding(.vertical, 8).background(AppColor.pulse, in: Capsule())
             }
@@ -385,7 +244,7 @@ private struct ZweitaktMapView: View {
                     NavigationLink(destination: ZweitaktDetailView(event: event)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(event.name).font(.headline)
-                            Text(event.dateText).font(.footnote).foregroundColor(AppColor.textSecondary)
+                            Text(event.rowDateText).font(.footnote).foregroundColor(AppColor.textSecondary)
                         }
                     }
                 }
@@ -405,6 +264,9 @@ private struct ZweitaktMapView: View {
     }
 }
 
+/// Ziel von „Umkreis erweitern“.
+enum ZweitaktWidening: Equatable { case radius(Int), all }
+
 /// Lädt die Termine im festen Umkreis von 100 km um die gewählte Region oder den groben Standort. Zeigt zuerst den gespeicherten
 /// Stand (UserDefaults, je Zelle mit Zeitstempel) und lädt nur nach, wenn er abgelaufen ist (3 Stunden) oder per Ziehen zum
 /// Aktualisieren (höchstens alle 2 Minuten nach einem Fehlversuch). Spiegel zu Android `ZweitaktViewModel`.
@@ -416,6 +278,10 @@ private struct ZweitaktMapView: View {
     @Published private(set) var refreshFailed = false
     /// Unser Server erreicht den Zweitaktkalender gerade nicht und liefert den letzten Stand.
     @Published private(set) var sourceUnavailable = false
+    /// Der letzte Abruf scheiterte, weil das Gerät keine Verbindung hat.
+    @Published private(set) var isOffline = false
+    /// „Mein Standort“ wurde gewählt, der Standort ist aber gesperrt oder nicht bestimmbar.
+    @Published var locationFailed = false
     @Published private(set) var center: ZweitaktCenter?
     @Published var filter: String? { didSet { resetPaging() } }
     @Published var period: ZweitaktPeriod? { didSet { resetPaging() } }
@@ -425,7 +291,7 @@ private struct ZweitaktMapView: View {
     @Published var searchText = "" { didSet { resetPaging() } }
     /// Gewählter Umkreis in km (Standard 100); die App lädt alle Termine und filtert selbst.
     @Published var radiusKm: Int = ZweitaktStore.savedRadius() {
-        didSet { resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey) }
+        didSet { dropUnavailableFilter(); resetPaging(); UserDefaults.standard.set(radiusKm, forKey: Self.radiusKey) }
     }
     @Published private(set) var limit = ZweitaktStore.pageSize
     private static let pageSize = 15
@@ -454,6 +320,7 @@ private struct ZweitaktMapView: View {
 
     init() {
         locator.onLocation = { [weak self] location in Task { @MainActor in self?.apply(location) } }
+        locator.onUnavailable = { [weak self] in Task { @MainActor in self?.locationUnavailable() } }
         UserDefaults.standard.removeObject(forKey: "zweitakt.feed.v1") // alter Speicher ohne Zeitstempel
         center = Self.savedCenter()
         if center != nil { restore(Self.feedCenter) }
@@ -461,40 +328,70 @@ private struct ZweitaktMapView: View {
 
     var hasSnapshot: Bool { fetchedAt != nil }
 
-    /// Nächster Termin zuerst; bei gleichem Zeitpunkt der näher gelegene.
+    /// Kommende und laufende Termine; blieb die App über Nacht offen, fallen vergangene hier heraus.
+    var currentEvents: [ZweitaktEvent] { Self.upcoming(events) }
+
+    private var searchWords: [String] { searchText.split(whereSeparator: \.isWhitespace).map(String.init) }
+    var isSearching: Bool { !searchWords.isEmpty }
+    /// Art oder Zeitraum ist eingeschränkt.
+    var hasFilters: Bool { filter != nil || period != nil }
+    func resetFilters() { filter = nil; period = nil }
+
+    /// Nächster Termin zuerst; bei gleichem Zeitpunkt der näher gelegene. Suche und „Gemerkt“ gelten unabhängig vom Umkreis.
     var visibleEvents: [ZweitaktEvent] {
-        let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
-        let needle = searchText.trimmingCharacters(in: .whitespaces).lowercased()
-        let base = needle.isEmpty ? radiusEvents : events.filter { $0.matches(search: needle) }
-        let saved = onlyFavorites ? Set(ZweitaktFavorites.shared.ids) : nil
-        let list = base.filter { event in
-            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true) && (saved?.contains(event.id) ?? true)
-        }
-        return list.sorted { a, b in
+        let words = searchWords
+        let base = words.isEmpty && !onlyFavorites ? radiusEvents : currentEvents
+        return filtered(base, words: words).sorted { a, b in
             let keyA = a.startDate + (a.startTime ?? "99:99"), keyB = b.startDate + (b.startTime ?? "99:99")
             if keyA != keyB { return keyA < keyB }
             return (distanceKm(a) ?? Int.max) < (distanceKm(b) ?? Int.max)
         }
     }
-    /// Termine im gewählten Umkreis (bei „Alle“ und ohne Auswahl alle).
-    private var radiusEvents: [ZweitaktEvent] {
-        guard let center, !center.isAll else { return events }
-        return ZweitaktGeo.within(events, of: center, radiusKm: radiusKm)
-    }
-    /// Karte: alle Termine (Art und Zeitraum gelten, der Umkreis nicht) – herauszoomen zeigt ganz Deutschland.
-    var mapEvents: [ZweitaktEvent] {
+
+    /// Art, Zeitraum, „Gemerkt“ und Suchwörter anwenden.
+    private func filtered(_ list: [ZweitaktEvent], words: [String] = []) -> [ZweitaktEvent] {
         let range = period.flatMap { $0.range(today: ZweitaktFetcher.todayISO()) }
-        let saved = onlyFavorites ? Set(ZweitaktFavorites.shared.ids) : nil
-        return events.filter { event in
-            (filter == nil || event.typ == filter) && (range.map { event.overlaps($0) } ?? true) && (saved?.contains(event.id) ?? true)
+        let saved: Set<String>? = onlyFavorites ? Set(ZweitaktFavorites.shared.ids) : nil
+        return list.filter { event in
+            if let filter, event.typ != filter { return false }
+            if let range, !event.overlaps(range) { return false }
+            if let saved, !saved.contains(event.id) { return false }
+            return event.matches(words: words)
         }
     }
-    /// Nächstgrößerer Umkreis; ab dem größten alle Termine in Deutschland.
-    func widenRadius() {
-        if let next = ZweitaktGeo.radiusOptions.first(where: { $0 > radiusKm }) { radiusKm = next } else { chooseAll() }
+
+    /// Termine im gewählten Umkreis (bei „Alle“ und ohne Auswahl alle).
+    private var radiusEvents: [ZweitaktEvent] {
+        guard let center, !center.isAll else { return currentEvents }
+        return ZweitaktGeo.within(currentEvents, of: center, radiusKm: radiusKm)
     }
-    var pagedEvents: [ZweitaktEvent] { Array(visibleEvents.prefix(limit)) }
-    var hiddenCount: Int { max(0, visibleEvents.count - limit) }
+    /// Karte: alle Termine (Art und Zeitraum gelten, der Umkreis nicht) – herauszoomen zeigt ganz Deutschland.
+    var mapEvents: [ZweitaktEvent] { filtered(currentEvents) }
+
+    /// Nächste Stufe, in der es mit den gewählten Filtern wirklich ein Treffen gibt; nil, wenn Erweitern nichts bringt.
+    var widening: ZweitaktWidening? {
+        guard let center, !center.isAll else { return nil }
+        let candidates = filtered(currentEvents)
+        guard !candidates.isEmpty else { return nil }
+        for km in ZweitaktGeo.radiusOptions where km > radiusKm {
+            if !ZweitaktGeo.within(candidates, of: center, radiusKm: km).isEmpty { return .radius(km) }
+        }
+        return .all
+    }
+
+    func widen(to target: ZweitaktWidening) {
+        switch target {
+        case .radius(let km): radiusKm = km
+        case .all: chooseAll()
+        }
+    }
+
+    /// Gibt es die gewählte Art im neuen Umkreis nicht mehr, gilt wieder „Alle Arten“.
+    private func dropUnavailableFilter() {
+        guard let filter, !events.isEmpty, !availableTypes.contains(filter) else { return }
+        self.filter = nil
+    }
+
     func showMore() { limit += Self.pageSize }
     private func resetPaging() { limit = Self.pageSize }
     /// Arten-Filter nur, wenn es im Umkreis mehr als eine Art gibt.
@@ -502,10 +399,10 @@ private struct ZweitaktMapView: View {
 
     static func title(for type: String) -> String {
         switch type {
-        case "ausfahrt": return "Ausfahrten"
+        case "ausfahrt": return featureText("Ausfahrten", "Group rides")
         case "cross": return "Cross"
         case "festival": return "Festivals"
-        default: return "Treffen"
+        default: return featureText("Treffen", "Meets")
         }
     }
 
@@ -526,23 +423,36 @@ private struct ZweitaktMapView: View {
 
     func useMyLocation() { forceLocation = true; locator.start() }
 
-    func chooseRegion(_ name: String) { setCenter(ZweitaktGeo.regionCenter(name)) }
+    /// Eine Region geht vor: Ein noch laufender Standortabruf überschreibt sie nicht.
+    func chooseRegion(_ name: String) { forceLocation = false; setCenter(ZweitaktGeo.regionCenter(name)) }
 
     /// „Alle (ganz Deutschland)“: kein Umkreis. Ein später eintreffender Standort überschreibt diese Auswahl nicht.
     func chooseAll() { forceLocation = false; setCenter(ZweitaktCenter.all) }
 
     private func apply(_ location: CLLocation) {
         guard (center?.regionName == nil && center?.isAll != true) || forceLocation else { return }
+        // Außerhalb von Europa gibt es keine Zelle: nur melden, wenn die Person selbst „Mein Standort“ gewählt hat.
+        guard let next = ZweitaktGeo.center(lat: location.coordinate.latitude, lng: location.coordinate.longitude) else {
+            locationUnavailable()
+            return
+        }
         forceLocation = false
-        setCenter(ZweitaktGeo.center(lat: location.coordinate.latitude, lng: location.coordinate.longitude))
+        setCenter(next)
+    }
+
+    private func locationUnavailable() {
+        guard forceLocation else { return }
+        forceLocation = false
+        locationFailed = true
     }
 
     private func setCenter(_ next: ZweitaktCenter?) {
         guard let next, next != center else { return }
         center = next
         UserDefaults.standard.set(next.isAll ? "all" : "\(next.lat)|\(next.lng)|\(next.regionName ?? "")", forKey: Self.centerKey)
-        restore(Self.feedCenter)
-        refreshFailed = false; sourceUnavailable = false; filter = nil; period = nil; resetPaging()
+        // Der Stand gilt für alle Regionen; Fehlerhinweis und Zeitraum bleiben deshalb bestehen.
+        if !hasSnapshot { restore(Self.feedCenter) }
+        dropUnavailableFilter(); resetPaging()
         Task { await refresh(manual: false) }
     }
 
@@ -550,7 +460,7 @@ private struct ZweitaktMapView: View {
 
     /// Automatisch und manuell (Ziehen zum Aktualisieren/„Erneut versuchen“) mit demselben Mindestabstand.
     func refresh(manual: Bool) async {
-        guard let region = center else { return }
+        guard center != nil else { return }
         let target = Self.feedCenter
         guard loadingKey != target.key else { return }
         guard ZweitaktCachePolicy.shouldRefresh(fetchedAt, lastAttempt: lastAttempt) else { return }
@@ -564,13 +474,24 @@ private struct ZweitaktMapView: View {
             let stale = feed.stale == true
             let stamp = stale ? (fetchedAt ?? Self.date(feed.fetchedAt) ?? Date()) : Date()
             save(CacheEntry(fetchedAt: stamp, events: list), for: target)
-            guard center?.key == region.key else { return }
-            events = list; fetchedAt = stamp; refreshFailed = false; sourceUnavailable = stale
+            // Auch wenn inzwischen eine andere Region gewählt wurde: geladen werden immer alle Termine.
+            events = list; fetchedAt = stamp; refreshFailed = false; isOffline = false; sourceUnavailable = stale
             ZweitaktReminders.shared.sync(list)
-            if let filter, !availableTypes.contains(filter) { self.filter = nil }
+            dropUnavailableFilter()
         } catch {
-            if center?.key == region.key { refreshFailed = true }
+            // Abgebrochen (z. B. Tab verlassen) ist kein Ausfall; beim nächsten Öffnen wird neu geladen.
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { lastAttempt = nil; return }
+            isOffline = Self.isConnectionError(error)
+            // Ohne Verbindung kam nichts beim Server an: „Erneut versuchen“ darf sofort wirken.
+            if isOffline { lastAttempt = nil }
+            refreshFailed = true
         }
+    }
+
+    private static func isConnectionError(_ error: Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        let offline: Set<URLError.Code> = [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .cannotFindHost, .dnsLookupFailed]
+        return offline.contains(code)
     }
 
     // MARK: Speicher
@@ -637,20 +558,17 @@ struct ZweitaktDetailView: View {
                         ZweitaktStarButton(eventId: event.id)
                     }
                     RVGroup {
-                        info("calendar", event.detailDateText)
+                        mainInfo
                         RVDivider()
-                        info("mappin.and.ellipse", place)
-                        RVDivider()
-                        info("tag", event.typeTitle + " · " + event.statusTitle)
-                        RVDivider()
-                        info("ticket", event.admissionTitle)
-                        if event.camping { RVDivider(); info("tent", "Camping möglich") }
+                        info("ticket", event.admissionLabel)
+                        if event.camping { RVDivider(); info("tent", featureText("Camping möglich", "Camping available")) }
                         if let crowd = event.crowdTitle {
                             RVDivider()
                             crowdRow(crowd)
                         }
                     }
                     .padding(.horizontal, -RVSpacing.l)
+                    actions
                     if !event.weatherDays.isEmpty { ZweitaktWeatherSection(days: event.weatherDays) }
                     if event.photoList.isEmpty {
                         Text(featureText("Für dieses Treffen gibt es noch keine Bilder.", "There are no photos for this event yet."))
@@ -664,17 +582,27 @@ struct ZweitaktDetailView: View {
                     if !event.beschreibung.isEmpty {
                         Text(event.beschreibung).font(.body).foregroundColor(AppColor.textPrimary)
                     }
-                    actions
                     Link(destination: ZweitaktFetcher.pageURL) {
-                        Text("Mehr Termine beim Zweitaktkalender ↗").font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
+                        Text(featureText("Mehr Termine beim Zweitaktkalender ↗", "More events at Zweitaktkalender ↗")).font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
                     }
-                    Text("Termine von Zweitaktkalender · Angaben ohne Gewähr").font(.footnote).foregroundColor(AppColor.textSecondary)
+                    Text(featureText("Termine von Zweitaktkalender · Angaben ohne Gewähr", "Events by Zweitaktkalender · no guarantee of accuracy")).font(.footnote).foregroundColor(AppColor.textSecondary)
                 }
                 .padding(RVSpacing.l)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
         .modifier(EventFlyerButton(event: event))
+    }
+
+    /// Wann, wo, was – fehlende Angaben werden offen benannt statt leer gelassen.
+    @ViewBuilder private var mainInfo: some View {
+        info("calendar", event.detailDayText, strong: true)
+        RVDivider()
+        info("clock", event.timeText ?? featureText("Uhrzeit nicht angegeben", "Time not specified"), strong: event.timeText != nil)
+        RVDivider()
+        info("mappin.and.ellipse", place.isEmpty ? featureText("Ort noch nicht angegeben", "Location not specified yet") : place)
+        RVDivider()
+        info("tag", event.typeLabel + " · " + event.statusLabel)
     }
 
     /// Eventseite als Hauptknopf, darunter Kalender, Route und Teilen als große Kacheln.
@@ -734,7 +662,7 @@ struct ZweitaktDetailView: View {
             }
             HStack(spacing: RVSpacing.s) {
                 ZweitaktDateTile(event: event, width: 66)
-                if let soon = ZweitaktCountdown.text(startDate: event.startDate) { RVBadge(text: soon) }
+                if let soon = ZweitaktCountdown.text(event) { RVBadge(text: soon) }
             }
             .padding(event.photoList.isEmpty ? 0 : RVSpacing.m)
         }
@@ -791,10 +719,10 @@ struct ZweitaktDetailView: View {
         }
     }
 
-    private func info(_ symbol: String, _ text: String) -> some View {
+    private func info(_ symbol: String, _ text: String, strong: Bool = false) -> some View {
         HStack(alignment: .top, spacing: RVSpacing.m) {
             Image(systemName: symbol).foregroundColor(AppColor.accent).frame(width: 24)
-            Text(text).font(.subheadline).foregroundColor(AppColor.textPrimary)
+            Text(text).font(strong ? .headline : .subheadline).foregroundColor(AppColor.textPrimary)
             Spacer(minLength: 0)
         }
         .padding(RVSpacing.l)
@@ -805,17 +733,9 @@ struct ZweitaktDetailView: View {
         var components = URLComponents(string: "https://maps.apple.com/")
         if let lat = event.lat, let lng = event.lng {
             components?.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"), URLQueryItem(name: "q", value: event.ort.isEmpty ? event.name : event.ort)]
-        } else if !place.isEmpty {
+        } else if !event.ort.isEmpty || !event.adresse.isEmpty || !event.plz.isEmpty { // nur das Bundesland wäre kein Ziel
             components?.queryItems = [URLQueryItem(name: "q", value: place.replacingOccurrences(of: "\n", with: ", "))]
         } else { return nil }
         return components?.url
-    }
-}
-
-private extension ZweitaktEvent {
-    /// Postleitzahl beginnt mit dem Suchtext; Name, Ort und Bundesland enthalten ihn.
-    func matches(search needle: String) -> Bool {
-        if needle.allSatisfy(\.isNumber) { return plz.hasPrefix(needle) }
-        return [name, ort, bundesland].contains { $0.lowercased().contains(needle) }
     }
 }

@@ -34,8 +34,7 @@ struct RepairView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: RVSpacing.l) {
                     modeTiles
-                    // KI-Chat nur zeigen, wenn der Server ihn für das Konto freigibt (sonst Sackgasse ohne Funktion).
-                    if auth.currentUser?.isPlus == true { assistantButton }
+                    assistantButton
                     switch mode {
                     case .lookup: lookupSection
                     case .problem: problemSection
@@ -212,7 +211,8 @@ struct RepairView: View {
 
     @ViewBuilder private var problemSection: some View {
         stepTitle(1, featureText("Womit fährst du?", "What do you ride?"))
-        VehicleCategorySingleSelectRow(selected: $vm.lookupCategory)
+        // Mit Marke und Modell: Die KI merkt sich Fälle je Fahrzeug.
+        vehicleBlock
         stepTitle(2, featureText("Was ist los?", "What's wrong?"))
         LazyVGrid(columns: [GridItem(.flexible(), spacing: RVSpacing.s), GridItem(.flexible(), spacing: RVSpacing.s)], spacing: RVSpacing.s) {
             ForEach(symptoms) { symptom in symptomTile(symptom) }
@@ -228,13 +228,14 @@ struct RepairView: View {
             .disabled(vm.hintLoading || vm.problemText.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
         if vm.hintLoading { ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity) }
         if let error = vm.hintError { Text(error).font(.footnote).foregroundColor(AppColor.error) }
-        if let hint = vm.hintText {
+        if let hint = vm.hint {
             VStack(alignment: .leading, spacing: RVSpacing.s) {
                 Label(featureText("Erste Einschätzung", "First assessment"), systemImage: "sparkles")
                     .font(.subheadline.weight(.heavy)).foregroundColor(AppColor.accent)
-                Text(hint).font(.subheadline).foregroundColor(AppColor.textPrimary)
+                Text(hint.answer).font(.subheadline).foregroundColor(AppColor.textPrimary)
                 Text(featureText("Grundlegende Einschätzung der KI. Sie kann sich irren und ersetzt keine Werkstatt.", "Basic AI assessment. It can be wrong and does not replace a workshop."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary)
+                if let caseId = hint.caseId { RepairCaseActions(caseId: caseId).id(caseId) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .rvCard()

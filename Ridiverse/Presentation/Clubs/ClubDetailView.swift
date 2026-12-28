@@ -15,7 +15,12 @@ import PhotosUI
     @Published var checkingImage = false
     @Published var error: String?
     @Published var notice: String?
+    /// Der Club existiert nicht (mehr).
     @Published var gone = false
+    /// Gerade selbst gelöscht: Seite schließen.
+    @Published var deleted = false
+    /// Erst wenn der Server geantwortet hat, ist klar, ob „Beitreten“ überhaupt passt.
+    @Published private(set) var membershipKnown = false
     /// Beitreten, Verlassen oder Zurückziehen läuft noch (die Oberfläche zeigt das Ergebnis schon).
     @Published var pendingMembership = false
     /// Vorläufige Änderung der Mitgliederzahl, bis der Server den neuen Stand liefert.
@@ -26,22 +31,28 @@ import PhotosUI
     var isMember: Bool { role != nil && !pendingMembership }
     var myUid: String? { repo.myUid }
 
-    func load(_ id: String) async {
+    /// `settled`: Beitritt oder Austritt ist bestätigt, die Mitgliederzahl vom Server enthält ihn schon.
+    func load(_ id: String, settled: Bool = false) async {
         do {
-            guard let club = try await repo.club(id) else { gone = true; loading = false; return }
+            guard let club = try await repo.club(id) else { self.club = nil; role = nil; requested = false; gone = true; error = nil; loading = false; return }
             self.club = club
+            gone = false
+            if settled { memberDelta = 0 }
             let blocked = (try? await SocialRepository().getBlockedUids()) ?? []
             members = try await repo.members(of: id)
             posts = ((try? await repo.posts(of: id)) ?? []).filter { !blocked.contains($0.authorUid) }
             vehicles = ((try? await repo.vehicles(of: id)) ?? []).filter { !blocked.contains($0.ownerUid) }
             let state = try await repo.mine()
             role = state.roles[id]; requested = state.requested.contains(id)
+            membershipKnown = true
+            error = nil
             if role == "OWNER" { requests = (try? await repo.requests(for: id, ownerUid: club.ownerUid)) ?? [] } else { requests = [] }
         } catch { self.error = error.clubMessage }
         loading = false
     }
 
     private func run(_ id: String, _ action: () async throws -> Void) async {
+        guard !busy else { return }
         busy = true; error = nil
         defer { busy = false }
         do { try await action(); await load(id) } catch { self.error = error.clubMessage }
@@ -51,7 +62,10 @@ import PhotosUI
         let open = club?.joinPolicy == .open
         await membership(id, apply: {
             if open { self.role = "MEMBER"; self.memberDelta = 1 } else { self.requested = true }
-        }) { _ = try await self.repo.join(id) }
+        }) {
+            let status = try await self.repo.join(id)
+            self.notice = ClubText.joined(status, name: self.club?.name ?? "Club")
+        }
     }
     func cancelRequest(_ id: String) async { await membership(id, apply: { self.requested = false }) { try await self.repo.cancelRequest(id) } }
     func leave(_ id: String) async {
@@ -67,7 +81,7 @@ import PhotosUI
         RVHaptic.light()
         do {
             try await action()
-            await load(id)
+            await load(id, settled: true)
         } catch {
             role = before.role; requested = before.requested
             self.error = error.clubMessage
@@ -75,13 +89,20 @@ import PhotosUI
         memberDelta = 0
         pendingMembership = false
     }
-    func decide(_ id: String, _ uid: String, accept: Bool) async { await run(id) { try await self.repo.decide(id, uid: uid, accept: accept) } }
+    func decide(_ id: String, _ person: ClubMember, accept: Bool) async {
+        guard !busy else { return }
+        await run(id) { try await self.repo.decide(id, uid: person.uid, accept: accept) }
+        guard error == nil else { return }
+        if !accept { notice = featureText("Anfrage abgelehnt.", "Request declined.") }
+        else if members.contains(where: { $0.uid == person.uid }) { notice = featureText("\(person.title) ist jetzt Mitglied.", "\(person.title) is now a member.") }
+        else { notice = featureText("Diese Anfrage gibt es nicht mehr.", "This request no longer exists.") }
+    }
     func remove(_ id: String, _ uid: String) async { await run(id) { try await self.repo.remove(id, uid: uid) } }
     func deletePost(_ id: String, _ postId: String) async { await run(id) { try await self.repo.deletePost(postId) } }
     func deleteVehicle(_ id: String, _ vehicleId: String) async { await run(id) { try await self.repo.removeVehicle(vehicleId) } }
     func delete(_ id: String) async {
         busy = true
-        do { try await repo.delete(id); gone = true } catch { self.error = error.clubMessage }
+        do { try await repo.delete(id); deleted = true } catch { self.error = error.clubMessage }
         busy = false
     }
 
@@ -91,7 +112,10 @@ import PhotosUI
     }
 
     func setImage(_ id: String, _ item: PhotosPickerItem, cover: Bool) async {
-        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+            error = featureText("Dieses Bild konnte nicht geladen werden.", "This picture could not be loaded.")
+            return
+        }
         checkingImage = true
         defer { checkingImage = false }
         await run(id) {
@@ -137,8 +161,7 @@ struct ClubDetailView: View {
                 } else if model.loading {
                     ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity).padding(.top, RVSpacing.xxxl)
                 } else {
-                    Text(model.error ?? featureText("Dieser Club ist nicht mehr verfügbar.", "This club is no longer available."))
-                        .font(.subheadline).foregroundColor(AppColor.textSecondary).padding(RVSpacing.l)
+                    unavailable
                 }
             }
             .padding(.bottom, RVSpacing.xl)
@@ -157,7 +180,8 @@ struct ClubDetailView: View {
         }
         .task { await model.load(clubId) }
         .refreshable { await model.load(clubId) }
-        .onChange(of: model.gone) { gone in if gone { dismiss() } }
+        .toast($model.notice)
+        .onChange(of: model.deleted) { deleted in if deleted { dismiss() } }
         .photosPicker(isPresented: $pickingLogo, selection: $logoPick, matching: .images)
         .photosPicker(isPresented: $pickingCover, selection: $coverPick, matching: .images)
         .onChange(of: logoPick) { item in if let item { Task { await model.setImage(clubId, item, cover: false); logoPick = nil } } }
@@ -167,6 +191,15 @@ struct ClubDetailView: View {
         }
         .confirmationDialog(featureText("Club löschen? Das kann nicht rückgängig gemacht werden.", "Delete club? This cannot be undone."), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(featureText("Löschen", "Delete"), role: .destructive) { Task { await model.delete(clubId) } }
+        }
+    }
+
+    @ViewBuilder private var unavailable: some View {
+        if model.gone {
+            ClubEmptyState(icon: "person.3.fill", text: featureText("Dieser Club ist nicht mehr verfügbar.", "This club is no longer available."))
+        } else {
+            ClubEmptyState(icon: "wifi.exclamationmark", text: model.error ?? featureText("Der Club konnte nicht geladen werden.", "The club could not be loaded."),
+                           actionTitle: featureText("Erneut versuchen", "Try again")) { Task { await model.load(clubId) } }
         }
     }
 
@@ -185,9 +218,9 @@ struct ClubDetailView: View {
                 .frame(maxWidth: .infinity)
             }
             if model.isMember { ClubMemberArea(clubId: clubId, name: club.name, myUid: model.myUid, isOwner: model.isOwner) }
+            if model.isOwner && !model.requests.isEmpty { requestHint }
             if model.checkingImage { ClubImageCheckStatus() }
             if let error = model.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
-            if let notice = model.notice { Text(notice).font(.footnote).foregroundColor(AppColor.accent) }
             Picker("", selection: $tab) { ForEach(ClubTab.allCases) { entry in Text(entry.title).tag(entry) } }.pickerStyle(.segmented)
             ClubTabContent(tab: tab, clubId: clubId, model: model)
         }
@@ -241,9 +274,22 @@ struct ClubDetailView: View {
         }
     }
 
+    /// Damit Gründer offene Anfragen nicht übersehen: führt direkt zum Reiter „Mitglieder“.
+    private var requestHint: some View {
+        let count = model.requests.count
+        return Button { tab = .members } label: {
+            RVListRow(icon: "person.badge.plus", title: count == 1 ? featureText("1 offene Anfrage", "1 open request") : featureText("\(count) offene Anfragen", "\(count) open requests"),
+                      tint: AppColor.accent)
+                .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+        }
+        .buttonStyle(RVPressStyle())
+    }
+
     @ViewBuilder private func actionButton(_ club: Club) -> some View {
-        if model.role == nil {
+        if model.role == nil && model.membershipKnown {
             if model.requested {
+                Text(featureText("Deine Anfrage liegt beim Gründer. Nach der Zusage siehst du hier Chat und Ausfahrten.", "Your request is with the founder. Once accepted, you will see chat and rides here."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary)
                 bigButton(featureText("Anfrage zurückziehen", "Withdraw request"), filled: false) { Task { await model.cancelRequest(clubId) } }
             } else {
                 bigButton(club.joinPolicy == .open ? featureText("Beitreten", "Join") : featureText("Beitritt anfragen", "Request to join"), filled: true) { Task { await model.join(clubId) } }
@@ -258,6 +304,6 @@ struct ClubDetailView: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
                 .background(filled ? AnyShapeStyle(AppColor.pulse) : AnyShapeStyle(AppColor.accentSoft), in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
         }
-        .disabled(model.busy)
+        .disabled(model.busy || model.pendingMembership)
     }
 }

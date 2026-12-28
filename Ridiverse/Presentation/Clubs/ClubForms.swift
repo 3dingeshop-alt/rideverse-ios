@@ -63,6 +63,7 @@ struct ClubPostComposer: View {
     }
 
     private func send() async {
+        guard !busy else { return }
         busy = true; error = nil
         defer { busy = false }
         do {
@@ -107,6 +108,7 @@ struct ClubVehicleForm: View {
     }
 
     private func save() async {
+        guard !busy else { return }
         busy = true; error = nil
         defer { busy = false }
         do {

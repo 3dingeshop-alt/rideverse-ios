@@ -13,6 +13,8 @@ import FirebaseFunctions
     /// Zusagen, die schon angezeigt, aber noch nicht vom Server bestätigt sind (Ausfahrt → dabei).
     @Published var rideAnswers: [String: Bool] = [:]
     private var sendChain: Task<Void, Never>?
+    /// Meldung des letzten fehlgeschlagenen Ladens; verschwindet, sobald es wieder klappt.
+    private var loadError: String?
     let clubId: String
     private let functions = Functions.functions(region: "europe-west3")
     init(clubId: String) { self.clubId = clubId }
@@ -25,11 +27,11 @@ import FirebaseFunctions
 
     @discardableResult func perform(_ action: () async throws -> Void) async -> Bool {
         busy = true; defer { busy = false }
-        do { try await action(); error = nil; return true } catch { self.error = error.localizedDescription; return false }
+        do { try await action(); error = nil; return true } catch { self.error = error.clubMessage; return false }
     }
 
     func loadMessages() async {
-        do { messages = try await call("listClubMessages").featureRows("messages") } catch { self.error = error.localizedDescription }
+        do { messages = try await call("listClubMessages").featureRows("messages"); clearLoadError() } catch { noteLoadError(error) }
     }
 
     /// Nacheinander senden, damit die Reihenfolge stimmt.
@@ -46,7 +48,7 @@ import FirebaseFunctions
                 self.outbox.removeAll { $0.id == item.id }
             } catch {
                 if let index = self.outbox.firstIndex(where: { $0.id == item.id }) { self.outbox[index].failed = true }
-                self.error = error.localizedDescription
+                self.error = error.clubMessage
             }
         }
     }
@@ -58,12 +60,24 @@ import FirebaseFunctions
         do {
             try await call("answerClubRide", ["rideId": rideId, "going": going])
             await loadRides()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.clubMessage }
         rideAnswers[rideId] = nil
     }
 
     func loadRides() async {
-        do { rides = try await call("listClubRides").featureRows("rides") } catch { self.error = error.localizedDescription }
+        do { rides = try await call("listClubRides").featureRows("rides"); clearLoadError() } catch { noteLoadError(error) }
+    }
+
+    private func clearLoadError() {
+        if let loadError, error == loadError { error = nil }
+        loadError = nil
+    }
+
+    private func noteLoadError(_ failure: Error) {
+        // Seite verlassen: Der abgebrochene Abruf ist kein Fehler.
+        guard !Task.isCancelled else { return }
+        loadError = failure.clubMessage
+        error = loadError
     }
 }
 
@@ -224,6 +238,12 @@ private struct ClubRideEditor: View {
     @State private var place = ""
     @State private var note = ""
     @State private var startsAt = Date().addingTimeInterval(86400)
+    /// Schon ab dem Tippen gesperrt, weil vor dem Speichern noch die Adresse gesucht wird.
+    @State private var saving = false
+
+    private var canCreate: Bool {
+        !saving && title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 && place.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
+    }
 
     var body: some View {
         NavigationStack {
@@ -238,13 +258,16 @@ private struct ClubRideEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(featureText("Abbrechen", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(featureText("Anlegen", "Create")) { Task { await create() } }.disabled(model.busy || title.count < 3 || place.count < 2)
+                    Button(featureText("Anlegen", "Create")) { Task { await create() } }.disabled(!canCreate)
                 }
             }
         }
     }
 
     private func create() async {
+        guard canCreate else { return }
+        saving = true
+        defer { saving = false }
         var data: [String: Any] = ["title": title, "place": place, "note": note, "startsAt": startsAt.timeIntervalSince1970 * 1000]
         // Treffpunkt auf der Karte zeigen, wenn Apple die Adresse findet.
         if let found = try? await CLGeocoder().geocodeAddressString(place).first?.location {

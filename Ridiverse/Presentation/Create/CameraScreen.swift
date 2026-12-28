@@ -39,6 +39,7 @@ struct CameraScreen: View {
     @State private var askRemoveTempo = false
     @ObservedObject private var tempoLook = RideStickerLook.shared
     @State private var showSounds = false
+    @State private var recordingFailed = false
     @State private var showLongInfo = false
     @AppStorage("rideverse.camera.grid") private var grid = false
     @State private var pinchBase: CGFloat?
@@ -86,6 +87,7 @@ struct CameraScreen: View {
         }
         .environment(\.colorScheme, .dark)
         .task { await loadDraftThumbnail() }
+        .alert(featureText("Die Aufnahme konnte nicht gespeichert werden. Prüfe den freien Speicher.", "The recording could not be saved. Check your free storage."), isPresented: $recordingFailed) { Button("OK", role: .cancel) {} }
         .task {
             camera.onVideo = { url in
                 camera.stopMusic()
@@ -93,6 +95,7 @@ struct CameraScreen: View {
                 onVideo(url, stickerOn ? tracker.samples : [])
             }
             camera.onPhoto = { data in onPhoto(data) }
+            camera.onFailure = { tracker.endRecording(); recordingFailed = true }
             camera.onRecordingStarted = { camera.playMusic() }
             await camera.start()
             camera.configureAudio(withSound: soundURL != nil)

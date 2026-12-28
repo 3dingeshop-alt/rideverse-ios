@@ -50,9 +50,21 @@ enum RideLog {
         RideProgressStore.sync(vehicleId: RideProgressStore.activeVehicleId)
     }
 
+    private static let checkpointKey = "rideverse.rideLog.checkpoint"
+    /// Zwischenstand der laufenden Fahrt; bleibt wie die Fahrten auf dem Gerät.
+    static func saveCheckpoint(_ record: RideRecord) { UserDefaults.standard.set(encode([record]), forKey: checkpointKey) }
+    static func clearCheckpoint() { UserDefaults.standard.removeObject(forKey: checkpointKey) }
+    static func recoverCheckpoint() {
+        guard let text = UserDefaults.standard.string(forKey: checkpointKey) else { return }
+        clearCheckpoint()
+        guard let record = decode(text).first, !load().contains(where: { abs($0.startedAt.timeIntervalSince(record.startedAt)) < 1 }) else { return }
+        add(record)
+    }
+
     /// Löscht die Fahrten und alles daraus Berechnete (Rekorde, Abzeichen, Serie).
     static func clear() {
         UserDefaults.standard.removeObject(forKey: key)
+        clearCheckpoint()
         RideProgressStore.clear()
     }
 }

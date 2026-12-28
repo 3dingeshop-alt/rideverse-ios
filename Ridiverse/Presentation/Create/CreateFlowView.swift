@@ -21,6 +21,13 @@ struct CreateFlowView: View {
     @State private var soundSourceUid: String?
     @State private var soundSourceUsername: String?
     @State private var samples: [RideStickerSample] = []
+    // Bearbeitung des aktuellen Clips; erst ein neuer Clip setzt sie zurück.
+    @State private var overlays: [CreateOverlay] = []
+    @State private var filter: VideoFilter = .none
+    @State private var voiceURL: URL?
+    @State private var voiceVolume = 1.0
+    @State private var soundVolume = 1.0
+    @State private var micLevel: Double?
 
     init(vm: FeedViewModel, user: User, reuseSoundURL: URL? = nil, reuseSoundTitle: String = "",
         reuseSoundSourceVideoId: String? = nil, reuseSoundSourceUid: String? = nil, reuseSoundSourceUsername: String? = nil) {
@@ -68,6 +75,11 @@ struct CreateFlowView: View {
                     soundSourceUid: $soundSourceUid,
                     soundSourceUsername: $soundSourceUsername,
                     samples: $samples,
+                    overlays: $overlays,
+                    filter: $filter,
+                    voiceURL: $voiceURL,
+                    voiceVolume: $voiceVolume,
+                    soundVolume: $soundVolume,
                     onBack: { stage = editorSource },
                     onNext: { result in
                         switch result {
@@ -75,7 +87,8 @@ struct CreateFlowView: View {
                         case .photo(let data): publish(.image(data))
                         }
                     },
-                    onStoryDone: { dismiss() })
+                    onStoryDone: { dismiss() },
+                    micLevel: $micLevel)
             case .publish:
                 CreatePostSheet(vm: vm, defaultCategory: defaultCategory, preset: preset,
                                 onBackToEditor: { stage = (preset == nil || preset == .text) ? .camera : .editor },
@@ -88,6 +101,7 @@ struct CreateFlowView: View {
 
     private func edit(_ value: CreateMedia, from source: Stage) {
         media = value
+        overlays = []; filter = .none; voiceURL = nil; voiceVolume = 1; soundVolume = 1; micLevel = nil
         editorSource = source
         stage = .editor
     }

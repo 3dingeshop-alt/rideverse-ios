@@ -26,6 +26,37 @@ enum ZweitaktDates {
         return parts.count == 3 ? "\(parts[2]).\(parts[1]).\(parts[0])" : iso
     }
 
+    /// Ganze Kalendertage zwischen zwei Daten (negativ = schon begonnen).
+    static func days(from start: String, to end: String) -> Int? {
+        guard let first = date(start), let last = date(end) else { return nil }
+        return calendar.dateComponents([.day], from: first, to: last).day
+    }
+
+    /// „Sa, 29.05.“ aus „2027-05-29“.
+    static func short(_ iso: String) -> String {
+        let parts = iso.split(separator: "-")
+        guard parts.count == 3 else { return iso }
+        let day = "\(parts[2]).\(parts[1])."
+        guard let name = weekday(iso) else { return day }
+        return name + ", " + day
+    }
+
+    /// „Fr, 28.05. – So, 30.05.“; am selben Tag nur einmal.
+    static func shortRange(_ first: String, _ last: String) -> String {
+        first == last ? short(first) : short(first) + " – " + short(last)
+    }
+
+    /// „Mai 2027“ aus „2027-05“ in der Sprache der App.
+    static func monthTitle(_ key: String) -> String {
+        guard let day = date(key + "-01") else { return key }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: featureText("de_DE", "en_GB"))
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "LLLL yyyy"
+        return formatter.string(from: day)
+    }
+
     /// „Sa“ bzw. „Sat“ für einen Kalendertag.
     static func weekday(_ iso: String) -> String? {
         guard let day = date(iso) else { return nil }
@@ -37,13 +68,14 @@ enum ZweitaktDates {
     }
 }
 
-/// Zeitraum-Filter neben den Art-Chips: kommendes Wochenende oder der nächste Kalendermonat.
+/// Zeitraum-Filter neben den Art-Chips: dieses Wochenende, der Rest dieses Monats oder der nächste Kalendermonat.
 enum ZweitaktPeriod: String, CaseIterable, Hashable {
-    case weekend, nextMonth
+    case weekend, thisMonth, nextMonth
 
     var title: String {
         switch self {
         case .weekend: return featureText("Dieses Wochenende", "This weekend")
+        case .thisMonth: return featureText("Dieser Monat", "This month")
         case .nextMonth: return featureText("Nächster Monat", "Next month")
         }
     }
@@ -59,13 +91,23 @@ enum ZweitaktPeriod: String, CaseIterable, Hashable {
             guard let saturday = calendar.date(byAdding: .day, value: toSaturday, to: day),
                   let sunday = calendar.date(byAdding: .day, value: 1, to: saturday) else { return nil }
             return max(ZweitaktDates.iso(saturday), today)...ZweitaktDates.iso(sunday)
+        case .thisMonth:
+            guard let month = Self.month(of: day, offset: 0) else { return nil }
+            return max(month.lowerBound, today)...month.upperBound
         case .nextMonth:
-            let parts = calendar.dateComponents([.year, .month], from: day)
-            guard let year = parts.year, let month = parts.month,
-                  let first = calendar.date(from: DateComponents(year: year, month: month + 1, day: 1)),
-                  let last = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: first) else { return nil }
-            return ZweitaktDates.iso(first)...ZweitaktDates.iso(last)
+            return Self.month(of: day, offset: 1)
         }
+    }
+
+    /// Erster bis letzter Tag des Kalendermonats, `offset` Monate nach dem Monat von `day` (auch über den Jahreswechsel).
+    private static func month(of day: Date, offset: Int) -> ClosedRange<String>? {
+        let calendar = ZweitaktDates.calendar
+        let parts = calendar.dateComponents([.year, .month], from: day)
+        guard let current = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: 1)),
+              let first = calendar.date(byAdding: .month, value: offset, to: current),
+              let next = calendar.date(byAdding: .month, value: 1, to: first),
+              let last = calendar.date(byAdding: .day, value: -1, to: next) else { return nil }
+        return ZweitaktDates.iso(first)...ZweitaktDates.iso(last)
     }
 }
 
@@ -76,14 +118,16 @@ extension ZweitaktEvent {
     }
 
     /// „Sa, 29.05.2027 · ab 10:00 Uhr“ bzw. bei mehreren Tagen „Fr, 28.05.2027 – So, 30.05.2027“.
-    var detailDateText: String {
+    var detailDateText: String { [detailDayText, timeText].compactMap { $0 }.joined(separator: " · ") }
+
+    /// Wie `detailDateText`, aber ohne Uhrzeit.
+    var detailDayText: String {
         func part(_ iso: String) -> String {
             let day: [String?] = [ZweitaktDates.weekday(iso), ZweitaktDates.german(iso)]
             return day.compactMap { $0 }.joined(separator: ", ")
         }
         var text = part(startDate)
         if let endDate, endDate != startDate { text += " – " + part(endDate) }
-        if let startTime { text += " · " + featureText("ab \(startTime) Uhr", "from \(startTime)") }
         return text
     }
 }

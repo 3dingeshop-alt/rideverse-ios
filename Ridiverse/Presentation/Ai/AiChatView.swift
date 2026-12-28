@@ -17,6 +17,48 @@ final class AiChatViewModel: ObservableObject {
     @Published var showHistory = false
 
     private let repository = AiRepository.shared
+    private let adGate = AiChatAdGate()
+
+    /// Kommt vor der nächsten Nachricht ein Werbevideo?
+    var adIsNext: Bool {
+        guard let status, adGate.nonce == nil else { return false }
+        return images.isEmpty ? status.adForText : status.adForImage
+    }
+
+    /// Schickt die Nachricht; fehlt dem Server die Anzeige, kommt sie genau einmal dazwischen.
+    /// Googles Bestätigung kann nach dem Schließen einige Sekunden brauchen (wie beim Hochladen).
+    private func deliver(_ text: String, _ encoded: [String], user: User) async throws -> AiReply? {
+        await adGate.showAdminPreview(user: user, hasImages: !encoded.isEmpty)
+        var watched = false
+        if adIsNext {
+            guard await watchAd(user) else { return nil }
+            watched = true
+        }
+        var waits = 0
+        while true {
+            do {
+                let reply = try await repository.send(chatId: chatId, text: text, images: encoded, adNonce: adGate.nonce)
+                adGate.clear()
+                return reply
+            } catch let failure as AiApiError where failure.reason == "AD_REWARD_PENDING" && adGate.nonce != nil && waits < 9 {
+                waits += 1
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            } catch let failure as AiApiError where failure.reason == "AD_REQUIRED" && !watched {
+                adGate.clear()
+                guard await watchAd(user) else { return nil }
+                watched = true
+            }
+        }
+    }
+
+    private func watchAd(_ user: User) async -> Bool {
+        switch await adGate.watch(user: user) {
+        case .ready: return true
+        case .cancelled: error = featureText("Schau das Video bis zum Ende, dann geht deine Nachricht raus.", "Watch the video to the end, then your message is sent.")
+        case .unavailable: error = featureText("Gerade ist kein Werbevideo da. Versuch es später noch einmal.", "No video ad is available right now. Please try again later.")
+        }
+        return false
+    }
 
     func refreshStatus() async {
         do {
@@ -31,7 +73,7 @@ final class AiChatViewModel: ObservableObject {
         images = Array((images + items).prefix(limit))
     }
 
-    func send(_ text: String) async -> Bool {
+    func send(_ text: String, user: User) async -> Bool {
         guard !sending, !closed, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         sending = true
         error = nil
@@ -45,7 +87,11 @@ final class AiChatViewModel: ObservableObject {
         let shown = AiMessage(role: "user", text: images.isEmpty ? text : "\(text)\n[\(images.count) \(featureText("Bild", "image"))]")
         messages.append(shown)
         do {
-            let reply = try await repository.send(chatId: chatId, text: text.trimmingCharacters(in: .whitespacesAndNewlines), images: encoded)
+            guard let reply = try await deliver(text.trimmingCharacters(in: .whitespacesAndNewlines), encoded, user: user) else {
+                messages.removeAll { $0.id == shown.id }
+                sending = false
+                return false
+            }
             chatId = reply.chatId
             messages.append(AiMessage(role: "assistant", text: reply.reply))
             tokens = reply.tokens
@@ -106,8 +152,8 @@ final class AiChatViewModel: ObservableObject {
     }
 }
 
-/// KI-Assistent (Claude Haiku über den Server): Fragen zu Fahrzeug und Technik, Bilddiagnose (Plus), Verlauf.
-/// Gleiche Aufteilung wie Android `AiChatScreen`. Kontingente, Plus-Recht und Chat-Grenze prüft der Server.
+/// KI-Assistent (Claude über den Server): Fragen zu Fahrzeug und Technik, Bilddiagnose, Verlauf. Für alle offen.
+/// Gleiche Aufteilung wie Android `AiChatScreen`. Kontingente, Werbung und Chat-Grenze prüft der Server.
 struct AiChatView: View {
     /// Im Chat- und KI-Bereich stört die Tab-Leiste (Eingabefeld unten): ausgeblendet, solange der Bildschirm offen ist.
     @StateObject private var hidesTabBar = TabBarHider()
@@ -119,7 +165,6 @@ struct AiChatView: View {
     private let speech = AVSpeechSynthesizer()
 
     var body: some View {
-        let isPlus = vm.status?.isPlus == true
         VStack(spacing: 0) {
             if vm.sending { ProgressView().progressViewStyle(.linear).tint(AppColor.accent) }
             if let message = vm.error ?? notice {
@@ -131,7 +176,11 @@ struct AiChatView: View {
                 Text(featureText("Die KI ist noch nicht freigeschaltet. Sie startet mit einem der nächsten Updates.", "The AI is not switched on yet. It starts with one of the next updates."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.l)
             }
-            if vm.showHistory { historyList } else { conversation(isPlus: isPlus) }
+            if let status = vm.status, status.available, !status.chatAvailable {
+                Text(featureText("Der KI-Chat wird gerade für alle vorbereitet. Bitte versuche es bald wieder.", "The AI chat is being prepared for everyone. Please try again soon."))
+                    .font(.footnote).foregroundColor(AppColor.textSecondary).padding(RVSpacing.l)
+            }
+            if vm.showHistory { historyList } else { conversation }
         }
         .background(RVBackdrop())
         .navigationTitle(featureText("KI-Assistent", "AI assistant"))
@@ -154,14 +203,14 @@ struct AiChatView: View {
         }
     }
 
-    private func conversation(isPlus: Bool) -> some View {
+    private var conversation: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 10) {
-                        if vm.messages.isEmpty { intro(isPlus: isPlus) }
+                        if vm.messages.isEmpty { intro }
                         ForEach(vm.messages) { message in
-                            bubble(message, canSpeak: isPlus).id(message.id)
+                            bubble(message).id(message.id)
                         }
                         if vm.sending {
                             HStack(spacing: RVSpacing.s) {
@@ -206,17 +255,21 @@ struct AiChatView: View {
                         Spacer()
                     }.padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s)
                 }
-                inputBar(isPlus: isPlus)
+                if vm.adIsNext && vm.status?.chatAvailable == true {
+                    Label(featureText("Vor dieser Nachricht kommt ein kurzes Werbevideo.", "A short video ad comes before this message."), systemImage: "play.rectangle")
+                        .font(.caption).foregroundColor(AppColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, RVSpacing.l).padding(.top, RVSpacing.s)
+                }
+                inputBar
             }
         }
     }
 
-    private func inputBar(isPlus: Bool) -> some View {
+    private var inputBar: some View {
         let maxImages = vm.status?.maxImagesPerMessage ?? 3
-        let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !vm.sending && vm.status?.available == true
+        let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !vm.sending && vm.status?.available == true && vm.status?.chatAvailable == true
         return HStack(alignment: .bottom, spacing: RVSpacing.s) {
-            // Foto anhängen ist für alle möglich, Senden nur mit Plus (der Server prüft es zusätzlich).
-            if !isPlus || (vm.status?.imagesLeft ?? 0) > 0 {
+            if vm.status == nil || (vm.status?.imagesLeft ?? 0) > 0 {
                 PhotosPicker(selection: $picked, maxSelectionCount: maxImages, matching: .images) {
                     Image(systemName: "photo.badge.plus").font(.system(size: 22)).foregroundColor(AppColor.accent).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
@@ -238,7 +291,8 @@ struct AiChatView: View {
                 }
             Button {
                 let text = draft
-                Task { if await vm.send(text) { draft = "" } }
+                guard let user = auth.currentUser else { return }
+                Task { if await vm.send(text, user: user) { draft = "" } }
             } label: {
                 Image(systemName: "paperplane.fill").font(.system(size: 20)).foregroundColor(canSend ? AppColor.accent : AppColor.textSecondary).frame(width: 32, height: 32).contentShape(Rectangle())
             }.disabled(!canSend)
@@ -264,16 +318,16 @@ struct AiChatView: View {
         .scrollContentBackground(.hidden)
     }
 
-    private func intro(isPlus: Bool) -> some View {
+    private var intro: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(featureText("Frag mich zu deinem Fahrzeug", "Ask me about your vehicle")).font(.headline).foregroundColor(AppColor.textPrimary)
             Text(featureText("Fehlersuche, Wartung, Technik und die App. Bei Sicherheitsthemen empfehle ich im Zweifel die Werkstatt.", "Troubleshooting, maintenance, tech and the app. For safety issues I recommend a workshop when in doubt."))
                 .font(.footnote).foregroundColor(AppColor.textSecondary)
-            if isPlus {
+            if vm.status?.chatAvailable == true {
                 let left = vm.status?.imagesLeft ?? 0
                 Text(featureText("Bilddiagnose: noch \(left) von 3 Bildern in diesem 3-Stunden-Fenster.", "Image diagnosis: \(left) of 3 images left in this 3-hour window.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
-            if isPlus, let left = vm.status?.messagesLeftToday {
+            if vm.status?.chatAvailable == true, let left = vm.status?.messagesLeftToday {
                 Text(featureText("Heute noch \(left) Nachrichten.", "\(left) messages left today.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             }
         }
@@ -282,13 +336,13 @@ struct AiChatView: View {
         .background(AppColor.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private func bubble(_ message: AiMessage, canSpeak: Bool) -> some View {
+    private func bubble(_ message: AiMessage) -> some View {
         let mine = message.role == "user"
         return HStack {
             if mine { Spacer(minLength: 40) }
             VStack(alignment: .leading, spacing: 6) {
                 Text(message.text).foregroundColor(mine ? AppColor.onBrand : AppColor.textPrimary)
-                if !mine && canSpeak {
+                if !mine {
                     Button {
                         let utterance = AVSpeechUtterance(string: message.text)
                         utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier.replacingOccurrences(of: "_", with: "-"))

@@ -13,6 +13,8 @@ struct AddScooterSheet: View {
     @State private var model = ""
     @State private var nickname = ""
     @State private var photoItem: PhotosPickerItem?
+    /// iCloud-Fotos brauchen einen Moment; so lange nicht ohne Bild speichern.
+    @State private var loadingPhoto = false
     @State private var photoData: Data?
     @State private var photoError = false
     @State private var care = CareSetup()
@@ -80,7 +82,7 @@ struct AddScooterSheet: View {
             }
             .background(Color.clear)
             .safeAreaInset(edge: .bottom) {
-                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Hinzufügen", "Add")), isEnabled: canSave) {
+                RidiversePrimaryButton(title: LocalizedStringKey(featureText("Hinzufügen", "Add")), isLoading: loadingPhoto, isEnabled: canSave && !loadingPhoto) {
                     onSave(ScooterProfile(
                         vehicleCategory: category,
                         brand: brand.trimmingCharacters(in: .whitespaces),
@@ -104,6 +106,8 @@ struct AddScooterSheet: View {
         .onChange(of: photoItem) { value in
             guard let value else { return }
             Task {
+                loadingPhoto = true
+                defer { loadingPhoto = false }
                 let data = try? await value.loadTransferable(type: Data.self)
                 photoError = data == nil
                 if let data { photoData = data }

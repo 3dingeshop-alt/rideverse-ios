@@ -37,13 +37,26 @@ final class ClubRepository {
         return snapshot.data().flatMap { Club(id: id, data: $0) }
     }
 
+    /// Mehrere Clubs gleichzeitig laden; gelöschte und nicht erreichbare fehlen in der Antwort. Reihenfolge wie `ids`.
+    func clubs(ids: [String]) async -> [Club] {
+        var found: [String: Club] = [:]
+        await withTaskGroup(of: Club?.self) { group in
+            for id in ids.prefix(60) { group.addTask { try? await self.club(id) } }
+            for await club in group { if let club { found[club.id] = club } }
+        }
+        return ids.compactMap { found[$0] }
+    }
+
     /// Meine Mitgliedschaften (Club-ID → Rolle) und offenen Anfragen (Club-IDs).
     func mine() async throws -> (roles: [String: String], requested: Set<String>) {
         guard let uid = myUid else { return ([:], []) }
         async let memberships = db.collection("clubMembers").whereField("uid", isEqualTo: uid).getDocuments()
         async let requests = db.collection("clubRequests").whereField("uid", isEqualTo: uid).getDocuments()
         var roles: [String: String] = [:]
-        for doc in try await memberships.documents {
+        let mine = try await memberships
+        // Ohne Netz und ohne gespeicherten Stand ist „kein Mitglied“ nicht bekannt – sonst stünde überall „Beitreten“.
+        if mine.documents.isEmpty && mine.metadata.isFromCache { throw URLError(.notConnectedToInternet) }
+        for doc in mine.documents {
             if let id = doc.data()["clubId"] as? String { roles[id] = doc.data()["role"] as? String ?? "MEMBER" }
         }
         let asked = Set(try await requests.documents.compactMap { $0.data()["clubId"] as? String })
@@ -51,7 +64,7 @@ final class ClubRepository {
     }
 
     func members(of clubId: String) async throws -> [ClubMember] {
-        let docs = try await db.collection("clubMembers").whereField("clubId", isEqualTo: clubId).getDocuments().documents
+        let docs = try await documents(db.collection("clubMembers").whereField("clubId", isEqualTo: clubId))
         return docs.compactMap { ClubMember(data: $0.data()) }.sorted { ($0.isOwner ? 0 : 1, $0.joinedAt) < ($1.isOwner ? 0 : 1, $1.joinedAt) }
     }
 
@@ -107,7 +120,14 @@ final class ClubRepository {
     }
 
     private func clubs(_ query: Query) async throws -> [Club] {
-        try await query.getDocuments().documents.compactMap { Club(id: $0.documentID, data: $0.data()) }
+        try await documents(query).compactMap { Club(id: $0.documentID, data: $0.data()) }
+    }
+
+    /// Ohne Netz liefert Firestore den Gerätespeicher. Ist der leer, ist das ein Verbindungsfehler und keine leere Liste.
+    private func documents(_ query: Query) async throws -> [QueryDocumentSnapshot] {
+        let snapshot = try await query.getDocuments()
+        if snapshot.documents.isEmpty && snapshot.metadata.isFromCache { throw URLError(.notConnectedToInternet) }
+        return snapshot.documents
     }
 
     // MARK: Ändern (Server)
@@ -136,7 +156,14 @@ extension Error {
     /// Server-Meldungen (HttpsError) sind schon verständlich formuliert; sonst allgemeiner Text.
     var clubMessage: String {
         let nsError = self as NSError
-        if nsError.domain == FunctionsErrorDomain, let text = nsError.userInfo[NSLocalizedDescriptionKey] as? String, !text.isEmpty { return text }
+        // „INTERNAL“ und Zeitüberschreitungen sagen niemandem etwas; dafür gilt der allgemeine Text.
+        let technical = [FunctionsErrorCode.internal.rawValue, FunctionsErrorCode.unavailable.rawValue, FunctionsErrorCode.deadlineExceeded.rawValue]
+        if nsError.domain == FunctionsErrorDomain, !technical.contains(nsError.code),
+           let text = nsError.userInfo[NSLocalizedDescriptionKey] as? String, !text.isEmpty {
+            // Der Server schickt teils beide Sprachen als „Deutsch. / English.“
+            let parts = text.components(separatedBy: ". / ")
+            return parts.count == 2 ? featureText(parts[0] + ".", parts[1]) : text
+        }
         return featureText("Das hat nicht geklappt. Prüfe deine Verbindung.", "That did not work. Check your connection.")
     }
 }

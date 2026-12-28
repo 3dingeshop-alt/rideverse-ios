@@ -8,6 +8,7 @@ struct ClubTabContent: View {
     @State private var composing = false
     @State private var addingVehicle = false
     @State private var memberQuery = ""
+    @State private var removing: ClubMember?
     private let columns = [GridItem(.flexible(), spacing: RVSpacing.m), GridItem(.flexible(), spacing: RVSpacing.m)]
 
     var body: some View {
@@ -21,13 +22,20 @@ struct ClubTabContent: View {
         }
         .sheet(isPresented: $composing, onDismiss: { Task { await model.load(clubId) } }) { NavigationStack { ClubPostComposer(clubId: clubId) } }
         .sheet(isPresented: $addingVehicle, onDismiss: { Task { await model.load(clubId) } }) { NavigationStack { ClubVehicleForm(clubId: clubId) } }
+        .confirmationDialog(featureText("Mitglied entfernen?", "Remove member?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { person in
+            Button(featureText("Entfernen", "Remove"), role: .destructive) { Task { await model.remove(clubId, person.uid) } }
+        } message: { person in Text(person.title) }
     }
 
     // MARK: Beiträge
 
     @ViewBuilder private var posts: some View {
         if model.isMember { addButton(featureText("Beitrag schreiben", "Write a post"), icon: "square.and.pencil") { composing = true } }
-        if model.posts.isEmpty { empty(featureText("Noch keine Beiträge.", "No posts yet.")) }
+        if model.posts.isEmpty {
+            empty(model.isMember ? featureText("Noch keine Beiträge. Zeig den anderen dein letztes Projekt oder eure letzte Tour.", "No posts yet. Show the others your latest project or your last tour.")
+                                 : featureText("Noch keine Beiträge.", "No posts yet."))
+        }
         ForEach(model.posts) { post in postCard(post) }
     }
 
@@ -37,7 +45,7 @@ struct ClubTabContent: View {
                 NavigationLink { UserProfileView(uid: post.authorUid) } label: {
                     HStack(spacing: RVSpacing.s) {
                         AuthorAvatar(avatarUrl: post.authorAvatarUrl, username: post.authorUsername, size: 32)
-                        Text(post.authorName).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                        Text(post.authorName).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
@@ -128,19 +136,25 @@ struct ClubTabContent: View {
             ForEach(model.requests) { person in requestRow(person) }
         }
         RVSearchField(placeholder: featureText("Name oder @Nutzername", "Name or @username"), text: $memberQuery)
+        if shownMembers.isEmpty && !memberQuery.isEmpty { empty(featureText("Niemand gefunden.", "Nobody found.")) }
         ForEach(shownMembers) { person in memberRow(person) }
     }
 
     private func requestRow(_ person: ClubMember) -> some View {
         HStack(spacing: RVSpacing.m) {
-            AuthorAvatar(avatarUrl: person.avatarUrl, username: person.username, size: 40)
-            Text(person.title).font(.subheadline).foregroundColor(AppColor.textPrimary).lineLimit(1)
+            NavigationLink { UserProfileView(uid: person.uid) } label: {
+                HStack(spacing: RVSpacing.m) {
+                    AuthorAvatar(avatarUrl: person.avatarUrl, username: person.username, size: 40)
+                    Text(person.title).font(.subheadline).foregroundColor(AppColor.textPrimary).lineLimit(1)
+                }
+            }
             Spacer(minLength: 0)
-            Button(featureText("Ablehnen", "Decline")) { Task { await model.decide(clubId, person.uid, accept: false) } }
+            Button(featureText("Ablehnen", "Decline")) { Task { await model.decide(clubId, person, accept: false) } }
                 .font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary)
-            Button(featureText("Annehmen", "Accept")) { Task { await model.decide(clubId, person.uid, accept: true) } }
+            Button(featureText("Annehmen", "Accept")) { Task { await model.decide(clubId, person, accept: true) } }
                 .font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
         }
+        .disabled(model.busy)
     }
 
     private func memberRow(_ person: ClubMember) -> some View {
@@ -158,8 +172,8 @@ struct ClubTabContent: View {
             if person.isOwner {
                 Label(featureText("Gründer", "Founder"), systemImage: "trophy.fill").font(.caption.weight(.bold)).foregroundColor(AppColor.accent)
             } else if model.isOwner {
-                Button(featureText("Entfernen", "Remove")) { Task { await model.remove(clubId, person.uid) } }
-                    .font(.footnote.weight(.semibold)).foregroundColor(AppColor.error)
+                Button(featureText("Entfernen", "Remove")) { removing = person }
+                    .font(.footnote.weight(.semibold)).foregroundColor(AppColor.error).disabled(model.busy)
             } else {
                 Text(featureText("Mitglied", "Member")).font(.caption).foregroundColor(AppColor.textSecondary)
             }

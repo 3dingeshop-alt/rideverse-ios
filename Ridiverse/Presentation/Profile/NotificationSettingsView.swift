@@ -12,11 +12,11 @@ struct NotificationSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                RVSectionHeader(title: "Welche Benachrichtigungen möchtest du?")
+                RVSectionHeader(title: featureText("Welche Benachrichtigungen möchtest du?", "Which notifications do you want?"))
                 RVGroup {
-                    toggleRow("bubble.left.and.bubble.right", "Nachrichten", "Neue Chat-Nachrichten und Chat-Anfragen", \.messages)
+                    toggleRow("bubble.left.and.bubble.right", featureText("Nachrichten", "Messages"), featureText("Neue Chat-Nachrichten und Chat-Anfragen", "New chat messages and chat requests"), \.messages)
                     RVDivider()
-                    toggleRow("heart", "Likes, Kommentare, Follower", "Wenn jemand deine Videos und Beiträge liked, kommentiert oder dir folgt", \.social)
+                    toggleRow("heart", featureText("Likes, Kommentare, Follower", "Likes, comments, followers"), featureText("Wenn jemand deine Videos und Beiträge liked, kommentiert oder dir folgt", "When someone likes or comments on your videos and posts or follows you"), \.social)
                     RVDivider()
                     toggleRow("person.2", featureText("Freundschaftsanfragen", "Friend requests"), featureText("Wenn dir jemand eine Freundschaftsanfrage schickt", "When someone sends you a friend request"), \.friends)
                     RVDivider()
@@ -24,7 +24,7 @@ struct NotificationSettingsView: View {
                     RVDivider()
                     toggleRow("mic", featureText("Funk-Anrufe", "Voice chat calls"), featureText("Klingelt, wenn jemand in deiner Gruppe den Funk startet", "Rings when someone starts voice chat in your group"), \.voice)
                     RVDivider()
-                    toggleRow("calendar", "Zweitaktkalender", "Hinweise auf Termine (kommt im Frühjahr)", \.events)
+                    toggleRow("calendar", "Zweitaktkalender", featureText("Hinweise auf Termine (kommt im Frühjahr)", "Event reminders (coming in spring)"), \.events)
                 }
                 RVSectionHeader(title: featureText("Auf diesem Gerät", "On this device"))
                 RVGroup {
@@ -40,7 +40,7 @@ struct NotificationSettingsView: View {
                             .onChange(of: reminderOn) { _ in OpenReminder.reschedule() }
                     }.padding(RVSpacing.l)
                 }
-                Text("SOS-Meldungen, Sicherheitswarnungen und Hinweise zu deinem Konto bekommst du immer. Sie lassen sich hier nicht abschalten.")
+                Text(featureText("SOS-Meldungen, Sicherheitswarnungen und Hinweise zu deinem Konto bekommst du immer. Sie lassen sich hier nicht abschalten.", "You always receive SOS alerts, safety warnings and notices about your account. They cannot be switched off here."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary)
                     .padding(.horizontal, RVSpacing.xl).padding(.top, RVSpacing.m)
                 if let message = model.message {
@@ -51,7 +51,7 @@ struct NotificationSettingsView: View {
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     } label: {
-                        RVListRow(icon: "gearshape", title: "iPhone-Einstellungen öffnen", subtitle: "Benachrichtigungen für RideVerse insgesamt erlauben oder sperren")
+                        RVListRow(icon: "gearshape", title: featureText("iPhone-Einstellungen öffnen", "Open iPhone settings"), subtitle: featureText("Benachrichtigungen für RideVerse insgesamt erlauben oder sperren", "Allow or block all RideVerse notifications"))
                     }.buttonStyle(.plain)
                 }
                 .padding(.bottom, RVSpacing.xxl)
@@ -105,20 +105,20 @@ struct NotificationPrefs: Equatable {
         do {
             prefs = decode(try await functions.httpsCallable("getNotificationPrefs").call().data)
             loaded = true; message = nil
-        } catch { message = "Die Auswahl konnte nicht geladen werden. Prüfe deine Verbindung." }
+        } catch { message = featureText("Die Auswahl konnte nicht geladen werden. Prüfe deine Verbindung.", "Your choices could not be loaded. Check your connection.") }
     }
 
     /// Schalter sofort umlegen, dann speichern; bei einem Fehler zurücksetzen.
     func set(_ key: WritableKeyPath<NotificationPrefs, Bool>, _ value: Bool) async {
         let before = prefs
         prefs[keyPath: key] = value
-        let payload: [String: Any] = ["prefs": ["messages": prefs.messages, "social": prefs.social, "advent": prefs.advent, "events": prefs.events, "friends": prefs.friends, "clubs": prefs.clubs]]
+        let payload: [String: Any] = ["prefs": ["messages": prefs.messages, "social": prefs.social, "advent": prefs.advent, "events": prefs.events, "friends": prefs.friends, "clubs": prefs.clubs, "voice": prefs.voice]]
         do {
             prefs = decode(try await functions.httpsCallable("setNotificationPrefs").call(payload).data)
             message = nil
         } catch {
             prefs = before
-            message = "Speichern fehlgeschlagen. Prüfe deine Verbindung."
+            message = featureText("Speichern fehlgeschlagen. Prüfe deine Verbindung.", "Saving failed. Check your connection.")
         }
     }
 }

@@ -6,6 +6,8 @@ import CoreLocation
 final class ZweitaktLocator: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     var onLocation: ((CLLocation) -> Void)?
+    /// Standort abgelehnt, gesperrt oder gerade nicht bestimmbar.
+    var onUnavailable: (() -> Void)?
 
     override init() {
         super.init()
@@ -17,17 +19,21 @@ final class ZweitaktLocator: NSObject, CLLocationManagerDelegate {
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
-        default: break
+        default: onUnavailable?()
         }
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways { manager.requestLocation() }
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+        case .denied, .restricted: onUnavailable?()
+        default: break
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         if let location = locations.last { onLocation?(location) }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { onUnavailable?() }
 }

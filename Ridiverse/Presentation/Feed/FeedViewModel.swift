@@ -1038,7 +1038,7 @@ final class FeedViewModel: ObservableObject {
         return configured>0 ? configured:ShortVideo.plusMaxDurationSeconds
     }
     func uploadVideo(fileURL: URL, category: VehicleCategory, caption: String, user: User, sponsored: Bool = false,
-        allowSoundReuse: Bool = true, soundSourceVideoId: String? = nil, soundSourceUid: String? = nil, soundSourceUsername: String? = nil) async {
+        allowSoundReuse: Bool = true, soundSourceVideoId: String? = nil, soundSourceUid: String? = nil, soundSourceUsername: String? = nil, draftStamp: String) async {
         lastUploadWasVideo = true
         lastUploadWasSponsored = sponsored
         uploadProgress = nil
@@ -1064,7 +1064,7 @@ final class FeedViewModel: ObservableObject {
         var draft = ShortVideo(id: shortId, authorUid: user.uid, caption: caption,
             createdAtEpochMillis: .nowMillis, processingStatus: "preparing")
         VideoUploadStatus.shared.update(draft)
-        uploadState = .working("Video wird vorbereitet …")
+        uploadState = .working(featureText("Video wird vorbereitet …", "Preparing video …"))
         var preparedURL: URL?
         do {
             let duration = try await VideoPreparation.durationSeconds(of: fileURL)
@@ -1074,7 +1074,7 @@ final class FeedViewModel: ObservableObject {
             }
             let prepared = await VideoPreparation.compressToMP4(fileURL, highQuality: true)
             preparedURL = prepared
-            uploadState = .working("Video wird hochgeladen …")
+            uploadState = .working(featureText("Video wird hochgeladen …", "Uploading video …"))
             draft.processingStatus = "uploading"
             VideoUploadStatus.shared.update(draft)
             let short = try await feedRepo.uploadShort(
@@ -1104,7 +1104,7 @@ final class FeedViewModel: ObservableObject {
             )
             VideoUploadStatus.shared.update(short)
             monitorProcessing(shortId: short.id, sponsored: sponsored)
-            ComposerDraft.clear(user.uid)
+            ComposerDraft.clear(user.uid, ifStamp: draftStamp)
             uploadProgress = nil
             if sponsored { await SponsorRepository.shared.invalidateStatus() }
             uploadState = .success
@@ -1153,9 +1153,9 @@ final class FeedViewModel: ObservableObject {
     }
 
     func createPost(category: VehicleCategory, type: PostType, text: String, imageJpegData: Data?, user: User,
-                    extraImages: [Data] = [], soundFile: URL? = nil, soundTitle: String = "") async {
+                    extraImages: [Data] = [], soundFile: URL? = nil, soundTitle: String = "", draftStamp: String) async {
         lastUploadWasVideo = false
-        uploadState = .working("Beitrag wird veröffentlicht …")
+        uploadState = .working(featureText("Beitrag wird veröffentlicht …", "Publishing post …"))
         do {
             let post = try await feedRepo.createPost(
                 author: user,
@@ -1170,7 +1170,7 @@ final class FeedViewModel: ObservableObject {
             // Der eigene neue Beitrag steht oben, auch wenn die Liste schon weiter gescrollt ist.
             if let ids = rankedIds[postsKind] { rankedIds[postsKind] = [post.id] + ids }
             items.insert(.post(post), at: 0)
-            ComposerDraft.clear(user.uid)
+            ComposerDraft.clear(user.uid, ifStamp: draftStamp)
             uploadState = .success
         } catch {
             uploadState = .failure(error.localizedDescription)

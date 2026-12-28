@@ -14,14 +14,14 @@ enum ChatError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notSignedIn: return "Nicht angemeldet."
-        case .selfChat: return "Du kannst dir nicht selbst schreiben."
-        case .empty: return "Bitte gib eine Nachricht ein."
-        case .tooLong: return "Die Nachricht ist zu lang (max. \(ChatMessage.maxLength) Zeichen)."
-        case .requestStillPending: return "Deine Chat-Anfrage ist noch offen. Du kannst weiterschreiben, sobald sie angenommen wurde."
-        case .requestDeclined: return "Diese Person hat deine Chat-Anfrage abgelehnt."
-        case .profileMissing: return "Dieses Profil gibt es nicht mehr."
-        case .blocked: return "Nachricht konnte nicht gesendet werden. Möglicherweise hat dich diese Person blockiert."
+        case .notSignedIn: return featureText("Nicht angemeldet.", "Not signed in.")
+        case .selfChat: return featureText("Du kannst dir nicht selbst schreiben.", "You cannot message yourself.")
+        case .empty: return featureText("Bitte gib eine Nachricht ein.", "Please enter a message.")
+        case .tooLong: return featureText("Die Nachricht ist zu lang (max. \(ChatMessage.maxLength) Zeichen).", "The message is too long (max. \(ChatMessage.maxLength) characters).")
+        case .requestStillPending: return featureText("Deine Chat-Anfrage ist noch offen. Du kannst weiterschreiben, sobald sie angenommen wurde.", "Your chat request is still open. You can keep writing once it is accepted.")
+        case .requestDeclined: return featureText("Diese Person hat deine Chat-Anfrage abgelehnt.", "This person declined your chat request.")
+        case .profileMissing: return featureText("Dieses Profil gibt es nicht mehr.", "This profile no longer exists.")
+        case .blocked: return featureText("Nachricht konnte nicht gesendet werden. Möglicherweise hat dich diese Person blockiert.", "The message could not be sent. This person may have blocked you.")
         }
     }
 }

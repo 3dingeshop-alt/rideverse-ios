@@ -20,17 +20,19 @@ struct ClipEditorScreen: View {
     @Binding var soundSourceUid: String?
     @Binding var soundSourceUsername: String?
     @Binding var samples: [RideStickerSample]
+    // Gehören dem Ablauf, damit „Zurück“ von der Beschreibung die Bearbeitung nicht verwirft.
+    @Binding var overlays: [CreateOverlay]
+    @Binding var filter: VideoFilter
+    @Binding var voiceURL: URL?
+    @Binding var voiceVolume: Double
+    @Binding var soundVolume: Double
     let onBack: () -> Void
     let onNext: (CreateMedia) -> Void
     let onStoryDone: () -> Void
 
-    @State private var overlays: [CreateOverlay] = []
-    @State private var filter: VideoFilter = .none
-    @State private var voiceURL: URL?
     @State private var recorder: AVAudioRecorder?
     /// Zwischen Antippen und Beginn der Aufnahme, damit ein zweiter Tipp nichts doppelt startet.
     @State private var startingVoice = false
-    @State private var voiceVolume = 1.0
     @State private var voicePlayer = AVPlayer()
     /// Lautstärken vor dem Nachvertonen; nach dem Löschen der Stimme gelten sie wieder.
     @State private var volumesBeforeVoice: VoiceFreeVolumes?
@@ -59,8 +61,7 @@ struct ClipEditorScreen: View {
     @State private var working = false
     @State private var message: String?
     /// Lautstärke von Mikrofon bzw. Originalton; ohne eigene Wahl 100 %, mit gewähltem Sound 0 %.
-    @State private var micLevel: Double?
-    @State private var soundVolume = 1.0
+    @Binding var micLevel: Double?
     @State private var soundPlayer = AVPlayer()
     @State private var showMix = false
 
@@ -478,6 +479,8 @@ struct ClipEditorScreen: View {
         }
         player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
         loadSound()
+        // Nach „Zurück“ von der Beschreibung ist die Sprachaufnahme noch da, der Player aber neu.
+        if let voiceURL { voicePlayer.replaceCurrentItem(with: AVPlayerItem(url: voiceURL)); applyVolumes() }
         applyFilter()
         removeLoop()
         loopObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem, queue: .main) { _ in
@@ -547,6 +550,10 @@ struct ClipEditorScreen: View {
             micLevel = before.mic
             soundVolume = before.sound
             volumesBeforeVoice = nil
+        } else {
+            // Nach „Zurück“ von der Beschreibung sind die alten Werte weg: Standard.
+            micLevel = nil
+            soundVolume = 1
         }
     }
 

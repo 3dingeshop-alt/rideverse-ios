@@ -60,7 +60,7 @@ struct LoginView: View {
                             .compactMap({ $0 as? UIWindowScene })
                             .flatMap(\.windows)
                             .first(where: \.isKeyWindow)?.rootViewController else {
-                            authViewModel.errorMessage = "Anmeldefenster konnte nicht geöffnet werden. Bitte starte die App neu."
+                            authViewModel.errorMessage = featureText("Anmeldefenster konnte nicht geöffnet werden. Bitte starte die App neu.", "The sign-in window could not be opened. Please restart the app.")
                             return
                         }
                         authViewModel.signInWithGoogle(presenting: root.topPresentedViewController)

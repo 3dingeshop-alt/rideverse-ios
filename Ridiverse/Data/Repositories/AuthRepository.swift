@@ -16,15 +16,15 @@ enum AuthRepositoryError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .profileNotFound: return "Nutzerprofil nicht gefunden."
+        case .profileNotFound: return featureText("Nutzerprofil nicht gefunden.", "User profile not found.")
         case .emailTaken: return featureText("Zu dieser E-Mail gibt es schon ein Konto. Melde dich an (auch mit Google oder Apple möglich) oder setze das Passwort zurück.", "There is already an account for this email. Sign in (Google or Apple work too) or reset the password.")
-        case .invalidServerResponse: return "Ungültige Serverantwort. Bitte versuche es erneut."
-        case .accountBanned: return "Dieses Konto wurde gesperrt."
-        case .tooYoung(let minAge): return "Registrierung erst ab \(minAge) Jahren möglich."
-        case .usernameTaken: return "Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen."
-        case .notSignedIn: return "Nicht angemeldet."
+        case .invalidServerResponse: return featureText("Ungültige Serverantwort. Bitte versuche es erneut.", "Invalid server response. Please try again.")
+        case .accountBanned: return featureText("Dieses Konto wurde gesperrt.", "This account has been suspended.")
+        case .tooYoung(let minAge): return featureText("Registrierung erst ab \(minAge) Jahren möglich.", "You must be at least \(minAge) years old to sign up.")
+        case .usernameTaken: return featureText("Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen.", "This username is already taken. Please choose another.")
+        case .notSignedIn: return featureText("Nicht angemeldet.", "Not signed in.")
         case .reauthenticationRequired:
-            return "Aus Sicherheitsgründen musst du dich zum Löschen kurz neu anmelden. Bitte melde dich ab, logge dich wieder ein und lösche das Konto dann direkt erneut."
+            return featureText("Aus Sicherheitsgründen musst du dich zum Löschen kurz neu anmelden. Bitte melde dich ab, logge dich wieder ein und lösche das Konto dann direkt erneut.", "For security you need to sign in again before deleting. Please sign out, sign back in and then delete the account right away.")
         }
     }
 }

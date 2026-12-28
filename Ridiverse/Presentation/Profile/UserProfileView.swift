@@ -129,14 +129,14 @@ final class UserProfileViewModel: ObservableObject {
         do {
             if was {
                 try await social.unblockUser(blockedUid: uid)
-                toast = "Blockierung aufgehoben."
+                toast = featureText("Blockierung aufgehoben.", "Unblocked.")
             } else {
                 try await social.blockUser(blockedUid: uid)
-                toast = "Nutzer blockiert."
+                toast = featureText("Nutzer blockiert.", "User blocked.")
             }
         } catch {
             isBlocked = was
-            toast = "Aktion fehlgeschlagen: \(error.localizedDescription)"
+            toast = featureText("Aktion fehlgeschlagen: ", "Action failed: ") + error.localizedDescription
         }
     }
 

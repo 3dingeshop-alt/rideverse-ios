@@ -83,11 +83,11 @@ final class ChatListViewModel: ObservableObject {
     }
 
     func accept(_ conversation: Conversation) async {
-        do { try await repo.accept(id: conversation.id) } catch { toast = "Annehmen fehlgeschlagen: \(error.localizedDescription)" }
+        do { try await repo.accept(id: conversation.id) } catch { toast = featureText("Annehmen fehlgeschlagen: ", "Could not accept: ") + error.localizedDescription }
     }
 
     func decline(_ conversation: Conversation) async {
-        do { try await repo.decline(id: conversation.id) } catch { toast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+        do { try await repo.decline(id: conversation.id) } catch { toast = featureText("Ablehnen fehlgeschlagen: ", "Could not decline: ") + error.localizedDescription }
     }
 
     func acceptGroup(_ group: ChatGroup) async {
@@ -101,7 +101,7 @@ final class ChatListViewModel: ObservableObject {
     func declineGroup(_ group: ChatGroup) async {
         answeredInvites.insert(group.id)
         do { try await groupRepo.decline(id: group.id) }
-        catch { toast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+        catch { toast = featureText("Ablehnen fehlgeschlagen: ", "Could not decline: ") + error.localizedDescription }
         answeredInvites.remove(group.id)
     }
 }
@@ -193,7 +193,8 @@ final class GroupChatViewModel: ObservableObject {
     init(groupId: String) { self.groupId = groupId }
 
     func start() async {
-        await ReportVisibility.shared.refresh()
+        // Nicht darauf warten: Der Verlauf soll auch bei schlechtem Netz sofort aus dem Speicher kommen.
+        Task { await ReportVisibility.shared.refresh() }
         guard groupListener == nil else { return }
         let id = groupId
         groupListener = repo.observeGroup(id: id, onChange: { [weak self] group in
@@ -257,7 +258,7 @@ final class GroupChatViewModel: ObservableObject {
     }
 
     func decline() async {
-        do { try await repo.decline(id: groupId); left = true } catch { errorToast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+        do { try await repo.decline(id: groupId); left = true } catch { errorToast = featureText("Ablehnen fehlgeschlagen: ", "Could not decline: ") + error.localizedDescription }
     }
 
     func leaveGroup() async {
@@ -316,7 +317,8 @@ final class ChatThreadViewModel: ObservableObject {
             self.e2eActive = await ChatE2E.shared.prepare(peerUid: self.otherUid)
             self.objectWillChange.send()
         }
-        await ReportVisibility.shared.refresh()
+        // Nicht darauf warten: Der Verlauf soll auch bei schlechtem Netz sofort aus dem Speicher kommen.
+        Task { await ReportVisibility.shared.refresh() }
         if conversationListener == nil {
             let id = conversationId
             conversationListener = repo.observeConversation(id: id, onChange: { [weak self] conversation in
@@ -418,11 +420,11 @@ final class ChatThreadViewModel: ObservableObject {
     }
 
     func accept() async {
-        do { try await repo.accept(id: conversationId) } catch { errorToast = "Annehmen fehlgeschlagen: \(error.localizedDescription)" }
+        do { try await repo.accept(id: conversationId) } catch { errorToast = featureText("Annehmen fehlgeschlagen: ", "Could not accept: ") + error.localizedDescription }
     }
 
     func decline() async {
-        do { try await repo.decline(id: conversationId) } catch { errorToast = "Ablehnen fehlgeschlagen: \(error.localizedDescription)" }
+        do { try await repo.decline(id: conversationId) } catch { errorToast = featureText("Ablehnen fehlgeschlagen: ", "Could not decline: ") + error.localizedDescription }
     }
 
     /// Einmaliges Standort-Teilen (siehe ChatRepository.shareLocation).

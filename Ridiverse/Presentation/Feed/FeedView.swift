@@ -176,13 +176,13 @@ struct FeedView: View {
             if vm.lastUploadWasSponsored {
                 uploadBanner = featureText("Sponsor-Video hochgeladen – es wird jetzt geprüft.", "Sponsor video uploaded – it is now being reviewed.")
             } else {
-                uploadBanner = vm.lastUploadWasVideo ? NSLocalizedString("upload_accepted", comment: "Upload completion") : "Veröffentlicht!"
+                uploadBanner = vm.lastUploadWasVideo ? NSLocalizedString("upload_accepted", comment: "Upload completion") : featureText("Veröffentlicht!", "Published!")
             }
             // Beiträge laufen nicht im Videofeed; der eigene neue Beitrag ist dort zu sehen, wo er steht.
             if !vm.lastUploadWasVideo { vm.openPosts() }
             vm.resetUploadState()
         case .failure(let message):
-            vm.errorToast = "Fehlgeschlagen: \(message)"
+            vm.errorToast = featureText("Fehlgeschlagen: ", "Failed: ") + message
             vm.resetUploadState()
         default:
             break

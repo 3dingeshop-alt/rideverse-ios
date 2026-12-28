@@ -117,7 +117,7 @@ final class UploadFlowModel: ObservableObject {
                     errorText = featureText("Das Video konnte nicht geladen werden.", "Could not load the video.")
                     return
                 }
-                if let uid { pickedVideoURL = ComposerDraft.saveVideo(movie.url, uid) } else { pickedVideoURL = movie.url }
+                if let uid { pickedVideoURL = ComposerDraft.saveVideo(movie.url, uid) ?? movie.url } else { pickedVideoURL = movie.url }
             } else {
                 guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
                     errorText = featureText("Das Bild konnte nicht geladen werden.", "Could not load the image.")
@@ -138,7 +138,7 @@ final class UploadFlowModel: ObservableObject {
     }
 
     func applyEditedVideo(_ edited: URL, uid: String?) {
-        if let uid { pickedVideoURL = ComposerDraft.saveVideo(edited, uid) } else { pickedVideoURL = edited }
+        if let uid { pickedVideoURL = ComposerDraft.saveVideo(edited, uid) ?? edited } else { pickedVideoURL = edited }
     }
 
     // MARK: Veröffentlichen
@@ -163,6 +163,7 @@ final class UploadFlowModel: ObservableObject {
             }
             return
         }
+        let draftStamp = ComposerDraft.stamp(user.uid)
         switch kind {
         case .video:
             guard let url = pickedVideoURL else { return }
@@ -174,15 +175,15 @@ final class UploadFlowModel: ObservableObject {
             let sponsored = isSponsorUpload
             feed.uploadState = .working(featureText("Wird vorbereitet …", "Preparing …"))
             Task { await feed.uploadVideo(fileURL: working, category: category, caption: text, user: user, sponsored: sponsored,
-                allowSoundReuse: allowSoundReuse, soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername) }
+                allowSoundReuse: allowSoundReuse, soundSourceVideoId: soundSourceVideoId, soundSourceUid: soundSourceUid, soundSourceUsername: soundSourceUsername, draftStamp: draftStamp) }
         case .image:
             let data = pickedImageData
             feed.uploadState = .working(featureText("Wird vorbereitet …", "Preparing …"))
             Task { await feed.createPost(category: category, type: .image, text: text, imageJpegData: data, user: user,
-                extraImages: extraImages, soundFile: soundFile, soundTitle: soundTitle) }
+                extraImages: extraImages, soundFile: soundFile, soundTitle: soundTitle, draftStamp: draftStamp) }
         case .text:
             feed.uploadState = .working(featureText("Wird vorbereitet …", "Preparing …"))
-            Task { await feed.createPost(category: category, type: .text, text: text, imageJpegData: nil, user: user) }
+            Task { await feed.createPost(category: category, type: .text, text: text, imageJpegData: nil, user: user, draftStamp: draftStamp) }
         }
         step = .publish
     }

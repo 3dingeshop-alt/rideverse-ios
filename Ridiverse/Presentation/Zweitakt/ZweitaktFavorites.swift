@@ -34,7 +34,7 @@ struct ZweitaktStarButton: View {
             Image(systemName: on ? "star.fill" : "star")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundColor(on ? AppColor.gold : AppColor.textSecondary)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

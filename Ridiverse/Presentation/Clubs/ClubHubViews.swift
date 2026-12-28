@@ -64,7 +64,7 @@ struct ClubPoll: Identifiable {
             await load()
             return true
         } catch {
-            message = error.localizedDescription
+            message = error.clubMessage
             return false
         }
     }
@@ -88,7 +88,7 @@ struct ClubPoll: Identifiable {
             try await call("voteClubPoll", ["pollId": pollId, "option": option])
             message = nil
         } catch {
-            message = error.localizedDescription
+            message = error.clubMessage
             await load()
         }
         voting.remove(pollId)
@@ -98,7 +98,7 @@ struct ClubPoll: Identifiable {
         do {
             _ = try await functions.httpsCallable("submitContentReport").call(["targetType": type, "targetId": id, "parentId": clubId, "reason": "Club-Inhalt gemeldet"])
             message = featureText("Danke, wir prüfen das.", "Thanks, we will check it.")
-        } catch { message = error.localizedDescription }
+        } catch { message = error.clubMessage }
     }
 }
 

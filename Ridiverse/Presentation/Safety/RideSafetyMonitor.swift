@@ -85,6 +85,16 @@ import FirebaseFunctions
         location.pausesLocationUpdatesAutomatically = false
         location.activityType = .otherNavigation
         location.showsBackgroundLocationIndicator = true
+        // Wurde die App während der Fahrt beendet, landet der letzte Zwischenstand im Fahrtenbuch.
+        Task { @MainActor in RideLog.recoverCheckpoint() }
+    }
+    private var lastCheckpoint = 0.0
+    private var currentRecord: RideRecord { RideRecord(startedAt: rideStartedAt, durationSeconds: movingSeconds, distanceMeters: distance, maxSpeedMps: maxSpeed, route: route) }
+    /// Genau einmal je Fahrt ins Fahrtenbuch.
+    private func storeRide() {
+        guard rideId != nil else { return }
+        RideLog.clearCheckpoint()
+        RideLog.add(currentRecord)
     }
     private var signedIn: Bool { ownerUid != nil && Auth.auth().currentUser?.uid == ownerUid }
     func begin(mode: Mode) async {
@@ -284,6 +294,7 @@ import FirebaseFunctions
         guard signedIn else { stopLocal(); return }
         let now = ProcessInfo.processInfo.systemUptime
         updateOfflineRelay()
+        if rideId != nil && now - lastCheckpoint >= 30 { lastCheckpoint = now; RideLog.saveCheckpoint(currentRecord) }
         if localAlert {
             if now >= alertEnd {
                 await cancelAlert()
@@ -304,7 +315,10 @@ import FirebaseFunctions
                 Task { defer{uploading=false}
                     if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]),generation==alertGeneration,incidentId==id {
                         lastUpload = ProcessInfo.processInfo.systemUptime; uploadedFixAt = captured
-                        if !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller") }
+                        if !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller")
+                            // Ohne Fahrt gibt es nichts mehr zu messen: GPS und Sensor aus.
+                            if rideId == nil && !watching { stopLocal() }
+                        }
                     }
                 }
             }
@@ -356,9 +370,9 @@ import FirebaseFunctions
     }
     func finish(keepWatching:Bool=false) async {
         if localAlert { await cancelAlert() }
-        if rideId != nil { RideLog.add(RideRecord(startedAt: rideStartedAt, durationSeconds: movingSeconds, distanceMeters: distance, maxSpeedMps: maxSpeed, route: route)) }
         if rideId != nil && !recordOnly { LocalRideSettings.learn(seconds:movingSeconds,meters:distance) }
         if keepWatching {
+            storeRide()
             rideId=nil;rideCheck=nil;previous=nil;recognition=RideRecognition();distance=0;movingSeconds=0
             status=featureText("Automatischer Start bereit · wartet auf Fahrt","Automatic start ready · waiting for a ride")
             RideLiveActivity.update(speed:nil,status:status,active:true)
@@ -366,6 +380,7 @@ import FirebaseFunctions
     }
     func disableAutomatic() { watching = false; if rideId == nil && !localAlert { stopLocal() } }
     func stopLocal() {
+        storeRide()
         RideLiveActivity.end()
         recordOnly = false; route = []; routePoint = nil
         CountdownAudio.shared.stop(key:"caller")

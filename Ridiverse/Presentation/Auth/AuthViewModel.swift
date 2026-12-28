@@ -1,6 +1,7 @@
 import Foundation
 import FirebaseCore
 import FirebaseFirestore
+import FirebaseFunctions
 import FirebaseMessaging
 import FirebaseAuth
 import GoogleSignIn
@@ -165,7 +166,7 @@ final class AuthViewModel: ObservableObject {
                 }
                 guard let googleUser = result?.user,
                       let idToken = googleUser.idToken?.tokenString else {
-                    self.errorMessage = "Google hat kein Anmeldetoken geliefert. Bitte versuche es erneut."
+                    self.errorMessage = featureText("Google hat kein Anmeldetoken geliefert. Bitte versuche es erneut.", "Google did not return a sign-in token. Please try again.")
                     return
                 }
 
@@ -215,7 +216,7 @@ final class AuthViewModel: ObservableObject {
             if (error as? ASAuthorizationError)?.code != .canceled { errorMessage = error.localizedDescription }
         case .success(let authorization):
             guard let rawNonce = appleRawNonce, !rawNonce.isEmpty else {
-                errorMessage = "Apple-Anmeldung konnte nicht vorbereitet werden. Bitte versuche es erneut."
+                errorMessage = featureText("Apple-Anmeldung konnte nicht vorbereitet werden. Bitte versuche es erneut.", "Apple sign-in could not be prepared. Please try again.")
                 return
             }
             // Consume it before any async work can trigger another Apple request.
@@ -324,7 +325,7 @@ final class AuthViewModel: ObservableObject {
     func resendVerificationEmail() async {
         do {
             try await repository.resendVerificationEmail()
-            verificationMessage = "E-Mail wurde erneut gesendet."
+            verificationMessage = featureText("E-Mail wurde erneut gesendet.", "The email was sent again.")
         } catch {
             verificationMessage = error.localizedDescription
         }
@@ -333,7 +334,7 @@ final class AuthViewModel: ObservableObject {
     /// Prüft erneut, ob die E-Mail inzwischen bestätigt wurde, und schaltet die App dann frei.
     func checkEmailVerifiedAndContinue() async {
         if await repository.needsEmailVerification() {
-            verificationMessage = "Noch nicht bestätigt. Bitte öffne den Link in der E-Mail und versuche es dann erneut."
+            verificationMessage = featureText("Noch nicht bestätigt. Bitte öffne den Link in der E-Mail und versuche es dann erneut.", "Not confirmed yet. Please open the link in the email and try again.")
             return
         }
         needsEmailVerification = false
@@ -354,9 +355,17 @@ final class AuthViewModel: ObservableObject {
     }
 
     func sendPasswordReset(email: String) async {
-        try? await repository.sendPasswordResetEmail(email: email)
-        // Immer die gleiche Bestätigung zeigen, egal ob die Adresse existiert.
-        passwordResetMessage = "Falls für diese Adresse ein Konto existiert, haben wir dir einen Link zum Zurücksetzen geschickt."
+        do { try await repository.sendPasswordResetEmail(email: email) } catch {
+            // Nur fehlende Verbindung melden. Alles andere bekommt die gleiche Bestätigung, damit niemand Konten erraten kann.
+            let failure = error as NSError
+            let offline = failure.domain == NSURLErrorDomain || failure.domain == FunctionsErrorDomain
+                && [FunctionsErrorCode.unavailable.rawValue, FunctionsErrorCode.deadlineExceeded.rawValue].contains(failure.code)
+            if offline {
+                passwordResetMessage = featureText("Keine Verbindung. Es wurde keine E-Mail verschickt, bitte versuche es erneut.", "No connection. No email was sent, please try again.")
+                return
+            }
+        }
+        passwordResetMessage = featureText("Falls für diese Adresse ein Konto existiert, haben wir dir einen Link zum Zurücksetzen geschickt.", "If an account exists for this address, we have sent you a reset link.")
     }
 
     func logout() {

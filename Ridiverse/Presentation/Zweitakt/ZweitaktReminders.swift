@@ -36,10 +36,14 @@ import UserNotifications
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.prefix + id])
     }
 
-    /// Nach dem Laden: verschobene Termine neu einplanen.
+    /// Nach dem Laden: verschobene Termine neu einplanen. Ist der neue Zeitpunkt schon vorbei, entfällt die alte Mitteilung.
     func sync(_ events: [ZweitaktEvent]) {
         for event in events where ids.contains(event.id) {
-            if let fireDate = Self.fireDate(startDate: event.startDate) { schedule(event, at: fireDate) }
+            if let fireDate = Self.fireDate(startDate: event.startDate) {
+                schedule(event, at: fireDate)
+            } else {
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.prefix + event.id])
+            }
         }
     }
 

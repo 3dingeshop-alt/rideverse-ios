@@ -334,7 +334,7 @@ struct GroupChatView: View {
                         .padding(.horizontal, 12).padding(.vertical, 12)
                     }
                     .onAppear { scrollToBottom(proxy, messages) }
-                    .onChange(of: messages.count) { _ in scrollToBottom(proxy, messages) }
+                    .onChange(of: messages.last?.id) { _ in scrollToBottom(proxy, messages) }
                     .onChange(of: vm.outbox.count) { _ in
                         if let id = vm.waiting.last?.id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) } }
                     }

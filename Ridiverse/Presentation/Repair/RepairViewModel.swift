@@ -18,17 +18,17 @@ final class RepairViewModel: ObservableObject {
     @Published var lookupCode = ""
     // Problem beschreiben: kurze Grundantwort der KI, auch kostenlos (Tageslimit und Zwischenspeicher liegen auf dem Server).
     @Published var problemText = ""
-    @Published var hintText: String?
+    @Published var hint: AiHint?
     @Published var hintError: String?
     @Published var hintLoading = false
     func askProblemHint() async {
         let text = problemText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 8, !hintLoading else { return }
-        hintLoading = true; hintError = nil; hintText = nil
+        hintLoading = true; hintError = nil; hint = nil
         defer { hintLoading = false }
         do {
             let lang = Locale.current.language.languageCode?.identifier == "de" ? "de" : "en"
-            hintText = try await AiRepository.shared.problemHint(category: lookupCategory.rawValue, brand: lookupBrand.trimmingCharacters(in: .whitespacesAndNewlines), model: lookupModel.trimmingCharacters(in: .whitespacesAndNewlines), text: text, lang: lang)
+            hint = try await AiRepository.shared.problemHint(category: lookupCategory.rawValue, brand: lookupBrand.trimmingCharacters(in: .whitespacesAndNewlines), model: lookupModel.trimmingCharacters(in: .whitespacesAndNewlines), text: text, lang: lang)
         } catch { hintError = error.aiMessage }
     }
     @Published var isLookingUp = false

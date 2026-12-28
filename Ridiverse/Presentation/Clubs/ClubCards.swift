@@ -77,6 +77,8 @@ struct ClubCard: View {
     var width: CGFloat? = 272
     /// Beitritt läuft noch: sofort als Ergebnis anzeigen, mit kleinem Wartezeichen.
     var pending = false
+    /// Kurze Begründung eines Vorschlags, z. B. „Passt zu: Simson“.
+    var reason: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -91,6 +93,10 @@ struct ClubCard: View {
                     Text([club.city, featureText("\(club.memberCount) Mitglieder", "\(club.memberCount) members")].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
                         .padding(.horizontal, RVSpacing.m)
+                    if let reason {
+                        Label(reason, systemImage: "sparkles").font(.caption.weight(.semibold)).foregroundColor(AppColor.accent).lineLimit(1)
+                            .padding(.horizontal, RVSpacing.m).padding(.top, RVSpacing.xs)
+                    }
                 }
             }
             .buttonStyle(.plain)

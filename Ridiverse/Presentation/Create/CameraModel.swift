@@ -25,6 +25,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
 
     var onVideo: ((URL) -> Void)?
     var onPhoto: ((Data) -> Void)?
+    var onFailure: (() -> Void)?
     /// Die Aufnahme läuft wirklich; erst jetzt startet die Musik, damit sie später zum Bild passt.
     var onRecordingStarted: (() -> Void)?
 
@@ -229,7 +230,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
         DispatchQueue.main.async {
             self.timer?.invalidate()
             self.isRecording = false
-            if finished { self.onVideo?(outputFileURL) }
+            if finished { self.onVideo?(outputFileURL) } else { self.onFailure?() }
         }
     }
 

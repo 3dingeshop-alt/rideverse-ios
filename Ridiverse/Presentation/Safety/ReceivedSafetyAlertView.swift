@@ -1,5 +1,6 @@
 import SwiftUI
 import FirebaseAuth
+import FirebaseFunctions
 import UIKit
 
 @MainActor final class ReceivedSafetyRouter:ObservableObject {
@@ -21,12 +22,14 @@ import UIKit
 }
 struct ReceivedSafetyAlertView:View {
     let incidentId:String
+    let onClose:()->Void
     @State private var state:[String:Any]=[:]
     @State private var failed=false
+    /// Funkloch: letzter Stand bleibt sichtbar, es wird weiter versucht.
+    @State private var offline=false
     @State private var retry=0
     @State private var muted=false
     @StateObject private var api=SafetyViewModel()
-    @Environment(\.dismiss) private var dismiss
     var body:some View {
         NavigationStack {
             ScrollView {VStack(alignment:.leading,spacing:20) {
@@ -37,6 +40,7 @@ struct ReceivedSafetyAlertView:View {
                     Text(featureText("Die Meldung ist beendet, nicht freigegeben oder gerade nicht erreichbar.","This alert has ended, is not shared with you, or cannot be reached."))
                     Button(featureText("Erneut prüfen","Try again")){retry+=1}
                 }
+                if offline {Text(featureText("Keine Verbindung. Du siehst den letzten Stand, wir versuchen es weiter.","No connection. You see the last known state, we keep trying.")).font(.footnote).foregroundColor(AppColor.warning)}
                 if !failed && state.featureBool("pending") {
                     Text(featureText("SOS-Countdown läuft. Die Person kann noch abbrechen.","SOS countdown in progress. The person can still cancel."))
                 }
@@ -63,12 +67,19 @@ struct ReceivedSafetyAlertView:View {
                 }
                 Text(featureText("Bei akuter Gefahr 112. RideVerse ersetzt keinen Rettungsdienst.","In an emergency call local emergency services. RideVerse does not replace them.")).font(.caption).foregroundColor(AppColor.textSecondary)
             }.padding(24)}.background(AppColor.background).foregroundColor(AppColor.textPrimary).navigationTitle("RideVerse SOS").navigationBarTitleDisplayMode(.inline)
-            .toolbar {ToolbarItem(placement:.confirmationAction){Button(featureText("Schließen","Close")){ReceivedSafetyRouter.shared.stop(incidentId);dismiss()}}}
+            .toolbar {ToolbarItem(placement:.confirmationAction){Button(featureText("Schließen","Close")){ReceivedSafetyRouter.shared.stop(incidentId);onClose()}}}
             .task(id:retry) {
                 while !Task.isCancelled,Auth.auth().currentUser != nil {
                     if UIApplication.shared.applicationState != .active {try? await Task.sleep(nanoseconds:5_000_000_000);continue}
-                    do {state=try await api.call("getReceivedSafetyAlert",["incidentId":incidentId]);failed=false}
-                    catch {state=[:];failed=true;break}
+                    do {state=try await api.call("getReceivedSafetyAlert",["incidentId":incidentId]);failed=false;offline=false}
+                    catch {
+                        // Nur eine echte Absage des Servers beendet die Anzeige, kein Netzaussetzer.
+                        let error=error as NSError
+                        let ended=error.domain==FunctionsErrorDomain && [FunctionsErrorCode.permissionDenied.rawValue,FunctionsErrorCode.invalidArgument.rawValue].contains(error.code)
+                        if ended {state=[:];failed=true;offline=false;break}
+                        offline=true
+                        try? await Task.sleep(nanoseconds:5_000_000_000);continue
+                    }
                     try? await Task.sleep(nanoseconds:state.featureBool("pending") ? 5_000_000_000 : 15_000_000_000)
                 }
             }

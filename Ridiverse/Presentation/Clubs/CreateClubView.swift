@@ -7,6 +7,8 @@ struct CreateClubView: View {
     @State private var description = ""
     @State private var city = ""
     @State private var policy: Club.JoinPolicy = .open
+    /// Derselbe Heimatort wie auf der Clubs-Seite; dient hier nur als Vorschlag.
+    @AppStorage("clubs.homeCity") private var homeCity = ""
     @State private var busy = false
     @State private var error: String?
     private let repo = ClubRepository()
@@ -49,6 +51,7 @@ struct CreateClubView: View {
             .padding(RVSpacing.l)
         }
         .background(RVBackdrop())
+        .onAppear { if city.isEmpty { city = homeCity } }
         .navigationTitle(featureText("Club gründen", "Found a club"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Abbrechen", "Cancel")) { dismiss() } } }
@@ -82,6 +85,7 @@ struct CreateClubView: View {
     }
 
     private func create() async {
+        guard !busy else { return }
         busy = true; error = nil
         defer { busy = false }
         do {

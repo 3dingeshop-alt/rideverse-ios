@@ -34,8 +34,8 @@ import FirebaseFunctions
         }
     }
 
-    private func call(_ name: String, _ data: [String: Any] = [:]) async -> [String: Any] {
-        (try? await functions.httpsCallable(name).call(data).data as? [String: Any]) ?? [:]
+    private func call(_ name: String, _ data: [String: Any] = [:]) async -> [String: Any]? {
+        try? await functions.httpsCallable(name).call(data).data as? [String: Any]
     }
 
     private func coordinate(_ row: [String: Any]) -> CLLocationCoordinate2D? {
@@ -53,13 +53,16 @@ import FirebaseFunctions
         async let friendData = call("getFriendLocations", request)
         async let riderData = call("getMapRiders", request)
         async let rideData = call("listMyClubRides")
-        let (friends, riders, rides) = await (friendData, riderData, rideData)
+        let (friendAnswer, riderAnswer, rideAnswer) = await (friendData, riderData, rideData)
         // Karte inzwischen verlassen: abgebrochene Abfragen dürfen die Markierungen nicht leeren.
         guard !Task.isCancelled else { return }
+        let friends = friendAnswer ?? [:], riders = riderAnswer ?? [:], rides = rideAnswer ?? [:]
         if let allowed = (riders["mayShareWithEveryone"] as? NSNumber)?.boolValue, LiveShare.shared.mayShareWithEveryone != allowed {
             LiveShare.shared.mayShareWithEveryone = allowed
         }
-        var result: [RVMapPin] = []
+        // Netzaussetzer: Markierungen dieser Quelle behalten statt sie verschwinden zu lassen.
+        let missing = [friendAnswer == nil ? "friend-" : nil, riderAnswer == nil ? "rider-" : nil, rideAnswer == nil ? "ride-" : nil].compactMap { $0 }
+        var result = pins.filter { pin in missing.contains { pin.id.hasPrefix($0) } }
         var seen = Set<String>()
         for row in friends.featureRows("friends") {
             guard let point = coordinate(row) else { continue }
@@ -178,6 +181,9 @@ struct MapHomeView: View {
                                                                   : featureText("Noch nicht fertig", "Not finished yet"),
                           tint: SOSButton.ready(safety.safety) ? AppColor.success : AppColor.warning)
             }.buttonStyle(.plain)
+            RVDivider()
+            // Ohne Umweg über den roten Knopf erreichbar: Der startet einen echten Countdown.
+            row("figure.outdoor.cycle", featureText("Sturzerkennung", "Fall detection"), featureText("Einstellen und mit dem Sturztest ausprobieren", "Set up and try the fall test")) { SafetyRideView(vm: safety) }
         }
     }
 

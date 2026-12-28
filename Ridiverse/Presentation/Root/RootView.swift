@@ -53,6 +53,9 @@ struct RootView: View {
     @State private var tabBarHeight: CGFloat = 0
     @ObservedObject private var tabBarVisibility = TabBarVisibility.shared
 
+    @State private var lastUid: String?
+    private var showsSafetyAlert: Bool { auth.currentUser != nil && (rideSafety.countdownEndsAt != nil || receivedSafety.incidentId != nil) }
+
     private func openSOS() {
         // SOS wartet nie auf eine Startanimation.
         splashFinished = true
@@ -138,14 +141,17 @@ struct RootView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button(featureText("Schließen", "Close")) { contactRouter.presented = false } } }
             }
         }
-        .fullScreenCover(isPresented:Binding(get:{receivedSafety.incidentId != nil && auth.currentUser != nil && rideSafety.countdownEndsAt == nil},set:{if !$0 {receivedSafety.incidentId=nil}})) {
-            if let id=receivedSafety.incidentId {ReceivedSafetyAlertView(incidentId:id)}
-        }
-        // SOS-/Sturz-Countdown als Vollbild mit großer Abbrechen-Schaltfläche, unabhängig vom offenen Tab.
-        .fullScreenCover(isPresented:Binding(get:{rideSafety.countdownEndsAt != nil && auth.currentUser != nil},set:{_ in})) {
-            if let endsAt = rideSafety.countdownEndsAt {
-                SosCountdownOverlay(endsAt:endsAt,isFall:rideSafety.countdownIsFall) { Task { await rideSafety.cancelAlert() } }
-            }
+        // SOS-/Sturz-Countdown und empfangene Alarme: eigenes Fenster über allen Blättern, unabhängig vom offenen Tab.
+        .onAppear { lastUid = auth.currentUser?.uid; SafetyAlertWindow.shared.update(visible: showsSafetyAlert) }
+        .onChange(of: showsSafetyAlert) { visible in SafetyAlertWindow.shared.update(visible: visible) }
+        // Außen statt in den Tabs: Beim Abmelden sind die Tabs schon weg, die Freigabe des alten Kontos liefe sonst weiter.
+        .onChange(of: auth.currentUser?.uid) { uid in
+            let previous = lastUid
+            lastUid = uid
+            guard let previous, previous != uid else { return }
+            RideSafetyMonitor.shared.stopLocal()
+            LiveShare.shared.suspend()
+            if uid != nil { LiveShare.shared.restore() }
         }
         .onChange(of:receivedSafety.incidentId){id in if id != nil {splashFinished=true}}
         .onChange(of:rideSafety.countdownEndsAt){date in if date != nil {splashFinished=true}}
@@ -334,10 +340,6 @@ struct RootView: View {
         }
         // Ohne Simson gibt es keinen Zweitakt-Bereich: auf den Feed zurück, falls er gerade offen war.
         .onChange(of: showsZweitakt) { shows in if !shows && selectedTab == .zweitakt { selectedTab = .feed } }
-        .onChange(of: auth.currentUser?.uid) { uid in
-            RideSafetyMonitor.shared.stopLocal()
-            if uid == nil { LiveShare.shared.suspend() } else { LiveShare.shared.restore() }
-        }
         .onAppear { if safetyNotifications.request > 0 && sosRequest == 0 { openSOS() } }
         .tint(AppColor.accent)
     }

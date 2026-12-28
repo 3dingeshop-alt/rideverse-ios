@@ -13,9 +13,13 @@ struct AiApiError: Error {
         switch reason {
         case "AI_UNAVAILABLE": return featureText("Die KI ist noch nicht verfügbar. Bitte später wieder versuchen.", "The AI is not available yet. Please try again later.")
         case "ai-incomplete": return featureText("Die Antwort konnte nicht abgeschlossen werden. Bitte stelle eine kürzere Frage.", "The answer could not be completed. Please ask a shorter question.")
-        case "PLUS_REQUIRED": return featureText("Die Bilddiagnose wird durch Community-Aktivität freigeschaltet.", "Image diagnosis is unlocked through community activity.")
+        case "PLUS_REQUIRED": return featureText("Der KI-Chat wird gerade für alle vorbereitet. Bitte versuche es bald wieder.", "The AI chat is being prepared for everyone. Please try again soon.")
         case "IMAGES": return featureText("Deine drei Bilder sind für die nächsten Stunden verbraucht.", "Your three images are used up for the next few hours.")
         case "DAILY": return featureText("Das Tageslimit ist erreicht. Morgen geht es weiter.", "The daily limit is reached. Try again tomorrow.")
+        case "BUDGET": return featureText("Die KI ist für heute ausgelastet. Morgen geht es weiter.", "The AI has reached its limit for today. Try again tomorrow.")
+        case "AD_REQUIRED": return featureText("Vor dieser Nachricht kommt ein kurzes Werbevideo. Bitte sende sie noch einmal.", "A short video ad comes before this message. Please send it again.")
+        case "AD_REWARD_PENDING": return featureText("Google hat das Video noch nicht bestätigt. Sende die Nachricht gleich noch einmal, du musst es nicht neu ansehen.", "Google has not confirmed the video yet. Send the message again in a moment, you do not need to watch it again.")
+        case "ai-refused": return featureText("Dabei kann die KI nicht helfen. Bitte formuliere deine Frage anders.", "The AI cannot help with that. Please rephrase your question.")
         case "RATE": return featureText("Bitte einen Moment warten.", "Please wait a moment.")
         case "CHAT_FULL": return featureText("Dieser Chat ist voll. Setze ihn in einem neuen Chat fort.", "This chat is full. Continue it in a new chat.")
         case "WEEK_USED": return featureText("Diese Woche hast du deinen Versuch schon genutzt.", "You have already used this week's attempt.")
@@ -35,6 +39,11 @@ extension Error {
 struct AiStatus {
     var available = false
     var isPlus = false
+    /// Chat für dieses Konto offen (ältere Server: nur Plus).
+    var chatAvailable = false
+    /// Braucht die nächste Nachricht ein Werbevideo? Nur zur Anzeige, geprüft wird beim Senden.
+    var adForText = false
+    var adForImage = false
     var chatTokenLimit = 4000
     var messageMaxChars = 1500
     var messagesLeftToday = 0
@@ -59,11 +68,15 @@ struct AiMessage: Identifiable, Equatable {
 struct AiChatSummary: Identifiable { let id: String; let title: String; let closed: Bool }
 struct AiChatDetail { let id: String; let closed: Bool; let tokens: Int; let tokenLimit: Int; let messages: [AiMessage] }
 struct AiReply { let chatId: String; let reply: String; let tokens: Int; let tokenLimit: Int; let closed: Bool }
+/// Kurze Einschätzung zu einem Problem; `caseId` nur, wenn der Server den Fall gespeichert hat.
+struct AiHint: Equatable { let answer: String; let caseId: String? }
+struct AiSource: Identifiable { let url: URL; let title: String; var id: String { url.absoluteString } }
+struct AiResearch { let answer: String; let sources: [AiSource] }
 struct AiWishResult { let reply: String; let rewarded: Bool; let rewardHours: Int; let nextAt: Double; var pending = false; var followUp: String? = nil; var round = 0; var maxMessages = 5 }
 /// Offener Vorschlag zur Prüfung durch den Inhaber (nur Admin). `recommendedHours` ist die Empfehlung der KI.
 struct AiWishItem: Identifiable { let id: String; let category: String; let score: Int; let summary: String; let text: String; let imageCount: Int; let recommendedHours: Int; let user: String; let alreadyPlus: Bool }
 
-/// Zugriff auf die KI-Cloud-Functions (Claude Haiku, nur serverseitig). Kontingente und Plus-Rechte entscheidet der Server.
+/// Zugriff auf die KI-Cloud-Functions (Claude, nur serverseitig). Kontingente, Werbung und Rechte entscheidet der Server.
 final class AiRepository {
     static let shared = AiRepository()
     private let functions = Functions.functions(region: "europe-west3")
@@ -71,7 +84,7 @@ final class AiRepository {
     private func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         do {
             let callable = functions.httpsCallable(name)
-            callable.timeoutInterval = 100
+            callable.timeoutInterval = 110
             return try await callable.call(data).data as? [String: Any] ?? [:]
         } catch {
             let nsError = error as NSError
@@ -90,10 +103,13 @@ final class AiRepository {
     func status() async throws -> AiStatus {
         let d = try await call("aiStatus")
         let wish = d["wish"] as? [String: Any] ?? [:]
+        let ads = d["ads"] as? [String: Any] ?? [:]
         let followUp = wish["followUp"] as? [String: Any] ?? [:]
         let question = (followUp["question"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         return AiStatus(
             available: d["available"] as? Bool ?? false, isPlus: d["isPlus"] as? Bool ?? false,
+            chatAvailable: d["chatAvailable"] as? Bool ?? (d["isPlus"] as? Bool ?? false),
+            adForText: ads["text"] as? Bool ?? false, adForImage: ads["image"] as? Bool ?? false,
             chatTokenLimit: int(d, "chatTokenLimit"), messageMaxChars: int(d, "messageMaxChars"),
             messagesLeftToday: int(d, "messagesLeftToday"), imagesLeft: int(d, "imagesLeft"), maxImagesPerMessage: int(d, "maxImagesPerMessage"),
             wishAvailable: wish["available"] as? Bool ?? false, wishNextAt: double(wish, "nextAt"),
@@ -101,9 +117,10 @@ final class AiRepository {
             wishFollowUp: question, wishRound: int(followUp, "round"), wishMaxMessages: int(followUp, "maxMessages") > 0 ? int(followUp, "maxMessages") : 5)
     }
 
-    func send(chatId: String?, text: String, images: [String]) async throws -> AiReply {
+    func send(chatId: String?, text: String, images: [String], adNonce: String? = nil) async throws -> AiReply {
         var payload: [String: Any] = ["text": text, "images": images]
         if let chatId { payload["chatId"] = chatId }
+        if let adNonce { payload["adRewardNonce"] = adNonce }
         let d = try await call("aiChatSend", payload)
         return AiReply(chatId: d["chatId"] as? String ?? "", reply: d["reply"] as? String ?? "", tokens: int(d, "tokens"), tokenLimit: int(d, "tokenLimit"), closed: d["closed"] as? Bool ?? false)
     }
@@ -122,10 +139,23 @@ final class AiRepository {
     func continueChat(id: String) async throws -> String { try await call("aiChatContinue", ["chatId": id])["chatId"] as? String ?? "" }
 
     /// Kurze Grundantwort zum Problem (auch kostenlos); Tageslimit und Zwischenspeicher liegen auf dem Server.
-    func problemHint(category: String, brand: String, model: String, text: String, lang: String) async throws -> String {
+    func problemHint(category: String, brand: String, model: String, text: String, lang: String) async throws -> AiHint {
         let d = try await call("aiProblemHint", ["category": category, "brand": brand, "model": model, "text": text, "lang": lang])
-        return d["answer"] as? String ?? ""
+        return AiHint(answer: d["answer"] as? String ?? "", caseId: (d["caseId"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     }
+
+    /// Websuche zum gespeicherten Fall, mit Quellen. Tageslimit auf dem Server; bekannte Ergebnisse kommen sofort.
+    func researchCase(id: String) async throws -> AiResearch {
+        let d = try await call("aiCaseResearch", ["caseId": id])
+        let sources = rows(d, "sources").compactMap { row -> AiSource? in
+            guard let url = URL(string: row["url"] as? String ?? ""), url.scheme == "https" else { return nil }
+            let title = row["title"] as? String ?? ""
+            return AiSource(url: url, title: title.isEmpty ? (url.host ?? url.absoluteString) : title)
+        }
+        return AiResearch(answer: d["answer"] as? String ?? "", sources: sources)
+    }
+
+    func rateCase(id: String, helped: Bool) async throws { _ = try await call("aiCaseFeedback", ["caseId": id, "helped": helped]) }
 
     /// `followUp` = Antwort auf eine Rückfrage der KI (höchstens `wishMaxMessages` Nachrichten insgesamt; der Server entscheidet).
     func submitWish(text: String, images: [String], followUp: Bool = false) async throws -> AiWishResult {
