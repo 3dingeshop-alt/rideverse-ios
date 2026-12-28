@@ -7,7 +7,6 @@ struct SafetySetupView: View {
     @StateObject private var permissions = SafetyPermissionSetup()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rvPageVisible) private var pageVisible
-    @State private var guardianEmail = ""
     @State private var showCode = false
     @State private var showFriends = false
     @State private var showScanner = false
@@ -19,7 +18,7 @@ struct SafetySetupView: View {
     @AppStorage(AppSwitches.sosKey) private var sosOn = true
     @AppStorage(AppSwitches.locationKey) private var locationOn = true
 
-    private enum Step: Int { case guardian, consent, contact, permissions, done }
+    private enum Step: Int { case consent, contact, permissions, done }
 
     private var contacts: [[String: Any]] { vm.safety.featureRows("contacts") }
     private var confirmed: Bool { contacts.contains { $0.featureString("status") == "CONFIRMED" } }
@@ -28,7 +27,6 @@ struct SafetySetupView: View {
     private var permissionsReady: Bool { !permissionsLoaded || (permissions.notifications && alarmReady && (permissions.locationGranted || !locationOn)) }
 
     private var step: Step {
-        if !vm.safety.featureBool("profileReady") { return .guardian }
         if !vm.safety.featureBool("consentAccepted") { return .consent }
         if !confirmed { return .contact }
         if !permissionsReady && !permissionsLater { return .permissions }
@@ -46,6 +44,7 @@ struct SafetySetupView: View {
                     currentStep
                         .id(step)
                         .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                    FallDetectionCard(vm: vm, locationGranted: permissions.locationGranted, backgroundGranted: permissions.backgroundGranted, contactReady: confirmed)
                     links
                 }
                 legalLinks(vm.postal)
@@ -87,7 +86,7 @@ struct SafetySetupView: View {
 
     private var finishedSteps: Int {
         switch step {
-        case .guardian, .consent: return 0
+        case .consent: return 0
         case .contact: return 1
         case .permissions: return 2
         case .done: return 3
@@ -96,7 +95,6 @@ struct SafetySetupView: View {
 
     @ViewBuilder private var currentStep: some View {
         switch step {
-        case .guardian: guardianStep
         case .consent: consentStep
         case .contact: contactStep
         case .permissions: permissionStep
@@ -105,18 +103,6 @@ struct SafetySetupView: View {
     }
 
     // MARK: Schritte
-
-    private var guardianStep: some View {
-        SafetySetupStep(icon: "figure.and.child.holdinghands", tint: AppColor.secondary, title: featureText("Erst die Eltern fragen", "Ask your parents first"),
-                        text: featureText("Eine sorgeberechtigte Person muss zustimmen. Wir schicken ihr eine E-Mail.", "A legal guardian has to agree. We send them an email.")) {
-            TextField(featureText("E-Mail der sorgeberechtigten Person", "Guardian email"), text: $guardianEmail)
-                .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
-            Button(featureText("Zustimmung anfragen", "Request consent")) {
-                Task { await vm.perform { _ = try await vm.call("inviteSafetyGuardian", ["email": guardianEmail]); vm.message = featureText("Einladung gesendet.", "Invitation sent.") } }
-            }
-            .buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || !guardianEmail.contains("@"))
-        }
-    }
 
     /// Der Einwilligungstext bleibt vollständig; der Knopf darunter ist die ausdrückliche Zustimmung.
     private var consentStep: some View {

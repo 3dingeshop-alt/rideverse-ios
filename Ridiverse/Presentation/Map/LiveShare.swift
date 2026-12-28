@@ -20,7 +20,7 @@ import FirebaseFunctions
     @Published private(set) var everyone = false
     /// Ende der Freigabe „Alle“ (vom Server vorgegeben).
     @Published private(set) var everyoneUntil: Date?
-    /// Vom Server: „Alle“ gibt es erst ab 18 Jahren. nil = noch nicht bekannt.
+    /// Entscheidet allein der Server. nil = noch nicht bekannt.
     @Published var mayShareWithEveryone: Bool?
     @Published private(set) var zone: CLLocationCoordinate2D?
     @Published private(set) var zoneRadius: Double = 500
@@ -154,7 +154,7 @@ import FirebaseFunctions
         } catch {
             if (error as NSError).code == FunctionsErrorCode.permissionDenied.rawValue {
                 mayShareWithEveryone = false
-                message = featureText("„Alle“ gibt es erst ab 18 Jahren.", "“Everyone” is only available from age 18.")
+                message = featureText("„Alle“ ist für dein Konto nicht verfügbar.", "“Everyone” is not available for your account.")
             } else {
                 message = featureText("Das hat nicht geklappt. „Alle“ bleibt aus.", "That did not work. “Everyone” stays off.")
             }
@@ -359,7 +359,7 @@ import FirebaseFunctions
                 if !enabled { stopRemote() } else { sending = true }
             } catch {
                 if (error as NSError).code == FunctionsErrorCode.permissionDenied.rawValue && sentEveryone && everyone {
-                    stopEveryone(featureText("„Alle“ gibt es erst ab 18 Jahren.", "“Everyone” is only available from age 18."))
+                    stopEveryone(featureText("„Alle“ ist für dein Konto nicht verfügbar.", "“Everyone” is not available for your account."))
                 }
             }
         }

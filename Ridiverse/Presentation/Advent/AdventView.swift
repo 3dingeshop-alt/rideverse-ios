@@ -395,10 +395,8 @@ private struct DoorDialog: View {
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(AdventColor.gold, lineWidth: 1.5))
                     }
                     .buttonStyle(RVPressStyle(scale: 0.97)).disabled(busy)
-                } else if eligibleReason == "GUARDIAN" {
-                    Text(featureText("Für ein Los brauchst du die Zustimmung deiner Eltern (SOS-Bereich).", "For a ticket you need your parents' consent (SOS area).")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.center)
-                } else if eligibleReason == "AGE" {
-                    Text(featureText("Lose gibt es ab 14 Jahren.", "Tickets are available from age 14.")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.center)
+                } else if eligibleReason != nil {
+                    Text(featureText("Für dein Konto nicht verfügbar.", "Not available for your account.")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75)).multilineTextAlignment(.center)
                 }
                 Button(action: close) {
                     Text(featureText("Danke, schön!", "Thanks, lovely!")).font(.headline).foregroundColor(AdventColor.pineDeep)
@@ -492,8 +490,7 @@ private struct PotCard: View {
     }
 
     private var caption: String {
-        if eligible == false && reason == "GUARDIAN" { return featureText("Für die Teilnahme brauchst du die Zustimmung deiner Eltern (SOS-Bereich).", "Taking part needs your parents' consent (SOS area).") }
-        if eligible == false { return featureText("Lose gibt es ab 14 Jahren.", "Tickets are available from age 14.") }
+        if eligible == false { return featureText("Für dein Konto nicht verfügbar.", "Not available for your account.") }
         return featureText("Jede geöffnete Tür bringt automatisch ein Los. Eine kurze Werbung gibt dir ein weiteres.", "Every door you open gives you a ticket automatically. A short ad gives you one more.")
     }
 }

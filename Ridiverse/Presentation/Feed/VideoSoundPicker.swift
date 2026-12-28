@@ -205,7 +205,7 @@ struct VideoSoundPicker: View {
         ZStack {
             AppColor.surfaceRaised
             if let urlText = sound.thumbnailUrl, let url = URL(string: urlText) {
-                AsyncImage(url: url) { phase in if let image = phase.image { image.resizable().scaledToFill() } }
+                CachedAsyncImage(url: url, maxPixels: RVImageCache.avatarPixels) { phase in if let image = phase.image { image.resizable().scaledToFill() } }
             }
             Image(systemName: playingId == sound.id ? "pause.fill" : "play.fill").foregroundColor(AppColor.onMedia).shadow(radius: 2)
         }

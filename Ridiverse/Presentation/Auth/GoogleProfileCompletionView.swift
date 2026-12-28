@@ -5,13 +5,8 @@ struct GoogleProfileCompletionView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var username = ""
-    @State private var birthDate = Calendar.current.date(byAdding: .year, value: -18, to: Date()) ?? Date()
     @State private var selectedCategories: Set<VehicleCategory> = []
     @State private var acceptedTerms = false
-
-    private var birthDateEpochDay: Int64 {
-        Int64(birthDate.timeIntervalSince1970 / 86400)
-    }
 
     private var canSubmit: Bool {
         authViewModel.usernameAvailability == .available && !selectedCategories.isEmpty && acceptedTerms
@@ -41,16 +36,7 @@ struct GoogleProfileCompletionView: View {
                         Text("Deine Fahrzeuge")
                             .font(.headline)
                             .foregroundColor(AppColor.textPrimary)
-                        VehicleCategoryMultiSelectRow(selected: $selectedCategories)
-                        DatePicker(
-                            "Geburtsdatum",
-                            selection: $birthDate,
-                            in: ...Date(),
-                            displayedComponents: .date
-                        )
-                        .foregroundColor(AppColor.textPrimary)
-                        .tint(AppColor.accent)
-                        Divider().background(AppColor.textSecondary.opacity(0.3))
+                        VehicleCategoryMultiSelectRow(selected: $selectedCategories)                        Divider().background(AppColor.textSecondary.opacity(0.3))
                         TermsAcceptanceRow(accepted: $acceptedTerms)
 
                         if let error = authViewModel.errorMessage {
@@ -66,7 +52,6 @@ struct GoogleProfileCompletionView: View {
                             Task {
                                 await authViewModel.completeProfile(
                                     username: username,
-                                    birthDateEpochDay: birthDateEpochDay,
                                     vehicleCategories: Array(selectedCategories)
                                 )
                                 if authViewModel.currentUser != nil || authViewModel.needsEmailVerification { dismiss() }

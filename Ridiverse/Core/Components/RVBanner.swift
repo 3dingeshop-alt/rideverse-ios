@@ -17,7 +17,7 @@ struct RVBannerImage: View {
             .frame(height: height)
             .overlay {
                 ZStack {
-                    CachedAsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url, maxPixels: RVImageCache.avatarPixels) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill().blur(radius: 26, opaque: true).overlay(Color.black.opacity(0.25))
                                 // Einmal fertig gerechnet: Die Profil-Animation darüber löst sonst je Bild eine neue Weichzeichnung aus.

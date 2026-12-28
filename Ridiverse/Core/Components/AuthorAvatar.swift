@@ -1,5 +1,4 @@
 import SwiftUI
-import FirebaseFirestore
 
 /// Rundes Profilbild mit Initiale als Fallback. Wird dort verwendet, wo ein Tipp aufs Profil führt.
 struct AuthorAvatar: View {
@@ -57,7 +56,6 @@ struct UsernameLabel: View {
     @State private var liveOg=false
     @State private var greenUntil:Double?
     @State private var badgeNow=Date().timeIntervalSince1970*1000
-    @State private var identityListener:ListenerRegistration?
     private var expiry:Double {greenUntil ?? Double(greenBadgeUntilEpochMillis)}
     var body:some View {
         VStack(alignment:.leading,spacing:0){
@@ -80,18 +78,14 @@ struct UsernameLabel: View {
                 badgeNow=Date().timeIntervalSince1970*1000
             }
         }.task(id:uid){
-            identityListener?.remove();identityListener=nil
-            liveName=nil;liveHandle=nil;liveVerified=nil;liveOg=false;greenUntil=nil
-            guard let uid,!uid.isEmpty else{return}
-            identityListener=Firestore.firestore().collection("users").document(uid).addSnapshotListener{doc,error in
-                guard error==nil,let doc else{return}
-                liveName=(doc.data()?["displayName"] as? String)?.nilIfBlank ?? doc.data()?["username"] as? String
-                liveHandle=(doc.data()?["username"] as? String)?.nilIfBlank
-                liveVerified=doc.exists && doc.data()?["isVerified"] as? Bool == true
-                liveOg=doc.data()?["isOg"] as? Bool == true
-                greenUntil=(doc.data()?["greenBadgeUntilEpochMillis"] as? NSNumber)?.doubleValue ?? 0
-            }
-        }.onDisappear{identityListener?.remove();identityListener=nil}
+            guard let uid,!uid.isEmpty else{show(nil);return}
+            show(RiderIdentityStore.shared.known(uid))
+            for await identity in RiderIdentityStore.shared.updates(uid){show(identity)}
+        }
+    }
+    private func show(_ identity:RiderIdentity?){
+        liveName=identity?.name;liveHandle=identity?.handle;liveVerified=identity?.verified
+        liveOg=identity?.og ?? false;greenUntil=identity?.greenUntil
     }
 }
 

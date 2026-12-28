@@ -74,7 +74,7 @@ struct AdventState: Equatable {
     var wins: [AdventWin] = []
     var tickets: Set<Int> = []
     var eligible = false
-    /// `AGE` (unter 14) oder `GUARDIAN` (Zustimmung der Eltern fehlt); nil = berechtigt.
+    /// Grund des Servers, warum dieses Konto nicht teilnehmen kann; nil = berechtigt.
     var reason: String?
     var openUpTo = 0
     /// Alle Lose dieses Kontos inklusive Bonus-Losen (Bonus-Tür, Serie).

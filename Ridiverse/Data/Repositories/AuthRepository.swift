@@ -9,8 +9,8 @@ enum AuthRepositoryError: LocalizedError {
     case emailTaken
     case invalidServerResponse
     case accountBanned
-    case tooYoung(minAge: Int)
     case usernameTaken
+    case deviceBlocked
     case notSignedIn
     case reauthenticationRequired
 
@@ -20,8 +20,8 @@ enum AuthRepositoryError: LocalizedError {
         case .emailTaken: return featureText("Zu dieser E-Mail gibt es schon ein Konto. Melde dich an (auch mit Google oder Apple möglich) oder setze das Passwort zurück.", "There is already an account for this email. Sign in (Google or Apple work too) or reset the password.")
         case .invalidServerResponse: return featureText("Ungültige Serverantwort. Bitte versuche es erneut.", "Invalid server response. Please try again.")
         case .accountBanned: return featureText("Dieses Konto wurde gesperrt.", "This account has been suspended.")
-        case .tooYoung(let minAge): return featureText("Registrierung erst ab \(minAge) Jahren möglich.", "You must be at least \(minAge) years old to sign up.")
         case .usernameTaken: return featureText("Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen.", "This username is already taken. Please choose another.")
+        case .deviceBlocked: return featureText("Auf diesem Gerät wurde ein Konto gesperrt. Neue Konten sind hier nicht möglich.", "An account was suspended on this device. New accounts can't be created here.")
         case .notSignedIn: return featureText("Nicht angemeldet.", "Not signed in.")
         case .reauthenticationRequired:
             return featureText("Aus Sicherheitsgründen musst du dich zum Löschen kurz neu anmelden. Bitte melde dich ab, logge dich wieder ein und lösche das Konto dann direkt erneut.", "For security you need to sign in again before deleting. Please sign out, sign back in and then delete the account right away.")
@@ -54,15 +54,8 @@ final class AuthRepository {
         email: String,
         password: String,
         username: String,
-        birthDateEpochDay: Int64,
         vehicleCategories: [VehicleCategory]
     ) async throws -> User {
-        let birthDate = Date(timeIntervalSince1970: TimeInterval(birthDateEpochDay) * 86400)
-        let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 0
-        guard let ageMode = AgeMode.fromAge(age) else {
-            throw AuthRepositoryError.tooYoung(minAge: AgeMode.minRegistrationAge)
-        }
-
         let cleanUsername = normalizedUsername(username)
         guard try await checkUsernameAvailability(username: cleanUsername) else {
             throw AuthRepositoryError.usernameTaken
@@ -87,18 +80,16 @@ final class AuthRepository {
             username: cleanUsername,
             usernameLower: usernameKey(cleanUsername),
             email: email,
-            birthDateEpochDay: birthDateEpochDay,
-            ageMode: ageMode,
             vehicleCategories: vehicleCategories,
             isPlus: false,
             role: isAdminEmail(email) ? .admin : .member,
             createdAtEpochMillis: .nowMillis
         )
         do {
-            try await createUserProfile(username: cleanUsername, birthDateEpochDay: birthDateEpochDay, vehicleCategories: vehicleCategories)
+            try await createUserProfile(username: cleanUsername, vehicleCategories: vehicleCategories)
         } catch {
-            // Gerätesperre (code 8) oder vergebener Name: kein leeres Konto zurücklassen.
-            if isUsernameTaken(error) || (error as NSError).code == FunctionsErrorCode.resourceExhausted.rawValue { try? await result.user.delete() }
+            // Gerätegrenze, gesperrtes Gerät oder vergebener Name: kein leeres Konto zurücklassen.
+            if isUsernameTaken(error) || isDeviceBlocked(error) || (error as NSError).code == FunctionsErrorCode.resourceExhausted.rawValue { try? await result.user.delete() }
             throw error
         }
         return user
@@ -132,16 +123,10 @@ final class AuthRepository {
 
     func completeGoogleRegistration(
         username: String,
-        birthDateEpochDay: Int64,
         vehicleCategories: [VehicleCategory]
     ) async throws -> User {
         guard let firebaseUser = auth.currentUser else {
             throw AuthRepositoryError.notSignedIn
-        }
-        let birthDate = Date(timeIntervalSince1970: TimeInterval(birthDateEpochDay) * 86400)
-        let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 0
-        guard let ageMode = AgeMode.fromAge(age) else {
-            throw AuthRepositoryError.tooYoung(minAge: AgeMode.minRegistrationAge)
         }
         let email = firebaseUser.email ?? ""
         let cleanUsername = normalizedUsername(username)
@@ -153,15 +138,13 @@ final class AuthRepository {
             username: cleanUsername,
             usernameLower: usernameKey(cleanUsername),
             email: email,
-            birthDateEpochDay: birthDateEpochDay,
-            ageMode: ageMode,
             vehicleCategories: vehicleCategories,
             isPlus: false,
             role: isAdminEmail(email) ? .admin : .member,
             avatarUrl: firebaseUser.photoURL?.absoluteString,
             createdAtEpochMillis: .nowMillis
         )
-        try await createUserProfile(username: cleanUsername, birthDateEpochDay: birthDateEpochDay, vehicleCategories: vehicleCategories)
+        try await createUserProfile(username: cleanUsername, vehicleCategories: vehicleCategories)
         return user
     }
 
@@ -212,12 +195,10 @@ final class AuthRepository {
         }
         let document = db.collection("users").document(uid)
         var profile: [String: Any]?
-        var privateData: [String: Any]?
         var profileFromCache = true
-        // Firestore ruft beide Beobachter nacheinander auf dem Hauptthread auf.
         let publish = { [weak self] in
             guard let data = profile else { return }
-            let user = User(uid: uid, data: data.merging(privateData ?? [:]) { _, own in own })
+            let user = User(uid: uid, data: data)
             let cached = profileFromCache
             Task { @MainActor in
                 guard let self, self.currentUserId == uid else { return }
@@ -230,18 +211,12 @@ final class AuthRepository {
             }
         }
         // includeMetadataChanges: sonst kommt bei unveränderten Daten keine Bestätigung vom Server nach dem Zwischenspeicher.
-        let main = document.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+        return document.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
             guard error == nil, let data = snapshot?.data() else { return }
             profileFromCache = snapshot?.metadata.isFromCache ?? true
             profile = data
             publish()
         }
-        let own = document.collection("private").document("account").addSnapshotListener { snapshot, error in
-            guard error == nil else { return }
-            privateData = snapshot?.data()
-            publish()
-        }
-        return CombinedListener([main, own])
     }
 
     func getUserById(uid: String) async throws -> User? {
@@ -285,12 +260,16 @@ final class AuthRepository {
         return (updatedName, changedAt)
     }
 
-    private func createUserProfile(username: String, birthDateEpochDay: Int64, vehicleCategories: [VehicleCategory]) async throws {
+    private func isDeviceBlocked(_ error: Error) -> Bool {
+        if case AuthRepositoryError.deviceBlocked = error { return true }
+        return false
+    }
+
+    private func createUserProfile(username: String, vehicleCategories: [VehicleCategory]) async throws {
         do {
             _ = try await functions.httpsCallable("createUserProfile").call([
                 "deviceKey": DeviceIdentity.key,
                 "username": username,
-                "birthDateEpochDay": birthDateEpochDay,
                 // Grundkategorien für den bisherigen Server, die genauen Arten zusätzlich (neuer Server).
                 "vehicleCategories": Array(Set(vehicleCategories.map(\.serverValue))),
                 "vehicleCategoryDetails": vehicleCategories.map(\.rawValue),
@@ -298,6 +277,8 @@ final class AuthRepository {
             ])
         } catch {
             if isUsernameTaken(error) { throw AuthRepositoryError.usernameTaken }
+            let details = (error as NSError).userInfo[FunctionsErrorDetailsKey] as? [String: Any]
+            if details?["reason"] as? String == "DEVICE_BLOCKED" { throw AuthRepositoryError.deviceBlocked }
             throw error
         }
     }
@@ -478,10 +459,6 @@ final class AuthRepository {
         let docRef = db.collection("users").document(uid)
         let snapshot = try await docRef.getDocument()
         guard var data = snapshot.data() else { return nil }
-        // Geburtsdatum und Altersstufe liegen im privaten Teil des eigenen Kontos.
-        if uid == currentUserId, let own = try? await docRef.collection("private").document("account").getDocument().data() {
-            data.merge(own) { _, value in value }
-        }
         var user = User(uid: uid, data: data)
         // Eine Sperre zählt nur, wenn der Server sie jetzt bestätigt; ohne Netz entscheiden weiter die Serverregeln.
         if user.isBanned && snapshot.metadata.isFromCache {
@@ -507,11 +484,4 @@ final class AuthRepository {
         }
         return user
     }
-}
-
-/// Fasst mehrere Firestore-Beobachter zu einem zusammen.
-private final class CombinedListener: NSObject, ListenerRegistration {
-    private let parts: [ListenerRegistration]
-    init(_ parts: [ListenerRegistration]) { self.parts = parts }
-    func remove() { parts.forEach { $0.remove() } }
 }

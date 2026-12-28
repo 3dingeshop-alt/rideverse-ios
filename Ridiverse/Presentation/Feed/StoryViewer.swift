@@ -31,6 +31,8 @@ private struct StoryViewer: View {
     @State private var pressStart: Date?
     @State private var dragDown: CGFloat = 0
     @StateObject private var video = StoryVideoController()
+    @StateObject private var audience = StoryAudienceModel()
+    @State private var showAudience = false
     private let duration: Double = 5
     /// Länger gedrückt heißt „anhalten“, nicht „weiter“.
     private let tapSeconds: TimeInterval = 0.35
@@ -61,6 +63,9 @@ private struct StoryViewer: View {
         .toast($store.error, isError: true)
         .task(id: story.uid) { await loadFollowing() }
         .task(id: story.id) { await play() }
+        .task(id: story.id) { if !covered { await audience.open(story.id) } }
+        .onChange(of: reveal) { shown in if shown { Task { await audience.open(story.id) } } }
+        .sheet(isPresented: $showAudience) { StoryAudienceSheet(model: audience) }
         .onDisappear { video.stop() }
     }
 
@@ -154,7 +159,8 @@ private struct StoryViewer: View {
     }
 
     private var actions: some View {
-        HStack {
+        HStack(spacing: RVSpacing.s) {
+            if story.uid == uid { audienceButton } else { likeButton }
             Spacer()
             if story.uid == uid {
                 Button { store.delete(story) } label: { Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle()) }
@@ -172,6 +178,48 @@ private struct StoryViewer: View {
         .padding(.horizontal, RVSpacing.m)
     }
 
+    /// Eigene Story: Zahlen, Antippen zeigt die Namen.
+    @ViewBuilder private var audienceButton: some View {
+        if let views = audience.viewCount {
+            Button { showAudience = true } label: {
+                HStack(spacing: RVSpacing.m) {
+                    Label("\(views)", systemImage: "eye.fill")
+                    Label("\(audience.likeCount ?? 0)", systemImage: "heart.fill")
+                    Image(systemName: "chevron.up").font(.caption.weight(.bold))
+                }
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .padding(.horizontal, RVSpacing.l).frame(height: 44)
+                .background(AppColor.onMedia.opacity(0.18), in: Capsule())
+            }
+            .buttonStyle(RVPressStyle())
+            .accessibilityLabel(featureText("\(views) Aufrufe, \(audience.likeCount ?? 0) Likes. Liste öffnen", "\(views) views, \(audience.likeCount ?? 0) likes. Open list"))
+        }
+    }
+
+    @ViewBuilder private var likeButton: some View {
+        if !covered, let likes = audience.likeCount {
+            Button {
+                RVHaptic.light()
+                Task {
+                    if await !audience.toggleLike() {
+                        store.error = featureText("Das hat nicht geklappt. Bitte versuche es erneut.", "That did not work. Please try again.")
+                    }
+                }
+            } label: {
+                HStack(spacing: RVSpacing.s) {
+                    Image(systemName: audience.liked ? "heart.fill" : "heart").font(.title2.weight(.semibold))
+                        .foregroundColor(audience.liked ? AppColor.signal : AppColor.onMedia)
+                        .scaleEffect(audience.liked ? 1.12 : 1)
+                    if likes > 0 { Text("\(likes)").font(.subheadline.weight(.semibold).monospacedDigit()) }
+                }
+                .padding(.horizontal, RVSpacing.m).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(RVPressStyle())
+            .animation(RVMotion.settle, value: audience.liked)
+            .accessibilityLabel(audience.liked ? featureText("Gefällt mir nicht mehr", "Unlike") : featureText("Gefällt mir", "Like"))
+        }
+    }
+
     // MARK: - Ablauf
 
     private func play() async {
@@ -183,7 +231,7 @@ private struct StoryViewer: View {
             try? await Task.sleep(nanoseconds: 50_000_000)
             if Task.isCancelled { return }
             // Direkt abfragen: ein Environment-Wert wäre in dieser laufenden Schleife veraltet.
-            let running = !paused && UIApplication.shared.applicationState == .active && !covered && store.selected != nil
+            let running = !paused && !showAudience && UIApplication.shared.applicationState == .active && !covered && store.selected != nil
             if story.video != nil && !video.failed {
                 // Lädt das Video noch, bleibt der Balken stehen.
                 video.setPlaying(running)

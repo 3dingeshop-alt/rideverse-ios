@@ -8,7 +8,7 @@ struct ClubImage<Placeholder: View>: View {
     var body: some View {
         Color.clear.overlay {
             if let url, let parsed = URL(string: url), !url.isEmpty {
-                AsyncImage(url: parsed) { phase in
+                CachedAsyncImage(url: parsed, maxPixels: 1080) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { placeholder() }
                 }
             } else {

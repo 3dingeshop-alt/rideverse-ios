@@ -18,6 +18,9 @@ extension EnvironmentValues {
     /// true, sobald iOS das iPhone als heiß meldet (Stufe „serious“, vor dem Überhitzen): Animationen laufen weiter, aber mit
     /// weniger Bildern pro Sekunde, und der Feed zeigt hinter dem Video ein ruhiges statt ein mitlaufendes Hintergrundbild.
     @Published private(set) var warm = false
+    /// true ab der ersten Erwärmung („fair“): Nur der mitlaufende, weichgezeichnete Videohintergrund ruht dann schon.
+    /// Er ist der teuerste Teil im Feed; früher anhalten heißt, das iPhone wird gar nicht erst heiß.
+    @Published private(set) var mild = false
 
     private init() {
         update()
@@ -35,5 +38,7 @@ extension EnvironmentValues {
         if active != value { active = value }
         let warmNow = hot || info.thermalState == .serious
         if warm != warmNow { warm = warmNow }
+        let mildNow = warmNow || info.isLowPowerModeEnabled || info.thermalState == .fair
+        if mild != mildNow { mild = mildNow }
     }
 }

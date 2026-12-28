@@ -81,18 +81,18 @@ struct LiveShareSettingsView: View {
                     .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.error)
             }
         } else if FeatureSwitch.everyoneShare {
-            let minor = share.mayShareWithEveryone == false
+            let blocked = share.mayShareWithEveryone == false
             Button { confirmEveryone = true } label: {
                 HStack {
                     label(featureText("Alle in Deutschland", "Everyone in Germany"),
-                          minor ? featureText("Erst ab 18 Jahren", "Only from age 18") : featureText("Aus · ungefähr, höchstens 2 Stunden", "Off · approximate, 2 hours at most"))
+                          blocked ? featureText("Für dein Konto nicht verfügbar", "Not available for your account") : featureText("Aus · ungefähr, höchstens 2 Stunden", "Off · approximate, 2 hours at most"))
                     Spacer()
-                    Image(systemName: minor ? "lock.fill" : "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary)
+                    Image(systemName: blocked ? "lock.fill" : "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(AppColor.textSecondary)
                 }.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(share.zone == nil || minor)
-            .opacity(share.zone == nil || minor ? 0.5 : 1)
+            .disabled(share.zone == nil || blocked)
+            .opacity(share.zone == nil || blocked ? 0.5 : 1)
         }
     }
 

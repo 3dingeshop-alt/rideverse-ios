@@ -55,7 +55,7 @@ final class AccountStatusRepository {
 
     /// Der erste Aufruf schaltet den Kontostatus für dieses Konto frei.
     func status() async throws -> AccountStatus {
-        let result = try await functions.httpsCallable("getAccountStatus").call()
+        let result = try await functions.httpsCallable("getAccountStatus").call(["deviceKey": DeviceIdentity.key])
         return AccountStatus(data: result.data as? [String: Any] ?? [:])
     }
 

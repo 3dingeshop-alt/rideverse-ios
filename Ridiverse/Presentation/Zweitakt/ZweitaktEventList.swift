@@ -34,7 +34,7 @@ struct ZweitaktEventList: View {
 
     private func results(_ list: [ZweitaktEvent]) -> some View {
         let hidden = list.count - store.limit
-        return LazyVStack(alignment: .leading, spacing: RVSpacing.m) {
+        return LazyVStack(alignment: .leading, spacing: RVSpacing.l) {
             ForEach(ZweitaktSection.group(Array(list.prefix(store.limit)))) { section in
                 sectionHeader(section)
                 ForEach(section.events) { event in
@@ -42,7 +42,14 @@ struct ZweitaktEventList: View {
                         .buttonStyle(RVPressStyle(scale: 0.98))
                 }
             }
-            if hidden > 0 { moreButton(hidden) }
+            if hidden > 0 {
+                // Beim Herunterscrollen kommt die nächste Portion von selbst. Die neue Kennung löst `onAppear` jedes Mal wieder aus.
+                ProgressView().tint(AppColor.accent)
+                    .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.l)
+                    .id("more-\(store.limit)")
+                    .onAppear { store.showMore() }
+                    .accessibilityLabel(featureText("Weitere Termine werden geladen", "Loading more events"))
+            }
         }
     }
 
@@ -56,14 +63,6 @@ struct ZweitaktEventList: View {
         .padding(.top, RVSpacing.l)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-    }
-
-    private func moreButton(_ hidden: Int) -> some View {
-        Button { store.showMore() } label: {
-            Text(featureText("Weitere Termine anzeigen (\(hidden))", "Show more events (\(hidden))"))
-                .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent)
-                .frame(maxWidth: .infinity).padding(.vertical, RVSpacing.m)
-        }
     }
 
     // MARK: Nichts gefunden

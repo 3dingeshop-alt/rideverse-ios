@@ -19,7 +19,7 @@ struct CommunityBadgeRow:View {
         HStack(spacing:8){
             ForEach(badges.filter{$0.kind == "COMMUNITY"}){badge in
                 HStack(spacing:6){
-                    AsyncImage(url:URL(string:badge.imageUrl)){image in image.resizable().scaledToFit()} placeholder:{Image(systemName:"rosette")}.frame(width:22,height:22)
+                    CachedAsyncImage(url:URL(string:badge.imageUrl),maxPixels:RVImageCache.avatarPixels){phase in if let image=phase.image {image.resizable().scaledToFit()} else {Image(systemName:"rosette")}}.frame(width:22,height:22)
                     Text(badge.name).font(.caption.weight(.semibold)).foregroundColor(AppColor.textPrimary).lineLimit(1)
                 }.padding(.horizontal,10).padding(.vertical,7).background(AppColor.surfaceElevated,in:Capsule())
             }

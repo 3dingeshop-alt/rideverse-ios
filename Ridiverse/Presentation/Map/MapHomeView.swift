@@ -177,13 +177,10 @@ struct MapHomeView: View {
         RVGroup {
             Button { showSetup = true } label: {
                 RVListRow(icon: "checkmark.shield", title: featureText("SOS einrichten", "Set up SOS"),
-                          subtitle: SOSButton.ready(safety.safety) ? featureText("Eingerichtet – Kontakte verwalten", "Set up – manage contacts")
+                          subtitle: SOSButton.ready(safety.safety) ? featureText("Eingerichtet – Kontakte, Sturzerkennung, Sturztest", "Set up – contacts, fall detection, fall test")
                                                                   : featureText("Noch nicht fertig", "Not finished yet"),
                           tint: SOSButton.ready(safety.safety) ? AppColor.success : AppColor.warning)
             }.buttonStyle(.plain)
-            RVDivider()
-            // Ohne Umweg über den roten Knopf erreichbar: Der startet einen echten Countdown.
-            row("figure.outdoor.cycle", featureText("Sturzerkennung", "Fall detection"), featureText("Einstellen und mit dem Sturztest ausprobieren", "Set up and try the fall test")) { SafetyRideView(vm: safety) }
         }
     }
 

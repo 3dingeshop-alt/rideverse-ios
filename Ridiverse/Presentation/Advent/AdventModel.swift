@@ -309,8 +309,7 @@ final class AdventModel: ObservableObject {
             case "HAS_TICKET": message = featureText("Für diese Tür liegt schon ein Los im Topf.", "There is already a ticket for this door.")
             case "NOT_OPEN": message = featureText("Diese Tür ist noch nicht offen.", "This door isn't open yet.")
             case "DAILY": message = featureText("Für heute reicht es. Morgen geht es weiter.", "That's enough for today. Continue tomorrow.")
-            case "AGE": message = featureText("Die Teilnahme ist erst ab 14 Jahren möglich.", "Taking part is possible from age 14.")
-            case "GUARDIAN": message = featureText("Für die Teilnahme fehlt die Zustimmung deiner Eltern.", "Your parents' consent is missing for taking part.")
+            case "AGE", "GUARDIAN": message = featureText("Für dein Konto nicht verfügbar.", "Not available for your account.")
             default: message = featureText("Das hat gerade nicht geklappt. Bitte später erneut versuchen.", "That didn't work. Please try again later.")
             }
         } catch {

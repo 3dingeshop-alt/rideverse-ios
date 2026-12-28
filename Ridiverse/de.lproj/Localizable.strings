@@ -43,7 +43,6 @@
 "Danke für deine Unterstützung!" = "Danke für deine Unterstützung!";
 "Das kann nicht rückgängig gemacht werden." = "Das kann nicht rückgängig gemacht werden.";
 "Datenbank" = "Datenbank";
-"Dein Google-Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Rideverse-Profil anlegen können." = "Fast geschafft! Lege noch deinen Nutzernamen und dein Geburtsdatum fest.";
 "Dein Profil, alle deine Videos und Beiträge, deine Kommentare, dein Profilbild und deine Follower-Beziehungen werden sofort und unwiderruflich gelöscht." = "Dein Profil, alle deine Videos und Beiträge, deine Kommentare, dein Profilbild und deine Follower-Beziehungen werden sofort und unwiderruflich gelöscht.";
 "Deine Chat-Anfrage ist noch offen. Du kannst weiterschreiben, sobald sie angenommen wurde." = "Deine Chat-Anfrage ist noch offen. Du kannst weiterschreiben, sobald sie angenommen wurde.";
 "Deine Chats und Chat-Anfragen" = "Deine Chats und Chat-Anfragen";
@@ -85,7 +84,6 @@
 "Für diese Auswahl gibt es noch keine Angebote." = "Für diese Auswahl gibt es noch keine Angebote.";
 "GESENDET" = "GESENDET";
 "Garage" = "Garage";
-"Geburtsdatum" = "Geburtsdatum";
 "Gefolgt" = "Gefolgt";
 "Gestern" = "Gestern";
 "Herunterladen" = "Herunterladen";
@@ -195,7 +193,6 @@
 "login_no_account" = "Noch keinen Account? Jetzt registrieren";
 "register_title" = "Account erstellen";
 "register_username" = "Benutzername";
-"register_birthdate" = "Geburtsdatum";
 "register_button" = "Registrieren";
 "register_age_hint" = "Du musst mindestens 12 Jahre alt sein, um Rideverse zu nutzen.";
 "register_age_too_young" = "Registrierung ab 12 Jahren möglich.";
@@ -261,7 +258,6 @@
 "auth_error_min_age" = "Registrierung erst ab %1$d Jahren möglich.";
 "auth_register_submit_button" = "Konto erstellen";
 "auth_complete_profile_navbar_title" = "Profil vervollständigen";
-"auth_complete_profile_intro" = "Fast geschafft! Lege noch deinen Nutzernamen und dein Geburtsdatum fest.";
 "auth_username_checking" = "Nutzername wird geprüft …";
 "auth_username_available" = "Nutzername ist verfügbar.";
 "auth_username_taken" = "Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen.";

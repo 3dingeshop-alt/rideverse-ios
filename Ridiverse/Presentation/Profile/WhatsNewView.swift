@@ -11,20 +11,18 @@ struct WhatsNewView: View {
 
     private var entries: [Entry] {
         [
-            Entry(icon: "dot.radiowaves.left.and.right", title: featureText("Funk", "Voice chat"),
-                  text: featureText("Sprich in deiner Gruppe, auch bei ausgeschaltetem Bildschirm.", "Talk within your group, even with the screen off.")),
-            Entry(icon: "person.3", title: featureText("Gruppenfahrt", "Group ride"),
-                  text: featureText("Starte in der Gruppe eine Fahrt: Wer mitfährt, sieht die anderen auf der Karte und kann funken.", "Start a ride in your group: everyone who joins sees the others on the map and can use voice chat.")),
-            Entry(icon: "arrow.triangle.turn.up.right.diamond", title: "Navi",
-                  text: featureText("Unter „Karte“: Ziel wählen und auf Wunsch die Landstraße meiden.", "Under “Map”: pick a destination and avoid main roads if you like.")),
-            Entry(icon: "fuelpump", title: featureText("Spritpreis-Widget", "Fuel price widget"),
-                  text: featureText("Die günstigsten Tankstellen in der Nähe direkt auf dem Startbildschirm.", "The cheapest fuel stations nearby, right on your Home Screen.")),
-            Entry(icon: "bolt.car", title: featureText("E-Ladesäulen", "Charging stations"),
-                  text: featureText("Neben Tankstellen zeigt die Karte Ladesäulen mit Leistung und Stecker.", "Besides fuel stations, the map shows chargers with power and plug type.")),
-            Entry(icon: "point.topleft.down.curvedto.point.bottomright.up", title: featureText("Fahrt-Rückblick", "Ride recap"),
-                  text: featureText("Teile Strecke und Dauer deiner Fahrt als Karte.", "Share the distance and duration of your ride as a card.")),
-            Entry(icon: "hand.tap", title: featureText("Schnellaktionen", "Quick actions"),
-                  text: featureText("App-Symbol lange drücken: SOS, Kamera, Navi oder Tanken.", "Press and hold the app icon: SOS, camera, navigation or fuel.")),
+            Entry(icon: "camera", title: featureText("Kamera", "Camera"),
+                  text: featureText("Neu gebaut: antippen macht den Hintergrund weich, dazu Zoom, Filter und Aufnahme in Teilen.", "Rebuilt: tap to soften the background, plus zoom, filters and recording in parts.")),
+            Entry(icon: "scissors", title: featureText("Videoschnitt", "Video editor"),
+                  text: featureText("Clips auf der Zeitleiste kürzen, teilen und ordnen, mit Text, Ton und eigener Stimme.", "Trim, split and arrange clips on the timeline, with text, sound and your own voice.")),
+            Entry(icon: "heart", title: featureText("Stories", "Stories"),
+                  text: featureText("Sieh, wer deine Story angesehen hat und wem sie gefällt.", "See who viewed your story and who liked it.")),
+            Entry(icon: "calendar", title: featureText("Zweitaktkalender", "Two-stroke calendar"),
+                  text: featureText("Größere Bilder und das Wetter direkt am Termin.", "Bigger pictures and the weather right at the event.")),
+            Entry(icon: "figure.fall", title: featureText("Sturzerkennung", "Fall detection"),
+                  text: featureText("Liegt jetzt mit Sturztest unter „SOS einrichten“ und zeigt, was noch fehlt.", "Now under “Set up SOS” with a fall test, showing what is still missing.")),
+            Entry(icon: "sparkles", title: featureText("KI-Chat", "AI chat"),
+                  text: featureText("Frag nach Technik, Problemen und Umbauten an deinem Fahrzeug.", "Ask about technology, problems and modifications of your vehicle.")),
         ]
     }
 

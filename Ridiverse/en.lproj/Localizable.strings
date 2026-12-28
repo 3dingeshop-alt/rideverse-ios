@@ -43,7 +43,6 @@
 "Danke für deine Unterstützung!" = "Thanks for your support!";
 "Das kann nicht rückgängig gemacht werden." = "This cannot be undone.";
 "Datenbank" = "Database";
-"Dein Google-Konto ist verbunden. Ergänze noch deine Angaben, damit wir dein Rideverse-Profil anlegen können." = "Almost done! Set your username and date of birth.";
 "Dein Profil, alle deine Videos und Beiträge, deine Kommentare, dein Profilbild und deine Follower-Beziehungen werden sofort und unwiderruflich gelöscht." = "Your profile, all your videos and posts, your comments, your profile picture, and your follower relationships will be deleted immediately and irreversibly.";
 "Deine Chat-Anfrage ist noch offen. Du kannst weiterschreiben, sobald sie angenommen wurde." = "Your chat request is still open. You can keep writing once it\\'s accepted.";
 "Deine Chats und Chat-Anfragen" = "Your chats and chat requests";
@@ -85,7 +84,6 @@
 "Für diese Auswahl gibt es noch keine Angebote." = "There are no offers for this selection yet.";
 "GESENDET" = "SENT";
 "Garage" = "Garage";
-"Geburtsdatum" = "Date of birth";
 "Gefolgt" = "Following";
 "Gestern" = "Yesterday";
 "Herunterladen" = "Download";
@@ -195,7 +193,6 @@
 "login_no_account" = "Don\\'t have an account yet? Sign up now";
 "register_title" = "Create account";
 "register_username" = "Username";
-"register_birthdate" = "Date of birth";
 "register_button" = "Register";
 "register_age_hint" = "You must be at least 12 years old to use Rideverse.";
 "register_age_too_young" = "Registration is only possible from age 12.";
@@ -261,7 +258,6 @@
 "auth_error_min_age" = "Registration is only possible from %1$d years of age.";
 "auth_register_submit_button" = "Create account";
 "auth_complete_profile_navbar_title" = "Complete profile";
-"auth_complete_profile_intro" = "Almost done! Set your username and date of birth.";
 "auth_username_checking" = "Checking username …";
 "auth_username_available" = "Username is available.";
 "auth_username_taken" = "This username is already taken. Please choose another one.";

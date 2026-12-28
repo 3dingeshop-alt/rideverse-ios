@@ -35,6 +35,13 @@ final class StoryRepository {
         callable.timeoutInterval = 120
         _ = try await callable.call(["imageBase64": poster.base64EncodedString(), "videoBase64": video.base64EncodedString(), "expectedUid": expectedUid])
     }
+    /// Meldet den Aufruf; liefert Like-Zahl und eigenen Like, beim Ersteller auch die Aufrufe.
+    func view(_ id: String) async throws -> [String: Any] { try await row("viewStory", ["id": id]) }
+    func setLike(_ id: String, liked: Bool) async throws -> [String: Any] { try await row("setStoryLike", ["id": id, "liked": liked]) }
+    func audience(_ id: String) async throws -> [String: Any] { try await row("listStoryAudience", ["id": id]) }
+    private func row(_ name: String, _ data: [String: Any]) async throws -> [String: Any] {
+        try await functions.httpsCallable(name).call(data).data as? [String: Any] ?? [:]
+    }
     func delete(_ id: String) async throws { _ = try await functions.httpsCallable("deleteStory").call(["id": id]) }
     func report(_ id: String, reason: String) async throws { _ = try await functions.httpsCallable("submitContentReport").call(["targetType": "story", "targetId": id, "reason": reason]) }
 }

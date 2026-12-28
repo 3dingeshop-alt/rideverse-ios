@@ -87,7 +87,8 @@ struct ZweitaktDateTile: View {
     }
 }
 
-/// Terminkarte: mit Foto großes Titelbild, darunter Datumsblock, Ort, Name, Zeit und die wichtigsten Angaben als Marken.
+/// Terminkarte: mit Foto großes Titelbild samt Countdown und Stern, darunter Datumsblock, Ort, Name und Zeit, dann das Wetter als
+/// eigene Zeile und die übrigen Angaben als Marken.
 struct ZweitaktEventRow: View {
     let event: ZweitaktEvent
     let distanceKm: Int?
@@ -102,6 +103,7 @@ struct ZweitaktEventRow: View {
             if let cover { coverImage(cover) }
             VStack(alignment: .leading, spacing: RVSpacing.m) {
                 if isLargeText { stackedHeader } else { compactHeader }
+                if !event.weatherDays.isEmpty { ZweitaktWeatherStrip(days: event.weatherDays) }
                 if hasMarks { markRow }
             }
             .padding(RVSpacing.m)
@@ -109,7 +111,8 @@ struct ZweitaktEventRow: View {
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppColor.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: RVRadius.xl, style: .continuous).stroke(AppColor.glassBorder, lineWidth: 1) }
         .contentShape(Rectangle())
     }
 
@@ -118,7 +121,7 @@ struct ZweitaktEventRow: View {
             ZweitaktDateTile(event: event)
             texts
             Spacer(minLength: 0)
-            star
+            if cover == nil { star }
         }
     }
 
@@ -127,7 +130,7 @@ struct ZweitaktEventRow: View {
             HStack(alignment: .top) {
                 ZweitaktDateTile(event: event)
                 Spacer(minLength: 0)
-                star
+                if cover == nil { star }
             }
             texts
         }
@@ -139,7 +142,7 @@ struct ZweitaktEventRow: View {
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let soon = ZweitaktCountdown.text(event) {
+            if cover == nil, let soon = ZweitaktCountdown.text(event) {
                 Text(soon.uppercased()).font(.caption2.weight(.heavy)).foregroundColor(AppColor.accent)
             }
             // Lange Ortsnamen (z. B. „Hohenstein-Ernstthal“) bekommen zwei Zeilen statt abgeschnitten zu werden.
@@ -161,7 +164,7 @@ struct ZweitaktEventRow: View {
         // Die Größe kommt von der leeren Fläche, damit ein breites Foto die Karte nicht breiter macht.
         Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: 132)
+            .frame(height: 172)
             .overlay {
                 CachedAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceRaised }
@@ -170,12 +173,25 @@ struct ZweitaktEventRow: View {
             .clipped()
             .contentShape(Rectangle())
             .accessibilityHidden(true)
+            .overlay(alignment: .topLeading) {
+                if let soon = ZweitaktCountdown.text(event) {
+                    Text(soon).font(.caption.weight(.heavy)).foregroundColor(AppColor.onBrand)
+                        .padding(.horizontal, RVSpacing.m).padding(.vertical, 6)
+                        .background(AppColor.pulse, in: Capsule())
+                        .padding(RVSpacing.m)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                ZweitaktStarButton(eventId: event.id)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .padding(RVSpacing.s)
+            }
     }
 
     // MARK: Marken
 
     private var hasMarks: Bool {
-        distanceKm != nil || event.typeSymbol != nil || !event.weatherDays.isEmpty || event.crowdTitle != nil
+        distanceKm != nil || event.typeSymbol != nil || event.crowdTitle != nil
     }
 
     /// Nebeneinander, solange alles passt; sonst untereinander (kleine Geräte, große Schrift, lange Beschriftung).
@@ -191,7 +207,6 @@ struct ZweitaktEventRow: View {
             mark { Label(featureText("ca. \(distanceKm) km", "approx. \(distanceKm) km"), systemImage: "location.fill") }
         }
         if let symbol = event.typeSymbol { mark { Label(event.typeLabel, systemImage: symbol) } }
-        if let day = event.weatherDays.first { mark { ZweitaktWeatherChip(day: day) } }
         if let crowd = event.crowdTitle { mark { Label(crowd, systemImage: "person.3.fill") } }
     }
 

@@ -176,9 +176,9 @@ private struct ShortPage: View {
     @State private var hearts: [HeartTap] = []
     @ObservedObject private var energy = EnergySaver.shared
 
-    /// Heißes iPhone oder Stromsparmodus: Hinter dem Video steht das unscharfe Vorschaubild statt eines mitlaufenden Doppels.
+    /// iPhone schon leicht erwärmt oder Stromsparmodus: Hinter dem Video steht das unscharfe Vorschaubild statt eines mitlaufenden Doppels.
     private var stillBackdrop: Bool {
-        guard energy.warm || energy.active, case .video(let short) = item else { return false }
+        guard energy.mild, case .video(let short) = item else { return false }
         return !(short.thumbnailUrl ?? "").isEmpty
     }
 
@@ -192,7 +192,7 @@ private struct ShortPage: View {
 
             if case .video(let short) = item, let thumbnail = short.thumbnailUrl, let url = URL(string: thumbnail) {
                 GeometryReader { geometry in
-                    CachedAsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url, maxPixels: RVImageCache.avatarPixels) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill().frame(width: geometry.size.width, height: geometry.size.height).blur(radius: 28).opacity(0.4).clipped()
                                 // Einmal fertig gerechnet statt bei jedem Videobild darüber neu weichgezeichnet.

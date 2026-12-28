@@ -2,7 +2,8 @@ import Foundation
 import Security
 
 /// Zufällige Kennung dieses Geräts im Schlüsselbund. Sie übersteht das Neuinstallieren der App und wird nur
-/// beim Anlegen eines Profils gesendet (Server: höchstens ein neues Konto je Gerät und Woche).
+/// an den eigenen Server gesendet: höchstens ein neues Konto je Gerät und Woche, keine neuen Konten auf dem
+/// Gerät eines gesperrten Kontos. Der Server speichert nur einen Hash.
 enum DeviceIdentity {
     private static let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,

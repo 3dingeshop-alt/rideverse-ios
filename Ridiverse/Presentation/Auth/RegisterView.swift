@@ -7,13 +7,8 @@ struct RegisterView: View {
     @State private var username = ""
     @State private var email = ""
     @State private var password = ""
-    @State private var birthDate = Calendar.current.date(byAdding: .year, value: -18, to: Date()) ?? Date()
     @State private var selectedCategories: Set<VehicleCategory> = []
     @State private var acceptedTerms = false
-
-    private var birthDateEpochDay: Int64 {
-        Int64(birthDate.timeIntervalSince1970 / 86400)
-    }
 
     private var canSubmit: Bool {
         authViewModel.usernameAvailability == .available && !email.isEmpty && password.count >= 6 && !selectedCategories.isEmpty && acceptedTerms
@@ -41,15 +36,6 @@ struct RegisterView: View {
                         RidiverseTextField(label: "E-Mail", text: $email, keyboardType: .emailAddress)
                         RidiverseTextField(label: "Passwort (min. 6 Zeichen)", text: $password, isSecure: true)
 
-                        DatePicker(
-                            "Geburtsdatum",
-                            selection: $birthDate,
-                            in: ...Date(),
-                            displayedComponents: .date
-                        )
-                        .foregroundColor(AppColor.textPrimary)
-                        .tint(AppColor.accent)
-
                         Divider().background(AppColor.textSecondary.opacity(0.3))
                         TermsAcceptanceRow(accepted: $acceptedTerms)
 
@@ -69,7 +55,6 @@ struct RegisterView: View {
                                     email: email,
                                     password: password,
                                     username: username,
-                                    birthDateEpochDay: birthDateEpochDay,
                                     vehicleCategories: Array(selectedCategories)
                                 )
                                 if authViewModel.currentUser != nil {

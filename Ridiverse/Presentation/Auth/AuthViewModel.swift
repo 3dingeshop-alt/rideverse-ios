@@ -207,7 +207,7 @@ final class AuthViewModel: ObservableObject {
     }
 
     /// Vom Apple-Knopf nach dem Anmeldefenster aufgerufen. Bestehendes Konto → angemeldet; neues Konto → Profil vervollständigen
-    /// (derselbe Ablauf wie bei Google: Nutzername, Geburtsdatum, Fahrzeuge).
+    /// (derselbe Ablauf wie bei Google: Nutzername, Fahrzeuge).
     func handleAppleCompletion(_ result: Result<ASAuthorization, Error>) {
         guard !isLoading else { return }
         switch result {
@@ -244,7 +244,6 @@ final class AuthViewModel: ObservableObject {
 
     func completeProfile(
         username: String,
-        birthDateEpochDay: Int64,
         vehicleCategories: [VehicleCategory]
     ) async {
         isLoading = true
@@ -253,7 +252,6 @@ final class AuthViewModel: ObservableObject {
         do {
             let user = try await repository.completeGoogleRegistration(
                 username: username,
-                birthDateEpochDay: birthDateEpochDay,
                 vehicleCategories: vehicleCategories
             )
             await acceptCurrentLegalTerms()
@@ -294,7 +292,6 @@ final class AuthViewModel: ObservableObject {
         email: String,
         password: String,
         username: String,
-        birthDateEpochDay: Int64,
         vehicleCategories: [VehicleCategory]
     ) async {
         isLoading = true
@@ -305,7 +302,6 @@ final class AuthViewModel: ObservableObject {
                 email: email,
                 password: password,
                 username: username,
-                birthDateEpochDay: birthDateEpochDay,
                 vehicleCategories: vehicleCategories
             )
             await acceptCurrentLegalTerms()

@@ -15,8 +15,6 @@ struct User: Identifiable, Equatable {
     /// Vom Server gesetzter Zeitpunkt der letzten Namensänderung (Cooldown: 14 Tage).
     var usernameChangedAtEpochMillis: Int64?
     var email: String
-    var birthDateEpochDay: Int64
-    var ageMode: AgeMode
     /// Mehrfachauswahl möglich. Leer = noch nicht gewählt (siehe User.kt-Kommentar: Altnutzer
     /// werden bewusst NICHT automatisch auf eine Kategorie gesetzt).
     var vehicleCategories: [VehicleCategory]
@@ -60,8 +58,6 @@ struct User: Identifiable, Equatable {
         usernameLower: String = "",
         usernameChangedAtEpochMillis: Int64? = nil,
         email: String = "",
-        birthDateEpochDay: Int64 = 0,
-        ageMode: AgeMode = .select,
         vehicleCategories: [VehicleCategory] = [],
         isPlus: Bool = false,
         role: UserRole = .member,
@@ -79,8 +75,6 @@ struct User: Identifiable, Equatable {
         self.usernameLower = usernameLower
         self.usernameChangedAtEpochMillis = usernameChangedAtEpochMillis
         self.email = email
-        self.birthDateEpochDay = birthDateEpochDay
-        self.ageMode = ageMode
         self.vehicleCategories = vehicleCategories
         self.isPlus = isPlus
         self.role = role
@@ -105,8 +99,6 @@ struct User: Identifiable, Equatable {
         self.usernameLower = data["usernameLower"] as? String ?? ""
         self.usernameChangedAtEpochMillis = (data["usernameChangedAtEpochMillis"] as? NSNumber)?.int64Value
         self.email = data["email"] as? String ?? ""
-        self.birthDateEpochDay = (data["birthDateEpochDay"] as? NSNumber)?.int64Value ?? 0
-        self.ageMode = AgeMode(rawValue: data["ageMode"] as? String ?? "") ?? .select
         let wireCategories=(data["vehicleCategories"] as? [String] ?? []).compactMap { VehicleCategory(rawValue:$0) }
         let categoryDetails=(data["vehicleCategoryDetails"] as? [String] ?? []).compactMap { VehicleCategory(rawValue:$0) }
         self.vehicleCategories=wireCategories.flatMap { category -> [VehicleCategory] in
@@ -139,8 +131,6 @@ struct User: Identifiable, Equatable {
             "username": username,
             "usernameLower": usernameLower,
             "email": email,
-            "birthDateEpochDay": birthDateEpochDay,
-            "ageMode": ageMode.rawValue,
             "vehicleCategories": Array(Set(vehicleCategories.map { $0.wireValue })),
             "vehicleCategoryDetails": vehicleCategories.map { $0.rawValue },
             "isPlus": isPlus,

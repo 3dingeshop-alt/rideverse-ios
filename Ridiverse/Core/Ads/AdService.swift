@@ -46,9 +46,7 @@ final class AdService {
         preparing = true
         defer { preparing = false }
 
-        let (underAge, _) = Self.ageFlags(for: user)
         let parameters = UMPRequestParameters()
-        parameters.tagForUnderAgeOfConsent = underAge
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             UMPConsentInformation.sharedInstance.requestConsentInfoUpdate(with: parameters) { error in
                 if error != nil { continuation.resume(); return }
@@ -67,7 +65,6 @@ final class AdService {
         let info = UMPConsentInformation.sharedInstance
         guard AdConfig.nativeFeedEnabled, info.consentStatus != .unknown else { return false }
         let parameters = UMPRequestParameters()
-        parameters.tagForUnderAgeOfConsent = Self.ageFlags(for: user).0
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             info.requestConsentInfoUpdate(with: parameters) { _ in continuation.resume() }
         }
@@ -81,29 +78,14 @@ final class AdService {
     }
 
     private func startIfNeeded(for user: User) {
-        let (underAge, childDirected) = Self.ageFlags(for: user)
         let configuration = GADMobileAds.sharedInstance().requestConfiguration
         configuration.maxAdContentRating = .parentalGuidance
-        // Eigenschaften (Google Mobile Ads 11.x). Zuweisung mit Literalen, damit es für Bool und NSNumber gleich kompiliert.
-        if underAge { configuration.tagForUnderAgeOfConsent = true } else { configuration.tagForUnderAgeOfConsent = false }
-        if childDirected { configuration.tagForChildDirectedTreatment = true } else { configuration.tagForChildDirectedTreatment = false }
+        // Die App kennt kein Alter und macht Google dazu keine Angabe. Dafür gelten für alle nur jugendgerechte Inhalte.
         guard !started else { return }
         started = true
         // Der Ton gehört dem Feed: Anzeigen dürfen die Audio-Einstellungen der App nicht umstellen.
         GADMobileAds.sharedInstance().audioVideoManager.audioSessionIsApplicationManaged = true
         GADMobileAds.sharedInstance().start(completionHandler: nil)
-    }
-
-    /// (unter Einwilligungsalter, kindgerichtet) – bei unbekanntem Alter vorsichtig wie Android.
-    static func ageFlags(for user: User) -> (Bool, Bool) {
-        var age: Int?
-        if user.birthDateEpochDay > 0 {
-            let birth = Date(timeIntervalSince1970: TimeInterval(user.birthDateEpochDay) * 86_400)
-            age = Calendar(identifier: .gregorian).dateComponents([.year], from: birth, to: Date()).year
-        }
-        let under = age == nil || (age ?? 0) < 18 || user.ageMode != .pro
-        let child = age == nil || (age ?? 0) < 13 || user.ageMode == .kids
-        return (under, child)
     }
 
     /// Alle Formate fragen nicht personalisiert an.

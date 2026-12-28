@@ -55,8 +55,8 @@ struct VehicleSearchShareView: View {
                         Text(featureText("Deine Kontaktdaten kann jeder sehen. Zahle niemandem im Voraus Geld für einen „Hinweis“. Sie werden nicht gespeichert.",
                                          "Anyone can see your contact details. Never pay money in advance for a “tip”. They are not stored."))
                     } else if detail.mine {
-                        Text(featureText("Telefonnummer und E-Mail gibt es erst ab 18. Hinweise kommen über den QR-Code sicher bei dir an.",
-                                         "Phone number and email are available from age 18. Tips reach you safely via the QR code."))
+                        Text(featureText("Telefonnummer und E-Mail sind für dein Konto nicht verfügbar. Hinweise kommen über den QR-Code sicher bei dir an.",
+                                         "Phone number and email are not available for your account. Tips reach you safely via the QR code."))
                     }
                 }
                 Section {

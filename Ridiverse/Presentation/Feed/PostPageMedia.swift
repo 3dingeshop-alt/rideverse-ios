@@ -61,11 +61,13 @@ struct PostPageMedia: View {
 
     private func backdrop(_ url: URL) -> some View {
         GeometryReader { geometry in
-            CachedAsyncImage(url: url) { phase in
+            CachedAsyncImage(url: url, maxPixels: RVImageCache.avatarPixels) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .blur(radius: 28).opacity(0.4).clipped()
+                        // Einmal fertig gerechnet statt bei jedem Bild darüber neu.
+                        .drawingGroup()
                 } else { Color.black }
             }
         }

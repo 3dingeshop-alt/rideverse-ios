@@ -145,7 +145,7 @@ struct SafetyView: View {
             VStack(spacing: 0) {
                 RVGroup {
                     NavigationLink { SafetyRideView(vm: vm) } label: {
-                        RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt & Sturzerkennung", "Ride & fall detection"), subtitle: featureText("Sturzerkennung, Sturztest, automatischer Start", "Fall detection, fall test, automatic start"))
+                        RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt", "Ride"), subtitle: featureText("Starten, Status, automatischer Start", "Start, status, automatic start"))
                     }.buttonStyle(.plain)
                     RVDivider()
                     NavigationLink { RideLogView() } label: {
@@ -229,21 +229,9 @@ struct SOSButton: View {
     }
 }
 struct SafetyRideView:View {
-    private var startHint: String? {
-        if vm.safety.isEmpty { return featureText("Sicherheitsstatus wird geladen …", "Loading safety status …") }
-        if !vm.safety.featureBool("enabled") { return featureText("Der Sicherheitsbereich ist momentan nicht verfügbar.", "Safety features are currently unavailable.") }
-        if vm.safety.featureBool("guardianRequired") && !vm.safety.featureBool("guardianApproved") { return featureText("Die Zustimmung deiner sorgeberechtigten Person fehlt noch. Prüfe die Einladung unter „SOS einrichten“.", "Your guardian's consent is still missing. Check the invitation in your safety pass.") }
-        if !vm.safety.featureBool("profileReady") { return featureText("Speichere Vorname und Nachname unter „SOS einrichten“.", "Save your first and last name in your safety pass.") }
-        if !vm.safety.featureRows("contacts").contains(where: { $0.featureString("status") == "CONFIRMED" }) { return featureText("Dein Notfallkontakt muss die Anfrage noch annehmen. Hinzufügen allein reicht noch nicht.", "Your emergency contact still has to accept. Adding a contact alone is not enough.") }
-        if !consent { return featureText("Erlaube Standort und Bewegung für diese Fahrt.", "Allow location and motion for this ride.") }
-        return nil
-    }
     @ObservedObject var vm:SafetyViewModel
     @ObservedObject private var ride=RideSafetyMonitor.shared
-    @State private var consentLocal=false
     @State private var localAuto=LocalRideSettings.autoOptIn
-    /// Die Zustimmung wird einmal beim Server gespeichert (consentAccepted); der Schalter gilt nur, bis sie vorliegt.
-    private var consent:Bool { consentLocal || vm.safety.featureBool("consentAccepted") }
     var body:some View {
         ScrollView { VStack(alignment:.leading,spacing:20) {
             RideStatusCard()
@@ -253,18 +241,6 @@ struct SafetyRideView:View {
                 RideStartButtons()
                 if !ride.status.isEmpty {Text(ride.status).font(.subheadline)}
             }
-            FeatureCard(title:featureText("Sturzerkennung","Fall detection")) {
-                Text(featureText("Optional während einer aktiven Fahrt: Ein auffälliger Aufprall mit anschließendem Stillstand und Ruhe kann einen SOS-Countdown von 30 Sekunden starten. Du kannst ihn mit „Mir geht’s gut“ abbrechen. Ein einzelner Ruck reicht nicht aus.","Optional during an active ride: an unusual impact followed by a stop and stillness can start a 30-second SOS countdown. Cancel it with I am safe. A single jolt is not enough.")).font(.subheadline).foregroundColor(AppColor.textSecondary)
-                Toggle(featureText("Sturzerkennung erlauben","Allow fall detection"),isOn:Binding(get:{vm.safety.featureBool("fallDetectionOptIn")},set:{value in Task {await vm.fallDetection(value)}})).tint(AppColor.accent).disabled(vm.busy || !vm.safety.featureBool("profileReady") || !ride.motionAvailable)
-                // Ehrlicher Hinweis: Der persönliche Schalter allein reicht nicht, solange die automatische Erkennung global aus ist.
-                if vm.safety.featureBool("fallDetectionOptIn") && !vm.safety.featureBool("fallDetectionEnabled") {
-                    Text(featureText("Achtung: Die Sturzerkennung ist derzeit nicht aktiv, weil die automatische Erkennung in der SOS-Verwaltung noch nicht freigeschaltet ist. Manuelles SOS funktioniert.", "Note: fall detection is currently inactive because automatic detection is not yet enabled in SOS administration. Manual SOS works."))
-                        .font(.footnote.weight(.semibold)).foregroundColor(AppColor.warning)
-                }
-                Text(featureText("Mit dem Einschalten erlaubst du ausdrücklich, mögliche Sturzhinweise und im Alarmfall deine letzte Position an deine bestätigten Kontakte weiterzugeben. Dafür sind keine Lernfahrten nötig. Die Erkennung kann Stürze übersehen oder Fehlalarme auslösen.","Enabling this explicitly permits possible fall indications and, in an alert, your latest location to be shared with confirmed contacts. No learning rides are required for fall detection. It may miss falls or produce false alarms.")).font(.footnote).foregroundColor(AppColor.textSecondary)
-                if !ride.motionAvailable {Text(featureText("Auf diesem Gerät ist kein geeigneter Bewegungssensor verfügbar. Manuelles SOS bleibt möglich.","This device has no suitable motion sensor. Manual SOS remains available.")).font(.footnote)}
-            }
-            FallTestCard(rideActive: ride.rideActive)
             // Feste Karte statt DisclosureGroup: Beim Aufklappen wurde der Schalter abgeschnitten bzw. ruckelte.
             FeatureCard(title:featureText("Automatische Erkennung","Automatic detection")) {
                 VStack(alignment:.leading,spacing:14) {
@@ -284,62 +260,6 @@ extension Dictionary where Key==String,Value==Any { var featureIdentity:String {
         if let url=URL(string:state.featureString("privacyUrl")),url.scheme=="https" { Link(featureText("Datenschutz","Privacy"),destination:url) }
         if let url=URL(string:state.featureString("termsUrl")),url.scheme=="https" { Link(featureText("Nutzungsbedingungen","Terms"),destination:url) }
     }.font(.caption).tint(AppColor.textSecondary)
-}
-struct PostalVerificationView:View {
-    @ObservedObject var vm:SafetyViewModel
-    @State private var firstName=""
-    @State private var lastName=""
-    @State private var street=""
-    @State private var postcode=""
-    @State private var city=""
-    @State private var code=""
-    @State private var guardianEmail=""
-    @State private var accepted=false
-    private var request:[String:Any] {vm.postal.featureRecord("request")}
-    private var canRequest:Bool {request.isEmpty || ["VERIFIED","CANCELLED"].contains(request.featureString("status")) || (request.featureNumber("expiresAt")>0 && request.featureNumber("expiresAt")<Date().timeIntervalSince1970*1000)}
-    var body:some View {
-        Form {
-            if vm.postal.featureBool("guardianRequired") && !vm.postal.featureBool("guardianApproved") {
-                Section(featureText("Zustimmung der Eltern","Guardian consent")) {
-                    Text(featureText("Unter 16 oder ohne Altersangabe brauchen wir vor der Adressaufnahme die Zustimmung einer sorgeberechtigten Person.","For users under 16 or without age information, a legal guardian must consent before we collect an address."))
-                    TextField(featureText("E-Mail der sorgeberechtigten Person","Guardian email"),text:$guardianEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                    Button(featureText("Einladung senden","Send invitation")) {Task {await vm.perform {_=try await vm.call("inviteSafetyGuardian",["email":guardianEmail]);vm.message=featureText("Einladung gesendet.","Invitation sent.")}}}.disabled(vm.busy || !guardianEmail.contains("@"))
-                }
-            } else {
-                if vm.safety.featureBool("profileReady") {
-                    Section { Label(featureText("Postanschrift bestätigt","Postal address confirmed"),systemImage:"checkmark.seal.fill"); Text(featureText("Gilt für dein Konto auf Android und iOS. Ein weiterer Briefcode ist nicht erforderlich.","Applies to your account on Android and iOS. No further letter code is required.")).font(.footnote) }
-                }
-                if !request.isEmpty {
-                    Section(featureText("Dein Brief","Your letter")) {
-                        Label(featureStatus(request.featureString("status")),systemImage:request.featureString("status")=="VERIFIED" ? "checkmark.seal.fill":"envelope")
-                        if !request.featureString("trackingNumber").isEmpty {LabeledContent(featureText("Sendungsnummer","Tracking number"),value:request.featureString("trackingNumber"))}
-                        if request.featureString("status")=="SENT" {
-                            Text(featureText("Codeeingabe ab ","Enter your code from ")+Date(timeIntervalSince1970:request.featureNumber("inputAvailableAt")/1000).formatted()).font(.footnote)
-                            TextField(featureText("Briefcode eingeben","Enter letter code"),text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
-                            Button(featureText("Anschrift bestätigen","Verify address")) {Task {await vm.verify(code)}}.disabled(vm.busy || code.count != 8 || Date().timeIntervalSince1970*1000<request.featureNumber("inputAvailableAt"))
-                        }
-                    }
-                }
-                if canRequest && !vm.safety.featureBool("profileReady") {
-                    Section(featureText("Wohin dürfen wir schreiben?","Where should we send it?")) {
-                        TextField(featureText("Vorname","First name"),text:$firstName).textContentType(.givenName)
-                        TextField(featureText("Nachname","Last name"),text:$lastName).textContentType(.familyName)
-                        TextField(featureText("Straße und Hausnummer","Street and house number"),text:$street).textContentType(.streetAddressLine1)
-                        TextField(featureText("Postleitzahl","Postal code"),text:$postcode).textContentType(.postalCode).keyboardType(.numberPad)
-                        TextField(featureText("Stadt","City"),text:$city).textContentType(.addressCity)
-                    }
-                    Section {
-                        Text(featureText("Kostenlos. Nur innerhalb Deutschlands. Deine Adresse wird nicht in deinem öffentlichen Profil angezeigt.","Free of charge. Germany only. Your address is not displayed on your public profile.")).font(.footnote)
-                        legalLinks(vm.postal)
-                        Toggle(featureText("Ich möchte meine Anschrift per Brief bestätigen.","I would like to verify my address by letter."),isOn:$accepted)
-                        Button(featureText("Kostenlosen Brief anfordern","Request free letter")) {Task {await vm.request(["firstName":firstName,"lastName":lastName,"street":street,"postcode":postcode,"city":city,"acceptPostalTerms":accepted])}}.buttonStyle(SafetyPrimaryStyle()).listRowBackground(Color.clear).disabled(vm.busy || !accepted || firstName.isEmpty || lastName.isEmpty || street.isEmpty || postcode.count != 5 || city.isEmpty || !vm.postal.featureBool("configured"))
-                        if !vm.postal.featureBool("configured") {Text(featureText("Die Briefanfragen werden gerade eingerichtet.","Letter requests are being set up.")).font(.caption)}
-                    }
-                }
-            }
-            Section {Button(featureText("Status aktualisieren","Refresh status")) {Task {await vm.refresh()}}}
-        }.navigationTitle(featureText("Postanschrift","Postal address")).navigationBarTitleDisplayMode(.inline).tint(AppColor.accent).toast($vm.message)
-    }
 }
 struct PostalAdminView:View {
     @StateObject private var vm=SafetyViewModel()

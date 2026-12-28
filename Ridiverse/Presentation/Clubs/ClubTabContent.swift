@@ -114,7 +114,9 @@ struct ClubTabContent: View {
                 NavigationLink {
                     ZStack {
                         Color.black.ignoresSafeArea()
-                        AsyncImage(url: URL(string: post.imageUrl ?? "")) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
+                        CachedAsyncImage(url: URL(string: post.imageUrl ?? "")) { phase in
+                            if let image = phase.image { image.resizable().scaledToFit() } else { ProgressView() }
+                        }
                     }
                 } label: {
                     ClubImage(url: post.imageUrl) { AppColor.surfaceElevated }.aspectRatio(1, contentMode: .fit)

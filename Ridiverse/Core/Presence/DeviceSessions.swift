@@ -20,7 +20,7 @@ enum DeviceSessions {
     static func register() async -> Bool {
         do {
             let result = try await Functions.functions(region: "europe-west3").httpsCallable("registerDeviceSession")
-                .call(["deviceId": deviceId, "name": deviceName, "platform": "ios"])
+                .call(["deviceId": deviceId, "name": deviceName, "platform": "ios", "deviceKey": DeviceIdentity.key])
             return (result.data as? [String: Any])?["revoked"] as? Bool == true
         } catch { return false }
     }
