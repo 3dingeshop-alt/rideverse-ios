@@ -280,6 +280,11 @@ struct VideoSoundPicker: View {
         extractingId = sound.id; defer { extractingId = nil }
         preview.pause(); playingId = nil
         do {
+            guard try await FeedRepository().canReuseSound(of: sound.id) else {
+                sounds.removeAll { $0.id == sound.id }
+                message = SoundNotAllowedError().localizedDescription
+                return
+            }
             let local = try await VideoSoundExtractor.soundFile(videoUrl: sound.videoUrl)
             onSelect(local, sound.title, sound.id, sound.creatorUid, sound.creator)
             dismiss()

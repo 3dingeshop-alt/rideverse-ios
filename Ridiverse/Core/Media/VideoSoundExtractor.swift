@@ -54,6 +54,11 @@ enum VideoSoundExtractor {
     }
 }
 
+/// Der Urheber hat seinen Ton gesperrt (auch wenn die Liste ihn eben noch angeboten hat).
+struct SoundNotAllowedError: LocalizedError {
+    var errorDescription: String? { featureText("Dieser Ton ist nicht zur Verwendung freigegeben.", "This sound is not available for reuse.") }
+}
+
 extension VideoSoundExtractor {
     /// Ton eines veröffentlichten Videos. Immer über die MP4-Fassung: AVAssetReader kann die Wiedergabeliste `.m3u8` nicht lesen.
     static func soundFile(videoUrl: String) async throws -> URL {
@@ -68,7 +73,7 @@ extension VideoSoundExtractor {
     /// „Diesen Sound verwenden“ (#73): holt die MP4-Fassung des Videos (AVAssetReader kann die Wiedergabeliste `.m3u8` nicht lesen,
     /// die MP4 schon), löst den Ton heraus und übergibt ihn mit der Quelle an den Erstellen-Ablauf (`CreateRequest`).
     @MainActor static func requestReuse(of short: ShortVideo) async throws {
-        guard short.allowSoundReuse else { throw ExtractError.notReadable }
+        guard try await FeedRepository().canReuseSound(of: short.id) else { throw SoundNotAllowedError() }
         let audio = try await soundFile(videoUrl: short.videoUrl)
         let request = CreateRequest.shared
         request.reuseSoundURL = audio

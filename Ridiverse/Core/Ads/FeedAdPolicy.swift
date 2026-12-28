@@ -5,6 +5,8 @@ struct FeedAdSettings: Equatable {
     var first = 8
     var every = 10
     var perDay = 8
+    /// Keine feste Tagesgrenze in der App: Wie viele Anzeigen am Tag kommen, bestimmt der Server. Der Wert fängt nur Tippfehler ab.
+    static let unlimitedPerDay = 1000
 
     init() {}
 
@@ -12,7 +14,7 @@ struct FeedAdSettings: Equatable {
     init(first: Int, every: Int, perDay: Int, standard: FeedAdSettings = FeedAdSettings()) {
         self.first = first > 0 ? min(max(first, 5), 100) : standard.first
         self.every = every > 0 ? min(max(every, 5), 100) : standard.every
-        self.perDay = perDay > 0 ? min(perDay, 20) : standard.perDay
+        self.perDay = perDay > 0 ? min(perDay, Self.unlimitedPerDay) : standard.perDay
     }
 }
 

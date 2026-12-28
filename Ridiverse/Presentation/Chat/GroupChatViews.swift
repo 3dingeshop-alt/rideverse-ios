@@ -125,7 +125,6 @@ struct NewGroupView: View {
         .navigationTitle(featureText("Neue Gruppe", "New group"))
         .navigationBarTitleDisplayMode(.inline)
         .toast($vm.error, isError: true)
-        .sheet(isPresented: $vm.showUpsell) { PlusUpsellSheet(reason: .groupLimit(limit: vm.upsellLimit), gates: vm.gates) }
         .onAppear { vm.start() }
         .onDisappear { vm.stop() }
         .onChange(of: vm.createdGroupId) { id in createdGroupId = id }

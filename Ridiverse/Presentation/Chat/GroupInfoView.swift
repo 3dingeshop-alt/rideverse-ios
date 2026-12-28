@@ -10,7 +10,6 @@ struct GroupInfoView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var showLeaveConfirm = false
-    @State private var showUpsell = false
 
     private var avatarSize: CGFloat { 40 }
     private var rowInset: CGFloat { RVSpacing.l + avatarSize + RVSpacing.m }
@@ -42,7 +41,6 @@ struct GroupInfoView: View {
             .confirmationDialog(featureText("Gruppe wirklich verlassen?", "Leave this group?"), isPresented: $showLeaveConfirm, titleVisibility: .visible) {
                 Button(featureText("Gruppe verlassen", "Leave group"), role: .destructive) { dismiss(); onLeave() }
             }
-            .sheet(isPresented: $showUpsell) { PlusUpsellSheet(reason: .groupLimit(limit: gates?.ownGroupLimit), gates: gates) }
         }
     }
 

@@ -14,6 +14,11 @@ struct RideRecognition {
     private var freeFall: TimeInterval?
     private var impact: TimeInterval?
     private var stillSince: TimeInterval?
+    // Ruhe mit Toleranz: kurze, kleine Ausschläge (laufender Motor, Atmung) unterbrechen sie nicht. Zählt nur mit `strongEvidence`.
+    private var calmSince: TimeInterval?
+    private var disturbedSince: TimeInterval?
+    // Zuletzt erfüllte Fahrtbedingung; nach einem kurzen Halt (Ampel, Tunnel) beginnt die Anlaufzeit nicht neu.
+    private var travelReadyAt: TimeInterval?
     private var lastSpeed = 0.0
     private var lastSpeedAt: TimeInterval = 0
     private var stoppedAfterImpact = false
@@ -48,6 +53,16 @@ struct RideRecognition {
     static let hardStopWindow = 12.0
     /// Gleitendes Fenster: Aufprall, Stopp und Ruhe müssen innerhalb dieser Zeit zusammenkommen.
     static let window = 60.0
+    /// Nach einem Halt bis zu dieser Dauer gilt die Fahrt sofort wieder als erkannt.
+    static let travelMemory = 120.0
+    /// Ruhe mit Toleranz: Ausschläge bis `calmBand` und bis `calmGap` Sekunden am Stück sind erlaubt, dafür muss sie länger dauern.
+    static let calmSeconds = 12.0
+    static let calmBand = 0.5
+    static let calmGap = 1.5
+    /// Kein brauchbares GPS nach dem Aufprall (Handy liegt verdeckt oder meldet im Stand keine Geschwindigkeit):
+    /// Dann zählen ein starker Hinweis (Lage geändert oder sehr harter Aufprall) und längere, strenge Ruhe.
+    static let blindAfter = 10.0
+    static let blindStillSeconds = 15.0
 
     /// Lesende Momentaufnahme für den Sturztest – identisch zu Android `RideDetection.Diagnostics`.
     struct Diagnostics {
@@ -80,7 +95,7 @@ struct RideRecognition {
     }
 
     /// Verwirft den laufenden Verdacht (Fahrt ging weiter, kein abrupter Stopp oder Fenster abgelaufen).
-    private mutating func clearCandidate() { impact = nil; stillSince = nil; stoppedAfterImpact = false }
+    private mutating func clearCandidate() { impact = nil; stillSince = nil; calmSince = nil; disturbedSince = nil; stoppedAfterImpact = false }
 
     private func orientationDegrees() -> Double? {
         before == nil ? nil : maxOrientation
@@ -89,7 +104,7 @@ struct RideRecognition {
     mutating func motion(at: TimeInterval, g: Double, ux: Double = .nan, uy: Double = .nan, uz: Double = .nan) {
         guard at.isFinite, at > lastMotion, g.isFinite, g >= 0 else { return }
         // Das Betriebssystem kann Sensordaten gebündelt liefern; Lücken bis 2 s sind keine Bewegung.
-        if at - lastMotion > 2 { stillSince = nil }
+        if at - lastMotion > 2 { stillSince = nil; calmSince = nil; disturbedSince = nil }
         lastMotion = at; latestG = g
         if g > sessionPeak { sessionPeak = g }
         let vectorKnown = ux.isFinite && uy.isFinite && uz.isFinite
@@ -101,7 +116,7 @@ struct RideRecognition {
         let airborne = freeFall.map { at - $0 >= 0 && at - $0 <= 3 } == true
         let cooldownEnded = reportedAt.map { at - $0 >= 120 } ?? true
         if impact == nil, freshTravel, (g >= 3.5 || (g >= 3 && airborne)), cooldownEnded {
-            impact = at; stillSince = nil; stoppedAfterImpact = false; reported = false
+            impact = at; stillSince = nil; calmSince = nil; disturbedSince = nil; stoppedAfterImpact = false; reported = false
             impactPeak = g; before = calm; maxOrientation = nil
         }
         if let impact {
@@ -109,12 +124,18 @@ struct RideRecognition {
             if at - impact > Self.window { clearCandidate() }
             else if abs(g - 1) < 0.12 {
                 if stillSince == nil { stillSince = at }
+                if calmSince == nil { calmSince = at }
+                disturbedSince = nil
                 if vectorKnown, let b = before {
                     let degrees = acos(max(-1, min(1, b.0 * ux + b.1 * uy + b.2 * uz))) * 180 / Double.pi
                     if degrees > (maxOrientation ?? -1) { maxOrientation = degrees }
                 }
             }
-            else { stillSince = nil }
+            else {
+                stillSince = nil
+                if disturbedSince == nil { disturbedSince = at }
+                if abs(g - 1) >= Self.calmBand || at - (disturbedSince ?? at) > Self.calmGap { calmSince = nil }
+            }
         }
     }
     /// Echter Sturz = das Gerät lag nach dem Aufprall zeitweise anders (mind. 30°, größter Wert zählt) oder der Aufprall war sehr hart (≥ 6 g). Ohne Lagedaten nicht verlangt.
@@ -123,14 +144,22 @@ struct RideRecognition {
         if impactPeak >= Self.hardImpactG { return true }
         return degrees >= Self.orientationChangeDegrees
     }
+    /// Starker Hinweis auf einen Sturz: nachweislich andere Lage oder sehr harter Aufprall. Fehlende Lagedaten zählen hier nicht.
+    private func strongEvidence() -> Bool {
+        impactPeak >= Self.hardImpactG || (orientationDegrees() ?? 0) >= Self.orientationChangeDegrees
+    }
     mutating func fix(at: TimeInterval, speed: Double, accuracy: Double, learnedAverage: Double) -> Bool {
         guard at.isFinite, at > lastSpeedAt, speed.isFinite, speed >= 0, accuracy.isFinite, accuracy >= 0, accuracy <= 30 else {
             if movementSince != nil, at.isFinite, at - lastMatch <= 20, at > lastSpeedAt { return false }
             movementSince = nil; return false
         }
-        if speed > 3 { if travelSince == nil || lastSpeed <= 3 || at - lastSpeedAt > 10 { travelSince = at } }
+        if speed > 3 { if travelSince == nil || lastSpeed <= 3 || at - lastSpeedAt > 10 {
+            let resumed = travelReadyAt.map { at - $0 >= 0 && at - $0 <= Self.travelMemory } == true
+            travelSince = resumed ? at - Self.travelSeconds : at
+        } }
         else { travelSince = nil }
         lastSpeed = speed; lastSpeedAt = at
+        if travelReady(at: at) { travelReadyAt = at }
         if let impact, at >= impact {
             let sinceImpact = at - impact
             let stopWindow = impactPeak >= Self.hardImpactG ? Self.hardStopWindow : Self.stopWindow
@@ -152,11 +181,20 @@ struct RideRecognition {
         return at - (movementSince ?? at) >= 180
     }
     mutating func possibleFall(at: TimeInterval) -> Bool {
-        guard at.isFinite, !reported, let impact, stoppedAfterImpact, at - impact >= 0, at - impact <= Self.window,
-              let stillSince, at - stillSince >= Self.stillSeconds, at - lastMotion >= 0, at - lastMotion <= 2,
-              at - lastSpeedAt >= 0, at - lastSpeedAt <= 10, lastSpeed < Self.stopSpeed, orientationPlausible() else { return false }
+        guard at.isFinite, !reported, let impact, at - impact >= 0, at - impact <= Self.window,
+              at - lastMotion >= 0, at - lastMotion <= 2, at - lastSpeedAt >= 0 else { return false }
+        let still = stillSince.map { at - $0 } ?? 0, calmFor = calmSince.map { at - $0 } ?? 0
+        let confirmed: Bool
+        if at - lastSpeedAt <= Self.blindAfter {
+            confirmed = stoppedAfterImpact && lastSpeed < Self.stopSpeed &&
+                ((still >= Self.stillSeconds && orientationPlausible()) || (calmFor >= Self.calmSeconds && strongEvidence()))
+        } else {
+            // Ein gültiger Messwert mit weiterer Fahrt hätte den Verdacht in `fix` bereits verworfen.
+            confirmed = (!stoppedAfterImpact || lastSpeed < Self.stopSpeed) && still >= Self.blindStillSeconds && strongEvidence()
+        }
+        guard confirmed else { return false }
         reportedImpactPeak = impactPeak; reportedOrientation = orientationDegrees()
-        reported = true; reportedAt = at; self.impact = nil; self.stillSince = nil
+        reported = true; reportedAt = at; clearCandidate()
         return true
     }
 }

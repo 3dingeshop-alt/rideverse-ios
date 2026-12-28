@@ -3547,5 +3547,3476 @@
     "expected": false
    }
   ]
+ },
+ {
+  "name": "phone in the ditch: no usable GPS after impact is a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 110,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 115.5,
+    "expected": true
+   },
+   {
+    "kind": "check",
+    "at": 117,
+    "expected": false
+   }
+  ]
+ },
+ {
+  "name": "covered phone: only inaccurate GPS after a very hard impact is a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 8,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 0,
+    "accuracy": 80
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": 0,
+    "accuracy": 80
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": 0,
+    "accuracy": 80
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": 0,
+    "accuracy": 80
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": 0,
+    "accuracy": 80
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": 0,
+    "accuracy": 80
+   },
+   {
+    "kind": "check",
+    "at": 110,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 115.5,
+    "expected": true
+   }
+  ]
+ },
+ {
+  "name": "GPS goes silent after the stop was seen",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 1,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 116,
+    "expected": true
+   }
+  ]
+ },
+ {
+  "name": "no GPS and unchanged position is not a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 116,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 130,
+    "expected": false
+   }
+  ]
+ },
+ {
+  "name": "no GPS and unknown position is not a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 116,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 130,
+    "expected": false
+   }
+  ]
+ },
+ {
+  "name": "tunnel after a pothole: vibration without GPS is not a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 101.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 101.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 102.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 102.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 103.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 103.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 104.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 104.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 105.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 105.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 106.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 106.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 107.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 107.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 108.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 108.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 109.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 109.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 110.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 110.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 111.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 111.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 112.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 112.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 113.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 113.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 114.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 114.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 115.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 115.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 116.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 116.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 117.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 117.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 118.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 118.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 119.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 119.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 120.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 120.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 121.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 121.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 122.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 122.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 123.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 123.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 124.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 124.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 125.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 125.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 126.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 126.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 127.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 127.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 128.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 128.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 129.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 129.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 130.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 130.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 131.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 131.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": null,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 116,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 130,
+    "expected": false
+   }
+  ]
+ },
+ {
+  "name": "riding on after GPS returns is not a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 112,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 116,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 125,
+    "expected": false
+   }
+  ]
+ },
+ {
+  "name": "engine keeps running next to the phone is a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 101.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 101.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 102.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 102.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 103.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 103.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 104.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 104.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 105.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 105.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 106.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 106.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 107.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 107.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 108.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 108.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 109.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 109.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 110.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 110.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 111.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 111.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 112.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 112.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 113.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 113.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 114.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 114.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 115.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 115.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 116.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 116.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 117.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 117.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 118.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 118.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 119.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 119.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 120.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 120.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 121.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 121.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 122.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 122.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 123.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 123.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 124.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 124.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 125.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 125.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 126.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 126.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 127.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 127.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 128.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 128.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 129.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 129.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 130.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 130.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 131.2,
+    "g": 1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 131.8,
+    "g": 1.3,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 110,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 113,
+    "expected": true
+   }
+  ]
+ },
+ {
+  "name": "engine idles at a traffic light after a pothole is not a fall",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 76,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 79,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 82,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 85,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 91,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 101.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 101.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 102.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 102.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 103.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 103.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 104.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 104.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 105.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 105.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 106.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 106.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 107.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 107.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 108.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 108.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 109.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 109.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 110.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 110.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 111.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 111.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 112.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 112.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 113.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 113.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 114.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 114.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 115.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 115.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 116.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 116.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 117.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 117.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 118.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 118.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 119.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 119.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 120.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 120.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 121.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 121.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 122.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 122.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 123.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 123.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 124.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 124.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 125.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 125.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 126.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 126.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 127.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 127.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 128.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 128.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 129.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 129.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 130.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 130.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 131.2,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 6,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 131.8,
+    "g": 1.3,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 4,
+    "step": 0.1
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 113,
+    "expected": false
+   },
+   {
+    "kind": "check",
+    "at": 130,
+    "expected": false
+   }
+  ]
+ },
+ {
+  "name": "fall shortly after a traffic light",
+  "events": [
+   {
+    "kind": "fix",
+    "at": 40,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 43,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 46,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 49,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 52,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 55,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 58,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 61,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 64,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 67,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 70,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 73,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 80,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 88,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 5,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 108.4,
+    "expected": true
+   }
+  ]
+ },
+ {
+  "name": "short hop long after the last ride is not a ride",
+  "events": [
+   {
+    "kind": "fix",
+    "at": -90,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -87,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -84,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -81,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -78,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -75,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -72,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -69,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -66,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -63,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -60,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": -57,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 80,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 94,
+    "speed": 5,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 97,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 100,
+    "speed": 6,
+    "accuracy": 5
+   },
+   {
+    "kind": "motion",
+    "at": 98,
+    "g": 1,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1,
+    "repeat": 19,
+    "step": 0.1
+   },
+   {
+    "kind": "motion",
+    "at": 100.1,
+    "g": 4,
+    "ux": 0,
+    "uy": 0,
+    "uz": 1
+   },
+   {
+    "kind": "motion",
+    "at": 100.2,
+    "g": 1,
+    "repeat": 320,
+    "step": 0.1,
+    "ux": 1,
+    "uy": 0,
+    "uz": 0
+   },
+   {
+    "kind": "fix",
+    "at": 103,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 109,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 115,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 121,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 127,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "fix",
+    "at": 133,
+    "speed": 0,
+    "accuracy": 5
+   },
+   {
+    "kind": "check",
+    "at": 108.4,
+    "expected": false
+   }
+  ]
  }
 ]

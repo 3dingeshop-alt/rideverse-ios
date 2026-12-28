@@ -114,10 +114,8 @@ final class GroupCreateViewModel: ObservableObject {
     @Published var busy = false
     @Published var error: String?
     @Published var createdGroupId: String?
-    /// Plus-Gates vom Server (nur Anzeige und Vorab-Begrenzung der Auswahl; durchgesetzt wird serverseitig).
+    /// Gruppengrenze vom Server (nur Anzeige und Vorab-Begrenzung der Auswahl; durchgesetzt wird serverseitig).
     @Published private(set) var gates: PlusGates?
-    @Published var showUpsell = false
-    @Published private(set) var upsellLimit: Int?
 
     private let repo = ChatRepository()
     private let groupRepo = ChatGroupRepository()
@@ -151,11 +149,6 @@ final class GroupCreateViewModel: ObservableObject {
         selected.insert(uid)
     }
 
-    func showPlusInfo() {
-        upsellLimit = gates?.ownGroupLimit
-        showUpsell = true
-    }
-
     func create(name: String) async {
         guard !busy else { return }
         busy = true
@@ -166,10 +159,6 @@ final class GroupCreateViewModel: ObservableObject {
             let failure = GroupErrorMessages.create(error)
             self.error = failure.message
             if failure.limit != nil { loadGates(forceRefresh: true) }
-            if failure.offersPlusInfo {
-                upsellLimit = failure.limit
-                showUpsell = true
-            }
         }
     }
 

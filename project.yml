@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.15.3"
-    CURRENT_PROJECT_VERSION: "167"
+    MARKETING_VERSION: "0.15.4"
+    CURRENT_PROJECT_VERSION: "168"
 packages:
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk

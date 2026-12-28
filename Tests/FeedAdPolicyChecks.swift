@@ -30,8 +30,10 @@ import Foundation
 
         // Fehlende oder unsinnige Werte aus Remote Config.
         precondition(FeedAdSettings(first: 0, every: 0, perDay: 0) == FeedAdSettings())
-        let wild = FeedAdSettings(first: 1, every: 1, perDay: 999)
-        precondition(wild.first == 5 && wild.every == 5 && wild.perDay == 20)
+        let wild = FeedAdSettings(first: 1, every: 1, perDay: 99_999)
+        precondition(wild.first == 5 && wild.every == 5 && wild.perDay == 1000)
+        // Keine Grenze von 20 mehr: 30 am Tag vom Server gelten auch.
+        precondition(FeedAdSettings(first: 8, every: 10, perDay: 30).perDay == 30)
 
         precondition(FeedAdPolicy.isEligible(isPlus: false, isChildOrUnknown: false))
         precondition(!FeedAdPolicy.isEligible(isPlus: true, isChildOrUnknown: false))

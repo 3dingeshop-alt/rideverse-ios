@@ -32,6 +32,24 @@ final class FeedRepository {
         try await db.collection("shorts").document(shortId).updateData(["allowSoundReuse": allowed])
     }
 
+    /// Prüft direkt am Server, ob der Ton eines Videos übernommen werden darf. Kopien erben die Sperre des Originals.
+    /// Verbindlich entscheidet der Server beim Veröffentlichen (`functions/sound-permission.js`).
+    func canReuseSound(of shortId: String) async throws -> Bool {
+        let uid = Auth.auth().currentUser?.uid
+        var next: String? = shortId
+        var visited = Set<String>()
+        while let id = next, visited.count < 5, visited.insert(id).inserted {
+            let snapshot = try await db.collection("shorts").document(id).getDocument(source: .server)
+            // Ein gelöschtes Original sperrt nichts mehr; das angetippte Video selbst muss es noch geben.
+            guard let data = snapshot.data() else { return id != shortId }
+            let blocked = data["allowSoundReuse"] as? Bool == false || data["isHiddenByModerator"] as? Bool == true
+            if blocked, data["authorUid"] as? String != uid { return false }
+            next = data["soundSourceVideoId"] as? String
+            if next?.isEmpty == true { next = nil }
+        }
+        return true
+    }
+
     func setModeratorHidden(item: FeedItem, hidden: Bool) async throws {
         let collection: String
         switch item {

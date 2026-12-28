@@ -317,6 +317,7 @@ private struct ShortPage: View {
         return {
             Task {
                 do { try await VideoSoundExtractor.requestReuse(of: short) }
+                catch let blocked as SoundNotAllowedError { vm.errorToast = blocked.localizedDescription }
                 catch { vm.errorToast = featureText("Der Sound konnte nicht übernommen werden.", "This sound could not be used.") }
             }
         }
