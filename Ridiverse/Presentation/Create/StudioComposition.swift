@@ -65,6 +65,7 @@ struct StudioComposition {
             segments.append(StudioSegment(range: CMTimeRange(start: cursor, duration: length), transform: source.transform))
             cursor = CMTimeAdd(cursor, length)
         }
+        withExtendedLifetime(sources) {}
         guard !segments.isEmpty, cursor.seconds > 0 else { throw StudioError.noVideo }
         // Beim Umrechnen von Zeitlupe können Spuren um Bruchteile länger sein; der letzte Abschnitt deckt sie mit ab.
         if CMTimeCompare(composition.duration, cursor) > 0, let last = segments.popLast() {
@@ -84,6 +85,7 @@ struct StudioComposition {
     /// Der Sound läuft in Schleife bis zum Ende des Videos.
     private static func addSound(_ url: URL, to composition: AVMutableComposition, until end: CMTime) async throws -> AVMutableCompositionTrack? {
         let asset = AVURLAsset(url: url)
+        defer { withExtendedLifetime(asset) {} }
         guard let source = try await asset.loadTracks(withMediaType: .audio).first else { return nil }
         let available = try await source.load(.timeRange)
         guard available.duration.seconds.isFinite, available.duration.seconds > 0.05,
@@ -99,6 +101,7 @@ struct StudioComposition {
 
     private static func addVoice(_ url: URL, at start: CMTime, to composition: AVMutableComposition, until end: CMTime) async throws -> AVMutableCompositionTrack? {
         let asset = AVURLAsset(url: url)
+        defer { withExtendedLifetime(asset) {} }
         guard CMTimeCompare(start, end) < 0, let source = try await asset.loadTracks(withMediaType: .audio).first else { return nil }
         let available = try await source.load(.timeRange)
         let length = CMTimeMinimum(available.duration, CMTimeSubtract(end, start))
@@ -149,6 +152,8 @@ struct StudioComposition {
     }
 
     private struct Source {
+        /// Spuren halten ihre Datei nicht selbst fest. Ohne diesen Verweis ist sie beim Einfügen schon weg und der Schnitt schlägt fehl.
+        let asset: AVURLAsset
         let video: AVAssetTrack
         let audio: AVAssetTrack?
         let videoRange: CMTimeRange
@@ -167,7 +172,7 @@ struct StudioComposition {
             let videoRange = try await video.load(.timeRange)
             let audioRange = try await audio?.load(.timeRange) ?? CMTimeRange.zero
             let rate = try await video.load(.nominalFrameRate)
-            return Source(video: video, audio: audio, videoRange: videoRange, audioRange: audioRange, transform: transform,
+            return Source(asset: asset, video: video, audio: audio, videoRange: videoRange, audioRange: audioRange, transform: transform,
                           turnedSize: CGSize(width: abs(turned.width), height: abs(turned.height)), frameRate: rate > 0 ? rate : 30)
         }
     }

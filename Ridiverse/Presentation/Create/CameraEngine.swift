@@ -7,6 +7,14 @@ import UIKit
 /// wird weich. Dabei schreibt `CameraWriter` die fertig gerechneten Bilder, weil die normale Datei nur Tiefendaten enthielte.
 /// Sitzungsarbeit läuft auf `queue`, Zustände werden auf dem Hauptthread gesetzt.
 final class CameraEngine: NSObject, ObservableObject {
+    enum Failure {
+        /// Die Kamera lief nicht und ließ sich nicht neu starten.
+        case stopped
+        case storageFull
+        /// Fehlernummer von iOS, soweit bekannt.
+        case other(Int?)
+    }
+
     @Published private(set) var denied = false
     @Published private(set) var isRecording = false
     @Published private(set) var torchOn = false
@@ -26,7 +34,7 @@ final class CameraEngine: NSObject, ObservableObject {
     let session = AVCaptureSession()
     var onClip: ((URL) -> Void)?
     var onPhoto: ((Data) -> Void)?
-    var onFailure: (() -> Void)?
+    var onFailure: ((Failure) -> Void)?
     /// Die Aufnahme läuft wirklich; erst jetzt startet die Musik, damit sie zum Bild passt.
     var onRecordingStarted: (() -> Void)?
 
@@ -45,17 +53,64 @@ final class CameraEngine: NSObject, ObservableObject {
     private var microphoneAllowed = false
     private var microphoneWanted = true
     private var configured = false
+    private var shouldRun = false
+    /// Zeitpunkte der letzten Abbrüche durch iOS, um eine Endlosschleife beim Neustart zu vermeiden.
+    private var crashes: [Date] = []
     private var blurActive = false
     /// Zoomwert der Kamera, der der normalen Linse entspricht (2 bei Kameras mit Ultraweitwinkel).
     private var wideFactor: CGFloat = 1
 
     private var timer: Timer?
     private var music: AVAudioPlayer?
+    private var observers: [NSObjectProtocol] = []
 
     override init() {
         super.init()
         writer.onStarted = { [weak self] in self?.started() }
-        writer.onFinished = { [weak self] url in self?.finished(url) }
+        writer.onFinished = { [weak self] url in self?.finished(url, failure: .other(nil)) }
+        observeSession()
+    }
+
+    deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
+
+    // MARK: Abbrüche durch iOS
+
+    /// Ohne Neustart bliebe nach einem Abbruch (z. B. weil der Ton gerade umgestellt wird) das letzte Bild stehen.
+    private func observeSession() {
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: Notification.Name("AVCaptureSessionRuntimeErrorNotification"), object: session, queue: nil) { [weak self] _ in
+                guard let self else { return }
+                self.queue.async { self.restartAfterError() }
+            },
+            center.addObserver(forName: Notification.Name("AVCaptureSessionInterruptionEndedNotification"), object: session, queue: nil) { [weak self] _ in
+                self?.resume()
+            }
+        ]
+    }
+
+    private func restartAfterError() {
+        guard shouldRun, configured else { return }
+        crashes = crashes.filter { $0.timeIntervalSinceNow > -10 } + [Date()]
+        guard crashes.count <= 5 else { return }
+        if crashes.count >= 3 {
+            // Mehrfach hintereinander: lieber ein Bild ohne Ton als gar kein Bild.
+            microphoneWanted = false
+            session.beginConfiguration()
+            applyMicrophone()
+            session.commitConfiguration()
+        }
+        activateAudio()
+        if !session.isRunning { session.startRunning() }
+    }
+
+    /// Startet die Kamera wieder, falls iOS sie angehalten hat.
+    func resume() {
+        queue.async { [self] in
+            guard shouldRun, configured, !session.isRunning else { return }
+            activateAudio()
+            session.startRunning()
+        }
     }
 
     // MARK: Musik und Ton
@@ -76,19 +131,37 @@ final class CameraEngine: NSObject, ObservableObject {
     /// Mit Sound nimmt das Mikrofon nicht auf und die Musik läuft laut mit. Ohne Sound wird mit Mikrofon aufgenommen.
     func configureAudio(withSound: Bool) {
         queue.async { [self] in
-            let audio = AVAudioSession.sharedInstance()
-            if withSound {
-                try? audio.setCategory(.playback, mode: .default)
-            } else {
-                try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
-            }
-            try? audio.setActive(true)
             microphoneWanted = !withSound
             guard configured, !recordingNow else { return }
+            // Reihenfolge wichtig: Ein angeschlossenes Mikrofon ohne Aufnahme-Ton lässt iOS die Kamera anhalten.
+            if microphoneWanted { activateAudio() }
+            session.beginConfiguration()
+            applyMicrophone()
+            session.commitConfiguration()
+            if !microphoneWanted { activateAudio() }
+            if shouldRun, !session.isRunning { session.startRunning() }
+        }
+    }
+
+    /// Nimmt das Mikrofon heraus, bevor ein anderer Bildschirm den Ton auf Wiedergabe stellt (Sound-Auswahl).
+    func releaseMicrophone() {
+        queue.async { [self] in
+            guard configured, !recordingNow, audioInput != nil else { return }
+            microphoneWanted = false
             session.beginConfiguration()
             applyMicrophone()
             session.commitConfiguration()
         }
+    }
+
+    private func activateAudio() {
+        let audio = AVAudioSession.sharedInstance()
+        if microphoneWanted, microphoneAllowed {
+            try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
+        } else {
+            try? audio.setCategory(.playback, mode: .default)
+        }
+        try? audio.setActive(true)
     }
 
     /// Ohne Mikrofon-Eingang schreibt iOS keine Tonspur.
@@ -114,16 +187,19 @@ final class CameraEngine: NSObject, ObservableObject {
         queue.async { [self] in
             microphoneAllowed = audio
             microphoneWanted = !withSound
+            shouldRun = true
+            // Erst der Ton, dann Mikrofon und Kamera; umgekehrt bricht iOS die Kamera sofort wieder ab.
+            activateAudio()
             if !configured { configure() }
             if !session.isRunning { session.startRunning() }
         }
-        configureAudio(withSound: withSound)
     }
 
     func stop() {
         timer?.invalidate()
         stopMusic()
         queue.async { [self] in
+            shouldRun = false
             if movieOutput.isRecording { movieOutput.stopRecording() }
             sampleQueue.async { self.writer.stop() }
             if session.isRunning { session.stopRunning() }
@@ -311,13 +387,14 @@ final class CameraEngine: NSObject, ObservableObject {
         elapsed = 0
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("camera-\(UUID().uuidString).mov")
         queue.async { [self] in
-            guard session.isRunning else { finished(nil); return }
+            if !session.isRunning { activateAudio(); session.startRunning() }
+            guard session.isRunning else { finished(nil, failure: .stopped); return }
             if blurActive {
                 let settings = videoOutput.recommendedVideoSettingsForAssetWriter(writingTo: .mov)
                 let sound = audioInput == nil ? nil : audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov)
                 sampleQueue.async { self.writer.start(url, video: settings, audio: sound, maxSeconds: maxSeconds) }
             } else {
-                guard movieOutput.connection(with: .video) != nil else { finished(nil); return }
+                guard movieOutput.connection(with: .video) != nil else { finished(nil, failure: .stopped); return }
                 movieOutput.maxRecordedDuration = CMTime(seconds: maxSeconds, preferredTimescale: 600)
                 movieOutput.startRecording(to: url, recordingDelegate: self)
             }
@@ -349,13 +426,13 @@ final class CameraEngine: NSObject, ObservableObject {
         }
     }
 
-    private func finished(_ url: URL?) {
+    private func finished(_ url: URL?, failure: Failure) {
         DispatchQueue.main.async { [self] in
             timer?.invalidate()
             stopMusic()
             isRecording = false
             elapsed = 0
-            if let url { onClip?(url) } else { onFailure?() }
+            if let url { onClip?(url) } else { onFailure?(failure) }
         }
     }
 }
@@ -366,12 +443,13 @@ extension CameraEngine: AVCaptureFileOutputRecordingDelegate, AVCapturePhotoCapt
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
         // Beim Erreichen der Höchstdauer meldet iOS einen „Fehler“, die Datei ist trotzdem vollständig.
         let complete = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
-        finished(complete ? outputFileURL : nil)
+        let code = (error as NSError?)?.code
+        finished(complete ? outputFileURL : nil, failure: code == AVError.Code.diskFull.rawValue ? .storageFull : .other(code))
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         let jpeg = error == nil ? photo.fileDataRepresentation().flatMap { UIImage(data: $0) }.flatMap { OverlayRenderer.jpeg($0) } : nil
-        DispatchQueue.main.async { if let jpeg { self.onPhoto?(jpeg) } else { self.onFailure?() } }
+        DispatchQueue.main.async { if let jpeg { self.onPhoto?(jpeg) } else { self.onFailure?(.other((error as NSError?)?.code)) } }
     }
 }
 

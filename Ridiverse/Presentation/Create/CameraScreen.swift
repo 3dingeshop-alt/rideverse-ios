@@ -123,7 +123,11 @@ struct CameraScreen: View {
         .task { await loadDraftThumbnail() }
         .task { await begin() }
         .onDisappear { countdownTask?.cancel(); camera.stop(); tracker.stop() }
-        .onChange(of: scenePhase) { phase in if phase == .background { countdownTask?.cancel(); countdown = 0; camera.stopRecording() } }
+        .onChange(of: scenePhase) { phase in 
+            if phase == .background { countdownTask?.cancel(); countdown = 0; camera.stopRecording() }
+            if phase == .active { camera.resume() }
+        }
+        .onChange(of: showSounds) { open in if open { camera.releaseMicrophone() } }
         .onChange(of: sound) { value in if !showSounds { camera.configureAudio(withSound: value != nil) } }
         .onChange(of: camera.switching) { busy in
             if busy { if !pendingFocus { focusPoint = nil } } else if pendingFocus { Task { await focusAfterSwitch() } }
@@ -141,11 +145,23 @@ struct CameraScreen: View {
             Task { await add(url, samples: samples) }
         }
         camera.onPhoto = onPhoto
-        camera.onFailure = {
+        camera.onFailure = { failure in
             tracker.endRecording()
-            message = featureText("Die Aufnahme konnte nicht gespeichert werden. Prüfe den freien Speicher.", "The recording could not be saved. Check your free storage.")
+            message = text(for: failure)
         }
         await camera.start(withSound: sound != nil)
+    }
+
+    private func text(for failure: CameraEngine.Failure) -> String {
+        switch failure {
+        case .storageFull:
+            return featureText("Dein Speicher ist voll. Mach etwas Platz und versuche es noch einmal.", "Your storage is full. Free up some space and try again.")
+        case .stopped:
+            return featureText("Die Kamera wurde unterbrochen. Schließe sie und öffne sie noch einmal.", "The camera was interrupted. Close it and open it again.")
+        case .other(let code):
+            let detail = code.map { " (\($0))" } ?? ""
+            return featureText("Die Aufnahme hat nicht geklappt. Versuche es noch einmal.", "The recording failed. Please try again.") + detail
+        }
     }
 
     @MainActor private func add(_ url: URL, samples: [RideStickerSample]) async {
