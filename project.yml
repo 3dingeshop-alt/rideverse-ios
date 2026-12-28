@@ -47,7 +47,7 @@ targets:
         # Versionsnummer dieses Stands im App Store; nur für den Update-Hinweis (die App selbst zählt 0.15.x).
         RVStoreVersion: "1.5"
         # In der App angezeigter Stand (Startmarke, Neuerungen): „V15.1“.
-        RVDisplayVersion: "15.1"
+        RVDisplayVersion: "15.2"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations:
           - de
