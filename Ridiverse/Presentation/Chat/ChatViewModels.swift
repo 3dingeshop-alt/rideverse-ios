@@ -414,8 +414,18 @@ final class ChatThreadViewModel: ObservableObject {
     @discardableResult func send(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
+        if e2eActive, !ChatE2E.fits(trimmed) {
+            // Lange Texte gehen als mehrere verschlüsselte Nachrichten hinaus, nie unverschlüsselt. Eine offene Anfrage erlaubt nur eine.
+            guard conversation?.status == Conversation.statusAccepted else { errorToast = Self.tooLongToEncrypt; return false }
+            ChatE2E.parts(trimmed).forEach { enqueue(ChatOutgoing(text: $0)) }
+            return true
+        }
         enqueue(ChatOutgoing(text: trimmed))
         return true
+    }
+
+    private static var tooLongToEncrypt: String {
+        featureText("Die Nachricht ist für eine verschlüsselte Anfrage zu lang. Bitte kürze sie.", "The message is too long for an encrypted request. Please shorten it.")
     }
 
     func enqueue(_ item: ChatOutgoing) {
@@ -429,6 +439,9 @@ final class ChatThreadViewModel: ObservableObject {
             await previous?.value
             guard self.outbox.contains(where: { $0.id == item.id }), self.myUid == sender else { return }
             do {
+                if self.e2eActive, !ChatE2E.fits(item.text) {
+                    throw NSError(domain: "ChatE2E", code: 1, userInfo: [NSLocalizedDescriptionKey: Self.tooLongToEncrypt])
+                }
                 if self.e2eActive, let sealed = await ChatE2E.shared.seal(item.text, peerUid: self.otherUid) {
                     try await self.repo.sendSealed(to: self.otherUid, sealed: sealed, messageId: item.id)
                 } else {

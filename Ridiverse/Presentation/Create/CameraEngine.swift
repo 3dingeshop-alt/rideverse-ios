@@ -469,7 +469,8 @@ final class CameraEngine: NSObject, ObservableObject {
     func takePhoto() {
         guard !switching else { return }
         queue.async { [self] in
-            guard session.isRunning, photoOutput.connection(with: .video) != nil else { return }
+            if !session.isRunning { session.startRunning() }
+            guard session.isRunning, photoOutput.connection(with: .video) != nil else { finished(nil, failure: .stopped); return }
             photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
         }
     }

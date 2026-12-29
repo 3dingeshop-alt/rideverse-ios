@@ -21,6 +21,28 @@ final class ChatE2E: @unchecked Sendable {
     static let prefix = "e2e1."
     /// Platz für Präfix, Schlüssel-IDs und GCM-Überhang innerhalb der 2000 Zeichen der Regel.
     static let maxPlaintextLength = 1400
+    /// Gezählt werden Bytes, denn Umlaute und Emojis brauchen verschlüsselt mehr Platz als ein Zeichen.
+    static func fits(_ text: String) -> Bool { text.utf8.count <= maxPlaintextLength }
+    /// Teilt einen langen Text in verschlüsselbare Stücke, möglichst an Leerzeichen.
+    static func parts(_ text: String) -> [String] {
+        var parts: [String] = [], rest = Substring(text)
+        while rest.utf8.count > maxPlaintextLength {
+            var end = rest.startIndex, space: Substring.Index?, bytes = 0
+            while end < rest.endIndex {
+                let size = String(rest[end]).utf8.count
+                if bytes + size > maxPlaintextLength { break }
+                if rest[end].isWhitespace { space = end }
+                bytes += size; end = rest.index(after: end)
+            }
+            // Ein einzelnes übergroßes Zeichen lässt sich nicht teilen.
+            guard end > rest.startIndex else { break }
+            let cut = space.map { $0 > rest.startIndex ? $0 : end } ?? end
+            parts.append(String(rest[..<cut]))
+            rest = rest[cut...].drop(while: { $0.isWhitespace })
+        }
+        if !rest.isEmpty { parts.append(String(rest)) }
+        return parts
+    }
 
     private let lock = NSLock()
     private var privateKeys: [String: Curve25519.KeyAgreement.PrivateKey] = [:]
@@ -117,7 +139,7 @@ final class ChatE2E: @unchecked Sendable {
 
     /// Verschlüsselt für die andere Person; `nil`, wenn das nicht möglich ist (dann wird wie bisher unverschlüsselt gesendet).
     func seal(_ text: String, peerUid: String) async -> String? {
-        guard text.count <= Self.maxPlaintextLength, let uid = Auth.auth().currentUser?.uid, let own = ownKey(uid: uid) else { return nil }
+        guard Self.fits(text), let uid = Auth.auth().currentUser?.uid, let own = ownKey(uid: uid) else { return nil }
         await ensurePublished()
         guard await prepare(peerUid: peerUid) else { return nil }
         lock.lock()

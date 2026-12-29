@@ -74,6 +74,8 @@ final class BunnyBackgroundUploader: NSObject, URLSessionTaskDelegate {
     typealias Progress = @MainActor @Sendable (Double) -> Void
     private var continuations: [Int: CheckedContinuation<Void, Error>] = [:]
     private var progressHandlers: [Int: Progress] = [:]
+    /// Bei fortgesetzten Übertragungen: so viele Bytes waren vorher schon angekommen.
+    private var sentBefore: [Int: Int64] = [:]
     var completionHandler: (() -> Void)?
     private var finalizing = 0
     private var eventsFinished = false
@@ -123,33 +125,143 @@ final class BunnyBackgroundUploader: NSObject, URLSessionTaskDelegate {
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
         guard totalBytesExpectedToSend > 0, let progress = progressHandlers[task.taskIdentifier] else { return }
-        Task { @MainActor in progress(Double(totalBytesSent) / Double(totalBytesExpectedToSend)) }
+        let before = sentBefore[task.taskIdentifier] ?? 0
+        Task { @MainActor in progress(Double(before + totalBytesSent) / Double(before + totalBytesExpectedToSend)) }
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let continuation = continuations.removeValue(forKey: task.taskIdentifier)
-        progressHandlers.removeValue(forKey: task.taskIdentifier)
+        let progress = progressHandlers.removeValue(forKey: task.taskIdentifier)
+        sentBefore.removeValue(forKey: task.taskIdentifier)
         let metadata = task.taskDescription.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         finalizing += 1
         Task { @MainActor in
             defer {
-                if let name = metadata?["fileName"] as? String, !name.contains("/") { try? FileManager.default.removeItem(at: self.directory.appendingPathComponent(name)) }
                 self.finalizing -= 1
                 self.finishEventsIfPossible()
             }
             do {
-                if let error { throw error }
-                guard (task.response as? HTTPURLResponse)?.statusCode == 204,
-                      let payload = metadata?["payload"] as? [String: Any] else {
-                    throw NSError(domain: "BunnyUpload", code: 4, userInfo: [NSLocalizedDescriptionKey: NSLocalizedString("upload_state_failed", comment: "Upload failed")])
+                if (task.response as? HTTPURLResponse)?.statusCode != 204 || error != nil {
+                    // Abgebrochene Übertragung: Der Server weiß, wie viel schon da ist. Nur der Rest wird noch gesendet.
+                    if try await self.resume(task, error: error, metadata: metadata, continuation: continuation, progress: progress) { return }
                 }
-                _ = try await Functions.functions(region: "europe-west3").httpsCallable("finalizeShortUpload").call(payload)
-                if let shortData = payload["shortData"] as? [String: Any], let id = payload["shortId"] as? String {
-                    var video = ShortVideo(id: id, data: shortData)
-                    video.processingStatus = "processing"
-                    VideoUploadStatus.shared.update(video)
-                }
+                guard let payload = metadata?["payload"] as? [String: Any] else { throw Self.failure }
+                try await Self.finalize(payload)
+                self.removeFile(metadata)
+                self.report(metadata, status: "processing")
                 continuation?.resume()
-            } catch { continuation?.resume(throwing: error) }
+            } catch {
+                self.removeFile(metadata)
+                // Ohne wartende Oberfläche (App wurde zwischendurch beendet) zeigt sonst niemand den Fehler an.
+                if continuation == nil { self.report(metadata, status: "failed") }
+                continuation?.resume(throwing: error)
+            }
+        }
+    }
+
+    private static let maxResumes = 6
+    private static var failure: NSError {
+        NSError(domain: "BunnyUpload", code: 4, userInfo: [NSLocalizedDescriptionKey: NSLocalizedString("upload_state_failed", comment: "Upload failed")])
+    }
+
+    @MainActor private func removeFile(_ metadata: [String: Any]?) {
+        guard let name = metadata?["fileName"] as? String, !name.contains("/") else { return }
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+    }
+
+    @MainActor private func report(_ metadata: [String: Any]?, status: String) {
+        guard let payload = metadata?["payload"] as? [String: Any], let shortData = payload["shortData"] as? [String: Any], let id = payload["shortId"] as? String else { return }
+        var video = ShortVideo(id: id, data: shortData)
+        video.processingStatus = status
+        VideoUploadStatus.shared.update(video)
+    }
+
+    /// Das Video ist schon beim Anbieter. Eine kurze Störung beim Abschluss darf es nicht verwerfen; der Server nimmt Wiederholungen an.
+    private static func finalize(_ payload: [String: Any]) async throws {
+        var pauses: [UInt64] = [2, 4, 8, 16]
+        while true {
+            do {
+                _ = try await Functions.functions(region: "europe-west3").httpsCallable("finalizeShortUpload").call(payload)
+                return
+            } catch {
+                let failure = error as NSError
+                // Fachliche Absagen (ungültig, nicht gefunden, keine Rechte, Voraussetzung fehlt, abgemeldet) ändern sich durch Warten nicht.
+                let isFinal = failure.domain == FunctionsErrorDomain && [3, 5, 7, 9, 16].contains(failure.code)
+                guard !isFinal, !pauses.isEmpty else { throw error }
+                try await Task.sleep(nanoseconds: pauses.removeFirst() * 1_000_000_000)
+            }
+        }
+    }
+
+    /// true, wenn der Rest in einer neuen Übertragung läuft; false, wenn beim Server schon alles angekommen ist.
+    @MainActor private func resume(_ task: URLSessionTask, error: Error?, metadata: [String: Any]?,
+                                   continuation: CheckedContinuation<Void, Error>?, progress: Progress?) async throws -> Bool {
+        let failure: Error = error ?? Self.failure
+        let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+        let attempt = (metadata?["resumes"] as? NSNumber)?.intValue ?? 0
+        guard (error as NSError?)?.code != NSURLErrorCancelled, error != nil || status == 409 || status == 423 || status >= 500, attempt < Self.maxResumes,
+              var metadata, let name = metadata["fileName"] as? String, !name.contains("/"),
+              let original = task.originalRequest, let url = original.url else { throw failure }
+        let file = directory.appendingPathComponent(name)
+        // `base` = Stelle im ganzen Video, an der diese Datei beginnt.
+        let base = (metadata["base"] as? NSNumber)?.int64Value ?? 0
+        guard let size = (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value, size > 0 else { throw failure }
+        let total = base + size
+        guard let offset = await Self.offset(url: url, like: original), offset >= base, offset <= total else { throw failure }
+        if offset == total { return false }
+
+        var nextFile = file
+        if offset > base {
+            nextFile = directory.appendingPathComponent(UUID().uuidString + ".mp4")
+            let target = nextFile
+            do { try await Task.detached { try Self.copyRest(of: file, from: UInt64(offset - base), to: target) }.value }
+            catch { try? FileManager.default.removeItem(at: target); throw error }
+            try? FileManager.default.removeItem(at: file)
+            metadata["fileName"] = nextFile.lastPathComponent
+        }
+        metadata["base"] = NSNumber(value: offset)
+        // Nur Versuche ohne Fortschritt zählen.
+        metadata["resumes"] = NSNumber(value: offset > base ? 0 : attempt + 1)
+        var request = original
+        request.setValue(String(offset), forHTTPHeaderField: "Upload-Offset")
+        let next = session.uploadTask(with: request, fromFile: nextFile)
+        next.taskDescription = String(data: try JSONSerialization.data(withJSONObject: metadata), encoding: .utf8)
+        if let continuation { continuations[next.taskIdentifier] = continuation }
+        if let progress { progressHandlers[next.taskIdentifier] = progress }
+        sentBefore[next.taskIdentifier] = offset
+        next.resume()
+        return true
+    }
+
+    /// Fragt, wie viele Bytes der Server schon hat (TUS: HEAD → `Upload-Offset`).
+    private static func offset(url: URL, like original: URLRequest) async -> Int64? {
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 30
+        for header in ["Tus-Resumable", "AuthorizationSignature", "AuthorizationExpire", "LibraryId", "VideoId"] {
+            request.setValue(original.value(forHTTPHeaderField: header), forHTTPHeaderField: header)
+        }
+        for pause in [1, 3, 6, 12] as [UInt64] {
+            try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
+            guard let (_, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { continue }
+            if (200..<300).contains(http.statusCode), let value = http.value(forHTTPHeaderField: "Upload-Offset") { return Int64(value) }
+            if [401, 403, 404, 410].contains(http.statusCode) { return nil }
+        }
+        return nil
+    }
+
+    private static func copyRest(of source: URL, from start: UInt64, to target: URL) throws {
+        guard FileManager.default.createFile(atPath: target.path, contents: nil) else { throw failure }
+        let input = try FileHandle(forReadingFrom: source), output = try FileHandle(forWritingTo: target)
+        defer { try? input.close(); try? output.close() }
+        try input.seek(toOffset: start)
+        while true {
+            let more = try autoreleasepool { () -> Bool in
+                guard let data = try input.read(upToCount: 1 << 20), !data.isEmpty else { return false }
+                try output.write(contentsOf: data)
+                return true
+            }
+            if !more { return }
         }
     }
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

@@ -66,7 +66,7 @@ import FirebaseFunctions
     private var distance = 0.0
     private var rideStartedAt = Date()
     private var maxSpeed = 0.0
-    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0;status=featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.","Ride active – location stays on this device.") }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateOfflineRelay() } }
+    private var rideId: String? { didSet { if rideId != nil && oldValue == nil { rideStartedAt = Date(); maxSpeed = 0;status=featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.","Ride active – location stays on this device.") }; rideActive = rideId != nil; if rideId == nil { rideCheck = nil }; updateMotionSensor(); updateOfflineRelay() } }
     private var incidentId: String?
     /// true, sobald der lokale Alarm läuft – unabhängig davon, ob der Server schon geantwortet hat.
     private var localAlert = false
@@ -74,7 +74,9 @@ import FirebaseFunctions
     private var alertGeneration = 0
     private var rideAutomatic = false
     private var lastMoving = 0.0
-    private var watching = false
+    private var watching = false { didSet { if watching != oldValue { updateMotionSensor() } } }
+    /// Eingestellter Messabstand des Bewegungssensors; nil = aus.
+    private var motionInterval: TimeInterval?
     private var automaticAllowed = false
     private var fallDetectionEnabled = false
     private var fallOptIn = false
@@ -85,6 +87,34 @@ import FirebaseFunctions
         fallDetectionEnabled = enabled
         if let optIn { fallOptIn = optIn }
         if !enabled { recognition = RideRecognition() }
+        updateMotionSensor()
+    }
+    /// Der Bewegungssensor misst nur so schnell, wie es gerade nötig ist: 50-mal je Sekunde für die Sturzerkennung,
+    /// 5-mal für Fahrtstatus und automatischen Fahrtbeginn, sonst (nur aufzeichnen, SOS ohne Fahrt) gar nicht.
+    private func updateMotionSensor() {
+        let riding = rideId != nil && !recordOnly
+        let wanted: TimeInterval? = riding ? (fallDetectionEnabled ? 0.02 : 0.2) : rideId == nil && watching ? 0.2 : nil
+        guard wanted != motionInterval else { return }
+        motionInterval = wanted
+        motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates()
+        guard let wanted else { return }
+        if motion.isDeviceMotionAvailable {
+            motion.deviceMotionUpdateInterval = wanted
+            motion.startDeviceMotionUpdates(to: .main) { [weak self] sample, _ in
+                guard let sample else { return }
+                let x = sample.userAcceleration.x + sample.gravity.x, y = sample.userAcceleration.y + sample.gravity.y, z = sample.userAcceleration.z + sample.gravity.z
+                let m = sqrt(x*x + y*y + z*z)
+                Task { @MainActor in if m > 0 { self?.recognition.motion(at: sample.timestamp, g: m, ux: x/m, uy: y/m, uz: z/m) } }
+            }
+        } else if motion.isAccelerometerAvailable {
+            motion.accelerometerUpdateInterval = wanted
+            motion.startAccelerometerUpdates(to: .main) { [weak self] sample, _ in
+                guard let sample else { return }
+                let a = sample.acceleration
+                let m = sqrt(a.x*a.x + a.y*a.y + a.z*a.z)
+                Task { @MainActor in if m > 0 { self?.recognition.motion(at: sample.timestamp, g: m, ux: a.x/m, uy: a.y/m, uz: a.z/m) } }
+            }
+        }
     }
     private var learnedAverage = 0.0
     private var learnedKey = ""
@@ -162,23 +192,7 @@ import FirebaseFunctions
                 location.allowsBackgroundLocationUpdates = true; location.startUpdatingLocation()
                 location.requestLocation()
             }
-            if motion.isDeviceMotionAvailable {
-                motion.deviceMotionUpdateInterval = 0.02
-                motion.startDeviceMotionUpdates(to: .main) { [weak self] sample, _ in
-                    guard let sample else { return }
-                    let x = sample.userAcceleration.x + sample.gravity.x, y = sample.userAcceleration.y + sample.gravity.y, z = sample.userAcceleration.z + sample.gravity.z
-                    let m = sqrt(x*x + y*y + z*z)
-                    Task { @MainActor in if m > 0 { self?.recognition.motion(at: sample.timestamp, g: m, ux: x/m, uy: y/m, uz: z/m) } }
-                }
-            } else if motion.isAccelerometerAvailable {
-                motion.accelerometerUpdateInterval = 0.02
-                motion.startAccelerometerUpdates(to: .main) { [weak self] sample, _ in
-                    guard let sample else { return }
-                    let a = sample.acceleration
-                    let m = sqrt(a.x*a.x + a.y*a.y + a.z*a.z)
-                    Task { @MainActor in if m > 0 { self?.recognition.motion(at: sample.timestamp, g: m, ux: a.x/m, uy: a.y/m, uz: a.z/m) } }
-                }
-            }
+            updateMotionSensor()
             running = true
             if mode != .alert { status = mode == .automatic ? featureText("Automatischer Start bereit · wartet auf Fahrt","Automatic start ready · waiting for a ride") : featureText("Fahrt aktiv – Standort bleibt auf dem Gerät.", "Ride active – location stays on this device.") }
             startTimer()
@@ -456,8 +470,8 @@ import FirebaseFunctions
                     }
                 }
             }
-        } else if rideId != nil && rideAutomatic && now - lastMoving > 600 {
-            // Fahrtende: automatisch gestartete Fahrt, seit 10 Minuten keine Bewegung.
+        } else if rideId != nil && now - lastMoving > (rideAutomatic ? 600 : 7200) {
+            // Fahrtende ohne Bewegung: automatisch gestartet nach 10 Minuten, selbst gestartet nach zwei Stunden (wie Android).
             await finish(keepWatching:watching && automaticAllowed)
         } else if rideId != nil && !recordOnly && fallDetectionEnabled && motionAvailable && recognition.possibleFall(at:now) { startLocalAlert(automatic:true) }
         publishRideCheck(now: now)
@@ -512,9 +526,13 @@ import FirebaseFunctions
         featureText("Hier beendet, aber der Server weiß es noch nicht. Die App versucht es weiter. Sag deinen Kontakten am besten selbst Bescheid.", "Ended here, but the server does not know yet. The app keeps trying. Best tell your contacts yourself.")
     }
     func finish(keepWatching:Bool=false) async {
-        if localAlert { await cancelAlert() }
         if rideId != nil && !recordOnly { LocalRideSettings.learn(seconds:movingSeconds,meters:distance) }
-        if keepWatching {
+        if localAlert {
+            // Ein laufendes SOS bleibt bestehen; es endet nur über „Mir geht’s gut“, den Ablauf oder den Server (wie Android).
+            storeRide()
+            rideId=nil;previous=nil;recognition=RideRecognition();distance=0;movingSeconds=0
+            recordOnly=false;route=[];routePoint=nil;rideAutomatic=false;watching=keepWatching
+        }else if keepWatching {
             storeRide()
             rideId=nil;rideCheck=nil;previous=nil;recognition=RideRecognition();distance=0;movingSeconds=0
             status=featureText("Automatischer Start bereit · wartet auf Fahrt","Automatic start ready · waiting for a ride")
@@ -529,9 +547,10 @@ import FirebaseFunctions
         RideLiveActivity.end()
         recordOnly = false; route = []; routePoint = nil
         CountdownAudio.shared.stop(key:"caller")
-        timer?.invalidate(); timer = nil; motion.stopDeviceMotionUpdates(); motion.stopAccelerometerUpdates(); location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
+        timer?.invalidate(); timer = nil; location.stopUpdatingLocation(); location.allowsBackgroundLocationUpdates = false
         recognition = RideRecognition()
         latest = nil; previous = nil; running = false; rideId = nil; incidentId = nil; localAlert = false; alertGeneration += 1; delivery = ""; rideAutomatic = false; hasAlert = false; countdownEndsAt = nil; CountdownAudio.shared.stop(key:"caller"); watching = false; pendingMode = nil
+        updateMotionSensor()
         updateOfflineRelay()
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
     }

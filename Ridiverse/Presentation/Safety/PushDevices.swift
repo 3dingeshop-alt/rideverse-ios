@@ -49,9 +49,11 @@ import UserNotifications
     func stop(key:String) {
         deadlines.removeValue(forKey:key)
         updateSystemAlarm()
-        stops.removeValue(forKey:key)?.cancel();players.removeValue(forKey:key)?.stop()
+        stops.removeValue(forKey:key)?.cancel();
+        let player=players.removeValue(forKey:key);player?.stop()
         AlarmAttention.shared.stop(key)
-        if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
+        // Nur abschalten, wenn hier wirklich ein Ton lief: Sonst bräche jeder Takt der Fahrt Musik und Videoton ab.
+        if player != nil,players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
     }
     func stopAll() {for key in Set(players.keys).union(deadlines.keys){stop(key:key)};systemAlarm=nil;SystemSafetyAlarm.stop()}
 }

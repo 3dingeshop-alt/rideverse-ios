@@ -92,20 +92,16 @@ struct FriendPin: Identifiable {
 }
 
 @MainActor
-final class FriendsMapModel: NSObject, ObservableObject, CLLocationManagerDelegate {
+final class FriendsMapModel: ObservableObject {
     @Published var friends: [FriendPin] = []
     @Published var friendCount = 0
     @Published var myExpiresAt: Double = 0
     @Published var busy = false
     @Published var message: String?
     private let functions = Functions.functions(region: "europe-west3")
-    private let manager = CLLocationManager()
-    private var pendingDuration: Int?
-    private var oneShotContinuation: CheckedContinuation<CLLocation?, Never>?
+    private let locator = CurrentLocationOnce()
 
     var sharing: Bool { myExpiresAt > Date().timeIntervalSince1970 * 1000 }
-
-    override init() { super.init(); manager.delegate = self; manager.desiredAccuracy = kCLLocationAccuracyHundredMeters }
 
     private func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         try await functions.httpsCallable(name).call(data).data as? [String: Any] ?? [:]
@@ -124,22 +120,6 @@ final class FriendsMapModel: NSObject, ObservableObject, CLLocationManagerDelega
         } catch { message = error.localizedDescription }
     }
 
-    private func currentLocation() async -> CLLocation? {
-        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization(); try? await Task.sleep(nanoseconds: 1_500_000_000) }
-        guard [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) else { return nil }
-        return await withCheckedContinuation { continuation in
-            oneShotContinuation = continuation
-            manager.requestLocation()
-        }
-    }
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        Task { @MainActor in oneShotContinuation?.resume(returning: locations.last); oneShotContinuation = nil }
-    }
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in oneShotContinuation?.resume(returning: nil); oneShotContinuation = nil }
-    }
-
     private func payload(_ location: CLLocation) -> [String: Any] {
         ["latitude": location.coordinate.latitude, "longitude": location.coordinate.longitude,
          "accuracy": min(200, max(0, location.horizontalAccuracy)), "capturedAt": location.timestamp.timeIntervalSince1970 * 1000]
@@ -147,8 +127,12 @@ final class FriendsMapModel: NSObject, ObservableObject, CLLocationManagerDelega
 
     func start(durationMinutes: Int) async {
         busy = true; message = nil; defer { busy = false }
-        guard let location = await currentLocation() else {
-            message = featureText("Ohne Standortberechtigung kann nichts freigegeben werden.", "Nothing can be shared without location permission."); return
+        guard let location = await locator.fetch() else {
+            let allowed = [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus)
+            message = allowed
+                ? featureText("Dein Standort wurde gerade nicht gefunden. Versuch es im Freien noch einmal.", "Your location could not be found right now. Try again outdoors.")
+                : featureText("Ohne Standortberechtigung kann nichts freigegeben werden.", "Nothing can be shared without location permission.")
+            return
         }
         do {
             let result = try await call("shareFriendLocation", ["location": payload(location), "durationMinutes": durationMinutes])
@@ -158,7 +142,7 @@ final class FriendsMapModel: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func update() async {
-        guard sharing, let location = await currentLocation() else { return }
+        guard sharing, let location = await locator.fetch() else { return }
         _ = try? await call("shareFriendLocation", ["location": payload(location)])
     }
 
