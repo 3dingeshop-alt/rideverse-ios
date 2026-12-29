@@ -32,7 +32,8 @@ struct ClubTabContent: View {
 
     @ViewBuilder private var posts: some View {
         if model.isMember { addButton(featureText("Beitrag schreiben", "Write a post"), icon: "square.and.pencil") { composing = true } }
-        if model.posts.isEmpty {
+        if model.postsFailed { loadFailed(featureText("Die Beiträge konnten nicht geladen werden.", "The posts could not be loaded.")) }
+        else if model.posts.isEmpty {
             empty(model.isMember ? featureText("Noch keine Beiträge. Zeig den anderen dein letztes Projekt oder eure letzte Tour.", "No posts yet. Show the others your latest project or your last tour.")
                                  : featureText("Noch keine Beiträge.", "No posts yet."))
         }
@@ -69,7 +70,8 @@ struct ClubTabContent: View {
 
     @ViewBuilder private var garage: some View {
         if model.isMember { addButton(featureText("Mein Fahrzeug zeigen", "Show my vehicle"), icon: "plus") { addingVehicle = true } }
-        if model.vehicles.isEmpty {
+        if model.vehiclesFailed { loadFailed(featureText("Die Fahrzeuge konnten nicht geladen werden.", "The vehicles could not be loaded.")) }
+        else if model.vehicles.isEmpty {
             empty(featureText("Noch keine Fahrzeuge. Deine private Garage bleibt privat – hier erscheint nur, was du selbst einstellst.",
                               "No vehicles yet. Your private garage stays private – only what you add here is shown."))
         }
@@ -108,7 +110,8 @@ struct ClubTabContent: View {
 
     @ViewBuilder private var gallery: some View {
         let pictures = model.posts.filter { $0.imageUrl != nil }
-        if pictures.isEmpty { empty(featureText("Noch keine Bilder. Bilder aus den Beiträgen erscheinen hier.", "No pictures yet. Pictures from posts show up here.")) }
+        if model.postsFailed { loadFailed(featureText("Die Bilder konnten nicht geladen werden.", "The pictures could not be loaded.")) }
+        else if pictures.isEmpty { empty(featureText("Noch keine Bilder. Bilder aus den Beiträgen erscheinen hier.", "No pictures yet. Pictures from posts show up here.")) }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
             ForEach(pictures) { post in
                 NavigationLink {
@@ -133,6 +136,7 @@ struct ClubTabContent: View {
     }
 
     @ViewBuilder private var members: some View {
+        if model.isOwner && model.requestsFailed { loadFailed(featureText("Offene Anfragen konnten nicht geladen werden.", "Open requests could not be loaded.")) }
         if model.isOwner && !model.requests.isEmpty {
             Text(featureText("ANFRAGEN", "REQUESTS")).font(.footnote.weight(.heavy)).tracking(1.2).foregroundColor(AppColor.textSecondary)
             ForEach(model.requests) { person in requestRow(person) }
@@ -184,6 +188,15 @@ struct ClubTabContent: View {
     }
 
     // MARK: Bausteine
+
+    private func loadFailed(_ text: String) -> some View {
+        HStack(spacing: RVSpacing.s) {
+            Label(text, systemImage: "wifi.exclamationmark").font(.subheadline).foregroundColor(AppColor.warning)
+            Spacer(minLength: 0)
+            Button(featureText("Erneut", "Retry")) { Task { await model.load(clubId) } }.font(.subheadline.weight(.bold)).foregroundColor(AppColor.accent)
+        }
+        .padding(.vertical, RVSpacing.m)
+    }
 
     private func empty(_ text: String) -> some View {
         Text(text).font(.subheadline).foregroundColor(AppColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, RVSpacing.m)

@@ -50,6 +50,7 @@ struct CameraScreen: View {
     @State private var askDelete = false
     @State private var askClose = false
     @State private var message: String?
+    @State private var blurRetry = false
     @State private var draftThumbnail: UIImage?
 
     private var recorded: Double { clips.reduce(0) { $0 + $1.duration } }
@@ -130,6 +131,7 @@ struct CameraScreen: View {
         .onChange(of: showSounds) { open in if open { camera.releaseMicrophone() } }
         .onChange(of: sound) { value in if !showSounds { camera.configureAudio(withSound: value != nil) } }
         .onChange(of: camera.switching) { busy in
+            if !busy && blurRetry { blurRetry = false; if !camera.blurOn { message = blurProblem } }
             if busy { if !pendingFocus { focusPoint = nil } } else if pendingFocus { Task { await focusAfterSwitch() } }
         }
     }
@@ -197,7 +199,7 @@ struct CameraScreen: View {
         focusPoint = point
         focusId += 1
         RVHaptic.light()
-        if autoBlur && camera.blurSupported && !camera.blurOn && !camera.isRecording {
+        if autoBlur && camera.blurState == .ready && !camera.blurOn && !camera.isRecording {
             // Der Wechsel in die Unschärfe baut die Kamera kurz um; danach wird auf dieselbe Stelle scharf gestellt.
             pendingFocus = true
             camera.setBlur(true)
@@ -344,13 +346,31 @@ struct CameraScreen: View {
     }
 
     private func toggleBlur() {
-        guard camera.blurSupported else {
-            message = featureText("Den unscharfen Hintergrund gibt es ab iOS 26 auf neueren iPhones. Antippen stellt trotzdem scharf.",
-                                  "Background blur needs iOS 26 and a newer iPhone. Tapping still sets the focus.")
+        guard !camera.isRecording else {
+            message = featureText("Während der Aufnahme lässt sich die Unschärfe nicht umschalten.", "Blur cannot be switched while recording.")
             return
         }
-        autoBlur = !camera.blurOn
-        camera.setBlur(!camera.blurOn)
+        switch camera.blurState {
+        case .starting: message = featureText("Die Kamera startet noch. Gleich noch einmal antippen.", "The camera is still starting. Tap again in a moment.")
+        case .ready:
+            autoBlur = !camera.blurOn
+            blurRetry = autoBlur
+            camera.setBlur(!camera.blurOn)
+        case .failed:
+            // Neuer Versuch; klappt er nicht, erklärt `blurProblem`, woran es liegt.
+            autoBlur = true
+            blurRetry = true
+            camera.setBlur(true)
+        case .otherSide: message = featureText("Auf dieser Seite bietet dein iPhone die Unschärfe nicht an. Dreh die Kamera um, dort geht sie.", "Your iPhone does not offer blur on this side. Flip the camera, it works there.")
+        case .needsUpdate: message = featureText("Die Unschärfe braucht iOS 26 oder neuer. Antippen stellt trotzdem scharf.", "Blur needs iOS 26 or newer. Tapping still sets the focus.")
+        case .unsupported: message = blurProblem
+        }
+    }
+
+    /// Mit den Angaben von iOS, damit sich die Ursache an einem Foto dieses Hinweises erkennen lässt.
+    private var blurProblem: String {
+        featureText("iOS stellt der App die Unschärfe gerade nicht bereit. Aufnehmen geht normal weiter.\n\nMach bitte ein Foto von diesem Hinweis:\n",
+                    "iOS is not providing blur to the app right now. Recording works as usual.\n\nPlease take a screenshot of this note:\n") + camera.blurInfo
     }
 
     @ViewBuilder private var hint: some View {

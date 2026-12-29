@@ -35,6 +35,7 @@ struct ClubPoll: Identifiable {
     @Published private(set) var polls: [ClubPoll] = []
     @Published var message: String?
     @Published private(set) var busy = false
+    @Published private(set) var loadFailed = false
     private var voting: Set<String> = []
     let clubId: String
     private let functions = Functions.functions(region: "europe-west3")
@@ -48,7 +49,16 @@ struct ClubPoll: Identifiable {
     }
 
     func load() async {
-        guard let result = try? await call("getClubHub") else { return }
+        let result: [String: Any]
+        do { result = try await call("getClubHub") } catch {
+            // Gibt es die Funktion auf dem Server (noch) nicht, bleibt der Bereich weg. Alles andere ist eine Störung.
+            let failure = error as NSError
+            let missing = [FunctionsErrorCode.notFound.rawValue, FunctionsErrorCode.unimplemented.rawValue, FunctionsErrorCode.permissionDenied.rawValue]
+            let cancelled = Task.isCancelled || failure.code == FunctionsErrorCode.cancelled.rawValue
+            loadFailed = !cancelled && !(failure.domain == FunctionsErrorDomain && missing.contains(failure.code))
+            return
+        }
+        loadFailed = false
         let record = result.featureRecord("notice")
         notice = record.isEmpty ? nil : ClubNotice(text: record.featureString("text"), authorUid: record.featureString("authorUid"), at: record.featureNumber("at"))
         polls = result.featureRows("polls").map { ClubPoll($0) }
@@ -125,6 +135,13 @@ struct ClubMemberArea: View {
     var body: some View {
         VStack(alignment: .leading, spacing: RVSpacing.m) {
             if let notice = hub.notice { noticeCard(notice) }
+            if hub.loadFailed {
+                HStack(spacing: RVSpacing.s) {
+                    Text(featureText("Ankündigung und Abstimmungen konnten nicht geladen werden.", "Announcement and polls could not be loaded.")).font(.footnote).foregroundColor(AppColor.warning)
+                    Spacer(minLength: 0)
+                    Button(featureText("Erneut", "Retry")) { Task { await hub.load() } }.font(.footnote.weight(.bold)).foregroundColor(AppColor.accent)
+                }
+            }
             if let ride = social.rides.first { nextRide(ride) }
             ClubSocialLinks(clubId: clubId, name: name, myUid: myUid, isOwner: isOwner)
             if hub.available {

@@ -144,6 +144,10 @@ struct SafetyView: View {
             NavigationLink { SafetySetupView(vm:vm) } label: { Text(featureText("SOS einrichten","Set up SOS")).font(.headline).frame(maxWidth:.infinity,minHeight:44) }
             VStack(spacing: 0) {
                 RVGroup {
+                    NavigationLink { SafetyDrillView(safety: vm.safety) } label: {
+                        RVListRow(icon: "bell.and.waves.left.and.right", title: featureText("Probealarm", "Practice alarm"), subtitle: featureText("Ausprobieren, ohne dass etwas gesendet wird", "Try it without anything being sent"))
+                    }.buttonStyle(.plain)
+                    RVDivider()
                     NavigationLink { SafetyRideView(vm: vm) } label: {
                         RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt", "Ride"), subtitle: featureText("Starten, Status, automatischer Start", "Start, status, automatic start"))
                     }.buttonStyle(.plain)
@@ -194,6 +198,10 @@ private struct SafetySOSCard:View {
     private func cancelSos() { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
     var body:some View {
         VStack(spacing:14) {
+            if ride.stopUnconfirmed {
+                Label(RideSafetyMonitor.stopUnconfirmedText, systemImage: "wifi.exclamationmark")
+                    .font(.footnote).foregroundColor(AppColor.warning).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
                 SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
                 CaretakerStatusView(incident:vm.safety.featureRecord("incident"))

@@ -106,7 +106,7 @@ struct ProfileMediaGrid:View {
         AppColor.surface
         .aspectRatio(0.75,contentMode:.fit)
         .overlay {
-            if let image,let url=URL(string:image) {CachedAsyncImage(url:url){phase in
+            if let image,let url=URL(string:image) {CachedAsyncImage(url:url,maxPixels:720){phase in
                 if let loaded=phase.image {loaded.resizable().scaledToFill()}
                 else { placeholder(title,symbol) }
             }}

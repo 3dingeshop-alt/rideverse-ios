@@ -28,6 +28,25 @@ import FirebaseFunctions
     /// Übermittlungsstand: "" · PENDING (lokal aktiv, Server wird angefragt) · RETRYING · CONFIRMED (Server hat den Alarm registriert).
     @Published var delivery = ""
     @Published var repeatWarning = false
+    /// Der Server antwortet, nimmt das SOS aber nicht an (statt: kein Netz).
+    @Published private(set) var serverTrouble = false
+    /// Wichtiges Ergebnis, das als Vollbild stehen bleibt, bis es bestätigt wird.
+    enum Notice: Equatable {
+        /// SOS war gar nicht möglich (z. B. kein bestätigter Kontakt).
+        case blocked(String)
+        /// Hier beendet, vom Server aber noch nicht bestätigt.
+        case stopUnconfirmed
+    }
+    @Published var notice: Notice?
+    /// Vor dem letzten Beenden der App lief ein SOS; der Nutzer entscheidet, ob es weitergeht.
+    @Published private(set) var resumable: SOSActiveRecord?
+    /// Hier beendet, vom Server aber noch nicht bestätigt.
+    @Published private(set) var stopUnconfirmed = false
+    private var resuming: SOSActiveRecord?
+    private var stopToken = 0
+    private var stopCalling = false
+    /// Zuletzt beim Server beendeter Alarm: Diese Nummer zählt nie als neuer Alarm.
+    private var stoppedIncident: String?
     /// Ob gerade eine Fahrt läuft (sichtbare Statusanzeige im SOS-Tab, auf der SOS-Startseite und im Fahrt-Bereich).
     @Published var rideActive = false
     private let location = CLLocationManager()
@@ -105,7 +124,7 @@ import FirebaseFunctions
         guard AppSwitches.sosEnabled else { status = featureText("Die SOS-Funktion ist ausgeschaltet (SOS einrichten).", "The SOS function is switched off (Set up SOS)."); return }
         if mode != .alert && !AppSwitches.locationEnabled { status = AppSwitches.locationOffText; return }
         // SOS reagiert sofort lokal (Countdown, Warnton, Vollbild); der Server wird parallel angefragt.
-        if mode == .alert { startLocalAlert(automatic: false) } else { AlarmAttention.prepareFlash() }
+        if mode == .alert { startLocalAlert(automatic: resuming?.automatic ?? false, resuming: resuming) } else { AlarmAttention.prepareFlash() }
         do {
             if mode == .alert {
                 // Nur der Zeitversatz zum Server; der Alarm wartet nicht darauf.
@@ -202,43 +221,68 @@ import FirebaseFunctions
         return ["latitude":latest.coordinate.latitude,"longitude":latest.coordinate.longitude,"accuracy":latest.horizontalAccuracy,"capturedAt":(latest.timestamp.timeIntervalSince1970 + serverOffset)*1000]
     }
     /// Startet den Alarm lokal und sofort; die Serveranfrage läuft parallel in submitAlert.
-    private func startLocalAlert(automatic: Bool) {
+    /// `resuming`: ein SOS, das vor einem App-Neustart lief; die schon vergangene Zeit zählt mit.
+    private func startLocalAlert(automatic: Bool, resuming: SOSActiveRecord? = nil) {
         guard !localAlert, signedIn else { return }
         localAlert = true; alertGeneration += 1
         repeatWarning = false
+        notice = nil; resumable = nil; serverTrouble = false
+        dropPendingStop()
+        let startedAt = resuming?.startedAt ?? Date()
+        if let uid = ownerUid { SOSStore.active = SOSActiveRecord(uid: uid, startedAt: startedAt, automatic: automatic, incidentId: resuming?.incidentId) }
         let generation = alertGeneration
         let now = ProcessInfo.processInfo.systemUptime
         // Abbruchfrist: 60 s beim SOS-Knopf, 30 s bei erkanntem Sturz. Maßgeblich ist der Server, sobald er antwortet.
         let countdown: TimeInterval = automatic ? 30 : 60
-        alertStarted = now; dispatchAt = now + countdown; alertEnd = now + 7200
-        hasAlert = true; countdownIsFall = automatic; countdownEndsAt = Date().addingTimeInterval(countdown); delivery = "PENDING"
-        CountdownAudio.shared.start(key:"caller", seconds:countdown)
-        AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
+        alertStarted = now - max(0, Date().timeIntervalSince(startedAt))
+        dispatchAt = alertStarted + countdown; alertEnd = alertStarted + SOSActiveRecord.lifetime
+        let remaining = dispatchAt - now
+        hasAlert = true; countdownIsFall = automatic; countdownEndsAt = remaining > 0 ? Date().addingTimeInterval(remaining) : nil; delivery = "PENDING"
+        if remaining > 0 {
+            CountdownAudio.shared.start(key:"caller", seconds:remaining)
+            AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
+        }
         status = featureText("SOS läuft – Übermittlung wird gestartet. Jetzt abbrechen, wenn es dir gut geht.", "SOS running – submitting now. Cancel if you are safe.")
         let content = UNMutableNotificationContent(); content.title = "RideVerse SOS"; content.body = automatic
             ? featureText("Möglicher Notfall: Du hast 30 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 30 seconds to cancel. Open RideVerse and tap I am safe.")
             : featureText("Möglicher Notfall: Du hast 60 Sekunden zum Abbrechen. Öffne RideVerse und tippe auf „Mir geht’s gut“.", "Possible incident: you have 60 seconds to cancel. Open RideVerse and tap I am safe."); content.sound = .default; content.interruptionLevel = .timeSensitive
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil))
+        if resuming == nil { UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"rideverse-safety-alert",content:content,trigger:nil)) }
         SOSLiveActivity.sync(endsAt: countdownEndsAt, isFall: automatic)
         startTimer()
-        Task { await submitAlert(generation: generation, automatic: automatic) }
-    }
-    private func isDefinitive(_ error: Error) -> Bool {
-        let nsError = error as NSError
-        guard nsError.domain == FunctionsErrorDomain, let code = FunctionsErrorCode(rawValue: nsError.code) else { return false }
-        return [.permissionDenied, .failedPrecondition, .invalidArgument, .unauthenticated, .resourceExhausted].contains(code)
+        Task { await submitAlert(generation: generation, automatic: automatic, known: resuming?.incidentId) }
     }
     /// Server-Alarm mit Wiederholungen. Der Server legt je Konto höchstens einen aktiven Alarm an (idempotent), Wiederholungen
     /// erzeugen also keine doppelten Alarme. Nach einem Abbruch wird eine verspätete Antwort nie wieder aktiviert.
-    private func submitAlert(generation: Int, automatic: Bool) async {
+    /// `known`: Nummer eines schon bestätigten Alarms. Dann wird nur nachgesehen, ob er noch läuft, und kein neuer angelegt.
+    private func submitAlert(generation: Int, automatic: Bool, known: String? = nil) async {
+        // Ein gerade laufender Abbruch des vorigen Alarms darf diesen nicht mehr treffen.
+        for _ in 0..<10 where stopCalling { try? await Task.sleep(nanoseconds: 500_000_000) }
         var attempt = 0
         while generation == alertGeneration {
             do {
-                var data: [String: Any] = ["shareLocationImmediately":true,"automatic":automatic,"localElapsedMs":max(0,(ProcessInfo.processInfo.systemUptime - alertStarted)*1000)]; if let coordinate = coordinate() { data["location"] = coordinate }
-                let response = try await api.call("triggerSafetyAlert", data)
+                let response: [String: Any]
+                if let known {
+                    let state = try await api.call("getSafetyStatus")
+                    var running = state.featureRecord("incident")
+                    guard generation == alertGeneration else { return }
+                    guard running.featureString("id") == known else {
+                        endLocalAlert()
+                        status = featureText("Dieses SOS ist beim Server schon beendet.", "This SOS has already ended on the server.")
+                        if rideId == nil && !watching { stopLocal() }
+                        return
+                    }
+                    running["incidentId"] = known; running["serverNow"] = state["serverNow"]
+                    response = running
+                } else {
+                    var data: [String: Any] = ["shareLocationImmediately":true,"automatic":automatic,"localElapsedMs":max(0,(ProcessInfo.processInfo.systemUptime - alertStarted)*1000)]; if let coordinate = coordinate() { data["location"] = coordinate }
+                    response = try await api.call("triggerSafetyAlert", data)
+                }
                 let id = response.featureString("incidentId")
-                if generation != alertGeneration { if !localAlert, !id.isEmpty { _ = await stopRemote(id) }; return }
-                incidentId = id; delivery = "CONFIRMED"
+                if generation != alertGeneration { if !localAlert, !id.isEmpty { queueStop(id) }; return }
+                // Der Abbruch des vorigen Alarms kam dazwischen: gleich einen neuen anlegen.
+                if known == nil, id == stoppedIncident { continue }
+                incidentId = id; delivery = "CONFIRMED"; serverTrouble = false
+                SOSStore.active?.incidentId = id
                 lastUpload = 0; uploadedFixAt = 0; lastUploadAttempt = 0
                 repeatWarning = response.featureBool("repeatWarning")
                 OfflineSOS.shared.clearOwnAlert()
@@ -246,44 +290,125 @@ import FirebaseFunctions
                 let serverNow = response.featureNumber("serverNow") > 0 ? response.featureNumber("serverNow") : (Date().timeIntervalSince1970 + serverOffset) * 1000
                 dispatchAt = now + max(0,(response.featureNumber("dispatchAt") - serverNow)/1000)
                 alertEnd = now + max(0,(response.featureNumber("endsAt") - serverNow)/1000)
-                countdownEndsAt = Date().addingTimeInterval(max(0,dispatchAt-now))
+                countdownEndsAt = dispatchAt > now ? Date().addingTimeInterval(dispatchAt-now) : nil
                 status = featureText("SOS beim Server registriert – Kontakte werden nach dem Countdown benachrichtigt.", "SOS registered on the server – contacts are notified after the countdown.")
                 return
             } catch {
                 if generation != alertGeneration { return }
-                if isDefinitive(error) {
-                    localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""
-                    CountdownAudio.shared.stop(key:"caller")
+                let failure = error as NSError
+                let fromServer = failure.domain == FunctionsErrorDomain
+                if known == nil && fromServer && SOSFailure.endsAlert(code: failure.code) {
+                    endLocalAlert()
                     status = featureText("SOS konnte nicht ausgelöst werden: ", "SOS could not be triggered: ") + error.localizedDescription + featureText(" Bei Gefahr 112 rufen.", " Call emergency services if in danger.")
+                    notice = .blocked(error.localizedDescription)
                     if rideId == nil && !watching { stopLocal() }
                     return
                 }
+                serverTrouble = fromServer && SOSFailure.isServerTrouble(code: failure.code)
                 delivery = "RETRYING"
-                status = featureText("Keine Verbindung – SOS NICHT beim Server registriert. Wiederholung läuft. Bei Gefahr 112 rufen.", "No connection – SOS NOT registered on the server. Retrying. Call emergency services if in danger.")
-                try? await Task.sleep(nanoseconds: UInt64(min(8, 2 << min(attempt, 2))) * 1_000_000_000); attempt += 1
+                status = retryText
+                try? await Task.sleep(nanoseconds: UInt64(SOSFailure.delay(afterAttempt: attempt) * 1_000_000_000)); attempt += 1
             }
         }
     }
-    /// Beendet einen Server-Alarm mit Wiederholungen; ohne bekannte ID wird der aktive Alarm erst nachgeschlagen.
-    private func stopRemote(_ knownId: String?) async -> Bool {
-        for attempt in 0..<6 {
-            do {
-                var id = knownId
-                if id == nil {
-                    let state = try await api.call("getSafetyStatus")
-                    let found = state.featureRecord("incident").featureString("id")
-                    if found.isEmpty { return true }
-                    id = found
+
+    /// Ehrlicher Stand, solange der Server den Alarm nicht bestätigt hat.
+    var retryText: String {
+        serverTrouble
+            ? featureText("Der Server nimmt das SOS gerade nicht an. Es wird weiter versucht. Bei Gefahr 112 rufen.", "The server is not accepting the SOS right now. Still trying. Call emergency services if in danger.")
+            : featureText("Keine Verbindung – SOS ist noch NICHT beim Server. Wiederholung läuft. Bei Gefahr 112 rufen.", "No connection – SOS is NOT on the server yet. Retrying. Call emergency services if in danger.")
+    }
+
+    /// Alarm auf diesem Gerät beenden. Dem Server sagt das `queueStop`.
+    private func endLocalAlert() {
+        localAlert = false; alertGeneration += 1; incidentId = nil
+        hasAlert = false; countdownEndsAt = nil; delivery = ""; serverTrouble = false
+        SOSStore.active = nil
+        CountdownAudio.shared.stop(key:"caller")
+        SOSLiveActivity.sync(endsAt: nil, isFall: false)
+    }
+
+    // MARK: - Abbruch beim Server
+
+    /// Der Abbruch wird gemerkt und so lange gesendet, bis der Server ihn bestätigt – auch nach einem Neustart der App.
+    private func queueStop(_ id: String?) {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
+        SOSStore.stop = SOSStopRecord(uid: uid, incidentId: id, requestedAt: Date())
+        runPendingStop()
+    }
+
+    /// Ein neues SOS hat Vorrang: Ein alter Abbruch dürfte es sonst mit beenden (der Server führt je Konto nur einen Alarm).
+    private func dropPendingStop() {
+        stopToken += 1
+        SOSStore.stop = nil
+        stopUnconfirmed = false
+    }
+
+    private func runPendingStop() {
+        stopToken += 1
+        let token = stopToken
+        guard let record = SOSStore.stop, record.uid == Auth.auth().currentUser?.uid else { return }
+        Task {
+            var attempt = 0
+            while token == stopToken, record.uid == Auth.auth().currentUser?.uid {
+                var settled = record.isExpired(now: Date())
+                if !settled { settled = await settleStop(record.incidentId, token: token) }
+                guard token == stopToken else { return }
+                if settled {
+                    SOSStore.stop = nil; stopUnconfirmed = false
+                    if notice == .stopUnconfirmed { notice = nil }
+                    if !localAlert { status = featureText("Sicherheitsmeldung beendet.", "Safety alert ended.") }
+                    return
                 }
-                _ = try await api.call("stopSafetyAlert", ["incidentId": id ?? ""])
-                return true
-            } catch {
-                if isDefinitive(error) { return true }
-                try? await Task.sleep(nanoseconds: UInt64(min(8, 2 << min(attempt, 2))) * 1_000_000_000)
+                stopUnconfirmed = true
+                try? await Task.sleep(nanoseconds: UInt64(SOSFailure.delay(afterAttempt: attempt) * 1_000_000_000)); attempt += 1
             }
         }
-        return false
     }
+
+    /// true, wenn beim Server sicher kein Alarm mehr läuft, den dieser Abbruch meint.
+    private func settleStop(_ known: String?, token: Int) async -> Bool {
+        if let known, await sendStop(known) { return true }
+        guard token == stopToken, let state = try? await api.call("getSafetyStatus") else { return false }
+        let active = state.featureRecord("incident").featureString("id")
+        if active.isEmpty || (known != nil && active != known) { return true }
+        guard known == nil, token == stopToken else { return false }
+        return await sendStop(active)
+    }
+
+    private func sendStop(_ id: String) async -> Bool {
+        stopCalling = true; defer { stopCalling = false }
+        guard (try? await api.call("stopSafetyAlert", ["incidentId": id])) != nil else { return false }
+        stoppedIncident = id
+        // Inzwischen läuft ein neues SOS, und der Server hatte ihm noch den alten Alarm zugeordnet: neu anlegen.
+        if localAlert, incidentId == id {
+            alertGeneration += 1; incidentId = nil; delivery = "PENDING"
+            SOSStore.active?.incidentId = nil
+            let generation = alertGeneration, automatic = countdownIsFall
+            Task { await submitAlert(generation: generation, automatic: automatic) }
+        }
+        return true
+    }
+
+    // MARK: - Nach einem Neustart
+
+    /// Beim Start und nach dem Anmelden: offenen Abbruch weiter senden und ein unterbrochenes SOS anbieten.
+    func restoreAfterLaunch() {
+        guard !localAlert, let uid = Auth.auth().currentUser?.uid else { return }
+        if SOSStore.stop != nil { runPendingStop() }
+        guard let record = SOSStore.active, record.uid == uid else { return }
+        if record.isCurrent(uid: uid, now: Date()) { resumable = record } else { SOSStore.active = nil }
+    }
+
+    func resumeAlert() async {
+        guard let record = resumable else { return }
+        resumable = nil
+        guard !localAlert else { return }
+        resuming = record
+        await begin(mode: .alert)
+        resuming = nil
+    }
+
     private func startTimer() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -315,7 +440,7 @@ import FirebaseFunctions
                 Task { defer{uploading=false}
                     if let response = try? await api.call("updateSafetyLocation", ["incidentId":id,"location":coordinate]),generation==alertGeneration,incidentId==id {
                         lastUpload = ProcessInfo.processInfo.systemUptime; uploadedFixAt = captured
-                        if !response.featureBool("active") { localAlert = false; alertGeneration += 1; incidentId = nil; hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller")
+                        if !response.featureBool("active") { endLocalAlert()
                             // Ohne Fahrt gibt es nichts mehr zu messen: GPS und Sensor aus.
                             if rideId == nil && !watching { stopLocal() }
                         }
@@ -356,17 +481,26 @@ import FirebaseFunctions
     }
     /// Abbrechen wirkt sofort lokal; die Beendigung auf dem Server läuft danach mit Wiederholungen.
     func cancelAlert() async {
-        let id = incidentId, had = localAlert
-        localAlert = false; alertGeneration += 1; incidentId = nil
+        var id = incidentId, had = localAlert
+        // Abbruch, bevor ein unterbrochenes SOS fortgesetzt wurde (z. B. vom Sperrbildschirm nach einem Neustart).
+        if !had, let record = SOSStore.active, record.uid == Auth.auth().currentUser?.uid { id = record.incidentId; had = true }
+        resumable = nil
         OfflineSOS.shared.cancelOwnAlert()
-        hasAlert = false; countdownEndsAt = nil; delivery = ""; CountdownAudio.shared.stop(key:"caller")
+        endLocalAlert()
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["rideverse-safety-alert"])
-        SOSLiveActivity.sync(endsAt: nil, isFall: false)
         guard had || id != nil else { return }
         status = featureText("Sicherheitsmeldung wird beendet …", "Ending safety alert …")
-        let done = await stopRemote(id)
-        status = done ? featureText("Sicherheitsmeldung beendet.", "Safety alert ended.") : featureText("Lokal beendet, aber der Server konnte nicht erreicht werden. Bitte erneut „Mir geht’s gut“ wählen.", "Ended locally, but the server could not be reached. Please tap I am safe again.")
-        if rideId == nil && !watching && !localAlert { stopLocal() }
+        queueStop(id)
+        for _ in 0..<24 {
+            if SOSStore.stop == nil || localAlert { break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard !localAlert else { return }
+        if SOSStore.stop != nil { status = Self.stopUnconfirmedText; notice = .stopUnconfirmed }
+        if rideId == nil && !watching { stopLocal() }
+    }
+    static var stopUnconfirmedText: String {
+        featureText("Hier beendet, aber der Server weiß es noch nicht. Die App versucht es weiter. Sag deinen Kontakten am besten selbst Bescheid.", "Ended here, but the server does not know yet. The app keeps trying. Best tell your contacts yourself.")
     }
     func finish(keepWatching:Bool=false) async {
         if localAlert { await cancelAlert() }
@@ -380,6 +514,8 @@ import FirebaseFunctions
     }
     func disableAutomatic() { watching = false; if rideId == nil && !localAlert { stopLocal() } }
     func stopLocal() {
+        if localAlert { SOSStore.active = nil }
+        resumable = nil
         storeRide()
         RideLiveActivity.end()
         recordOnly = false; route = []; routePoint = nil

@@ -8,6 +8,9 @@ import FirebaseFunctions
     @Published var pins: [RVMapPin] = []
     @Published var located = false
     @Published var message: String?
+    /// Seit wann keine neuen Daten mehr kommen; `nil` = aktuell.
+    @Published private(set) var staleText: String?
+    private var lastLoaded: Date?
     private let functions = Functions.functions(region: "europe-west3")
     private let manager = CLLocationManager()
     private var here: CLLocationCoordinate2D?
@@ -59,6 +62,13 @@ import FirebaseFunctions
         let friends = friendAnswer ?? [:], riders = riderAnswer ?? [:], rides = rideAnswer ?? [:]
         if let allowed = (riders["mayShareWithEveryone"] as? NSNumber)?.boolValue, LiveShare.shared.mayShareWithEveryone != allowed {
             LiveShare.shared.mayShareWithEveryone = allowed
+        }
+        if friendAnswer == nil && riderAnswer == nil && rideAnswer == nil {
+            staleText = lastLoaded.map { featureText("Keine Verbindung · Stand ", "No connection · as of ") + $0.formatted(date: .omitted, time: .shortened) }
+                ?? featureText("Fahrer und Ausfahrten nicht erreichbar", "Riders and rides cannot be reached")
+        } else {
+            lastLoaded = Date()
+            if staleText != nil { staleText = nil }
         }
         // Netzaussetzer: Markierungen dieser Quelle behalten statt sie verschwinden zu lassen.
         let missing = [friendAnswer == nil ? "friend-" : nil, riderAnswer == nil ? "rider-" : nil, rideAnswer == nil ? "ride-" : nil].compactMap { $0 }
@@ -116,6 +126,15 @@ struct MapHomeView: View {
                         RVIconButton(icon: "location.fill", label: featureText("Zu meinem Standort", "Go to my location")) { model.locate(); recenter += 1 }
                         RVIconButton(icon: "arrow.clockwise", label: featureText("Aktualisieren", "Refresh")) { Task { await model.load() } }
                     }.padding(RVSpacing.m)
+                }
+                .overlay(alignment: .topLeading) {
+                    if let text = model.staleText {
+                        Label(text, systemImage: "wifi.exclamationmark").font(.footnote.weight(.semibold)).foregroundColor(AppColor.textPrimary)
+                            .padding(.horizontal, RVSpacing.m).padding(.vertical, RVSpacing.s)
+                            .background(AppColor.surfaceElevated, in: RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                            // Rechts liegen die runden Kartenknöpfe.
+                            .padding(RVSpacing.m).padding(.trailing, RVSpacing.xxxl * 2).allowsHitTesting(false)
+                    }
                 }
                 .frame(minHeight: 240)
                 // Die Bedienfläche liegt weich über der Karte statt hart darunter.
@@ -194,7 +213,11 @@ struct MapHomeView: View {
     }
 
     private var sharingText: String {
-        guard share.enabled else { return featureText("Aus – niemand sieht dich", "Off – nobody sees you") }
+        guard share.enabled else {
+            return share.positionStopPending
+                ? featureText("Aus – der Server bestätigt es noch", "Off – waiting for the server to confirm")
+                : featureText("Aus – niemand sieht dich", "Off – nobody sees you")
+        }
         let names = [share.friends ? featureText("Freunde", "Friends") : nil, share.club ? "Clubs" : nil, share.everyone ? featureText("Alle", "Everyone") : nil]
             .compactMap { $0 }.joined(separator: ", ")
         if share.needsAlways { return featureText("„Standort: Immer“ fehlt", "“Location: Always” missing") }

@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 import ImageIO
 import CryptoKit
+import Combine
+import Network
 
 /// Bild-Cache für Bilder, die nicht ständig neu geladen werden sollen (Garage, später weitere): Arbeitsspeicher + Datei im
 /// Caches-Ordner, nach Adresse (SHA-256). Firebase-Storage-Antworten tragen keine brauchbaren Cache-Kopfzeilen, deshalb
@@ -51,13 +53,17 @@ enum RVImageCache {
         let name = key(url), id = name + "@\(maxPixels)"
         if let hit = cached(url, maxPixels: maxPixels) { return hit }
         let file = directory.appendingPathComponent(name)
-        var data = try? Data(contentsOf: file)
-        if data == nil {
-            // Gleiche Adresse in vielen Zeilen wird nur einmal aus dem Netz geholt.
-            data = await loads.data(from: url)
-            if let data { try? data.write(to: file, options: .atomic) }
+        var decoded = (try? Data(contentsOf: file)).flatMap { downsample($0, maxPixels: maxPixels) }
+        if decoded == nil {
+            // Fehlt oder ist beschädigt. Gleiche Adresse in vielen Zeilen wird nur einmal aus dem Netz geholt.
+            try? FileManager.default.removeItem(at: file)
+            if let data = await loads.data(from: url), let fresh = downsample(data, maxPixels: maxPixels) {
+                // Erst nach dem Dekodieren speichern, sonst bliebe eine kaputte Antwort dauerhaft liegen.
+                try? data.write(to: file, options: .atomic)
+                decoded = fresh
+            }
         }
-        guard let data, let image = downsample(data, maxPixels: maxPixels) else { return nil }
+        guard let image = decoded else { return nil }
         if maxPixels <= avatarPixels { try? image.jpegData(compressionQuality: 0.85)?.write(to: thumbnailFile(name), options: .atomic) }
         remember(image, id)
         return image
@@ -101,6 +107,12 @@ struct CachedAsyncImage<Content: View>: View {
     let maxPixels: Int
     @ViewBuilder let content: (AsyncImagePhase) -> Content
     @State private var phase: AsyncImagePhase
+    /// Adresse des gerade gezeigten Bildes; so bleibt nach einem Wechsel nie das alte Bild stehen.
+    @State private var shown: URL?
+    /// Zählt hoch, wenn ein gescheitertes Bild neu geladen werden soll.
+    @State private var retry = 0
+
+    private struct LoadKey: Equatable { let url: URL?; let retry: Int }
 
     init(url: URL?, maxPixels: Int = RVImageCache.fullPixels, @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
         self.url = url
@@ -108,6 +120,7 @@ struct CachedAsyncImage<Content: View>: View {
         self.content = content
         if let url, let hit = RVImageCache.cached(url, maxPixels: maxPixels) {
             _phase = State(initialValue: .success(Image(uiImage: hit)))
+            _shown = State(initialValue: url)
         } else {
             _phase = State(initialValue: .empty)
         }
@@ -118,21 +131,68 @@ struct CachedAsyncImage<Content: View>: View {
         // Zustand „leer“ gar keine Ansicht (z. B. `if let image = phase.image { … }` ohne else), würde SwiftUI an dieser leeren
         // Ansicht nie `.task` starten – das Bild bliebe dauerhaft leer (Garage-Hintergrund des zuerst angezeigten Fahrzeugs).
         content(phase)
-            .background(Color.clear.task(id: url) { await load() })
+            .background(
+                Color.clear
+                    .task(id: LoadKey(url: url, retry: retry)) { await load() }
+                    .onReceive(RVNetworkReturn.shared.publisher) { if phase.error != nil { retry += 1 } }
+            )
     }
 
     private func load() async {
-        guard let url else { phase = .empty; return }
+        guard let url else { phase = .empty; shown = nil; return }
+        if shown == url, phase.image != nil { return }
+        if let hit = RVImageCache.cached(url, maxPixels: maxPixels) { show(hit, url); return }
+        if phase.image != nil { phase = .empty; shown = nil }
         // Ein Ladeversuch kann beim ersten Aufbau der Ansicht scheitern (Netz noch nicht bereit, Ansicht wird neu aufgebaut).
-        // Deshalb bis zu zwei weitere Versuche, bevor „Fehler“ angezeigt wird. Gescheiterte Versuche werden nicht gespeichert.
-        for attempt in 0..<3 {
-            if let image = await RVImageCache.image(for: url, maxPixels: maxPixels) {
-                phase = .success(Image(uiImage: image))
-                return
-            }
+        // Deshalb bis zu zwei weitere Versuche, bevor „Fehler“ angezeigt wird. Danach, solange das Bild zu sehen ist, noch zwei
+        // späte Versuche (z. B. Vorschaubild eines Videos, das gerade erst verarbeitet wird).
+        for pause in [1.5, 1.5, 20, 60, 0] {
+            let image = await RVImageCache.image(for: url, maxPixels: maxPixels)
             if Task.isCancelled { return }
-            if attempt < 2 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
+            if let image { show(image, url); return }
+            if pause != 1.5 { phase = .failure(URLError(.cannotDecodeContentData)) }
+            guard pause > 0 else { return }
+            do { try await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000)) } catch { return }
         }
-        if !Task.isCancelled { phase = .failure(URLError(.cannotDecodeContentData)) }
+    }
+
+    private func show(_ image: UIImage, _ url: URL) {
+        phase = .success(Image(uiImage: image))
+        shown = url
+    }
+}
+
+/// Meldet, wenn nach einem Funkloch wieder Netz da ist.
+final class RVNetworkReturn {
+    static let shared = RVNetworkReturn()
+    let publisher: AnyPublisher<Void, Never>
+    private let subject = PassthroughSubject<Void, Never>()
+    private let monitor = NWPathMonitor()
+    /// Nur auf der Hauptwarteschlange (dort meldet sich der Monitor).
+    private var offline = false
+
+    private init() {
+        publisher = subject.receive(on: DispatchQueue.main).eraseToAnyPublisher()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let online = path.status == .satisfied
+            if online && self.offline { self.subject.send() }
+            self.offline = !online
+        }
+        monitor.start(queue: .main)
+    }
+}
+
+/// Fläche für ein Bild, das lädt oder fehlt: erkennbar gestaltet statt leer grau.
+struct RVImagePlaceholder: View {
+    var icon = "photo"
+
+    var body: some View {
+        ZStack {
+            AppColor.surfaceElevated
+            AppColor.brandGradient.opacity(0.28)
+            Image(systemName: icon).font(.title2).foregroundColor(AppColor.textSecondary)
+        }
+        .accessibilityHidden(true)
     }
 }

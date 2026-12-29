@@ -54,7 +54,7 @@ struct RootView: View {
     @ObservedObject private var tabBarVisibility = TabBarVisibility.shared
 
     @State private var lastUid: String?
-    private var showsSafetyAlert: Bool { auth.currentUser != nil && (rideSafety.countdownEndsAt != nil || receivedSafety.incidentId != nil) }
+    private var showsSafetyAlert: Bool { auth.currentUser != nil && (rideSafety.countdownEndsAt != nil || rideSafety.notice != nil || rideSafety.resumable != nil || receivedSafety.incidentId != nil) }
 
     private func openSOS() {
         // SOS wartet nie auf eine Startanimation.
@@ -150,11 +150,13 @@ struct RootView: View {
             lastUid = uid
             guard let previous, previous != uid else { return }
             RideSafetyMonitor.shared.stopLocal()
+            RideSafetyMonitor.shared.notice = nil
             LiveShare.shared.suspend()
             if uid != nil { LiveShare.shared.restore() }
         }
         .onChange(of:receivedSafety.incidentId){id in if id != nil {splashFinished=true}}
         .onChange(of:rideSafety.countdownEndsAt){date in if date != nil {splashFinished=true}}
+        .onChange(of:rideSafety.resumable){record in if record != nil {splashFinished=true}}
         .onChange(of:contentLinks.request){_ in selectedTab = .feed}
         .onChange(of: safetyNotifications.request) { _ in splashFinished=true;openSOS() }
         // Der Advent-Tab ist dem Zweitaktkalender gewichen: Advent-Pushes öffnen den Kalender im eigenen Profil.
@@ -166,6 +168,8 @@ struct RootView: View {
             tutorialNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:"experience-61-"+$0.uid) } ?? false
             sosMailNoticeNeeded=auth.currentUser.map { !UserDefaults.standard.bool(forKey:SosMailNotice.key($0.uid)) } ?? false
             if let uid=auth.currentUser?.uid {SafetyInbox.shared.start(uid:uid)}else{SafetyInbox.shared.stop();CountdownAudio.shared.stopAll();receivedSafety.incidentId=nil}
+            if auth.currentUser != nil { RideSafetyMonitor.shared.restoreAfterLaunch() }
+            if let uid = auth.currentUser?.uid { Task { await PendingImagePosts.cleanUp(uid: uid) } }
             await OfflineSOS.shared.refresh()
             // Erst nach dem Login prüfen (die Firestore-Regeln erlauben das Lesen nur angemeldeten Nutzern).
             if auth.currentUser != nil { await updateNotice.check(); await updateNotice.checkAppStore() }

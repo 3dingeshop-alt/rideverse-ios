@@ -142,8 +142,9 @@ struct StudioScreen: View {
                               onEditText: { edit($0) }, onTempo: { model.pause(); showTempoStyles = true })
                 if loadingSticker { ProgressView().tint(.white).position(x: frame.midX, y: frame.midY) }
                 if model.failed {
-                    Text(featureText("Dieses Video kann nicht bearbeitet werden.", "This video cannot be edited."))
-                        .font(.footnote).position(x: frame.midX, y: frame.midY)
+                    Text(featureText("Dieses Video lässt sich nicht öffnen. Vielleicht ist die Datei beschädigt oder kürzer als ein Moment. Geh zurück und wähle ein anderes.",
+                                     "This video cannot be opened. The file may be damaged or too short. Go back and choose another one."))
+                        .font(.footnote).multilineTextAlignment(.center).frame(width: max(0, frame.width - RVSpacing.xl)).position(x: frame.midX, y: frame.midY)
                 }
                 if model.isRecordingVoice { voiceHint.position(x: frame.midX, y: frame.minY + 30) }
             }
@@ -500,8 +501,22 @@ struct StudioScreen: View {
         } catch is CancellationError {
             return nil
         } catch {
-            if !Task.isCancelled { message = featureText("Die Bearbeitung konnte nicht gespeichert werden.", "Your edit could not be saved.") }
+            if !Task.isCancelled { message = renderMessage(for: error) }
             return nil
+        }
+    }
+
+    private func renderMessage(for error: Error) -> String {
+        switch MediaProblem(error) {
+        case .storage:
+            return featureText("Dein iPhone hat zu wenig freien Speicher für dieses Video. Mach etwas Platz und tippe noch einmal. Deine Bearbeitung bleibt hier offen.",
+                               "Your iPhone does not have enough free storage for this video. Free up some space and tap again. Your edit stays open here.")
+        case .interrupted:
+            return featureText("Das Erstellen wurde unterbrochen, zum Beispiel durch einen Anruf oder weil die App im Hintergrund war. Deine Bearbeitung ist noch da. Tippe einfach noch einmal.",
+                               "Rendering was interrupted, for example by a call or because the app was in the background. Your edit is still here. Just tap again.")
+        case .cloud, .other:
+            return featureText("Die Bearbeitung konnte nicht gespeichert werden. Deine Bearbeitung ist noch da. Tippe noch einmal.",
+                               "Your edit could not be saved. Your edit is still here. Tap again.")
         }
     }
 

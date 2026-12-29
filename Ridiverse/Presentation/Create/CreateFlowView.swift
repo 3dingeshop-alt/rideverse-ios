@@ -16,6 +16,7 @@ struct CreateFlowView: View {
     @State private var clips: [RecordedClip] = []
     @StateObject private var studio = StudioModel()
     @State private var prepared = false
+    @State private var problem: String?
 
     init(vm: FeedViewModel, user: User, reuseSoundURL: URL? = nil, reuseSoundTitle: String = "",
         reuseSoundSourceVideoId: String? = nil, reuseSoundSourceUid: String? = nil, reuseSoundSourceUsername: String? = nil) {
@@ -65,6 +66,9 @@ struct CreateFlowView: View {
             }
         }
         .rideverseAppearance()
+        .alert(featureText("Entwurf", "Draft"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
         .onAppear {
             guard !prepared else { return }
             prepared = true
@@ -87,7 +91,16 @@ struct CreateFlowView: View {
     private func editVideo(_ url: URL) async {
         if case .video = preset { stage = .editor; return }
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString).mov")
-        do { try FileManager.default.copyItem(at: url, to: copy) } catch { return }
+        do { try FileManager.default.copyItem(at: url, to: copy) } catch {
+            if case .storage = MediaProblem(error) {
+                problem = featureText("Dein iPhone hat zu wenig freien Speicher, um den Entwurf zu öffnen. Mach etwas Platz und versuche es noch einmal. Der Entwurf bleibt erhalten.",
+                                      "Your iPhone does not have enough free storage to open the draft. Free up some space and try again. The draft is kept.")
+            } else {
+                problem = featureText("Der Entwurf konnte nicht geöffnet werden. Du kannst ihn trotzdem so veröffentlichen, wie er ist.",
+                                      "The draft could not be opened. You can still publish it as it is.")
+            }
+            return
+        }
         clips = []
         await studio.open(video: copy)
         edit(from: .camera)

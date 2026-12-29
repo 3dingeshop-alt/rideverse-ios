@@ -166,8 +166,8 @@ struct ZweitaktEventRow: View {
             .frame(maxWidth: .infinity)
             .frame(height: 172)
             .overlay {
-                CachedAsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceRaised }
+                CachedAsyncImage(url: url, maxPixels: 1080) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { RVImagePlaceholder(icon: "calendar") }
                 }
             }
             .clipped()

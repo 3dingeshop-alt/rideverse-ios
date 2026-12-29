@@ -8,6 +8,9 @@ import PhotosUI
     @Published var requests: [ClubMember] = []
     @Published var posts: [ClubPost] = []
     @Published var vehicles: [ClubVehicle] = []
+    @Published private(set) var postsFailed = false
+    @Published private(set) var vehiclesFailed = false
+    @Published private(set) var requestsFailed = false
     @Published var role: String?
     @Published var requested = false
     @Published var loading = true
@@ -40,13 +43,21 @@ import PhotosUI
             if settled { memberDelta = 0 }
             let blocked = (try? await SocialRepository().getBlockedUids()) ?? []
             members = try await repo.members(of: id)
-            posts = ((try? await repo.posts(of: id)) ?? []).filter { !blocked.contains($0.authorUid) }
-            vehicles = ((try? await repo.vehicles(of: id)) ?? []).filter { !blocked.contains($0.ownerUid) }
+            // Scheitert ein Teil, bleibt der alte Stand stehen, und der Reiter sagt es, statt „noch nichts da“ zu behaupten.
+            let newPosts = try? await repo.posts(of: id), newVehicles = try? await repo.vehicles(of: id)
+            if let newPosts { posts = newPosts.filter { !blocked.contains($0.authorUid) } }
+            if let newVehicles { vehicles = newVehicles.filter { !blocked.contains($0.ownerUid) } }
+            postsFailed = newPosts == nil
+            vehiclesFailed = newVehicles == nil
             let state = try await repo.mine()
             role = state.roles[id]; requested = state.requested.contains(id)
             membershipKnown = true
             error = nil
-            if role == "OWNER" { requests = (try? await repo.requests(for: id, ownerUid: club.ownerUid)) ?? [] } else { requests = [] }
+            if role == "OWNER" {
+                let open = try? await repo.requests(for: id, ownerUid: club.ownerUid)
+                if let open { requests = open }
+                requestsFailed = open == nil
+            } else { requests = []; requestsFailed = false }
         } catch { self.error = error.clubMessage }
         loading = false
     }

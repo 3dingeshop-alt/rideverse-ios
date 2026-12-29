@@ -50,6 +50,8 @@ struct ChargingStation: Identifiable {
     /// `nil` = alle Stecker.
     @Published var connector: String?
     @Published var failure: String?
+    /// Hinweis über den Treffern (Datenquelle gestört).
+    @Published var hint: String?
     @Published var busy = false
     @Published var searched = false
     @Published var attribution = ""
@@ -68,7 +70,7 @@ struct ChargingStation: Identifiable {
 
     func load() {
         guard !busy else { return }
-        busy = true; failure = nil
+        busy = true; failure = nil; hint = nil
         Task {
             defer { busy = false; searched = true }
             guard let here = await location.fetch() else {
@@ -103,6 +105,10 @@ struct ChargingStation: Identifiable {
                  ? response.featureString("attribution")
                  : featureText("© OpenStreetMap-Mitwirkende (ODbL)", "© OpenStreetMap contributors (ODbL)"))
             return
+        }
+        if result == nil {
+            hint = featureText("Die Ladesäulen-Daten sind gerade nicht erreichbar. Du siehst nur Orte aus Apple Karten, ohne Stecker und Leistung.",
+                               "Charger data cannot be reached right now. You only see places from Apple Maps, without plugs and power.")
         }
         // Ohne Server-Treffer bleibt die Suche über Apple Karten (ohne Leistung und Stecker).
         let request = MKLocalSearch.Request()

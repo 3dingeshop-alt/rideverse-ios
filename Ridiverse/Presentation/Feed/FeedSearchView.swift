@@ -174,8 +174,8 @@ struct FeedSearchView: View {
             Color.clear.frame(width: 48, height: 48)
                 .overlay {
                     if let url = hit.imageUrl {
-                        CachedAsyncImage(url: url) { phase in
-                            if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceElevated }
+                        CachedAsyncImage(url: url, maxPixels: RVImageCache.avatarPixels) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() } else { RVImagePlaceholder() }
                         }
                     } else {
                         ZStack { AppColor.surfaceElevated; Image(systemName: "text.bubble").foregroundColor(AppColor.textSecondary) }

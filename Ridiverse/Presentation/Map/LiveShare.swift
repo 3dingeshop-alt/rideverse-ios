@@ -53,6 +53,10 @@ import FirebaseFunctions
     private var expiry: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
     private var retryingStop = false
+    /// Das Ende des Teilens ist beim Server noch nicht bestätigt.
+    @Published private(set) var positionStopPending = false
+    /// Entwertet laufende Wiederholungen von `stopRemote`.
+    private var remoteStop = 0
     private var uid: String? { Auth.auth().currentUser?.uid }
 
     private override init() {
@@ -216,7 +220,7 @@ import FirebaseFunctions
     /// Abmelden: alles anhalten, ohne die gespeicherten Einstellungen des Kontos zu löschen.
     func suspend() {
         expiry?.cancel(); expiry = nil
-        friends = false; club = false; everyone = false; everyoneUntil = nil; stopUnconfirmed = false; zone = nil; mayShareWithEveryone = nil
+        friends = false; club = false; everyone = false; everyoneUntil = nil; stopUnconfirmed = false; positionStopPending = false; remoteStop += 1; zone = nil; mayShareWithEveryone = nil
         restoredFor = nil
         apply()
     }
@@ -291,7 +295,25 @@ import FirebaseFunctions
 
     private func stopRemote() {
         sending = false
-        Task { _ = try? await functions.httpsCallable("stopLiveSharing").call([:]) }
+        remoteStop += 1
+        let token = remoteStop
+        guard let account = uid else { return }
+        Task {
+            // Bis der Server bestätigt: Sonst bliebe die letzte Position nach einem Netzaussetzer für andere sichtbar.
+            var attempt = 0
+            while true {
+                // Inzwischen wird wieder geteilt oder das Konto gewechselt: nichts mehr zurücknehmen.
+                guard token == remoteStop, uid == account else { return }
+                if (try? await functions.httpsCallable("stopLiveSharing").call([:])) != nil {
+                    if token == remoteStop { positionStopPending = false }
+                    return
+                }
+                guard token == remoteStop else { return }
+                positionStopPending = true
+                try? await Task.sleep(nanoseconds: UInt64(min(60, 5 * (attempt + 1))) * 1_000_000_000)
+                attempt += 1
+            }
+        }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -338,6 +360,7 @@ import FirebaseFunctions
     private func send(_ value: CLLocation, now: TimeInterval) {
         guard !inFlight, now - lastSent >= 10 else { return }
         inFlight = true; lastSent = now
+        remoteStop += 1; positionStopPending = false
         let sentEveryone = everyone
         let data: [String: Any] = [
             "friends": friends, "club": club, "everyone": sentEveryone,

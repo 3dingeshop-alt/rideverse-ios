@@ -35,8 +35,33 @@ private struct SafetyAlertContent: View {
     var body: some View {
         if let endsAt = ride.countdownEndsAt {
             SosCountdownOverlay(endsAt: endsAt, isFall: ride.countdownIsFall) { Task { await ride.cancelAlert() } }
+        } else if let record = ride.resumable {
+            SosNoticeOverlay(icon: "cross.case.fill", title: featureText("SOS war aktiv", "SOS was active"),
+                             text: resumeText(record),
+                             primary: featureText("SOS fortsetzen", "Continue SOS"), primaryAction: { Task { await ride.resumeAlert() } },
+                             secondary: featureText("Mir geht’s gut · Beenden", "I am safe · End"), secondaryAction: { Task { await ride.cancelAlert() } })
+        } else if let notice = ride.notice {
+            switch notice {
+            case .blocked(let reason):
+                SosNoticeOverlay(icon: "exclamationmark.triangle.fill", title: featureText("SOS wurde NICHT gesendet", "SOS was NOT sent"),
+                                 text: reason + "\n\n" + featureText("Deine Kontakte wissen nichts davon. Bei Gefahr 112 rufen.", "Your contacts have not been told. Call emergency services if in danger."),
+                                 primary: featureText("Verstanden", "Got it"), primaryAction: { ride.notice = nil })
+            case .stopUnconfirmed:
+                SosNoticeOverlay(icon: "wifi.exclamationmark", title: featureText("SOS hier beendet", "SOS ended here"),
+                                 text: RideSafetyMonitor.stopUnconfirmedText,
+                                 primary: featureText("Verstanden", "Got it"), primaryAction: { ride.notice = nil })
+            }
         } else if let id = received.incidentId {
             ReceivedSafetyAlertView(incidentId: id) { received.incidentId = nil }.id(id)
         }
+    }
+
+    private func resumeText(_ record: SOSActiveRecord) -> String {
+        let time = record.startedAt.formatted(date: .omitted, time: .shortened)
+        return record.incidentId == nil
+            ? featureText("Die App wurde beendet, während dein SOS von \(time) Uhr lief. Der Server hatte es noch nicht bestätigt. Beim Fortsetzen werden deine Kontakte sofort benachrichtigt, wenn der Countdown schon vorbei ist.",
+                          "The app closed while your SOS from \(time) was running. The server had not confirmed it yet. If you continue, your contacts are notified right away once the countdown has passed.")
+            : featureText("Die App wurde beendet, während dein SOS von \(time) Uhr lief. Beim Server ist es angekommen. Fortsetzen sendet deinen Standort weiter.",
+                          "The app closed while your SOS from \(time) was running. The server has received it. Continuing keeps sending your location.")
     }
 }

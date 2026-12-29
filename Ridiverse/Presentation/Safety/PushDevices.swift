@@ -9,6 +9,8 @@ import UserNotifications
 /// Plays real audible countdown audio only; never keeps the app alive using silence.
 @MainActor final class CountdownAudio {
     static let shared=CountdownAudio()
+    /// Hörprobe und Probealarm: lösen außerhalb der App nie einen Systemalarm aus.
+    private static let trialKeys:Set<String>=["preview","drill"]
     private var players:[String:AVAudioPlayer]=[:]
     var hasActiveAlarm:Bool {!deadlines.isEmpty}
     private var stops:[String:Task<Void,Never>]=[:]
@@ -20,14 +22,15 @@ import UserNotifications
     }
     private func updateSystemAlarm(){
         guard UIApplication.shared.applicationState != .active else {SystemSafetyAlarm.stop();return}
-        let remaining=deadlines.filter{$0.key != "preview"}.values.map{$0-ProcessInfo.processInfo.systemUptime}.max() ?? 0
-        let incoming=deadlines.keys.contains{$0 != "caller" && $0 != "preview"}
+        let remaining=deadlines.filter{!Self.trialKeys.contains($0.key)}.values.map{$0-ProcessInfo.processInfo.systemUptime}.max() ?? 0
+        let incoming=deadlines.keys.contains{$0 != "caller" && !Self.trialKeys.contains($0)}
         if remaining>0 {SystemSafetyAlarm.start(seconds:remaining,incoming:incoming)} else {SystemSafetyAlarm.stop()}
     }
     func start(key:String,seconds:Double) {
         IntroSound.shared.stop(restorePlayback:false)
         stop(key:key)
-        guard seconds>0,let url=Bundle.main.url(forResource:key=="caller" ? "rideverse-alarm":AlarmVoice.incoming,withExtension:key=="caller" ? "wav":"caf") else{return}
+        let ownAlarm=key=="caller" || key=="drill"
+        guard seconds>0,let url=Bundle.main.url(forResource:ownAlarm ? "rideverse-alarm":AlarmVoice.incoming,withExtension:ownAlarm ? "wav":"caf") else{return}
         deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)
         updateSystemAlarm()
         stops[key]=Task {try? await Task.sleep(nanoseconds:UInt64(min(180,seconds)*1_000_000_000));if !Task.isCancelled {self.stop(key:key)}}

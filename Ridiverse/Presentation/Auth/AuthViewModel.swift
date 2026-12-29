@@ -33,6 +33,14 @@ final class AuthViewModel: ObservableObject {
     @Published var verificationMessage: String?
     /// Bestätigungstext für den "Passwort vergessen"-Screen.
     @Published var passwordResetMessage: String?
+    @Published private(set) var passwordResetFailed = false
+    @Published private(set) var isSendingPasswordReset = false
+    private static let passwordResetKey = "rideverse.passwordReset.sentAt"
+    /// Sekunden, bis die nächste E-Mail angefordert werden kann (0 = sofort). Übersteht das Schließen der Seite.
+    static func passwordResetWait(at now: Date) -> Int {
+        let passed = now.timeIntervalSince1970 - UserDefaults.standard.double(forKey: passwordResetKey)
+        return passed >= 0 && passed < 60 ? Int((60 - passed).rounded(.up)) : 0
+    }
 
     let repository = AuthRepository()
     private var userListener: ListenerRegistration?
@@ -351,16 +359,23 @@ final class AuthViewModel: ObservableObject {
     }
 
     func sendPasswordReset(email: String) async {
+        guard !isSendingPasswordReset else { return }
+        isSendingPasswordReset = true
+        passwordResetMessage = nil
+        defer { isSendingPasswordReset = false }
         do { try await repository.sendPasswordResetEmail(email: email) } catch {
-            // Nur fehlende Verbindung melden. Alles andere bekommt die gleiche Bestätigung, damit niemand Konten erraten kann.
+            // Der Server antwortet für bekannte, unbekannte und gerade gesperrte Adressen gleich. Ein Fehler hier ist also immer
+            // eine echte Störung und verrät nichts über ein Konto.
             let failure = error as NSError
-            let offline = failure.domain == NSURLErrorDomain || failure.domain == FunctionsErrorDomain
-                && [FunctionsErrorCode.unavailable.rawValue, FunctionsErrorCode.deadlineExceeded.rawValue].contains(failure.code)
-            if offline {
-                passwordResetMessage = featureText("Keine Verbindung. Es wurde keine E-Mail verschickt, bitte versuche es erneut.", "No connection. No email was sent, please try again.")
-                return
-            }
+            let offline = failure.domain == NSURLErrorDomain || failure.code == FunctionsErrorCode.deadlineExceeded.rawValue
+            passwordResetFailed = true
+            passwordResetMessage = offline
+                ? featureText("Keine Verbindung. Es wurde keine E-Mail verschickt, bitte versuche es erneut.", "No connection. No email was sent, please try again.")
+                : featureText("Unser Server nimmt gerade keine Anfragen an. Es wurde keine E-Mail verschickt. Bitte versuche es später noch einmal.", "Our server is not accepting requests right now. No email was sent. Please try again later.")
+            return
         }
+        passwordResetFailed = false
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.passwordResetKey)
         passwordResetMessage = featureText("Falls für diese Adresse ein Konto existiert, haben wir dir einen Link zum Zurücksetzen geschickt.", "If an account exists for this address, we have sent you a reset link.")
     }
 
@@ -509,6 +524,7 @@ final class AuthViewModel: ObservableObject {
             }
             ComposerDraft.clear(uid)
             PrivatePostStore.deleteAll(uid: uid)
+            ChatOutboxStore.clear()
             CountdownAudio.shared.stopAll()
             userListener?.remove()
             userListener = nil

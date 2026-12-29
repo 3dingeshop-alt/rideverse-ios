@@ -175,8 +175,8 @@ struct WeeklyTopView: View {
     private func thumbnail(_ video: ShortVideo) -> some View {
         Color.clear
             .overlay {
-                CachedAsyncImage(url: video.thumbnailUrl.flatMap { URL(string: $0) }) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceRaised }
+                CachedAsyncImage(url: video.thumbnailUrl.flatMap { URL(string: $0) }, maxPixels: 720) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { RVImagePlaceholder(icon: "video.fill") }
                 }
             }
             .clipped()

@@ -151,6 +151,7 @@ final class AuthRepository {
     @MainActor func logout() async {
         await IOSOnlinePresence.shared.stopForSignOut()
         await PushDeviceRegistration.shared.unregister()
+        ChatOutboxStore.clear()
         try? auth.signOut()
     }
 

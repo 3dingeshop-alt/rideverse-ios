@@ -11,6 +11,8 @@ struct VideoSoundPicker: View {
     @StateObject private var store = SoundPickerStore()
     @State private var sounds: [VideoSound] = []
     @State private var found: [VideoSound] = []
+    /// Der Server hat nicht geantwortet; gezeigt werden nur Treffer aus der geladenen Liste.
+    @State private var searchOffline = false
     @State private var searchBusy = false
     @State private var tab = Tab.newest
     @State private var query = ""
@@ -90,6 +92,7 @@ struct VideoSoundPicker: View {
         let result = try? await repository.list(query: value)
         guard submitted == value else { return }
         searchBusy = false
+        searchOffline = result == nil
         found = result?.sounds ?? sounds.filter { "\($0.title) \($0.creator)".lowercased().contains(value.lowercased()) }
     }
 
@@ -127,6 +130,14 @@ struct VideoSoundPicker: View {
     private var results: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                if searchOffline && !searchBusy {
+                    VStack(alignment: .leading, spacing: RVSpacing.xs) {
+                        Text(featureText("Die Suche ist gerade nicht erreichbar. Du siehst nur Treffer aus der geladenen Liste.", "Search cannot be reached right now. You only see matches from the loaded list."))
+                            .font(.footnote).foregroundColor(AppColor.warning)
+                        Button(featureText("Erneut versuchen", "Try again")) { Task { await search(submitted) } }.font(.footnote.weight(.semibold)).foregroundColor(AppColor.accent)
+                    }
+                    .padding(RVSpacing.l)
+                }
                 if searchBusy {
                     ProgressView().frame(maxWidth: .infinity).padding()
                 } else if found.isEmpty {

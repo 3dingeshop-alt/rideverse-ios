@@ -30,6 +30,10 @@ enum FuelRanking {
 @MainActor final class FuelStationsModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var stations: [FuelStation] = []
     @Published var message: String?
+    /// Steht auf der Seite, solange nichts gefunden werden konnte.
+    @Published var problem: String?
+    /// Hinweis über den Treffern (z. B. Preisdienst gestört).
+    @Published var hint: String?
     @Published var busy = false
     @Published var searched = false
     @Published var attribution = ""
@@ -45,28 +49,35 @@ enum FuelRanking {
 
     func load() {
         guard !busy else { return }
-        busy = true; message = nil
+        busy = true; message = nil; problem = nil
         switch location.authorizationStatus {
         case .notDetermined: location.requestWhenInUseAuthorization()
         case .authorizedAlways, .authorizedWhenInUse: location.requestLocation()
         default:
             busy = false
-            message = featureText("Bitte erlaube den Standort in den iPhone-Einstellungen, um deine Umgebung zu suchen.", "Allow location in iPhone settings to search nearby.")
+            fail(Self.deniedText)
         }
     }
+
+    private static var deniedText: String {
+        featureText("Bitte erlaube den Standort in den iPhone-Einstellungen, um deine Umgebung zu suchen.", "Allow location in iPhone settings to search nearby.")
+    }
+
+    /// Ohne Treffer bleibt der Grund auf der Seite stehen, sonst genügt ein kurzer Hinweis.
+    private func fail(_ text: String) { if stations.isEmpty { problem = text } else { message = text } }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in
             guard self.busy else { return }
             if [.authorizedAlways, .authorizedWhenInUse].contains(manager.authorizationStatus) { manager.requestLocation() }
-            else if [.denied, .restricted].contains(manager.authorizationStatus) { self.busy = false }
+            else if [.denied, .restricted].contains(manager.authorizationStatus) { self.busy = false; self.fail(Self.deniedText) }
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
             self.busy = false
-            self.message = featureText("Dein Standort ist gerade nicht verfügbar. Bitte erneut versuchen.", "Your location is unavailable. Please try again.")
+            self.fail(featureText("Dein Standort ist gerade nicht verfügbar. Bitte erneut versuchen.", "Your location is unavailable. Please try again."))
         }
     }
 
@@ -93,9 +104,13 @@ enum FuelRanking {
         }
         if !priced.isEmpty {
             stations = priced
+            hint = nil
             attribution = response?.featureString("attribution") ?? ""
             return
         }
+        hint = response == nil
+            ? featureText("Der Preisdienst ist gerade nicht erreichbar. Du siehst nur Orte aus Apple Karten, ohne Preise.", "The price service cannot be reached right now. You only see places from Apple Maps, without prices.")
+            : featureText("Für deine Umgebung gibt es gerade keine Preise. Du siehst Orte aus Apple Karten.", "There are no prices for your area right now. You see places from Apple Maps.")
         // Ohne Preisdienst bleibt die Suche über Apple Karten.
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = featureText("Tankstelle", "petrol station")
@@ -110,9 +125,20 @@ enum FuelRanking {
                                    coordinate: mark.coordinate, distance: distance(mark.coordinate))
             }
             attribution = featureText("Orte: Apple Karten · derzeit ohne Preise", "Places: Apple Maps · no prices right now")
+        } catch let error as MKError where error.code == .placemarkNotFound {
+            stations = []
         } catch {
-            message = featureText("Die Suche konnte nicht geladen werden. Bitte erneut versuchen.", "Search could not load. Please try again.")
+            fail(featureText("Die Suche konnte nicht geladen werden. Bitte erneut versuchen.", "Search could not load. Please try again."))
         }
+    }
+}
+
+/// Hinweis über den Treffern, warum gerade weniger zu sehen ist als sonst.
+struct StationHint: View {
+    let text: String
+    var body: some View {
+        Label(text, systemImage: "info.circle").font(.footnote).foregroundColor(AppColor.warning)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, RVSpacing.l)
     }
 }
 
@@ -172,7 +198,14 @@ struct FuelStationsView: View {
             }
             .padding(RVSpacing.xxxl)
         }
-        if vm.searched && vm.stations.isEmpty && !vm.busy {
+        if let problem = vm.problem, !vm.busy {
+            VStack(spacing: RVSpacing.m) {
+                Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundColor(AppColor.textSecondary)
+                Text(problem).foregroundColor(AppColor.textSecondary).multilineTextAlignment(.center)
+                Button(featureText("Erneut suchen", "Search again")) { vm.load() }.foregroundColor(AppColor.accent)
+            }
+            .padding(RVSpacing.xl)
+        } else if vm.searched && vm.stations.isEmpty && !vm.busy {
             VStack(spacing: RVSpacing.m) {
                 Image(systemName: "fuelpump").font(.largeTitle).foregroundColor(AppColor.textSecondary)
                 Text(featureText("Keine Stationen in deiner Nähe gefunden.", "No nearby stations found."))
@@ -181,7 +214,10 @@ struct FuelStationsView: View {
             }
             .padding(RVSpacing.xl)
         }
-        if !vm.stations.isEmpty { results }
+        if !vm.stations.isEmpty {
+            if let hint = vm.hint { StationHint(text: hint) }
+            results
+        }
     }
 
     private var fuelChips: some View {

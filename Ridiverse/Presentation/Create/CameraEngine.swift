@@ -24,8 +24,23 @@ final class CameraEngine: NSObject, ObservableObject {
     @Published private(set) var zoom: CGFloat = 1
     @Published private(set) var lenses: [CGFloat] = [1]
     @Published private(set) var isFront = false
-    /// Dieses iPhone kann den Hintergrund live unscharf rechnen.
-    @Published private(set) var blurSupported = false
+    enum BlurState: Equatable {
+        /// Die Kamera startet noch; bis dahin steht nichts fest.
+        case starting
+        case ready
+        /// iOS ist älter als 26.
+        case needsUpdate
+        /// iOS nennt für keine Kamera dieses iPhones ein passendes Format.
+        case unsupported
+        /// Nur die Kamera auf der anderen Seite kann es.
+        case otherSide
+        /// Eigentlich vorhanden, ließ sich aber nicht einschalten.
+        case failed
+    }
+    /// Ob sich der Hintergrund live unscharf rechnen lässt, und wenn nicht, warum.
+    @Published private(set) var blurState: BlurState = .starting
+    /// Was iOS über die Kameras meldet (zum Weitergeben, wenn etwas nicht geht).
+    @Published private(set) var blurInfo = ""
     @Published private(set) var blurOn = false
     @Published private(set) var switching = false
     /// Helligkeit in Blendenstufen.
@@ -57,6 +72,8 @@ final class CameraEngine: NSObject, ObservableObject {
     /// Zeitpunkte der letzten Abbrüche durch iOS, um eine Endlosschleife beim Neustart zu vermeiden.
     private var crashes: [Date] = []
     private var blurActive = false
+    /// Kameraseiten, auf denen der letzte Versuch gescheitert ist.
+    private var blurFailures: Set<Int> = []
     /// Zoomwert der Kamera, der der normalen Linse entspricht (2 bei Kameras mit Ultraweitwinkel).
     private var wideFactor: CGFloat = 1
 
@@ -222,13 +239,13 @@ final class CameraEngine: NSObject, ObservableObject {
         for output in [movieOutput, videoOutput, audioOutput, photoOutput] as [AVCaptureOutput] where session.outputs.contains(output) { session.removeOutput(output) }
         if let old = videoInput { session.removeInput(old); videoInput = nil }
 
-        let device = blur ? CameraDevices.blur(position) : CameraDevices.best(position)
-        if let device, let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) {
+        blurActive = blur && enableBlur()
+        if blur { if blurActive { blurFailures.remove(position.rawValue) } else { blurFailures.insert(position.rawValue) } }
+        if !blurActive, let device = CameraDevices.best(position), let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) {
             session.addInput(input)
             videoInput = input
         }
         applyMicrophone()
-        blurActive = blur && enableBlur()
         if !blurActive {
             for preset in [AVCaptureSession.Preset.hd1920x1080, .hd1280x720, .high] where session.canSetSessionPreset(preset) {
                 session.sessionPreset = preset
@@ -248,17 +265,34 @@ final class CameraEngine: NSObject, ObservableObject {
         publishState()
     }
 
-    /// Schaltet Apples Kinomodus ein. Liefert `false`, wenn das iPhone ihn nicht kann; dann läuft die normale Kamera weiter.
+    /// Schaltet Apples Kinomodus ein. Welche Kamera ihn trägt, ist je nach iPhone verschieden: Der Reihe nach wird jede
+    /// Kamera dieser Seite mit jedem passenden Format probiert. Liefert `false`, wenn keine Kombination geht.
     private func enableBlur() -> Bool {
-        guard #available(iOS 26.0, *), let input = videoInput, let format = CameraDevices.blurFormat(input.device),
-              (try? input.device.lockForConfiguration()) != nil else { return false }
-        input.device.activeFormat = format
-        input.device.unlockForConfiguration()
-        guard input.isCinematicVideoCaptureSupported else { return false }
-        input.isCinematicVideoCaptureEnabled = true
-        // Etwas offener als die Voreinstellung, damit der Hintergrund deutlich weich wird.
-        input.simulatedAperture = max(format.minSimulatedAperture, format.defaultSimulatedAperture * 0.6)
-        return true
+        guard #available(iOS 26.0, *) else { return false }
+        for device in CameraDevices.blurCandidates(position) {
+            guard let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else { continue }
+            session.addInput(input)
+            if session.canSetSessionPreset(.inputPriority) { session.sessionPreset = .inputPriority }
+            for format in CameraDevices.blurFormats(device) {
+                guard (try? device.lockForConfiguration()) != nil else { break }
+                device.activeFormat = format
+                device.unlockForConfiguration()
+                guard input.isCinematicVideoCaptureSupported else { continue }
+                input.isCinematicVideoCaptureEnabled = true
+                // Etwas offener als die Voreinstellung, damit der Hintergrund deutlich weich wird.
+                input.simulatedAperture = max(format.minSimulatedAperture, format.defaultSimulatedAperture * 0.6)
+                videoInput = input
+                return true
+            }
+            session.removeInput(input)
+        }
+        return false
+    }
+
+    private func currentBlurState() -> BlurState {
+        guard #available(iOS 26.0, *) else { return .needsUpdate }
+        if !CameraDevices.blurCandidates(position).isEmpty { return blurFailures.contains(position.rawValue) ? .failed : .ready }
+        return CameraDevices.blurCandidates(position == .back ? .front : .back).isEmpty ? .unsupported : .otherSide
     }
 
     private func orientOutputs() {
@@ -289,13 +323,15 @@ final class CameraEngine: NSObject, ObservableObject {
     private func publishState() {
         let device = videoInput?.device
         let lenses = device.map { CameraDevices.lenses($0, wideFactor: wideFactor) } ?? [1]
-        let supported = CameraDevices.blur(position) != nil
+        let state = currentBlurState()
+        let info = CameraDevices.blurReport()
         let torch = device?.hasTorch ?? false
         let front = position == .front
         let blur = blurActive
         DispatchQueue.main.async { [self] in
             self.lenses = lenses
-            blurSupported = supported
+            blurState = state
+            blurInfo = info
             blurOn = blur
             hasTorch = torch
             isFront = front
@@ -313,7 +349,7 @@ final class CameraEngine: NSObject, ObservableObject {
         switching = true
         queue.async { [self] in
             position = position == .back ? .front : .back
-            rebuild(blur: blurActive && CameraDevices.blur(position) != nil)
+            rebuild(blur: blurActive && currentBlurState() == .ready)
         }
     }
 
@@ -466,23 +502,48 @@ enum CameraDevices {
         return nil
     }
 
-    /// Kamera für Apples Kinomodus oder `nil`, wenn dieses iPhone ihn nicht anbietet.
-    static func blur(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
-        guard #available(iOS 26.0, *) else { return nil }
-        let type: AVCaptureDevice.DeviceType = position == .front ? .builtInTrueDepthCamera : .builtInDualWideCamera
-        guard let device = AVCaptureDevice.default(type, for: .video, position: position), blurFormat(device) != nil else { return nil }
-        return device
+    /// Alle Kameras einer Seite; zuerst die, für die Apple den Kinomodus vorsieht.
+    private static func all(_ position: AVCaptureDevice.Position) -> [AVCaptureDevice] {
+        let types: [AVCaptureDevice.DeviceType] = position == .front
+            ? [.builtInTrueDepthCamera, .builtInWideAngleCamera, .builtInUltraWideCamera]
+            : [.builtInDualWideCamera, .builtInTripleCamera, .builtInDualCamera, .builtInWideAngleCamera, .builtInTelephotoCamera, .builtInUltraWideCamera]
+        let found = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: position).devices
+        return types.flatMap { type in found.filter { $0.deviceType == type } }
     }
 
-    /// Full HD in normalen Farben; sonst das erste passende Format.
+    /// Kameras, für die iOS ein Format mit Apples Kinomodus nennt.
     @available(iOS 26.0, *)
-    static func blurFormat(_ device: AVCaptureDevice) -> AVCaptureDevice.Format? {
+    static func blurCandidates(_ position: AVCaptureDevice.Position) -> [AVCaptureDevice] {
+        all(position).filter { device in device.formats.contains { $0.isCinematicVideoCaptureSupported } }
+    }
+
+    /// Passende Formate: Full HD in normalen Farben zuerst, danach alle übrigen.
+    @available(iOS 26.0, *)
+    static func blurFormats(_ device: AVCaptureDevice) -> [AVCaptureDevice.Format] {
         let formats = device.formats.filter { $0.isCinematicVideoCaptureSupported }
-        return formats.first { format in
+        let preferred = formats.filter { format in
             let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
             let kind = CMFormatDescriptionGetMediaSubType(format.formatDescription)
             return size.width == 1920 && size.height == 1080 && kind == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        } ?? formats.first
+        }
+        return preferred + formats.filter { !preferred.contains($0) }
+    }
+
+    /// Kurzer Bericht: iPhone-Modell, iOS und je Kamera die Zahl der Formate mit Kinomodus.
+    static func blurReport() -> String {
+        var system = utsname()
+        uname(&system)
+        let model = withUnsafeBytes(of: &system.machine) { bytes in String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self) }
+        var lines = ["\(model) · iOS \(UIDevice.current.systemVersion)"]
+        for position in [AVCaptureDevice.Position.back, .front] {
+            for device in all(position) {
+                var count = "–"
+                if #available(iOS 26.0, *) { count = String(device.formats.filter { $0.isCinematicVideoCaptureSupported }.count) }
+                let name = device.deviceType.rawValue.replacingOccurrences(of: "AVCaptureDeviceTypeBuiltIn", with: "")
+                lines.append("\(position == .back ? "B" : "F") \(name): \(count)")
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     static func wideFactor(_ device: AVCaptureDevice) -> CGFloat {

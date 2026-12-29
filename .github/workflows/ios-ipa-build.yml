@@ -58,6 +58,8 @@ jobs:
           "$RUNNER_TEMP/sticker-http-checks"
           swiftc Ridiverse/Presentation/Safety/RideRecognition.swift Tests/RideRecognitionChecks.swift -o "$RUNNER_TEMP/ride-recognition-checks"
           "$RUNNER_TEMP/ride-recognition-checks" Tests/RideDetectionScenarios.json
+          swiftc -parse-as-library Ridiverse/Presentation/Safety/SOSRecovery.swift Tests/SOSRecoveryChecks.swift -o "$RUNNER_TEMP/sos-recovery-checks"
+          "$RUNNER_TEMP/sos-recovery-checks"
           swiftc Ridiverse/Data/Relay/RelayPacket.swift Tests/RelayPacketChecks.swift -o "$RUNNER_TEMP/relay-packet-checks"
           "$RUNNER_TEMP/relay-packet-checks" Tests/RelayPacketVector.json
           swiftc Ridiverse/Data/Relay/RelayPacket.swift Ridiverse/Data/Relay/RelayTransport.swift Tests/RelayTransportChecks.swift -o "$RUNNER_TEMP/relay-transport-checks"

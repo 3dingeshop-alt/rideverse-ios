@@ -107,9 +107,9 @@ struct InboxStoryRow: View {
     private func personCard(_ group: StoryGroup) -> some View {
         card {
             ZStack {
-                CachedAsyncImage(url: URL(string: group.cover)) { phase in
+                CachedAsyncImage(url: URL(string: group.cover), maxPixels: 720) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
-                    else { AppColor.surfaceElevated }
+                    else { RVImagePlaceholder(icon: group.hasVideo ? "video.fill" : "photo") }
                 }
                 LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
                 if group.hasVideo { Image(systemName: "play.fill").font(.title3).foregroundColor(AppColor.onMedia).shadow(radius: 3) }

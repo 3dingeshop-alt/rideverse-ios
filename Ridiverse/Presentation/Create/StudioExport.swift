@@ -5,6 +5,7 @@ import UIKit
 enum StudioExport {
     static func video(_ project: ClipProject, sound: URL?, progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
         let built = try await StudioComposition.build(project, sound: sound)
+        try MediaProblem.requireSpace(seconds: built.composition.duration.seconds)
         let layers = await StudioLayer.make(project, canvasWidth: built.size.width)
         let picture = built.videoComposition(filter: project.filter, strength: project.filterStrength, longest: 1920, layers: layers)
         let mix = built.audioMix(project, hasSound: sound != nil)

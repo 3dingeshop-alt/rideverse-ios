@@ -182,6 +182,7 @@ final class GroupChatViewModel: ObservableObject {
     @Published var reportToast: String?
     @Published var left = false
     private var sendChain: Task<Void, Never>?
+    private var outboxRestored = false
 
     private let repo = ChatGroupRepository()
     private var groupListener: ListenerRegistration?
@@ -192,7 +193,10 @@ final class GroupChatViewModel: ObservableObject {
 
     init(groupId: String) { self.groupId = groupId }
 
+    private var storeKey: String { "group-" + groupId }
+
     func start() async {
+        restoreOutbox()
         // Nicht darauf warten: Der Verlauf soll auch bei schlechtem Netz sofort aus dem Speicher kommen.
         Task { await ReportVisibility.shared.refresh() }
         guard groupListener == nil else { return }
@@ -205,7 +209,7 @@ final class GroupChatViewModel: ObservableObject {
             }
         }, onError: { [weak self] error in Task { @MainActor in self?.errorToast = error.localizedDescription } })
         messagesListener = repo.observeMessages(id: id, onChange: { [weak self] list in
-            Task { @MainActor in self?.messages = list }
+            Task { @MainActor in self?.messages = list; self?.dropDelivered(list) }
         }, onError: { [weak self] error in
             Task { @MainActor in self?.messages = []; self?.errorToast = error.localizedDescription }
         })
@@ -226,22 +230,43 @@ final class GroupChatViewModel: ObservableObject {
     func enqueue(_ item: ChatOutgoing) {
         if let index = outbox.firstIndex(where: { $0.id == item.id }) { outbox[index].failed = false }
         else { outbox.append(item) }
+        let sender = myUid, chat = storeKey
+        ChatOutboxStore.begin(item, uid: sender, chat: chat)
         let previous = sendChain
         // Starke Referenz mit Absicht: Auch wer den Chat sofort schließt, verliert die Nachricht nicht.
         sendChain = Task {
             await previous?.value
-            guard self.outbox.contains(where: { $0.id == item.id }) else { return }
+            guard self.outbox.contains(where: { $0.id == item.id }), self.myUid == sender else { return }
             do {
                 try await self.repo.sendMessage(groupId: self.groupId, text: item.text, messageId: item.id)
                 self.outbox.removeAll { $0.id == item.id }
+                ChatOutboxStore.remove(item.id, uid: sender, chat: chat)
             } catch {
+                ChatOutboxStore.failed(item)
                 if let index = self.outbox.firstIndex(where: { $0.id == item.id }) { self.outbox[index].failed = true }
                 self.errorToast = error.localizedDescription
             }
         }
     }
 
-    func discard(_ item: ChatOutgoing) { outbox.removeAll { $0.id == item.id } }
+    func discard(_ item: ChatOutgoing) {
+        outbox.removeAll { $0.id == item.id }
+        ChatOutboxStore.remove(item.id, uid: myUid, chat: storeKey)
+    }
+
+    /// Nicht gesendete Nachrichten aus einem früheren Start wieder zeigen.
+    private func restoreOutbox() {
+        guard !outboxRestored else { return }
+        outboxRestored = true
+        let known = Set(outbox.map(\.id))
+        outbox = ChatOutboxStore.load(uid: myUid, chat: storeKey).filter { !known.contains($0.id) } + outbox
+    }
+
+    /// Steht eine wiederhergestellte Nachricht schon im Verlauf, kam sie doch noch an.
+    private func dropDelivered(_ list: [ChatMessage]) {
+        let known = Set(list.map(\.id))
+        for item in outbox where item.restored && item.failed && known.contains(item.id) { discard(item) }
+    }
 
     /// Noch nicht im Verlauf angekommen (Firestore zeigt eigene Schreibvorgänge sofort – dann nicht doppelt anzeigen).
     var waiting: [ChatOutgoing] {
@@ -291,6 +316,7 @@ final class ChatThreadViewModel: ObservableObject {
     @Published var other: ChatParticipant
     @Published var outbox: [ChatOutgoing] = []
     private var sendChain: Task<Void, Never>?
+    private var outboxRestored = false
     @Published var errorToast: String?
     @Published var reportToast: String?
     /// V3: Ende-zu-Ende-Verschlüsselung aktiv (beide erwachsen, beide mit V3-Schlüssel). Steuert Hinweis und Senden.
@@ -309,7 +335,10 @@ final class ChatThreadViewModel: ObservableObject {
         self.other = ChatParticipant(uid: otherUid)
     }
 
+    private var storeKey: String { "chat-" + otherUid }
+
     func start() async {
+        restoreOutbox()
         // V3: eigenen Schlüssel veröffentlichen und den der anderen Person holen; danach Nachrichten neu zeichnen (entschlüsselt).
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -338,7 +367,7 @@ final class ChatThreadViewModel: ObservableObject {
             messagesListener = repo.observeMessages(
                 id: id,
                 onChange: { [weak self] list in
-                    Task { @MainActor in self?.messages = list }
+                    Task { @MainActor in self?.messages = list; self?.dropDelivered(list) }
                 },
                 onError: { [weak self] error in
                     Task { @MainActor in
@@ -392,11 +421,13 @@ final class ChatThreadViewModel: ObservableObject {
     func enqueue(_ item: ChatOutgoing) {
         if let index = outbox.firstIndex(where: { $0.id == item.id }) { outbox[index].failed = false }
         else { outbox.append(item) }
+        let sender = myUid, chat = storeKey
+        ChatOutboxStore.begin(item, uid: sender, chat: chat)
         let previous = sendChain
         // Starke Referenz mit Absicht: Auch wer den Chat sofort schließt, verliert die Nachricht nicht.
         sendChain = Task {
             await previous?.value
-            guard self.outbox.contains(where: { $0.id == item.id }) else { return }
+            guard self.outbox.contains(where: { $0.id == item.id }), self.myUid == sender else { return }
             do {
                 if self.e2eActive, let sealed = await ChatE2E.shared.seal(item.text, peerUid: self.otherUid) {
                     try await self.repo.sendSealed(to: self.otherUid, sealed: sealed, messageId: item.id)
@@ -404,14 +435,33 @@ final class ChatThreadViewModel: ObservableObject {
                     try await self.repo.send(to: self.otherUid, text: item.text, messageId: item.id)
                 }
                 self.outbox.removeAll { $0.id == item.id }
+                ChatOutboxStore.remove(item.id, uid: sender, chat: chat)
             } catch {
+                ChatOutboxStore.failed(item)
                 if let index = self.outbox.firstIndex(where: { $0.id == item.id }) { self.outbox[index].failed = true }
                 self.errorToast = error.localizedDescription
             }
         }
     }
 
-    func discard(_ item: ChatOutgoing) { outbox.removeAll { $0.id == item.id } }
+    func discard(_ item: ChatOutgoing) {
+        outbox.removeAll { $0.id == item.id }
+        ChatOutboxStore.remove(item.id, uid: myUid, chat: storeKey)
+    }
+
+    /// Nicht gesendete Nachrichten aus einem früheren Start wieder zeigen.
+    private func restoreOutbox() {
+        guard !outboxRestored else { return }
+        outboxRestored = true
+        let known = Set(outbox.map(\.id))
+        outbox = ChatOutboxStore.load(uid: myUid, chat: storeKey).filter { !known.contains($0.id) } + outbox
+    }
+
+    /// Steht eine wiederhergestellte Nachricht schon im Verlauf, kam sie doch noch an.
+    private func dropDelivered(_ list: [ChatMessage]) {
+        let known = Set(list.map(\.id))
+        for item in outbox where item.restored && item.failed && known.contains(item.id) { discard(item) }
+    }
 
     /// Noch nicht im Verlauf angekommen (Firestore zeigt eigene Schreibvorgänge sofort – dann nicht doppelt anzeigen).
     var waiting: [ChatOutgoing] {

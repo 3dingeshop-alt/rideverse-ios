@@ -107,8 +107,8 @@ struct SearchGridCell: View {
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
                 .overlay {
                     if let url = hit.imageUrl {
-                        CachedAsyncImage(url: url) { phase in
-                            if let image = phase.image { image.resizable().scaledToFill() } else { AppColor.surfaceElevated }
+                        CachedAsyncImage(url: url, maxPixels: 720) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() } else { RVImagePlaceholder() }
                         }
                     } else {
                         ZStack {

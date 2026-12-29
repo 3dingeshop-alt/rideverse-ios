@@ -20,7 +20,10 @@ struct ChargingStationsView: View {
             } else if vm.searched && vm.stations.isEmpty {
                 notice(featureText("Keine Ladesäulen in deiner Nähe gefunden.", "No chargers found nearby."))
             }
-            if !vm.stations.isEmpty { results }
+            if !vm.stations.isEmpty {
+                if let hint = vm.hint { StationHint(text: hint) }
+                results
+            }
         }
     }
 

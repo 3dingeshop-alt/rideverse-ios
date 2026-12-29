@@ -17,7 +17,8 @@ struct GalleryScreen: View {
     @State private var selected: PHAsset?
     @State private var status: PHAuthorizationStatus = .notDetermined
     @State private var busy = false
-    @State private var failed = false
+    @State private var failure: String?
+    @State private var loading: Task<Void, Never>?
     /// Fortschritt beim Laden aus iCloud (0…1).
     @State private var progress: Double = 0
 
@@ -55,7 +56,12 @@ struct GalleryScreen: View {
                     LazyVGrid(columns: columns, spacing: 2) {
                         ForEach(visible, id: \.localIdentifier) { asset in
                             GalleryCell(asset: asset, selected: selected?.localIdentifier == asset.localIdentifier)
-                                .onTapGesture { selected = selected?.localIdentifier == asset.localIdentifier ? nil : asset }
+                                .onTapGesture {
+                                    // Während des Ladens nicht umwählen: Sonst käme die alte Datei zur neuen Auswahl.
+                                    guard !busy else { return }
+                                    failure = nil
+                                    selected = selected?.localIdentifier == asset.localIdentifier ? nil : asset
+                                }
                         }
                     }
                 }
@@ -72,9 +78,12 @@ struct GalleryScreen: View {
                 .font(.footnote).foregroundColor(AppColor.textSecondary)
                 .padding(.horizontal, RVSpacing.l).padding(.top, RVSpacing.s)
             }
-            if failed { Text(featureText("Die Datei konnte nicht geladen werden.", "The file could not be loaded.")).font(.footnote).foregroundColor(AppColor.error) }
-            RidiversePrimaryButton(title: LocalizedStringKey(featureText("Weiter", "Next")), isLoading: busy, isEnabled: selected != nil) {
-                Task { await next() }
+            if let failure {
+                Text(failure).font(.footnote).foregroundColor(AppColor.error).multilineTextAlignment(.center)
+                    .padding(.horizontal, RVSpacing.l).padding(.top, RVSpacing.s)
+            }
+            RidiversePrimaryButton(title: LocalizedStringKey(failure == nil ? featureText("Weiter", "Next") : featureText("Erneut versuchen", "Try again")), isLoading: busy, isEnabled: selected != nil) {
+                loading = Task { await next() }
             }
             .padding(RVSpacing.l)
         }
@@ -82,6 +91,7 @@ struct GalleryScreen: View {
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .task { await load() }
+        .onDisappear { loading?.cancel() }
     }
 
     private func tab(_ value: Filter, _ title: String) -> some View {
@@ -121,47 +131,84 @@ struct GalleryScreen: View {
 
     @MainActor private func next() async {
         guard let asset = selected, !busy else { return }
-        busy = true; failed = false; progress = 0
+        busy = true; failure = nil; progress = 0
         defer { busy = false }
         if asset.mediaType == .video {
-            let url = await GalleryExport.video(asset) { value in
+            let result = await GalleryExport.video(asset) { value in
                 Task { @MainActor in progress = value }
             }
-            if let url { onVideo(url) } else { failed = true }
+            // Galerie inzwischen geschlossen: Die späte Datei darf nicht plötzlich den Schnitt öffnen.
+            guard !Task.isCancelled else {
+                if case .success(let url) = result { try? FileManager.default.removeItem(at: url) }
+                return
+            }
+            switch result {
+            case .success(let url): onVideo(url)
+            case .failure(let problem): failure = text(for: problem)
+            }
         } else {
-            if let data = await GalleryExport.photo(asset) { onPhoto?(data) } else { failed = true }
+            let result = await GalleryExport.photo(asset)
+            guard !Task.isCancelled else { return }
+            switch result {
+            case .success(let data): onPhoto?(data)
+            case .failure(let problem): failure = text(for: problem)
+            }
+        }
+    }
+
+    private func text(for problem: MediaProblem) -> String {
+        switch problem {
+        case .cloud:
+            return featureText("Die Datei liegt in iCloud und konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.", "The file is in iCloud and could not be loaded. Check your connection and try again.")
+        case .storage:
+            return featureText("Dein iPhone hat zu wenig freien Speicher. Mach etwas Platz und versuche es noch einmal.", "Your iPhone does not have enough free storage. Free up some space and try again.")
+        case .interrupted:
+            return featureText("Das Laden wurde unterbrochen. Versuche es noch einmal und lass die App dabei offen.", "Loading was interrupted. Try again and keep the app open.")
+        case .other:
+            return featureText("Die Datei konnte nicht geladen werden. Versuche es noch einmal oder wähle eine andere.", "The file could not be loaded. Try again or choose another one.")
         }
     }
 }
 
 /// Holt die ausgewählte Datei (auch aus iCloud) in eine eigene temporäre Datei.
 enum GalleryExport {
-    static func video(_ asset: PHAsset, progress: @escaping (Double) -> Void = { _ in }) async -> URL? {
+    static func video(_ asset: PHAsset, progress: @escaping (Double) -> Void = { _ in }) async -> Result<URL, MediaProblem> {
         await withCheckedContinuation { continuation in
             let options = PHVideoRequestOptions()
             options.isNetworkAccessAllowed = true
             options.deliveryMode = .highQualityFormat
             options.progressHandler = { value, _, _, _ in progress(value) }
-            PHImageManager.default().requestExportSession(forVideo: asset, options: options, exportPreset: AVAssetExportPresetHighestQuality) { session, _ in
-                guard let session else { continuation.resume(returning: nil); return }
+            PHImageManager.default().requestExportSession(forVideo: asset, options: options, exportPreset: AVAssetExportPresetHighestQuality) { session, info in
+                guard let session else { continuation.resume(returning: .failure(problem(info))); return }
                 let output = FileManager.default.temporaryDirectory.appendingPathComponent("gallery-\(UUID().uuidString).mov")
                 session.outputURL = output
                 session.outputFileType = .mov
                 session.exportAsynchronously {
-                    continuation.resume(returning: session.status == .completed ? output : nil)
+                    if session.status == .completed { continuation.resume(returning: .success(output)) } else {
+                        try? FileManager.default.removeItem(at: output)
+                        continuation.resume(returning: .failure(MediaProblem(session.error)))
+                    }
                 }
             }
         }
     }
 
-    static func photo(_ asset: PHAsset) async -> Data? {
+    /// Fehlt die Datei auf dem Gerät und liegt in iCloud, ist fast immer die Verbindung schuld.
+    private static func problem(_ info: [AnyHashable: Any]?) -> MediaProblem {
+        let known = MediaProblem(info?[PHImageErrorKey] as? Error)
+        if case .other = known, (info?[PHImageResultIsInCloudKey] as? NSNumber)?.boolValue == true { return .cloud }
+        return known
+    }
+
+    static func photo(_ asset: PHAsset) async -> Result<Data, MediaProblem> {
         await withCheckedContinuation { continuation in
             let options = PHImageRequestOptions()
             options.isNetworkAccessAllowed = true
             options.deliveryMode = .highQualityFormat
-            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
-                guard let data, let image = UIImage(data: data) else { continuation.resume(returning: nil); return }
-                continuation.resume(returning: OverlayRenderer.jpeg(image))
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, info in
+                guard let data else { continuation.resume(returning: .failure(problem(info))); return }
+                guard let image = UIImage(data: data), let jpeg = OverlayRenderer.jpeg(image) else { continuation.resume(returning: .failure(.other)); return }
+                continuation.resume(returning: .success(jpeg))
             }
         }
     }
@@ -177,6 +224,7 @@ private struct GalleryCell: View {
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .overlay {
                 if let thumbnail { Image(uiImage: thumbnail).resizable().scaledToFill() }
+                else { Image(systemName: asset.mediaType == .video ? "video" : "photo").foregroundColor(AppColor.onMediaMuted) }
             }
             .clipped()
             .overlay(alignment: .topTrailing) {
@@ -195,7 +243,11 @@ private struct GalleryCell: View {
             .contentShape(Rectangle())
             .onAppear {
                 guard thumbnail == nil else { return }
-                PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 300, height: 400), contentMode: .aspectFill, options: nil) { image, _ in
+                // Liegt das Original nur in iCloud, muss das Laden aus dem Netz ausdrücklich erlaubt sein, sonst bleibt die Kachel leer.
+                let options = PHImageRequestOptions()
+                options.isNetworkAccessAllowed = true
+                options.deliveryMode = .opportunistic
+                PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 300, height: 400), contentMode: .aspectFill, options: options) { image, _ in
                     if let image { thumbnail = image }
                 }
             }

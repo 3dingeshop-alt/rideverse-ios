@@ -79,9 +79,9 @@ struct SponsorStatsView: View {
 
     private func row(_ item: SponsorStats.Item) -> some View {
         HStack(alignment: .top, spacing: RVSpacing.m) {
-            AsyncImage(url: item.thumbnailUrl.flatMap(URL.init(string:))) { image in
-                image.resizable().scaledToFill()
-            } placeholder: { AppColor.surfaceElevated }
+            CachedAsyncImage(url: item.thumbnailUrl.flatMap(URL.init(string:)), maxPixels: RVImageCache.avatarPixels) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() } else { RVImagePlaceholder() }
+            }
                 .frame(width: RVSpacing.xxxl * 2, height: RVSpacing.xxxl * 3)
                 .clipShape(RoundedRectangle(cornerRadius: RVRadius.s, style: .continuous))
                 .contentShape(Rectangle())

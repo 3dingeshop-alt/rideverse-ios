@@ -298,10 +298,11 @@ final class FeedRepository {
             text: text,
             createdAtEpochMillis: .nowMillis
         )
-        // Firestore-Dokument ZUERST anlegen: die Storage-Regel prüft darüber die authorUid.
-        try await db.collection("posts").document(postId).setData(post.asFirestoreData)
-
+        let hasImage = type == .image && imageJpegData != nil
+        if hasImage { await PendingImagePosts.begin(postId, uid: author.uid) }
         do {
+            // Firestore-Dokument ZUERST anlegen: die Storage-Regel prüft darüber die authorUid.
+            try await db.collection("posts").document(postId).setData(post.asFirestoreData)
             if type == .image, let imageJpegData {
                 let ref = storage.reference().child("posts/\(postId)/image.jpg")
                 let metadata = StorageMetadata()
@@ -334,9 +335,15 @@ final class FeedRepository {
                 try await db.collection("posts").document(postId).updateData(update)
             }
         } catch {
-            try? await db.collection("posts").document(postId).delete()
+            do {
+                try await db.collection("posts").document(postId).delete()
+                if hasImage { await PendingImagePosts.finish(postId, uid: author.uid) }
+            } catch {
+                if hasImage { await PendingImagePosts.keepForCleanup(postId) }
+            }
             throw error
         }
+        if hasImage { await PendingImagePosts.finish(postId, uid: author.uid) }
         return post
     }
 
