@@ -133,9 +133,13 @@ struct SafetyPrimaryStyle: ButtonStyle {
 struct SafetyView: View {
     @StateObject private var vm = SafetyViewModel()
     @ObservedObject private var ride = RideSafetyMonitor.shared
+    private var hasIncident: Bool {
+        let incident = vm.safety.featureRecord("incident")
+        return !incident.isEmpty && !ride.isEnding(incident.featureString("id"))
+    }
     var body:some View {
         ScrollView { VStack(alignment:.leading,spacing:RVSpacing.xl) {
-            if !vm.safety.featureRecord("incident").isEmpty {
+            if hasIncident {
                 NavigationLink {SafetyRideView(vm:vm)} label:{Label(featureText("Aktive Sicherheitsmeldung öffnen","Open active safety alert"),systemImage:"exclamationmark.circle").font(.headline).foregroundColor(AppColor.error).frame(maxWidth:.infinity,alignment:.leading).rvCard()}.buttonStyle(.plain)
             }
             RideStatusCard()
@@ -144,10 +148,6 @@ struct SafetyView: View {
             NavigationLink { SafetySetupView(vm:vm) } label: { Text(featureText("SOS einrichten","Set up SOS")).font(.headline).frame(maxWidth:.infinity,minHeight:44) }
             VStack(spacing: 0) {
                 RVGroup {
-                    NavigationLink { SafetyDrillView(safety: vm.safety) } label: {
-                        RVListRow(icon: "bell.and.waves.left.and.right", title: featureText("Probealarm", "Practice alarm"), subtitle: featureText("Ausprobieren, ohne dass etwas gesendet wird", "Try it without anything being sent"))
-                    }.buttonStyle(.plain)
-                    RVDivider()
                     NavigationLink { SafetyRideView(vm: vm) } label: {
                         RVListRow(icon: "figure.outdoor.cycle", title: featureText("Fahrt", "Ride"), subtitle: featureText("Starten, Status, automatischer Start", "Start, status, automatic start"))
                     }.buttonStyle(.plain)
@@ -163,6 +163,7 @@ struct SafetyView: View {
         .navigationTitle("SOS").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement:.navigationBarTrailing) { Button { Task { await vm.refresh() } } label: { Image(systemName:"arrow.clockwise") }.disabled(vm.busy) } }
         .task {AlarmAttention.prepareFlash();await vm.refresh();while !Task.isCancelled {try? await Task.sleep(nanoseconds:5_000_000_000);if !vm.safety.featureRecord("incident").isEmpty {await vm.refresh()}}}.refreshable { await vm.refresh() }.toast($vm.message)
+        .onChange(of: ride.stopping) { stopping in if !stopping { Task { await vm.refresh() } } }
     }
 }
 
@@ -195,16 +196,21 @@ struct RideStartButtons: View {
 private struct SafetySOSCard:View {
     @ObservedObject var vm:SafetyViewModel
     @ObservedObject private var ride = RideSafetyMonitor.shared
-    private func cancelSos() { Task { await ride.cancelAlert(); if !vm.safety.featureRecord("incident").isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
+    /// Was der Nutzer hier schon beendet hat, wird nicht noch einmal angezeigt.
+    private var incident: [String: Any] {
+        let record = vm.safety.featureRecord("incident")
+        return ride.isEnding(record.featureString("id")) ? [:] : record
+    }
+    private func cancelSos() { Task { await ride.cancelAlert(); if !incident.isEmpty { await vm.perform { _=try await vm.call("stopSafetyAlert",["incidentId":vm.safety.featureRecord("incident").featureString("id")]);try await vm.refreshNow() } } } }
     var body:some View {
         VStack(spacing:14) {
             if ride.stopUnconfirmed {
                 Label(RideSafetyMonitor.stopUnconfirmedText, systemImage: "wifi.exclamationmark")
                     .font(.footnote).foregroundColor(AppColor.warning).frame(maxWidth: .infinity, alignment: .leading)
             }
-            if ride.hasAlert || !vm.safety.featureRecord("incident").isEmpty {
-                SafetyIncidentStatus(incident:vm.safety.featureRecord("incident"),serverNow:vm.safety.featureNumber("serverNow"))
-                CaretakerStatusView(incident:vm.safety.featureRecord("incident"))
+            if ride.hasAlert || !incident.isEmpty {
+                SafetyIncidentStatus(incident:incident,serverNow:vm.safety.featureNumber("serverNow"))
+                CaretakerStatusView(incident:incident)
                 Button(featureText("Mir geht’s gut · Beenden","I am safe · Stop sharing")) { cancelSos() }.buttonStyle(SafetyPrimaryStyle())
             } else {
                 SOSButton(safety: vm.safety) { Task { await ride.begin(mode: .alert) } }

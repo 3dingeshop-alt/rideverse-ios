@@ -38,12 +38,12 @@ import AlarmKit
         if #available(iOS 26.0, *), AlarmManager.shared.authorizationState == .authorized {
             let id = UUID(); active = id
             Task {
-                let presentation = AlarmPresentation.Alert(title: "RideVerse SOS", stopButton: AlarmButton(text: "OK", textColor: .white, systemImageName: "stop.circle"))
+                let presentation = AlarmPresentation.Alert(title: "RideVerse SOS", stopButton: AlarmButton(text: LocalizedStringResource(stringLiteral: featureText("Ton aus", "Mute")), textColor: .white, systemImageName: "speaker.slash.fill"))
                 let attributes = AlarmAttributes<SafetyAlarmMetadata>(presentation: AlarmPresentation(alert: presentation), tintColor: AppColor.accent)
                 let configuration = AlarmManager.AlarmConfiguration<SafetyAlarmMetadata>(schedule: .fixed(Date().addingTimeInterval(1)), attributes: attributes, sound:incoming ? .named(AlarmVoice.incoming + ".caf") : UserDefaults.standard.string(forKey:"sos-system-tone") != "system" ? .named("rideverse-alarm.wav") : .default)
                 do {
                     _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
-                    guard active == id else { try? AlarmManager.shared.cancel(id: id); return }
+                    guard active == id else { try? AlarmManager.shared.stop(id: id); try? AlarmManager.shared.cancel(id: id); return }
                     try? await Task.sleep(nanoseconds: UInt64(max(1,seconds) * 1_000_000_000))
                     if active == id { stop() }
                 } catch { if active == id { active = nil } }
@@ -53,7 +53,7 @@ import AlarmKit
     }
     static func stop() {
         #if canImport(AlarmKit)
-        if #available(iOS 26.0, *), let id = active { try? AlarmManager.shared.cancel(id:id) }
+        if #available(iOS 26.0, *), let id = active { try? AlarmManager.shared.stop(id:id); try? AlarmManager.shared.cancel(id:id) }
         #endif
         active = nil
     }

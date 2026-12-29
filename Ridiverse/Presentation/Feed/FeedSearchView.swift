@@ -138,7 +138,9 @@ struct FeedSearchView: View {
     }
 
     private var favorites: [SearchHit] {
-        loaded.filter { $0.isVideo && $0.likeCount > 0 }.sorted { $0.likeCount > $1.likeCount }.prefix(6).map { SearchHit(item: $0) }
+        // Nur Inhalte der letzten sieben Tage.
+        let oldest = Int64((Date().timeIntervalSince1970 - 7 * 86_400) * 1000)
+        return loaded.filter { $0.isVideo && $0.likeCount > 0 && $0.createdAtEpochMillis >= oldest }.sorted { $0.likeCount > $1.likeCount }.prefix(6).map { SearchHit(item: $0) }
     }
 
     /// Während des Tippens: Treffer aus dem geladenen Feed, ganz unten die Suche in der ganzen Community.

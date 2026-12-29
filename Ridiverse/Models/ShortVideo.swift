@@ -126,7 +126,7 @@ struct ShortVideo: Identifiable, Equatable {
         self.authorIsVerified = data["authorIsVerified"] as? Bool ?? false
         self.vehicleCategory = VehicleCategory.decode(data)
         self.videoUrl = data["videoUrl"] as? String ?? ""
-        self.thumbnailUrl = data["thumbnailUrl"] as? String
+        self.thumbnailUrl = VideoCover.address(thumbnail: data["thumbnailUrl"] as? String, video: data["videoUrl"] as? String ?? "")
         self.bunnyLibraryId = data["bunnyLibraryId"] as? String
         self.bunnyVideoId = data["bunnyVideoId"] as? String
         self.caption = data["caption"] as? String ?? ""

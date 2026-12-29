@@ -60,6 +60,9 @@ final class CameraEngine: NSObject, ObservableObject {
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
     private let writer = CameraWriter()
+    /// Von iOS erkannte Motive. Ohne diesen Ausgang kann der Kinomodus nichts verfolgen.
+    private let subjectOutput = AVCaptureMetadataOutput()
+    let subjects = SubjectTracker()
 
     // Nur auf `queue`.
     private var position: AVCaptureDevice.Position = .back
@@ -236,7 +239,7 @@ final class CameraEngine: NSObject, ObservableObject {
     private func rebuild(blur: Bool) {
         session.beginConfiguration()
         if #available(iOS 26.0, *), let old = videoInput, old.isCinematicVideoCaptureEnabled { old.isCinematicVideoCaptureEnabled = false }
-        for output in [movieOutput, videoOutput, audioOutput, photoOutput] as [AVCaptureOutput] where session.outputs.contains(output) { session.removeOutput(output) }
+        for output in [movieOutput, videoOutput, audioOutput, photoOutput, subjectOutput] as [AVCaptureOutput] where session.outputs.contains(output) { session.removeOutput(output) }
         if let old = videoInput { session.removeInput(old); videoInput = nil }
 
         blurActive = blur && enableBlur()
@@ -255,6 +258,7 @@ final class CameraEngine: NSObject, ObservableObject {
         if blurActive {
             if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
             if session.canAddOutput(audioOutput) { session.addOutput(audioOutput) }
+            addSubjectOutput()
         } else if session.canAddOutput(movieOutput) {
             session.addOutput(movieOutput)
         }
@@ -263,6 +267,17 @@ final class CameraEngine: NSObject, ObservableObject {
         session.commitConfiguration()
         prepareDevice()
         publishState()
+    }
+
+    /// iOS verlangt im Kinomodus genau die von ihm genannten Motivarten.
+    private func addSubjectOutput() {
+        DispatchQueue.main.async { self.subjects.clear() }
+        guard #available(iOS 26.0, *), session.canAddOutput(subjectOutput) else { return }
+        session.addOutput(subjectOutput)
+        let needed = subjectOutput.requiredMetadataObjectTypesForCinematicVideoCapture
+        guard !needed.isEmpty, Set(needed).isSubset(of: Set(subjectOutput.availableMetadataObjectTypes)) else { session.removeOutput(subjectOutput); return }
+        subjectOutput.metadataObjectTypes = needed
+        subjectOutput.setMetadataObjectsDelegate(subjects, queue: .main)
     }
 
     /// Schaltet Apples Kinomodus ein. Welche Kamera ihn trägt, ist je nach iPhone verschieden: Der Reihe nach wird jede
@@ -314,7 +329,8 @@ final class CameraEngine: NSObject, ObservableObject {
         guard let device = videoInput?.device, (try? device.lockForConfiguration()) != nil else { return }
         wideFactor = CameraDevices.wideFactor(device)
         device.videoZoomFactor = min(max(wideFactor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
-        if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+        // Im Kinomodus steuert iOS die Schärfe; dort darf die App die Betriebsart nicht setzen.
+        if !blurActive, device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
         if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
         if device.isLowLightBoostSupported { device.automaticallyEnablesLowLightBoostWhenAvailable = true }
         device.unlockForConfiguration()
@@ -361,12 +377,18 @@ final class CameraEngine: NSObject, ObservableObject {
 
     /// Stellt auf die angetippte Stelle scharf. Mit Unschärfe verfolgt die Kamera das Objekt dort und hält es scharf.
     /// `device` ist für den normalen Fokus, `metadata` für den Kinomodus (beide liefert die Vorschau).
+    /// Ein zweiter Tipp auf das verfolgte Motiv gibt es wieder frei.
     func focus(device point: CGPoint, metadata: CGPoint) {
+        let subject = subjects.subject(at: metadata)
         queue.async { [self] in
             guard let device = videoInput?.device, (try? device.lockForConfiguration()) != nil else { return }
             defer { device.unlockForConfiguration() }
             if #available(iOS 26.0, *), blurActive {
-                device.setCinematicVideoTrackingFocus(at: metadata, focusMode: .strong)
+                if let subject {
+                    device.setCinematicVideoTrackingFocus(detectedObjectID: subject.id, focusMode: subject.locked ? .weak : .strong)
+                } else {
+                    device.setCinematicVideoTrackingFocus(at: metadata, focusMode: .strong)
+                }
             } else if device.isFocusPointOfInterestSupported {
                 device.focusPointOfInterest = point
                 if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }

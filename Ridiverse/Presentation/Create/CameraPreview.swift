@@ -5,6 +5,8 @@ import AVFoundation
 final class CameraPreviewLink {
     fileprivate weak var layer: AVCaptureVideoPreviewLayer?
 
+    func rect(of bounds: CGRect) -> CGRect? { layer?.layerRectConverted(fromMetadataOutputRect: bounds) }
+
     func points(at point: CGPoint) -> (device: CGPoint, metadata: CGPoint)? {
         guard let layer else { return nil }
         return (layer.captureDevicePointConverted(fromLayerPoint: point),

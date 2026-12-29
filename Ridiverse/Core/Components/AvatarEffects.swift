@@ -76,6 +76,9 @@ struct AvatarEffectView: View {
     @Environment(\.rvPageVisible) private var pageVisible
     @ObservedObject private var energy = EnergySaver.shared
     @State private var onScreen = false
+    /// Die Bewegung läuft vom gezeigten Bild aus weiter; ein Sprung zur Uhrzeit sah beim Öffnen wie ein Flackern aus.
+    @State private var base = Self.stillTime
+    @State private var since: Date?
 
     /// Zeitpunkt des Standbilds: Bei jeder Animation ist hier etwas zu sehen (bei „2026 → 2027“ steht die 27).
     private static let stillTime: Double = 3.7
@@ -88,7 +91,7 @@ struct AvatarEffectView: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: interval, paused: !moving)) { context in
-            let time: Double = moving ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 7200) : Self.stillTime
+            let time: Double = clock(context.date)
             if effect == .newyear2627 {
                 NewYearAvatarEffect(size: size, time: time)
             } else {
@@ -98,7 +101,17 @@ struct AvatarEffectView: View {
         .frame(width: size, height: size)
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
+        .onChange(of: moving) { runs in
+            if runs { since = Date(); return }
+            // Nur weggeblättert: später an derselben Stelle weiter. Sonst steht das Standbild.
+            base = onScreen && pageVisible ? Self.stillTime : clock(Date())
+            since = nil
+        }
         .accessibilityHidden(true)
+    }
+
+    private func clock(_ date: Date) -> Double {
+        (base + max(0, since.map { date.timeIntervalSince($0) } ?? 0)).truncatingRemainder(dividingBy: 7200)
     }
 
     /// Die Fläche ist größer als das Bild, damit Teile außerhalb des Rahmens nicht abgeschnitten werden.

@@ -215,6 +215,7 @@ struct VideoSoundPicker: View {
     private func cover(_ sound: VideoSound, size: CGFloat) -> some View {
         ZStack {
             AppColor.surfaceRaised
+            AppColor.brandGradient.opacity(0.28)
             if let urlText = sound.thumbnailUrl, let url = URL(string: urlText) {
                 CachedAsyncImage(url: url, maxPixels: RVImageCache.avatarPixels) { phase in if let image = phase.image { image.resizable().scaledToFill() } }
             }

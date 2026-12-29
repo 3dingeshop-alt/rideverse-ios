@@ -184,6 +184,7 @@ struct CameraScreen: View {
                 .gesture(brightness)
                 .simultaneousGesture(pinch)
             if grid { gridLines }
+            if camera.blurOn { SubjectFrame(subjects: camera.subjects, link: link) }
             if let focusPoint {
                 FocusMark(exposure: camera.exposure).id(focusId).position(focusPoint)
             }
@@ -379,12 +380,14 @@ struct CameraScreen: View {
         } else if sound != nil {
             hintText(featureText("Mit Musik ist das Mikrofon aus. Einsprechen geht danach.", "The microphone is off with music. You can add your voice afterwards."))
         } else if camera.blurOn && focusPoint == nil {
-            hintText(featureText("Tippe an, was scharf bleiben soll", "Tap what should stay sharp"))
+            hintLabel(SubjectHint(subjects: camera.subjects))
         }
     }
 
-    private func hintText(_ text: String) -> some View {
-        Text(text).font(.caption.weight(.semibold)).multilineTextAlignment(.center)
+    private func hintText(_ text: String) -> some View { hintLabel(Text(text)) }
+
+    private func hintLabel(_ label: some View) -> some View {
+        label.font(.caption.weight(.semibold)).multilineTextAlignment(.center)
             .padding(.horizontal, RVSpacing.m).padding(.vertical, 6)
             .background(Color.black.opacity(0.45), in: Capsule())
             .allowsHitTesting(false)

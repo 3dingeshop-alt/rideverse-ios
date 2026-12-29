@@ -9,8 +9,10 @@ import UserNotifications
 /// Plays real audible countdown audio only; never keeps the app alive using silence.
 @MainActor final class CountdownAudio {
     static let shared=CountdownAudio()
-    /// Hörprobe und Probealarm: lösen außerhalb der App nie einen Systemalarm aus.
-    private static let trialKeys:Set<String>=["preview","drill"]
+    /// Die Hörprobe löst nie einen Systemalarm aus.
+    private static let trialKeys:Set<String>=["preview"]
+    /// Laufender Systemalarm (true = Alarm eines Kontakts). Er startet je Alarm nur einmal, sonst klingelte er nach „Ton aus“ erneut.
+    private var systemAlarm:Bool?
     private var players:[String:AVAudioPlayer]=[:]
     var hasActiveAlarm:Bool {!deadlines.isEmpty}
     private var stops:[String:Task<Void,Never>]=[:]
@@ -18,18 +20,21 @@ import UserNotifications
     private var observers:[NSObjectProtocol]=[]
     private init(){
         observers.append(NotificationCenter.default.addObserver(forName:UIApplication.didEnterBackgroundNotification,object:nil,queue:.main){[weak self] _ in Task{@MainActor in self?.updateSystemAlarm()}})
-        observers.append(NotificationCenter.default.addObserver(forName:UIApplication.didBecomeActiveNotification,object:nil,queue:.main){_ in Task{@MainActor in SystemSafetyAlarm.stop()}})
+        observers.append(NotificationCenter.default.addObserver(forName:UIApplication.didBecomeActiveNotification,object:nil,queue:.main){[weak self] _ in Task{@MainActor in self?.updateSystemAlarm()}})
     }
     private func updateSystemAlarm(){
-        guard UIApplication.shared.applicationState != .active else {SystemSafetyAlarm.stop();return}
         let remaining=deadlines.filter{!Self.trialKeys.contains($0.key)}.values.map{$0-ProcessInfo.processInfo.systemUptime}.max() ?? 0
         let incoming=deadlines.keys.contains{$0 != "caller" && !Self.trialKeys.contains($0)}
-        if remaining>0 {SystemSafetyAlarm.start(seconds:remaining,incoming:incoming)} else {SystemSafetyAlarm.stop()}
+        // Beim eigenen SOS klingelt der Wecker auch bei geöffneter App; ein empfangener Alarm nur, solange sie nicht offen ist.
+        guard remaining>0,UIApplication.shared.applicationState != .active || deadlines["caller"] != nil else {systemAlarm=nil;SystemSafetyAlarm.stop();return}
+        guard systemAlarm != incoming else {return}
+        systemAlarm=incoming
+        SystemSafetyAlarm.start(seconds:remaining,incoming:incoming)
     }
     func start(key:String,seconds:Double) {
         IntroSound.shared.stop(restorePlayback:false)
         stop(key:key)
-        let ownAlarm=key=="caller" || key=="drill"
+        let ownAlarm=key=="caller"
         guard seconds>0,let url=Bundle.main.url(forResource:ownAlarm ? "rideverse-alarm":AlarmVoice.incoming,withExtension:ownAlarm ? "wav":"caf") else{return}
         deadlines[key]=ProcessInfo.processInfo.systemUptime+min(180,seconds)
         updateSystemAlarm()
@@ -48,7 +53,7 @@ import UserNotifications
         AlarmAttention.shared.stop(key)
         if players.isEmpty {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
     }
-    func stopAll() {for key in Set(players.keys).union(deadlines.keys){stop(key:key)};SystemSafetyAlarm.stop()}
+    func stopAll() {for key in Set(players.keys).union(deadlines.keys){stop(key:key)};systemAlarm=nil;SystemSafetyAlarm.stop()}
 }
 @MainActor final class PushDeviceRegistration:ObservableObject {
     static let shared=PushDeviceRegistration()

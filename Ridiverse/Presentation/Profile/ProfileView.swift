@@ -250,7 +250,6 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, RVSpacing.s)
         .padding(.bottom, RVSpacing.l)
-        .rvAppear()
         .navigationDestination(isPresented: $showNameEditor) { CommunityToolsView(mode: "name", user: user) }
     }
 

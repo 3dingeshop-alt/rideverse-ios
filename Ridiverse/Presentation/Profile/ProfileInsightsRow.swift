@@ -36,7 +36,6 @@ struct ProfileInsightsRow: View {
             .buttonStyle(RVPressStyle())
             .padding(.horizontal, RVSpacing.l)
             .padding(.bottom, RVSpacing.m)
-            .rvAppear()
         }
     }
 

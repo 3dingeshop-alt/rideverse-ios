@@ -26,7 +26,7 @@ final class VideoSoundsRepository {
             guard let id = row["id"] as? String, let videoUrl = row["videoUrl"] as? String else { return nil }
             return VideoSound(id: id, title: row["title"] as? String ?? "", creator: row["creator"] as? String ?? "",
                 creatorUid: row["creatorUid"] as? String ?? "", videoUrl: videoUrl,
-                thumbnailUrl: row["thumbnailUrl"] as? String, duration: (row["duration"] as? NSNumber)?.doubleValue ?? 0,
+                thumbnailUrl: VideoCover.address(thumbnail: row["thumbnailUrl"] as? String, video: videoUrl), duration: (row["duration"] as? NSNumber)?.doubleValue ?? 0,
                 useCount: (row["useCount"] as? NSNumber)?.intValue ?? 0, likeCount: (row["likeCount"] as? NSNumber)?.intValue ?? 0,
                 createdAt: (row["createdAt"] as? NSNumber)?.doubleValue ?? 0)
         }

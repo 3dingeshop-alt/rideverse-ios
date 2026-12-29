@@ -29,7 +29,8 @@ enum RVImageCache {
     private static let loads = RVImageLoads()
 
     private static func key(_ url: URL) -> String {
-        SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        // Der Zusatz lädt Videobilder einmal neu, die früher schwarz oder leer gespeichert wurden.
+        SHA256.hash(data: Data((url.absoluteString + (VideoCover.handles(url) ? "#2" : "")).utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func thumbnailFile(_ name: String) -> URL { directory.appendingPathComponent(name + "-s") }
@@ -57,10 +58,17 @@ enum RVImageCache {
         if decoded == nil {
             // Fehlt oder ist beschädigt. Gleiche Adresse in vielen Zeilen wird nur einmal aus dem Netz geholt.
             try? FileManager.default.removeItem(at: file)
-            if let data = await loads.data(from: url), let fresh = downsample(data, maxPixels: maxPixels) {
+            if !VideoCover.isVideo(url), let data = await loads.data(from: url), let fresh = downsample(data, maxPixels: maxPixels) {
                 // Erst nach dem Dekodieren speichern, sonst bliebe eine kaputte Antwort dauerhaft liegen.
                 try? data.write(to: file, options: .atomic)
                 decoded = fresh
+            }
+            // Vorschaubild fehlt oder ist schwarz: ein Bild aus dem Video selbst nehmen.
+            if VideoCover.handles(url), decoded.map(VideoCover.isBlack) ?? true, let frame = await VideoCover.frame(for: url) {
+                if let data = frame.jpegData(compressionQuality: 0.85) {
+                    try? data.write(to: file, options: .atomic)
+                    decoded = downsample(data, maxPixels: maxPixels) ?? frame
+                } else { decoded = frame }
             }
         }
         guard let image = decoded else { return nil }

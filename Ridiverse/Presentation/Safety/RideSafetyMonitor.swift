@@ -42,6 +42,11 @@ import FirebaseFunctions
     @Published private(set) var resumable: SOSActiveRecord?
     /// Hier beendet, vom Server aber noch nicht bestätigt.
     @Published private(set) var stopUnconfirmed = false
+    /// Ein Abbruch ist unterwegs. Die Anzeige des alten Alarms verschwindet sofort; gesendet wird im Hintergrund weiter.
+    @Published private(set) var stopping = false
+    private var cancelledIncident: String?
+    /// Diesen Alarm hat der Nutzer hier schon beendet: nicht noch einmal nach dem Beenden fragen.
+    func isEnding(_ id: String) -> Bool { !id.isEmpty && !localAlert && (stopping || id == cancelledIncident || id == stoppedIncident) }
     private var resuming: SOSActiveRecord?
     private var stopToken = 0
     private var stopCalling = false
@@ -333,6 +338,7 @@ import FirebaseFunctions
     /// Der Abbruch wird gemerkt und so lange gesendet, bis der Server ihn bestätigt – auch nach einem Neustart der App.
     private func queueStop(_ id: String?) {
         guard let uid = Auth.auth().currentUser?.uid else { return }
+        cancelledIncident = id
         SOSStore.stop = SOSStopRecord(uid: uid, incidentId: id, requestedAt: Date())
         runPendingStop()
     }
@@ -341,13 +347,14 @@ import FirebaseFunctions
     private func dropPendingStop() {
         stopToken += 1
         SOSStore.stop = nil
-        stopUnconfirmed = false
+        stopUnconfirmed = false; stopping = false; cancelledIncident = nil
     }
 
     private func runPendingStop() {
         stopToken += 1
         let token = stopToken
         guard let record = SOSStore.stop, record.uid == Auth.auth().currentUser?.uid else { return }
+        stopping = true
         Task {
             var attempt = 0
             while token == stopToken, record.uid == Auth.auth().currentUser?.uid {
@@ -355,7 +362,7 @@ import FirebaseFunctions
                 if !settled { settled = await settleStop(record.incidentId, token: token) }
                 guard token == stopToken else { return }
                 if settled {
-                    SOSStore.stop = nil; stopUnconfirmed = false
+                    SOSStore.stop = nil; stopUnconfirmed = false; stopping = false
                     if notice == .stopUnconfirmed { notice = nil }
                     if !localAlert { status = featureText("Sicherheitsmeldung beendet.", "Safety alert ended.") }
                     return
@@ -363,6 +370,8 @@ import FirebaseFunctions
                 stopUnconfirmed = true
                 try? await Task.sleep(nanoseconds: UInt64(SOSFailure.delay(afterAttempt: attempt) * 1_000_000_000)); attempt += 1
             }
+            // Inzwischen ist ein anderes Konto angemeldet.
+            if token == stopToken { stopping = false }
         }
     }
 
