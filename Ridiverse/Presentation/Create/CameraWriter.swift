@@ -4,6 +4,8 @@ import AVFoundation
 /// der Kamera; Meldungen kommen ebenfalls von dort.
 final class CameraWriter: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     var onStarted: (() -> Void)?
+    /// Rechnet jedes Kamerabild um (Unschärfe), auch ohne laufende Aufnahme für die Vorschau.
+    var transform: ((CMSampleBuffer) -> CMSampleBuffer?)?
     /// `nil`, wenn die Aufnahme nicht gespeichert werden konnte.
     var onFinished: ((URL?) -> Void)?
 
@@ -67,6 +69,11 @@ final class CameraWriter: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        var sampleBuffer = sampleBuffer
+        if output is AVCaptureVideoDataOutput, let transform {
+            guard let rendered = autoreleasepool(invoking: { transform(sampleBuffer) }) else { return }
+            sampleBuffer = rendered
+        }
         guard isActive, let writer else { return }
         guard writer.status == .writing else { stop(); return }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)

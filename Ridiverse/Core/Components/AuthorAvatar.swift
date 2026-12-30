@@ -65,7 +65,7 @@ struct UsernameLabel: View {
                     .font(font).foregroundColor(color).lineLimit(1).truncationMode(.tail).layoutPriority(-1)
                 HStack(spacing:5){
                     if liveOg {Text("OG").font(.caption2.weight(.heavy)).foregroundColor(AppColor.gold)}
-                    if liveWeserblech {WeserblechBadge(size:16).fixedSize()}
+                    if liveWeserblech || (liveHandle ?? username).lowercased() == RiderIdentity.weserblechUsername {WeserblechBadge(size:16).fixedSize()}
                     else if liveVerified ?? isVerified {VerifiedBadge(size:16).fixedSize()}
                     if expiry>badgeNow {VerifiedBadge(size:16,green:true).fixedSize()}
                 }.fixedSize(horizontal:true,vertical:false).layoutPriority(1)

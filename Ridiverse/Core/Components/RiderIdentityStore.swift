@@ -10,6 +10,8 @@ struct RiderIdentity: Equatable {
     var greenUntil: Double = 0
     /// Partner Weserblech: eigenes Zeichen an der Stelle des gelben Hakens.
     var weserblech = false
+    /// Konto des Partners. Nutzernamen sind eindeutig und nur vom Server beschreibbar.
+    static let weserblechUsername = "dasweserblech"
 }
 
 /// Ein Beobachter je Konto für die ganze App. Vorher öffnete jede Namenszeile (Kommentare, Feed, Listen) einen eigenen.
@@ -91,7 +93,7 @@ struct RiderIdentity: Equatable {
         }
         let badges = data?["profileBadges"] as? [[String: Any]] ?? []
         // Nur ein Admin kann Abzeichen vergeben (Server), deshalb ist der Abzeichenname hier verlässlich.
-        let weserblech = badges.contains { ($0["name"] as? String ?? "").localizedCaseInsensitiveContains("weserblech") }
+        let weserblech = text("username")?.lowercased() == RiderIdentity.weserblechUsername || badges.contains { ($0["name"] as? String ?? "").localizedCaseInsensitiveContains("weserblech") }
         return RiderIdentity(name: text("displayName") ?? text("username"), handle: text("username"),
                              verified: data?["isVerified"] as? Bool == true, og: data?["isOg"] as? Bool == true,
                              greenUntil: (data?["greenBadgeUntilEpochMillis"] as? NSNumber)?.doubleValue ?? 0,

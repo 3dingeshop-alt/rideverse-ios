@@ -3,6 +3,8 @@ import SwiftUI
 /// Unter der ersten Einschätzung: genauer nachforschen lassen und sagen, ob es geholfen hat. Daraus lernt die KI für alle.
 struct RepairCaseActions: View {
     let caseId: String
+    @EnvironmentObject private var auth: AuthViewModel
+    @State private var needsAd = false
     @State private var research: AiResearch?
     @State private var researching = false
     @State private var vote: Bool?
@@ -34,6 +36,10 @@ struct RepairCaseActions: View {
                 }
                 .buttonStyle(RVPressStyle()).disabled(researching)
             }
+            if needsAd, research == nil, let user = auth.currentUser {
+                Button(AiExtraByAd.title) { Task { await investigate(adUser: user) } }
+                    .font(.subheadline.weight(.bold)).foregroundColor(AppColor.accent).disabled(researching)
+            }
             Text(vote == nil ? featureText("Hat das geholfen?", "Did this help?")
                              : featureText("Danke! Das hilft auch anderen mit demselben Problem.", "Thanks! This also helps others with the same problem."))
                 .font(.footnote).foregroundColor(AppColor.textSecondary)
@@ -57,12 +63,22 @@ struct RepairCaseActions: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private func investigate() async {
+    private func investigate(adUser: User? = nil) async {
         guard !researching else { return }
         researching = true
         error = nil
         defer { researching = false }
-        do { research = try await AiRepository.shared.researchCase(id: caseId) } catch { self.error = error.aiMessage }
+        needsAd = false
+        do {
+            if let adUser {
+                research = try await AiExtraByAd.run(user: adUser) { try await AiRepository.shared.researchCase(id: caseId, adNonce: $0) }
+            } else {
+                research = try await AiRepository.shared.researchCase(id: caseId)
+            }
+        } catch {
+            self.error = error.aiMessage
+            needsAd = (error as? AiApiError)?.reason == "DAILY"
+        }
     }
 
     private func send(_ helped: Bool) async {

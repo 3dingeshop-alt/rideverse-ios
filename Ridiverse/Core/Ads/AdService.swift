@@ -23,7 +23,7 @@ enum AdConfig {
     static var nativeListID: String { value("RVAdNativeListID") }
     static let rewardedTestID = "ca-app-pub-3940256099942544/1712485313"
     static var nativeFeedEnabled: Bool { isValid(nativeFeedID) && FeatureSwitch.feedAds }
-    static var uploadAdsEnabled: Bool { isValid(rewardedUploadID) && FeatureSwitch.ads }
+    static var uploadAdsEnabled: Bool { isValid(rewardedUploadID) }
     static var feedAdsEnabled: Bool { isValid(rewardedFeedID) && FeatureSwitch.ads }
     static var adventAdsEnabled: Bool { isValid(rewardedAdventID) && FeatureSwitch.ads }
 }

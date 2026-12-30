@@ -228,6 +228,9 @@ struct RepairView: View {
             .disabled(vm.hintLoading || vm.problemText.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
         if vm.hintLoading { ProgressView().tint(AppColor.accent).frame(maxWidth: .infinity) }
         if let error = vm.hintError { Text(error).font(.footnote).foregroundColor(AppColor.error) }
+        if vm.hintNeedsAd, let user = auth.currentUser {
+            Button(AiExtraByAd.title) { Task { await vm.askProblemHint(adUser: user) } }.buttonStyle(SafetyPrimaryStyle())
+        }
         if let hint = vm.hint {
             VStack(alignment: .leading, spacing: RVSpacing.s) {
                 Label(featureText("Erste Einschätzung", "First assessment"), systemImage: "sparkles")

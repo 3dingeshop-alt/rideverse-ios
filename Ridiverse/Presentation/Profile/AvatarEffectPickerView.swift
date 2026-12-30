@@ -126,8 +126,8 @@ struct AvatarEffectPickerView: View {
         watching = true
         defer { watching = false }
         switch await EffectAdGate.watch(user: user) {
-        // Hat Google gerade keine Anzeige, soll niemand leer ausgehen.
-        case .watched, .unavailable: choose(effect.rawValue)
+        case .watched: choose(effect.rawValue)
+        case .unavailable: message = featureText("Gerade ist kein Werbevideo verfügbar. Bitte versuche es gleich noch einmal.", "No ad is available right now. Please try again in a moment.")
         case .cancelled: break
         }
     }

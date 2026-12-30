@@ -21,15 +21,22 @@ final class RepairViewModel: ObservableObject {
     @Published var hint: AiHint?
     @Published var hintError: String?
     @Published var hintLoading = false
-    func askProblemHint() async {
+    @Published var hintNeedsAd = false
+    func askProblemHint(adUser: User? = nil) async {
         let text = problemText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 8, !hintLoading else { return }
-        hintLoading = true; hintError = nil; hint = nil
+        hintLoading = true; hintError = nil; hint = nil; hintNeedsAd = false
         defer { hintLoading = false }
         do {
             let lang = Locale.current.language.languageCode?.identifier == "de" ? "de" : "en"
-            hint = try await AiRepository.shared.problemHint(category: lookupCategory.rawValue, brand: lookupBrand.trimmingCharacters(in: .whitespacesAndNewlines), model: lookupModel.trimmingCharacters(in: .whitespacesAndNewlines), text: text, lang: lang)
-        } catch { hintError = error.aiMessage }
+            let ask = { (nonce: String?) async throws -> AiHint in
+                try await AiRepository.shared.problemHint(category: self.lookupCategory.rawValue, brand: self.lookupBrand.trimmingCharacters(in: .whitespacesAndNewlines), model: self.lookupModel.trimmingCharacters(in: .whitespacesAndNewlines), text: text, lang: lang, adNonce: nonce)
+            }
+            if let adUser { hint = try await AiExtraByAd.run(user: adUser) { try await ask($0) } } else { hint = try await ask(nil) }
+        } catch {
+            hintError = error.aiMessage
+            hintNeedsAd = (error as? AiApiError)?.reason == "DAILY"
+        }
     }
     @Published var isLookingUp = false
     @Published var lookupResult: RepairEntry?

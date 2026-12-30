@@ -15,6 +15,9 @@ final class AiChatViewModel: ObservableObject {
     @Published var error: String?
     @Published var history: [AiChatSummary] = []
     @Published var showHistory = false
+    @Published var historyLoading = false
+    @Published var openingChat = false
+    private var details: [String: AiChatDetail] = [:]
 
     private let repository = AiRepository.shared
     private let adGate = AiChatAdGate()
@@ -130,16 +133,38 @@ final class AiChatViewModel: ObservableObject {
         guard !sending else { return }
         showHistory.toggle()
         guard showHistory else { return }
-        do { history = try await repository.chats() } catch { self.error = error.aiMessage }
+        await loadHistory()
+    }
+
+    /// Auch beim Öffnen des Assistenten, damit der Server wach ist und die Liste schon bereitliegt.
+    func loadHistory() async {
+        if history.isEmpty { history = AiHistoryCache.load() }
+        guard !historyLoading else { return }
+        historyLoading = true
+        defer { historyLoading = false }
+        do {
+            history = try await repository.chats()
+            AiHistoryCache.save(history)
+        } catch { if showHistory { self.error = error.aiMessage } }
+    }
+
+    private func show(_ detail: AiChatDetail) {
+        chatId = detail.id; messages = detail.messages; tokens = detail.tokens; tokenLimit = detail.tokenLimit; closed = detail.closed
+        showHistory = false; images = []
     }
 
     func open(_ id: String) async {
-        guard !sending else { return }
+        guard !sending, !openingChat else { return }
+        // Schon einmal geöffnet: sofort zeigen und im Hintergrund auffrischen.
+        let known = details[id]
+        if let known { show(known) }
+        openingChat = known == nil
+        defer { openingChat = false }
         do {
             let detail = try await repository.chat(id: id)
-            chatId = detail.id; messages = detail.messages; tokens = detail.tokens; tokenLimit = detail.tokenLimit; closed = detail.closed
-            showHistory = false; images = []
-        } catch { self.error = error.aiMessage }
+            details[id] = detail
+            if known == nil || (chatId == id && !sending) { show(detail) }
+        } catch { if known == nil { self.error = error.aiMessage } }
     }
 
     func delete(_ id: String) async {
@@ -147,6 +172,8 @@ final class AiChatViewModel: ObservableObject {
         do {
             try await repository.delete(id: id)
             history.removeAll { $0.id == id }
+            details[id] = nil
+            AiHistoryCache.save(history)
             if chatId == id { newChat() }
         } catch { self.error = error.aiMessage }
     }
@@ -192,6 +219,7 @@ struct AiChatView: View {
             }
         }
         .task { await vm.refreshStatus() }
+        .task { await vm.loadHistory() }
         .onChange(of: picked) { items in
             guard !items.isEmpty else { return }
             Task {
@@ -302,7 +330,8 @@ struct AiChatView: View {
 
     private var historyList: some View {
         List {
-            if vm.history.isEmpty { Text(featureText("Noch keine Chats.", "No chats yet.")).foregroundColor(AppColor.textSecondary).listRowBackground(Color.clear) }
+            if vm.history.isEmpty && vm.historyLoading { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            else if vm.history.isEmpty { Text(featureText("Noch keine Chats.", "No chats yet.")).foregroundColor(AppColor.textSecondary).listRowBackground(Color.clear) }
             ForEach(vm.history) { chat in
                 Button { Task { await vm.open(chat.id) } } label: {
                     VStack(alignment: .leading, spacing: 2) {
@@ -316,6 +345,7 @@ struct AiChatView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .overlay { if vm.openingChat { ProgressView().controlSize(.large) } }
     }
 
     private var intro: some View {
@@ -344,10 +374,9 @@ struct AiChatView: View {
                 Text(message.text).foregroundColor(mine ? AppColor.onBrand : AppColor.textPrimary)
                 if !mine {
                     Button {
-                        let utterance = AVSpeechUtterance(string: message.text)
-                        utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier.replacingOccurrences(of: "_", with: "-"))
                         speech.stopSpeaking(at: .immediate)
-                        speech.speak(utterance)
+                        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+                        speech.speak(AiSpeech.utterance(message.text))
                     } label: { Image(systemName: "speaker.wave.2").font(.system(size: 14)).foregroundColor(AppColor.textSecondary) }
                 }
             }
