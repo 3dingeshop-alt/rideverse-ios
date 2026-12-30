@@ -1,6 +1,6 @@
 import Foundation
 
-/// Kurzes Video mit Prämie bei jeder zweiten Nachricht (1., 3., 5. …) sowie vor jedem Bild im KI-Chat.
+/// Kurzes Video mit Prämie vor jeder dritten Nachricht (3., 6., 9. …) sowie vor jedem Bild im KI-Chat.
 /// Ob eine Anzeige fällig ist, entscheidet der Server; Google bestätigt sie ihm direkt (Einmal-Nonce).
 /// Admins brauchen keine Anzeige und sehen zum Prüfen Googles Testanzeige im selben Takt.
 @MainActor
@@ -28,7 +28,7 @@ final class AiChatAdGate {
     /// Nur Vorschau: Ohne Testanzeige geht die Nachricht trotzdem raus.
     func showAdminPreview(user: User, hasImages: Bool) async {
         guard user.role == .admin else { return }
-        let due = hasImages || adminMessages % 2 == 0
+        let due = hasImages || adminMessages % 3 == 2
         if !hasImages { adminMessages += 1 }
         if due { _ = await EffectAdGate.watch(user: user) }
     }
