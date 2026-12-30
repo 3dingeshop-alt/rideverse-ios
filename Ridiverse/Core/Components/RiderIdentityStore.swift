@@ -8,6 +8,8 @@ struct RiderIdentity: Equatable {
     var verified = false
     var og = false
     var greenUntil: Double = 0
+    /// Bild eines vom Admin vergebenen Abzeichens; es steht neben dem Namen statt des gelben Hakens.
+    var emblem: String?
 }
 
 /// Ein Beobachter je Konto für die ganze App. Vorher öffnete jede Namenszeile (Kommentare, Feed, Listen) einen eigenen.
@@ -87,8 +89,11 @@ struct RiderIdentity: Equatable {
             guard let value = data?[key] as? String, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return value
         }
+        let badges = data?["profileBadges"] as? [[String: Any]] ?? []
+        let emblem = badges.first { ($0["kind"] as? String ?? "COMMUNITY") == "COMMUNITY" }?["imageUrl"] as? String
         return RiderIdentity(name: text("displayName") ?? text("username"), handle: text("username"),
                              verified: data?["isVerified"] as? Bool == true, og: data?["isOg"] as? Bool == true,
-                             greenUntil: (data?["greenBadgeUntilEpochMillis"] as? NSNumber)?.doubleValue ?? 0)
+                             greenUntil: (data?["greenBadgeUntilEpochMillis"] as? NSNumber)?.doubleValue ?? 0,
+                             emblem: emblem?.isEmpty == false ? emblem : nil)
     }
 }
