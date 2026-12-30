@@ -17,18 +17,18 @@ enum Scene_: Int, CaseIterable {
 
     var seconds: Double {
         switch self {
-        case .intro: return 2.8
-        case .vehicles: return 3.0
-        case .feed: return 5.0
-        case .map: return 5.0
-        case .sos: return 5.0
-        case .garage: return 4.5
-        case .calendar: return 4.0
-        case .assistant: return 5.5
-        case .camera: return 4.5
-        case .clubs: return 4.0
-        case .colors: return 3.6
-        case .end: return 6.0
+        case .intro: return 6 * beat
+        case .vehicles: return 5 * beat
+        case .feed: return 9 * beat
+        case .map: return 9 * beat
+        case .sos: return 10 * beat
+        case .garage: return 8 * beat
+        case .calendar: return 7 * beat
+        case .assistant: return 10 * beat
+        case .camera: return 8 * beat
+        case .clubs: return 7 * beat
+        case .colors: return 6 * beat
+        case .end: return 12 * beat
         }
     }
 }
@@ -41,9 +41,7 @@ struct ShowRoot: View {
         ZStack {
             Color.black
             if let scene {
-                SceneView(scene: scene)
-                    .id("\(run)-\(scene.rawValue)")
-                    .transition(.asymmetric(insertion: .scale(scale: 1.12).combined(with: .opacity), removal: .opacity))
+                SceneView(scene: scene).id("\(run)-\(scene.rawValue)")
             }
         }
         .ignoresSafeArea()
@@ -57,8 +55,8 @@ struct ShowRoot: View {
         scene = nil
         guard await pause(1.5) else { return }
         for next in Scene_.allCases {
-            withAnimation(.easeOut(duration: 0.28)) { scene = next }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            scene = next
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
             guard await pause(next.seconds) else { return }
         }
     }

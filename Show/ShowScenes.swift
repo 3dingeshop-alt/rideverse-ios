@@ -4,7 +4,7 @@ struct SceneView: View {
     let scene: Scene_
     var body: some View {
         Clock { t in
-            switch scene {
+            Group { switch scene {
             case .intro: intro(t)
             case .vehicles: vehicles(t)
             case .feed: FeedScene(t: t)
@@ -17,7 +17,8 @@ struct SceneView: View {
             case .clubs: ClubScene(t: t)
             case .colors: ColorScene(t: t)
             case .end: EndScene(t: t)
-            }
+            } }
+            .modifier(Entrance(style: scene.rawValue, t: t, length: scene.seconds))
         }
         .ignoresSafeArea()
     }
@@ -25,24 +26,29 @@ struct SceneView: View {
     private func intro(_ t: Double) -> some View {
         VStack(spacing: 18) {
             Image("SplashMark").resizable().scaledToFit().frame(width: 190)
-                .scaleEffect(0.6 + 0.4 * ease(t, 0, 0.6)).opacity(ease(t, 0))
-            Text("RideVerse").font(.system(size: 46, weight: .heavy).width(.expanded)).foregroundColor(.white).rise(t, 0.45)
+                .rotation3DEffect(.degrees(360 * ease(t, 0, 0.9)), axis: (x: 0, y: 1, z: 0))
+                .scaleEffect(0.2 + 0.8 * ease(t, 0, 0.7)).opacity(ease(t, 0))
+                .shadow(color: AppColor.glow, radius: 30 + 20 * sin(t * 6))
+            SlamTitle(text: "RideVerse", t: t, size: 46, delay: 0.5).fixedSize()
             Text("Für alles, was zwei Räder hat.").font(.title3.weight(.semibold)).foregroundColor(AppColor.textSecondary).rise(t, 1.0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { ZStack { Color.black; SpeedLines(t: t, color: AppColor.pulse); Burst(t: t, at: 0.5) } }
     }
 
     private func vehicles(_ t: Double) -> some View {
         let items = [("Simson", "fuelpump.fill"), ("Moped", "scooter"), ("E-Scooter", "bolt.fill"), ("E-Bike", "battery.100percent.bolt"), ("Bike", "bicycle")]
-        let i = min(items.count - 1, Int(t / 0.6))
+        let i = min(items.count - 1, Int(t / beat))
         return ZStack {
             (i % 2 == 0 ? AppColor.pulse : Color.black)
+            SpeedLines(t: t * 2.5, color: .white)
             VStack(spacing: 20) {
                 Image(systemName: items[i].1).font(.system(size: 120, weight: .bold))
                 Text(items[i].0).font(.system(size: 52, weight: .heavy).width(.expanded)).minimumScaleFactor(0.6).lineLimit(1)
             }
             .foregroundColor(i % 2 == 0 ? AppColor.onBrand : .white).padding(20)
-            .scaleEffect(1.25 - 0.25 * ease(t, Double(i) * 0.6, 0.25))
+            .scaleEffect(2.2 - 1.2 * ease(t, Double(i) * beat, 0.22))
+            .rotationEffect(.degrees(Double(i % 2 == 0 ? -12 : 12) * (1 - ease(t, Double(i) * beat, 0.3))))
         }
     }
 }
@@ -72,8 +78,9 @@ struct FeedScene: View {
                 Image(systemName: "heart.fill").font(.system(size: 120)).foregroundColor(AppColor.heart)
                     .scaleEffect(0.4 + ease(t, 1.1, 0.5)).opacity(t > 1.1 ? 1 - ease(t, 1.7, 0.5) : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Burst(t: t, at: 1.15, color: AppColor.heart)
                 Text("„Sauberer Sound!“ – Jonas").font(.subheadline.weight(.semibold)).foregroundColor(.white)
-                    .padding(10).background(.ultraThinMaterial, in: Capsule()).rise(t, 2.6)
+                    .padding(10).background(Color.black.opacity(0.55), in: Capsule()).rise(t, 2.6)
                     .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -140,6 +147,7 @@ struct SOSScene: View {
                     }
                 }
                 .foregroundColor(.white).frame(height: 330)
+                .overlay(Burst(t: t, at: 4.2, color: AppColor.signal))
                 Text(left > 0 ? "30 Sekunden zum Abbrechen" : "Standort an deine Notfallkontakte").font(.headline).foregroundColor(.white)
                 HStack(spacing: 14) {
                     ForEach(["Mama", "Jonas"], id: \.self) { name in
@@ -165,7 +173,13 @@ struct GarageScene: View {
                         Text("\(Int(ease(t, 0.5, 2.5) * 86)) km in 7 Tagen").font(RVType.number)
                         Spacer(); Text("von 120 km").foregroundColor(AppColor.textSecondary)
                     }
-                    ProgressView(value: 0.72 * ease(t, 0.5, 2.5)).tint(AppColor.pulse)
+                    GeometryReader { bar in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.12))
+                            Capsule().fill(AppColor.brandGradient).frame(width: bar.size.width * 0.72 * ease(t, 0.5, 2.5))
+                        }
+                    }
+                    .frame(height: 8)
                 }
                 .foregroundColor(.white).card().rise(t, 0.3)
                 ForEach(Array(["Kette geschmiert", "Reifendruck geprüft", "Zündkerze angesehen"].enumerated()), id: \.offset) { i, task in
@@ -272,17 +286,18 @@ struct ColorScene: View {
     let t: Double
     private static let worlds: [RVPalette] = [.neon, .racing, .forest, .lava, .gold, .zweitakt]
     var body: some View {
-        let world = Self.worlds[min(Self.worlds.count - 1, Int(t / 0.6))]
+        let world = Self.worlds[min(Self.worlds.count - 1, Int(t / beat))]
         let brand = Color(hex: world.brand)
         VStack(spacing: 24) {
             Text("Deine Farbe.").font(.system(size: 44, weight: .heavy).width(.expanded))
             RoundedRectangle(cornerRadius: 36, style: .continuous).fill(brand).frame(width: 220, height: 220)
                 .overlay(Image(systemName: "scooter").font(.system(size: 110)).foregroundColor(Color(hex: world.onBrand)))
+                .rotation3DEffect(.degrees(t / beat * 180), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             Text(world.title).font(RVType.display).foregroundColor(brand)
         }
         .foregroundColor(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RadialGradient(colors: [brand.opacity(0.45), .black], center: .center, startRadius: 20, endRadius: 520))
+        .background { ZStack { RadialGradient(colors: [brand.opacity(0.45), .black], center: .center, startRadius: 20, endRadius: 520); SpeedLines(t: t * 2, color: brand) } }
     }
 }
 
@@ -292,7 +307,7 @@ struct EndScene: View {
     var body: some View {
         VStack(spacing: 20) {
             Image("SplashMark").resizable().scaledToFit().frame(width: 170).scaleEffect(0.7 + 0.3 * ease(t, 0, 0.6))
-            Text("RideVerse").font(.system(size: 46, weight: .heavy).width(.expanded)).rise(t, 0.3)
+            SlamTitle(text: "RideVerse", t: t, size: 46, delay: 0.3).fixedSize()
             Text("Kostenlos für iPhone und Android").font(.headline).foregroundColor(AppColor.textSecondary).rise(t, 0.6)
             HStack(spacing: 12) {
                 Label("App Store", systemImage: "apple.logo").card()
@@ -304,6 +319,7 @@ struct EndScene: View {
             }
             .font(.title3.bold()).foregroundColor(AppColor.accent).scaleEffect(1 + 0.05 * sin(t * 4)).rise(t, 1.4)
         }
-        .foregroundColor(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+        .foregroundColor(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { ZStack { Color.black; SpeedLines(t: t, color: AppColor.pulse); Burst(t: t, at: 0.4) } }
     }
 }

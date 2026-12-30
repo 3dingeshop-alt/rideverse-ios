@@ -35,15 +35,19 @@ struct Stage<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(kicker.uppercased()).font(RVType.section).foregroundColor(AppColor.accent).rise(t, 0.05)
-            Text(title).font(.system(size: 38, weight: .heavy).width(.expanded)).foregroundColor(.white)
-                .minimumScaleFactor(0.7).lineLimit(2).rise(t, 0.15)
-            content.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, 14)
+            SlamTitle(text: title, t: t, size: 34)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Die Karte schwebt: fliegt gekippt herein und wiegt sich danach leicht.
+                .rotation3DEffect(.degrees(28 * (1 - ease(t, 0.1, 0.8)) + 3 * sin(t * 1.6)), axis: (x: 1, y: CGFloat(0.35 * cos(t)), z: 0), perspective: 0.55)
+                .scaleEffect(0.8 + 0.2 * ease(t, 0.1, 0.7))
+                .shadow(color: AppColor.glow.opacity(0.35), radius: 26, y: 14)
+                .padding(.top, 14)
         }
         .padding(.horizontal, 22).padding(.top, 70).padding(.bottom, 44)
         .background(alignment: .top) {
             RadialGradient(colors: [AppColor.glow.opacity(0.35), .clear], center: .top, startRadius: 0, endRadius: 520).ignoresSafeArea()
         }
-        .background(Color.black)
+        .background { ZStack { Color.black; SpeedLines(t: t, color: AppColor.pulse) } }
     }
 }
 
