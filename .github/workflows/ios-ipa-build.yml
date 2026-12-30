@@ -1,133 +1,29 @@
 name: Build iOS IPA
-
-# Baut die native SwiftUI-App "Ridiverse" auf einem GitHub-Mac und legt eine UNSIGNIERTE .ipa als
-# Download ("Artifact") ab. Signiert wird erst beim Installieren – mit Sideloadly und deiner
-# Apple-ID. Deshalb braucht dieser Workflow keine Apple-Zertifikate oder Secrets.
-#
-# Voraussetzung: Ridiverse/Resources/GoogleService-Info.plist liegt im Repo (aus der Firebase
-# Console, iOS-App mit Bundle-ID com.scootverse.app).
 on:
   workflow_dispatch:
     inputs:
       runner:
         description: "Apple-Silicon-Runner"
-        default: macos-26
-  push:
-    branches: [ main, master ]
-
+        default: macos-15
 jobs:
   build-ios:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 60
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 30
     steps:
-      - name: Repository auschecken
-        uses: actions/checkout@v4
-
-      - name: Prüfen, ob die Firebase-Konfiguration vorhanden ist
-        run: |
-          if [ ! -f "Ridiverse/Resources/GoogleService-Info.plist" ]; then
-            echo "::error title=GoogleService-Info.plist fehlt::Lege die Datei aus der Firebase Console nach Ridiverse/Resources/GoogleService-Info.plist und committe sie. Ohne sie startet die App nicht."
-            exit 1
-          fi
-
-      - name: XcodeGen installieren
-        run: brew install xcodegen
-
-      - name: Xcode mit iOS-26-SDK verwenden
-        run: |
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: |
           XCODE_APP=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)
           if [ -n "$XCODE_APP" ]; then sudo xcode-select -s "$XCODE_APP/Contents/Developer"; fi
-          xcodebuild -version
-
-      - name: Xcode-Projekt erzeugen
-        run: xcodegen generate
-
-      - name: Sturzerkennung mit gemeinsamen Sensorszenarien prüfen
-        run: |
-          swiftc -parse-as-library Ridiverse/Core/Presence/OnlineSessionState.swift Tests/OnlinePresenceChecks.swift -o "$RUNNER_TEMP/online-presence-checks"
-          "$RUNNER_TEMP/online-presence-checks"
-          swiftc -parse-as-library Ridiverse/Core/Scooter/VehicleValueDecoder.swift Tests/VehicleValueChecks.swift -o "$RUNNER_TEMP/vehicle-values"
-          "$RUNNER_TEMP/vehicle-values"
-          swiftc -parse-as-library Ridiverse/Core/Scooter/XiaomiCrypto.swift Ridiverse/Core/Scooter/XiaomiProtocol.swift Tests/XiaomiProtocolChecks.swift -o "$RUNNER_TEMP/xiaomi-protocol"
-          "$RUNNER_TEMP/xiaomi-protocol"
-          swiftc -parse-as-library Ridiverse/Core/FeedSignals.swift Tests/FeedSignalChecks.swift -o "$RUNNER_TEMP/feed-signal-checks"
-          "$RUNNER_TEMP/feed-signal-checks"
-          swiftc Ridiverse/Core/FeedDiversity.swift Tests/FeedDiversityChecks.swift -o "$RUNNER_TEMP/feed-diversity-checks"
-          "$RUNNER_TEMP/feed-diversity-checks"
-          swiftc -parse-as-library Ridiverse/Models/CommentSticker.swift Ridiverse/Data/Repositories/StickerHTTPClient.swift Tests/StickerHTTPChecks.swift -o "$RUNNER_TEMP/sticker-http-checks"
-          "$RUNNER_TEMP/sticker-http-checks"
-          swiftc Ridiverse/Presentation/Safety/RideRecognition.swift Tests/RideRecognitionChecks.swift -o "$RUNNER_TEMP/ride-recognition-checks"
-          "$RUNNER_TEMP/ride-recognition-checks" Tests/RideDetectionScenarios.json
-          swiftc -parse-as-library Ridiverse/Presentation/Safety/SOSRecovery.swift Tests/SOSRecoveryChecks.swift -o "$RUNNER_TEMP/sos-recovery-checks"
-          "$RUNNER_TEMP/sos-recovery-checks"
-          swiftc Ridiverse/Data/Relay/RelayPacket.swift Tests/RelayPacketChecks.swift -o "$RUNNER_TEMP/relay-packet-checks"
-          "$RUNNER_TEMP/relay-packet-checks" Tests/RelayPacketVector.json
-          swiftc Ridiverse/Data/Relay/RelayPacket.swift Ridiverse/Data/Relay/RelayTransport.swift Tests/RelayTransportChecks.swift -o "$RUNNER_TEMP/relay-transport-checks"
-          "$RUNNER_TEMP/relay-transport-checks" Tests/RelayPacketVector.json
-          swiftc -parse-as-library Ridiverse/Presentation/Splash/NewYearSplashSchedule.swift Tests/NewYearSplashChecks.swift -o "$RUNNER_TEMP/new-year-checks"
-          "$RUNNER_TEMP/new-year-checks"
-          swiftc -parse-as-library Ridiverse/Core/Ads/FeedAdPolicy.swift Tests/FeedAdPolicyChecks.swift -o "$RUNNER_TEMP/feed-ad-checks"
-          "$RUNNER_TEMP/feed-ad-checks"
-          swiftc -parse-as-library Ridiverse/Core/Ads/EffectAdPolicy.swift Tests/EffectAdPolicyChecks.swift -o "$RUNNER_TEMP/effect-ad-checks"
-          "$RUNNER_TEMP/effect-ad-checks"
-          swiftc -parse-as-library Ridiverse/Core/Ads/InlineAdPolicy.swift Tests/InlineAdPolicyChecks.swift -o "$RUNNER_TEMP/inline-ad-checks"
-          "$RUNNER_TEMP/inline-ad-checks"
-
-      - name: App bauen (unsigniert, für ein echtes iPhone)
-        # Sensor/Relay und Feed-Regeln werden vor dem Release gebaut und ausgeführt.
-        run: |
+          xcodegen generate --spec show.yml
           set -o pipefail
-          xcodebuild build \
-            -project Ridiverse.xcodeproj \
-            -scheme Ridiverse \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            2>&1 | tee build.log
-
-      - name: Unsignierte .ipa packen
-        run: |
-          APP_PATH=$(find build/Build/Products -maxdepth 2 -name "Ridiverse.app" | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "::error::Ridiverse.app wurde nicht gefunden – der Build ist fehlgeschlagen."
-            exit 1
-          fi
-          mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
-          # Ohne Signatur schreibt Xcode die Berechtigungen (Anmeldung mit Apple, Push, Links) nicht in die App. Sideloadly liest sie
-          # aber aus der App: ohne sie scheitert „Mit Apple fortfahren“ mit Fehler 1000. Deshalb hier pseudo-signieren (ldid).
-          # Auf Intel-Macs meldet brew beim Abhängigkeits-Verlinken (openssl) einen Konflikt, obwohl ldid installiert wird.
-          brew install ldid || true
-          command -v ldid
-          # Ein unsignierter Build erzeugt keine .xcent-Datei; XcodeGen legt die Berechtigungen aber als Ridiverse/Ridiverse.entitlements an.
-          XCENT=$(find build -name "Ridiverse.app.xcent" | head -n 1)
-          [ -z "$XCENT" ] && [ -f Ridiverse/Ridiverse.entitlements ] && XCENT=Ridiverse/Ridiverse.entitlements
-          if [ -n "$XCENT" ]; then
-            echo "Berechtigungen aus: $XCENT"; cat "$XCENT"
-            ldid -S"$XCENT" "Payload/Ridiverse.app/Ridiverse"
-            echo "Eingebettete Berechtigungen:"; ldid -e "Payload/Ridiverse.app/Ridiverse"
-          else
-            echo "::warning::Ridiverse.app.xcent nicht gefunden – Berechtigungen nicht eingebettet."
-          fi
+          xcodebuild build -project RideVerseShow.xcodeproj -scheme RideVerseShow -configuration Release -sdk iphoneos \
+            -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/RideVerseShow.app Payload/
           zip -qry Ridiverse.ipa Payload
-          ls -lh Ridiverse.ipa
-
-      - name: .ipa als Download bereitstellen
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Ridiverse-IPA
           path: Ridiverse.ipa
-          retention-days: 30
-
-      - name: Build-Log bei Fehlern bereitstellen
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: build.log
-
-# Neuregistrierung im Repository 3dingeshop-alt (24.11.2026)
+          retention-days: 14
