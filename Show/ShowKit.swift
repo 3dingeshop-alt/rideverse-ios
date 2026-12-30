@@ -59,9 +59,17 @@ func typed(_ text: String, _ t: Double, from: Double, perSecond: Double = 34) ->
 struct Avatar: View {
     let name: String
     var size: CGFloat = 40
+    var picture: UIImage? = nil
     var body: some View {
         Circle().fill(AppColor.brandGradient).frame(width: size, height: size)
-            .overlay(Text(String(name.prefix(1))).font(.system(size: size * 0.45, weight: .heavy)).foregroundColor(AppColor.onBrand))
+            .overlay {
+                if let picture {
+                    Image(uiImage: picture).resizable().scaledToFill()
+                } else {
+                    Text(String(name.prefix(1))).font(.system(size: size * 0.45, weight: .heavy)).foregroundColor(AppColor.onBrand)
+                }
+            }
+            .clipShape(Circle())
     }
 }
 

@@ -3,6 +3,13 @@ options:
   bundleIdPrefix: com.scootverse
   deploymentTarget:
     iOS: "17.0"
+packages:
+  FirebaseSDK:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.6.0
+  GoogleSignInSDK:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: 9.0.0
 targets:
   RideVerseShow:
     type: application
@@ -12,6 +19,15 @@ targets:
       - path: Ridiverse/Core/Theme
       - path: Ridiverse/Core/Components/VerifiedBadge.swift
       - path: Ridiverse/Resources/Assets.xcassets
+      - path: Ridiverse/Resources/GoogleService-Info.plist
+      - path: Shared/ZweitaktShared.swift
+    dependencies:
+      - package: FirebaseSDK
+        product: FirebaseAuth
+      - package: FirebaseSDK
+        product: FirebaseFirestore
+      - package: GoogleSignInSDK
+        product: GoogleSignIn
     info:
       path: Show/Info.plist
       properties:
@@ -20,8 +36,9 @@ targets:
         CFBundleVersion: "1"
         UILaunchScreen:
           UIColorName: LaunchBackground
-        UIStatusBarHidden: true
-        UIViewControllerBasedStatusBarAppearance: false
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - com.googleusercontent.apps.54625725530-89i1psjueruuq3npvde0jn2g2ps229sm
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
