@@ -96,7 +96,7 @@ final class UploadFlowModel: ObservableObject {
     func loadAllowance() async {
         allowanceFailed = false
         do {
-            let result = try await Functions.functions(region: "europe-west3").httpsCallable("getShortUploadAllowance").call()
+            let result = try await Functions.functions(region: "europe-west3").httpsCallable("getShortUploadAllowance").call(["uploadRule": 2])
             allowance = result.data as? [String: Any] ?? [:]
         } catch { allowanceFailed = true }
     }

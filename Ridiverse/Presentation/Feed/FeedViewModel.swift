@@ -1043,21 +1043,26 @@ final class FeedViewModel: ObservableObject {
         lastUploadWasSponsored = sponsored
         uploadProgress = nil
         let shortId = UUID().uuidString
-        // Werbung mit Prämie vor dem Upload (nicht Plus, nur mit eingetragener Anzeigen-ID). Sie blockiert nie: Lädt keine Anzeige,
-        // geht der Upload ohne Bestätigung weiter – ob eine nötig ist, entscheidet allein der Server (privateConfig/ads).
+        // Ein Video am Tag ist ohne Werbung, jedes weitere braucht ein Werbevideo mit Prämie. Ob eins nötig ist, sagt und prüft der Server.
+        // Sponsor-Videos belasten weder das Freivideo noch lösen sie Werbung aus (Vertrag §2.3).
         var adRewardNonce: String?
-        // Sponsor-Videos belasten weder das Tageslimit noch lösen sie die Werbe-Prämie aus (Vertrag §2.3).
-        if !user.isPlus, !sponsored, AdConfig.uploadAdsEnabled {
-            uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
-            if await AdService.shared.prepare(for: user) {
+        if !user.isPlus, !sponsored {
+            let allowance = (try? await feedRepo.uploadAllowance()) ?? [:]
+            if allowance["adRequired"] as? Bool ?? true {
+                uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
+                var result = RewardedAdPresenter.Outcome.unavailable
                 let nonce = UUID().uuidString
-                switch await uploadAd.present(unitID: AdConfig.rewardedUploadID, userID: user.uid, customData: nonce) {
+                if AdConfig.uploadAdsEnabled, await AdService.shared.prepare(for: user) {
+                    result = await uploadAd.present(unitID: AdConfig.rewardedUploadID, userID: user.uid, customData: nonce)
+                }
+                switch result {
                 case .rewarded: adRewardNonce = nonce
-                case .cancelled:
-                    uploadState = .failure(featureText("Das Video wird erst nach der Werbung hochgeladen. Dein Entwurf bleibt gespeichert.", "The video is uploaded only after the ad. Your draft is saved."))
+                case .cancelled, .unavailable:
+                    uploadState = .failure(result == .cancelled
+                        ? featureText("Das Video wird erst nach der Werbung hochgeladen. Dein Entwurf bleibt gespeichert.", "The video is uploaded only after the ad. Your draft is saved.")
+                        : featureText("Gerade ist kein Werbevideo verfügbar. Bitte versuche es gleich noch einmal. Dein Entwurf bleibt gespeichert.", "No ad is available right now. Please try again in a moment. Your draft is saved."))
                     try? FileManager.default.removeItem(at: fileURL)
                     return
-                case .unavailable: break
                 }
             }
         }

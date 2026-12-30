@@ -70,7 +70,7 @@ jobs:
           "$RUNNER_TEMP/feed-ad-checks"
           swiftc -parse-as-library Ridiverse/Core/Ads/EffectAdPolicy.swift Tests/EffectAdPolicyChecks.swift -o "$RUNNER_TEMP/effect-ad-checks"
           "$RUNNER_TEMP/effect-ad-checks"
-          swiftc -parse-as-library Ridiverse/Core/Ads/InlineAdPolicy.swift Ridiverse/Core/Ads/AdFreePass.swift Tests/InlineAdPolicyChecks.swift -o "$RUNNER_TEMP/inline-ad-checks"
+          swiftc -parse-as-library Ridiverse/Core/Ads/InlineAdPolicy.swift Tests/InlineAdPolicyChecks.swift -o "$RUNNER_TEMP/inline-ad-checks"
           "$RUNNER_TEMP/inline-ad-checks"
 
       - name: App bauen (unsigniert, für ein echtes iPhone)

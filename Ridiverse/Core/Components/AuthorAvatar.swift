@@ -54,7 +54,7 @@ struct UsernameLabel: View {
     @State private var liveName:String?
     @State private var liveVerified:Bool?
     @State private var liveOg=false
-    @State private var liveEmblem:String?
+    @State private var liveWeserblech=false
     @State private var greenUntil:Double?
     @State private var badgeNow=Date().timeIntervalSince1970*1000
     private var expiry:Double {greenUntil ?? Double(greenBadgeUntilEpochMillis)}
@@ -65,10 +65,8 @@ struct UsernameLabel: View {
                     .font(font).foregroundColor(color).lineLimit(1).truncationMode(.tail).layoutPriority(-1)
                 HStack(spacing:5){
                     if liveOg {Text("OG").font(.caption2.weight(.heavy)).foregroundColor(AppColor.gold)}
-                    if let liveEmblem {
-                        CachedAsyncImage(url:URL(string:liveEmblem),maxPixels:RVImageCache.avatarPixels){phase in if let image=phase.image {image.resizable().scaledToFit()} else {Color.clear}}
-                            .frame(width:18,height:18).accessibilityLabel(featureText("Abzeichen","Badge"))
-                    }else if liveVerified ?? isVerified {VerifiedBadge(size:16).fixedSize()}
+                    if liveWeserblech {WeserblechBadge(size:16).fixedSize()}
+                    else if liveVerified ?? isVerified {VerifiedBadge(size:16).fixedSize()}
                     if expiry>badgeNow {VerifiedBadge(size:16,green:true).fixedSize()}
                 }.fixedSize(horizontal:true,vertical:false).layoutPriority(1)
             }
@@ -89,7 +87,7 @@ struct UsernameLabel: View {
     }
     private func show(_ identity:RiderIdentity?){
         liveName=identity?.name;liveHandle=identity?.handle;liveVerified=identity?.verified
-        liveOg=identity?.og ?? false;liveEmblem=identity?.emblem;greenUntil=identity?.greenUntil
+        liveOg=identity?.og ?? false;liveWeserblech=identity?.weserblech ?? false;greenUntil=identity?.greenUntil
     }
 }
 

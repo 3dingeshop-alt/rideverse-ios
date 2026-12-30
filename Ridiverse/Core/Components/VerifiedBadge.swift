@@ -48,3 +48,16 @@ struct VerifiedBadge: View {
         .accessibilityLabel(green ? featureText("Grünes Abzeichen", "Green badge") : featureText("Verifiziert", "Verified"))
     }
 }
+
+/// Zeichen des Partners Weserblech, gleich groß wie der gelbe Haken.
+struct WeserblechBadge: View {
+    var size: CGFloat = 20
+
+    var body: some View {
+        Image("WeserblechBadge")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityLabel("Weserblech")
+    }
+}

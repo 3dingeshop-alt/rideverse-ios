@@ -82,11 +82,6 @@ final class FeedAdCoordinator: ObservableObject {
         let isNew = policy.itemSeen(id)
         guard Self.isOffered(place, for: user), let index = items.firstIndex(where: { $0.id == id }) else { return }
         releaseStaleAnchor(currentIndex: index, items: items)
-        // „1 Stunde ohne Werbung“ gilt nur im Videofeed: auch die schon gesetzte, noch nicht gesehene Anzeige verschwindet (sie steht immer weiter hinten).
-        if place == .videos, AdFreePass.isActive(user.uid) {
-            if let anchor = pendingAnchor { placed[anchor] = nil; pendingAnchor = nil }
-            return
-        }
         // Beim Zurückscrollen in der Beitragsliste würde eine neue Anzeige sichtbare Beiträge verschieben.
         guard place == .videos || isNew else { return }
         let settings = self.settings

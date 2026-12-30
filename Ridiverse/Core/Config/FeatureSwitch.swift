@@ -19,7 +19,7 @@ enum FeatureSwitch {
     static let feedAds = true
     /// Video mit Prämie vor jedem Wechsel der Profil-Animation (`EffectAdGate`). Für Nutzer erst mit Remote Config `effect_ads_enabled`.
     static let effectAds = true
-    /// Kleine Anzeigen in Clubs und Garage (`InlineAdPlace`) und „1 Stunde ohne Werbung“ (`AdFreeRow`), beschlossen am 27.12.2026.
+    /// Kleine Anzeigen in Clubs und Garage (`InlineAdPlace`), beschlossen am 27.12.2026.
     /// Für Nutzer erst mit Remote Config `list_ads_<platz>_enabled` bzw. `ad_free_enabled`.
     static let listAds = true
     /// Adventskalender (Profil-Karte, Einführung, Erinnerungen, Pushes) ist dauerhaft ausgeblendet.

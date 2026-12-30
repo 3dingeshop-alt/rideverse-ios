@@ -349,8 +349,14 @@ final class FeedRepository {
 
     /// Reserviert den Upload. Googles Bestätigung der Werbung (SSV) kann einige Sekunden nach dem Schließen der Anzeige eintreffen:
     /// Meldet der Server „AD_REWARD_PENDING“, wird kurz erneut gefragt (höchstens ca. 15 s). Wie Android.
+    /// Freivideo und Werbepflicht laut Server. `uploadRule` 2: ein Video am Tag frei, jedes weitere mit Werbung.
+    func uploadAllowance() async throws -> [String: Any] {
+        let result = try await functions.httpsCallable("getShortUploadAllowance").call(["uploadRule": 2])
+        return result.data as? [String: Any] ?? [:]
+    }
+
     private func reserveShortUpload(shortId: String, adRewardNonce: String?, sponsored: Bool) async throws {
-        var payload: [String: Any] = ["shortId": shortId, "platform": "ios"]
+        var payload: [String: Any] = ["shortId": shortId, "platform": "ios", "uploadRule": 2]
         if let adRewardNonce { payload["adRewardNonce"] = adRewardNonce }
         // Sponsor-Video: Kontingent und Freigabe prüft allein der Server (Vertrag V2-Umbau-Vertrag-Sponsoren.md §2.3).
         if sponsored { payload["sponsored"] = true }

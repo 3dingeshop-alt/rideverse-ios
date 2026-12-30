@@ -306,10 +306,9 @@ struct CreatePostDetailsStep: View {
                                         : featureText("Verfügbares Kontingent wird geladen …", "Loading your upload allowance …")
         }
         if flow.allowance.featureBool("isPlus") { return featureText("Kein Tageslimit für Video-Uploads", "No daily upload limit") }
-        let available = max(0, Int(flow.allowance.featureNumber("remaining")))
-        if available == 0 { return NSLocalizedString("upload_quota_none_today", comment: "No free upload slots") }
-        if available == 1 { return NSLocalizedString("upload_quota_one_today", comment: "One free upload slot") }
-        return String(format: NSLocalizedString("upload_quota_remaining_today", comment: "Remaining free upload slots"), available)
+        return flow.allowance.featureBool("adRequired")
+            ? featureText("Dein Video ohne Werbung ist für heute verbraucht. Vor diesem Upload läuft ein Werbevideo.", "You have used today's ad-free video. An ad plays before this upload.")
+            : featureText("Ein Video am Tag ohne Werbung, jedes weitere mit Werbevideo.", "One video a day without ads, each further one with an ad.")
     }
 
     // MARK: Felder
