@@ -321,6 +321,10 @@ final class CameraEngine: NSObject, ObservableObject {
         }
     }
 
+    func setBlurStrength(_ value: Double) {
+        sampleQueue.async { self.subjectBlur.strength = value }
+    }
+
     func setBlur(_ on: Bool) {
         guard !isRecording, !switching, on != blurOn else { return }
         switching = true

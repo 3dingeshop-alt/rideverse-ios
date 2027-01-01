@@ -31,6 +31,7 @@ struct CameraScreen: View {
     @AppStorage("rideverse.camera.grid") private var grid = false
     /// Antippen macht den Hintergrund weich; über „Unschärfe“ abschaltbar.
     @AppStorage("rideverse.camera.blur") private var autoBlur = true
+    @AppStorage("rideverse.camera.blurStrength") private var blurStrength = 22.0
     @State private var link = CameraPreviewLink()
     @State private var mode: CaptureMode = .video(30)
     @State private var delay = 0
@@ -323,9 +324,24 @@ struct CameraScreen: View {
             }
             Spacer()
             if !camera.isRecording { hint }
+            if camera.blurOn { blurSlider }
             if !camera.denied && camera.lenses.count > 1 { lensBar }
         }
         .padding(RVSpacing.m)
+    }
+
+    private var blurSlider: some View {
+        HStack(spacing: RVSpacing.s) {
+            Image(systemName: "camera.aperture").foregroundColor(.white)
+            Slider(value: $blurStrength, in: 6...40)
+                .tint(AppColor.accent)
+                .accessibilityLabel(featureText("Stärke der Unschärfe", "Blur strength"))
+        }
+        .padding(.horizontal, RVSpacing.m).padding(.vertical, 6)
+        .background(Color.black.opacity(0.35), in: Capsule())
+        .frame(maxWidth: 320)
+        .onAppear { camera.setBlurStrength(blurStrength) }
+        .onChange(of: blurStrength) { camera.setBlurStrength($0) }
     }
 
     private var tools: some View {

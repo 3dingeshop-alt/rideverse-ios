@@ -36,16 +36,20 @@ enum AvatarEffect: String, CaseIterable, Identifiable {
     @Published private var effects: [String: String] = UserDefaults.standard.dictionary(forKey: "rideverse.avatarEffects") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(effects, forKey: Self.key) }
     }
-    private var requested = Set<String>()
+    /// Wann ein Konto zuletzt geladen wurde. Nach `maxAge` wird beim nächsten Anzeigen neu gefragt,
+    /// damit Animationen anderer ohne App-Neustart erscheinen.
+    private var loadedAt: [String: Date] = [:]
+    private static let maxAge: TimeInterval = 60
 
     func effect(_ uid: String) -> AvatarEffect? { effects[uid].flatMap(AvatarEffect.init) }
     func value(_ uid: String) -> String { effects[uid] ?? "" }
-    func set(_ uid: String, _ value: String) { effects[uid] = value; requested.insert(uid) }
+    func set(_ uid: String, _ value: String) { effects[uid] = value; loadedAt[uid] = Date() }
     func load(_ uid: String) async {
-        guard !uid.isEmpty, requested.insert(uid).inserted else { return }
+        guard !uid.isEmpty, loadedAt[uid].map({ Date().timeIntervalSince($0) > Self.maxAge }) ?? true else { return }
+        loadedAt[uid] = Date()
         // Fehlschlag (kein Netz, Anmeldung noch nicht fertig): beim nächsten Anzeigen erneut versuchen.
-        guard let doc = try? await Firestore.firestore().collection("users").document(uid).getDocument(), let data = doc.data() else {
-            requested.remove(uid)
+        guard let doc = try? await Firestore.firestore().collection("users").document(uid).getDocument(source: .server), let data = doc.data() else {
+            loadedAt[uid] = nil
             return
         }
         let value = data["avatarEffect"] as? String ?? ""
@@ -57,6 +61,7 @@ struct AvatarEffectOverlay: View {
     let uid: String
     let size: CGFloat
     @ObservedObject private var store = AvatarEffectStore.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -64,6 +69,7 @@ struct AvatarEffectOverlay: View {
         }
         .allowsHitTesting(false)
         .task(id: uid) { await store.load(uid) }
+        .onChange(of: scenePhase) { phase in if phase == .active { Task { await store.load(uid) } } }
     }
 }
 

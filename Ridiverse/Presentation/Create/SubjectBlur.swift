@@ -17,6 +17,8 @@ final class SubjectBlur {
     }()
     /// Verfolgte Stelle im Bild, 0 bis 1, Ursprung oben links.
     var target = CGPoint(x: 0.5, y: 0.5) { didSet { mask = nil; frame = 0 } }
+    /// Stärke der Unschärfe (Gauß-Sigma), über den Regler in der Kamera einstellbar.
+    var strength: Double = 22
     /// Bekommt einmalig das nächste fertige Bild (Foto).
     var photo: ((CGImage) -> Void)?
 
@@ -34,7 +36,7 @@ final class SubjectBlur {
         if frame % 3 == 0 { updateMask(pixels) }
         frame += 1
 
-        let soft = image.clampedToExtent().applyingGaussianBlur(sigma: 22).cropped(to: image.extent)
+        let soft = image.clampedToExtent().applyingGaussianBlur(sigma: strength).cropped(to: image.extent)
         let blend = CIFilter.blendWithMask()
         blend.inputImage = image
         blend.backgroundImage = soft
