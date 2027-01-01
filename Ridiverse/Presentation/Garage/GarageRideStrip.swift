@@ -45,9 +45,9 @@ struct RideSummary: Equatable {
 
     static func km(_ meters: Double) -> String {
         let value = meters / 1000
-        return String(format: value < 100 ? "%.1f" : "%.0f", locale: Locale.current, value)
+        return String(format: value < 100 ? "%.1f" : "%.0f", locale: rvLocale, value)
     }
-    static func kmh(_ mps: Double) -> String { String(format: "%.0f", mps * 3.6) }
+    static func kmh(_ mps: Double) -> String { String(format: "%.0f", locale: rvLocale, mps * 3.6) }
 }
 
 /// V15: Fahrtenkarte in der Garage – Wochenziel als Ring, die letzten sieben Tage als Balken, darunter Kilometer und Spitze.

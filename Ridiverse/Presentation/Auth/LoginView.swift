@@ -22,6 +22,9 @@ struct LoginView: View {
                     Spacer(minLength: 40)
 
                     Image("SplashMark").resizable().scaledToFit().frame(width: 96, height: 96)
+                        .padding(22)
+                        .background(Circle().fill(AppColor.surface))
+                        .overlay(Circle().stroke(AppColor.brandGradient, lineWidth: 2))
                         .accessibilityHidden(true)
 
                     Text("Rideverse")
@@ -69,7 +72,7 @@ struct LoginView: View {
                             Text("G")
                                 .font(.system(size: 18, weight: .bold))
                                 .foregroundColor(.blue)
-                            Text("Mit Google fortfahren")
+                            Text(featureText("Mit Google fortfahren", "Continue with Google"))
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(.black)
                         }

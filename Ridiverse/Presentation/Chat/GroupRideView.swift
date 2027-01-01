@@ -149,7 +149,7 @@ struct GroupRideView: View {
         guard let point = rider.coordinate else { return featureText("kein Standort", "no location") }
         guard let here = center.here else { return rider.capturedAt?.formatted(date: .omitted, time: .shortened) ?? "" }
         let meters = here.distance(from: CLLocation(latitude: point.latitude, longitude: point.longitude))
-        return meters < 950 ? "\(Int((meters / 50).rounded()) * 50) m" : String(format: "%.1f km", locale: Locale.current, meters / 1000)
+        return meters < 950 ? "\(Int((meters / 50).rounded()) * 50) m" : String(format: "%.1f km", locale: rvLocale, meters / 1000)
     }
 
     private func labeled<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {

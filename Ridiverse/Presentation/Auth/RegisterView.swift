@@ -23,7 +23,7 @@ struct RegisterView: View {
                         Text("Deine Fahrzeuge")
                             .font(.headline)
                             .foregroundColor(AppColor.textPrimary)
-                        Text("Wähle mindestens eine Kategorie – damit personalisieren wir Feed, Garage, Shop und die Reparatur-Datenbank für dich.")
+                        Text("Wähle mindestens eine Kategorie – damit personalisieren wir Feed, Garage und die Reparatur-Datenbank für dich.")
                             .font(.footnote)
                             .foregroundColor(AppColor.textSecondary)
 

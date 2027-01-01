@@ -125,7 +125,7 @@ struct ChargingStationsView: View {
 
     /// „0.4 km · Schuko, Typ 2 · bis 22 kW“. Mit gewähltem Stecker zählt nur dessen Leistung.
     private func summary(_ station: ChargingStation) -> String {
-        var parts = [String(format: "%.1f km", station.distance / 1000)]
+        var parts = [String(format: "%.1f km", locale: rvLocale, station.distance / 1000)]
         if !station.connectors.isEmpty { parts.append(station.connectors.map { label($0) }.joined(separator: ", ")) }
         let power: Double?
         if let key = vm.connector { power = station.outputs[key] } else { power = station.powerKw }

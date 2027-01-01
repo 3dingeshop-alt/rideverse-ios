@@ -14,9 +14,6 @@ struct SplashView: View {
     @State private var versionVisible=false
     @State private var minimumElapsed=false
     @State private var didFinish=false
-    /// Einmal je Kaltstart festgelegt: an Silvester und Neujahr ersetzt der Jahreswechsel die Startmarke.
-    @State private var newYearDay=NewYearSplashSchedule.day(for:Date())
-
     /// Angezeigter Stand aus `RVDisplayVersion` („V15.2“). Ohne den Schlüssel nur die Hauptversion („0.15.3“ → „V15“);
     /// die dritte Stelle der Bundle-Version braucht Apple für neue Uploads.
     static var versionLabel: String {
@@ -27,13 +24,7 @@ struct SplashView: View {
         return raw.isEmpty ? "" : "V" + raw
     }
 
-    var body:some View {
-        if let day=newYearDay {
-            NewYearSplashView(day:day,onFinished:{ finish() })
-        } else {
-            startMark
-        }
-    }
+    var body:some View { startMark }
 
     private var startMark:some View {
         ZStack {

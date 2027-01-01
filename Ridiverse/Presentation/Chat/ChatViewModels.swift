@@ -153,6 +153,7 @@ final class GroupCreateViewModel: ObservableObject {
         guard !busy else { return }
         busy = true
         defer { busy = false }
+        await GroupAd.show()
         do {
             createdGroupId = try await groupRepo.createGroup(name: name, memberUids: Array(selected))
         } catch {

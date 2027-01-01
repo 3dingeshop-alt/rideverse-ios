@@ -362,11 +362,11 @@ struct FuelStationsView: View {
         }
     }
 
-    private func distanceText(_ station: FuelStation) -> String { String(format: "%.1f km", station.distance / 1000) }
+    private func distanceText(_ station: FuelStation) -> String { String(format: "%.1f km", locale: rvLocale, station.distance / 1000) }
 
     private func priceText(_ station: FuelStation) -> String {
         guard let price = station.prices[vm.fuel] else { return "-" }
-        return String(format: "%.3f €", price)
+        return String(format: "%.3f €", locale: rvLocale, price)
     }
 
     private func open(_ station: FuelStation) {

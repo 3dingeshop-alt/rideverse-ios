@@ -81,7 +81,7 @@ struct NaviView: View {
     }
 
     private func summary(_ route: NaviRoute) -> String {
-        let km = String(format: "%.1f", locale: Locale.current, route.distanceMeters / 1000)
+        let km = String(format: "%.1f", locale: rvLocale, route.distanceMeters / 1000)
         let minutes = max(1, Int((route.seconds / 60).rounded()))
         return featureText("\(km) km · etwa \(minutes) Min.", "\(km) km · about \(minutes) min")
     }

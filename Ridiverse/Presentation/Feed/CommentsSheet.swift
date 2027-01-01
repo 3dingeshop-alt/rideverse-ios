@@ -372,7 +372,7 @@ private extension Comment {
         if minutes < 60 { return featureText("\(minutes) Min.", "\(minutes)m") }
         if minutes < 1_440 { return featureText("\(minutes / 60) Std.", "\(minutes / 60)h") }
         if minutes < 10_080 { return featureText("\(minutes / 1_440) Tg.", "\(minutes / 1_440)d") }
-        return Date(timeIntervalSince1970: Double(createdAtEpochMillis) / 1000).formatted(date: .numeric, time: .omitted)
+        return Date(timeIntervalSince1970: Double(createdAtEpochMillis) / 1000).formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: rvLocale))
     }
 }
 

@@ -17,7 +17,7 @@ enum ChatDay {
             return featureText("Gestern", "Yesterday")
         }
         let formatter = DateFormatter()
-        formatter.locale = Locale.current
+        formatter.locale = rvLocale
         let daysAgo = calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: calendar.startOfDay(for: now)).day ?? 99
         formatter.setLocalizedDateFormatFromTemplate(daysAgo < 7 ? "EEEE" : (calendar.isDate(day, equalTo: now, toGranularity: .year) ? "EEE d MMM" : "d MMM yyyy"))
         return formatter.string(from: day)

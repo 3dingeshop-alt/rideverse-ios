@@ -50,15 +50,17 @@ struct SafetySetupMoreView: View {
         }
     }
 
+    private var removesName: Bool { first.trimmingCharacters(in: .whitespaces).isEmpty && last.trimmingCharacters(in: .whitespaces).isEmpty }
+
     private var nameCard: some View {
         FeatureCard(title: featureText("Dein Name (freiwillig)", "Your name (optional)")) {
             Text(featureText("Ohne Angabe sehen deine Kontakte deinen Anzeigenamen.", "Without it your contacts see your display name.")).font(.footnote).foregroundColor(AppColor.textSecondary)
             TextField(featureText("Vorname", "First name"), text: $first).textContentType(.givenName).textFieldStyle(.roundedBorder)
             TextField(featureText("Nachname", "Last name"), text: $last).textContentType(.familyName).textFieldStyle(.roundedBorder)
             if first != vm.safety.featureString("firstName") || last != vm.safety.featureString("lastName") {
-                Button(featureText("Name speichern", "Save name")) {
+                Button(removesName ? featureText("Name entfernen", "Remove name") : featureText("Name speichern", "Save name")) {
                     Task { await vm.perform { _ = try await vm.call("saveSafetyPass", ["firstName": first, "lastName": last]); try await vm.refreshNow() } }
-                }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || first.trimmingCharacters(in: .whitespaces).isEmpty || last.trimmingCharacters(in: .whitespaces).isEmpty)
+                }.buttonStyle(SafetyPrimaryStyle()).disabled(vm.busy || first.trimmingCharacters(in: .whitespaces).isEmpty != last.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }

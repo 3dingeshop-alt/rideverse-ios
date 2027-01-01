@@ -17,11 +17,11 @@ struct ProfileInsightsRow: View {
                 HStack(spacing: RVSpacing.m) {
                     RVIconTile(icon: "chart.bar.fill", tint: AppColor.accent, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(featureText("\(totalViews.formatted()) Aufrufe insgesamt", "\(totalViews.formatted()) views in total"))
+                        Text(featureText("\(totalViews.formatted(.number.locale(rvLocale))) Aufrufe insgesamt", "\(totalViews.formatted(.number.locale(rvLocale))) views in total"))
                             .font(.body.weight(.semibold)).foregroundColor(AppColor.textPrimary)
                             .contentTransition(.numericText())
                             .lineLimit(1).minimumScaleFactor(0.75)
-                        Text(featureText("Meistgesehen: ", "Most viewed: ") + bestTitle(best) + " · \(best.viewCount.formatted())")
+                        Text(featureText("Meistgesehen: ", "Most viewed: ") + bestTitle(best) + " · \(best.viewCount.formatted(.number.locale(rvLocale)))")
                             .font(.footnote).foregroundColor(AppColor.textSecondary).lineLimit(1)
                     }
                     Spacer(minLength: RVSpacing.s)
