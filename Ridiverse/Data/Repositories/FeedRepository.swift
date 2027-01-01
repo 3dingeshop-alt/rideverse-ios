@@ -357,7 +357,7 @@ final class FeedRepository {
 
     private func reserveShortUpload(shortId: String, adRewardNonce: String?, sponsored: Bool) async throws {
         var payload: [String: Any] = ["shortId": shortId, "platform": "ios", "uploadRule": 2]
-        if let adRewardNonce { payload["adRewardNonce"] = adRewardNonce }
+        if let adRewardNonce { payload["adTried"] = true; if !adRewardNonce.isEmpty { payload["adRewardNonce"] = adRewardNonce } }
         // Sponsor-Video: Kontingent und Freigabe prüft allein der Server (Vertrag V2-Umbau-Vertrag-Sponsoren.md §2.3).
         if sponsored { payload["sponsored"] = true }
         for attempt in 0..<10 {

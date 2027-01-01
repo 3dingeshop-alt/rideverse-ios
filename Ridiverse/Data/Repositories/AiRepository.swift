@@ -120,7 +120,7 @@ final class AiRepository {
     func send(chatId: String?, text: String, images: [String], adNonce: String? = nil) async throws -> AiReply {
         var payload: [String: Any] = ["text": text, "images": images]
         if let chatId { payload["chatId"] = chatId }
-        if let adNonce { payload["adRewardNonce"] = adNonce }
+        if let adNonce { payload["adTried"] = true; if !adNonce.isEmpty { payload["adRewardNonce"] = adNonce } }
         let d = try await call("aiChatSend", payload)
         return AiReply(chatId: d["chatId"] as? String ?? "", reply: d["reply"] as? String ?? "", tokens: int(d, "tokens"), tokenLimit: int(d, "tokenLimit"), closed: d["closed"] as? Bool ?? false)
     }
@@ -141,7 +141,7 @@ final class AiRepository {
     /// Kurze Grundantwort zum Problem (auch kostenlos); Tageslimit und Zwischenspeicher liegen auf dem Server.
     func problemHint(category: String, brand: String, model: String, text: String, lang: String, adNonce: String? = nil) async throws -> AiHint {
         var data: [String: Any] = ["category": category, "brand": brand, "model": model, "text": text, "lang": lang]
-        if let adNonce { data["adRewardNonce"] = adNonce }
+        if let adNonce { data["adTried"] = true; if !adNonce.isEmpty { data["adRewardNonce"] = adNonce } }
         let d = try await call("aiProblemHint", data)
         return AiHint(answer: d["answer"] as? String ?? "", caseId: (d["caseId"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     }
@@ -149,7 +149,7 @@ final class AiRepository {
     /// Websuche zum gespeicherten Fall, mit Quellen. Tageslimit auf dem Server; bekannte Ergebnisse kommen sofort.
     func researchCase(id: String, adNonce: String? = nil) async throws -> AiResearch {
         var data: [String: Any] = ["caseId": id]
-        if let adNonce { data["adRewardNonce"] = adNonce }
+        if let adNonce { data["adTried"] = true; if !adNonce.isEmpty { data["adRewardNonce"] = adNonce } }
         let d = try await call("aiCaseResearch", data)
         let sources = rows(d, "sources").compactMap { row -> AiSource? in
             guard let url = URL(string: row["url"] as? String ?? ""), url.scheme == "https" else { return nil }

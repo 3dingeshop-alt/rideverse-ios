@@ -32,35 +32,28 @@ final class AiChatViewModel: ObservableObject {
     /// Googles Bestätigung kann nach dem Schließen einige Sekunden brauchen (wie beim Hochladen).
     private func deliver(_ text: String, _ encoded: [String], user: User) async throws -> AiReply? {
         await adGate.showAdminPreview(user: user, hasImages: !encoded.isEmpty)
-        var watched = false
-        if adIsNext {
-            guard await watchAd(user) else { return nil }
-            watched = true
-        }
+        // Werbung blockiert nie: Kommt kein Video zustande, geht die Nachricht trotzdem raus (leerer Wert = versucht).
+        var adNonce: String? = nil
+        if adIsNext || adGate.nonce != nil { adNonce = await watchAd(user) }
         var waits = 0
         while true {
             do {
-                let reply = try await repository.send(chatId: chatId, text: text, images: encoded, adNonce: adGate.nonce)
+                let reply = try await repository.send(chatId: chatId, text: text, images: encoded, adNonce: adNonce)
                 adGate.clear()
                 return reply
-            } catch let failure as AiApiError where failure.reason == "AD_REWARD_PENDING" && adGate.nonce != nil && waits < 9 {
+            } catch let failure as AiApiError where failure.reason == "AD_REWARD_PENDING" && waits < 9 {
                 waits += 1
                 try await Task.sleep(nanoseconds: 1_500_000_000)
-            } catch let failure as AiApiError where failure.reason == "AD_REQUIRED" && !watched {
-                adGate.clear()
-                guard await watchAd(user) else { return nil }
-                watched = true
+            } catch let failure as AiApiError where failure.reason == "AD_REQUIRED" && adNonce == nil {
+                adNonce = await watchAd(user)
             }
         }
     }
 
-    private func watchAd(_ user: User) async -> Bool {
-        switch await adGate.watch(user: user) {
-        case .ready: return true
-        case .cancelled: error = featureText("Schau das Video bis zum Ende, dann geht deine Nachricht raus.", "Watch the video to the end, then your message is sent.")
-        case .unavailable: error = featureText("Gerade ist kein Werbevideo da. Versuch es später noch einmal.", "No video ad is available right now. Please try again later.")
-        }
-        return false
+    private func watchAd(_ user: User) async -> String {
+        if let ready = adGate.nonce { return ready }
+        if case .ready = await adGate.watch(user: user) { return adGate.nonce ?? "" }
+        return ""
     }
 
     func refreshStatus() async {

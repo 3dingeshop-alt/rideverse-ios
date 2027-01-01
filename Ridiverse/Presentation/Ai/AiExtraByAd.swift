@@ -3,16 +3,12 @@ import Foundation
 /// Ist das Tageskontingent verbraucht, schaltet ein Werbevideo eine weitere Antwort frei. Ob es gilt, prüft der Server.
 @MainActor
 enum AiExtraByAd {
-    /// `nil`, wenn das Video abgebrochen wurde.
+    /// Werbung blockiert nie: Ohne Video geht die Anfrage mit leerem Wert („versucht“) raus.
     static func run<T>(user: User, _ request: (String) async throws -> T) async throws -> T? {
         let gate = AiChatAdGate()
-        switch await gate.watch(user: user) {
-        case .cancelled: return nil
-        case .unavailable:
-            throw AiApiError(reason: "NO_AD", text: featureText("Gerade ist kein Werbevideo verfügbar. Bitte versuche es gleich noch einmal.", "No ad is available right now. Please try again in a moment."), resetAt: nil)
-        case .ready: break
-        }
-        let nonce = gate.nonce ?? ""
+        let ready: Bool
+        if case .ready = await gate.watch(user: user) { ready = true } else { ready = false }
+        let nonce = ready ? (gate.nonce ?? "") : ""
         var waits = 0
         while true {
             do {

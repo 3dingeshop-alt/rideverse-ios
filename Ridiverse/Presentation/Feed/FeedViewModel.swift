@@ -1057,12 +1057,8 @@ final class FeedViewModel: ObservableObject {
                 }
                 switch result {
                 case .rewarded: adRewardNonce = nonce
-                case .cancelled, .unavailable:
-                    uploadState = .failure(result == .cancelled
-                        ? featureText("Das Video wird erst nach der Werbung hochgeladen. Dein Entwurf bleibt gespeichert.", "The video is uploaded only after the ad. Your draft is saved.")
-                        : featureText("Gerade ist kein Werbevideo verfügbar. Bitte versuche es gleich noch einmal. Dein Entwurf bleibt gespeichert.", "No ad is available right now. Please try again in a moment. Your draft is saved."))
-                    try? FileManager.default.removeItem(at: fileURL)
-                    return
+                // Werbung blockiert nie: Es zählt der Versuch (leerer Wert = versucht, keine Prämie).
+                case .cancelled, .unavailable: adRewardNonce = ""
                 }
             }
         }
@@ -1160,6 +1156,14 @@ final class FeedViewModel: ObservableObject {
     func createPost(category: VehicleCategory, type: PostType, text: String, imageJpegData: Data?, user: User,
                     extraImages: [Data] = [], soundFile: URL? = nil, soundTitle: String = "", draftStamp: String) async {
         lastUploadWasVideo = false
+        // Bilder wie Videos: ein Bild-Beitrag am Tag ohne Werbung, jeder weitere mit Werbevideo. Werbung blockiert nie.
+        let day = ISO8601DateFormatter.string(from: Date(), timeZone: TimeZone(identifier: "Europe/Berlin") ?? .current, formatOptions: [.withFullDate])
+        let freeKey = "rideverse.post.freeDay.\(user.uid)"
+        if imageJpegData != nil, user.role != .admin, UserDefaults.standard.string(forKey: freeKey) == day,
+           AdConfig.uploadAdsEnabled, await AdService.shared.prepare(for: user) {
+            uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
+            _ = await uploadAd.present(unitID: AdConfig.rewardedUploadID, userID: user.uid, customData: UUID().uuidString)
+        }
         uploadState = .working(featureText("Beitrag wird veröffentlicht …", "Publishing post …"))
         do {
             let post = try await feedRepo.createPost(
@@ -1176,6 +1180,7 @@ final class FeedViewModel: ObservableObject {
             if let ids = rankedIds[postsKind] { rankedIds[postsKind] = [post.id] + ids }
             items.insert(.post(post), at: 0)
             ComposerDraft.clear(user.uid, ifStamp: draftStamp)
+            if imageJpegData != nil { UserDefaults.standard.set(day, forKey: freeKey) }
             uploadState = .success
         } catch {
             uploadState = .failure(error.localizedDescription)
