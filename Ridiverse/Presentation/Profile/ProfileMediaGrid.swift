@@ -131,6 +131,7 @@ struct ContentDestinationView:View {
     @StateObject private var vm=FeedViewModel()
     @State private var active=false
     @ObservedObject private var voiceCall=GroupVoiceCallRouter.shared
+    @ObservedObject private var overlay=OverlayState.shared
     @State private var ready=false
     @State private var author:String?
     @Environment(\.dismiss) private var dismiss
@@ -145,7 +146,7 @@ struct ContentDestinationView:View {
                 if vm.items.isEmpty {Text(featureText("Dieser Inhalt ist nicht mehr verfügbar.","This content is no longer available.")).foregroundColor(AppColor.textSecondary)}
                 // Eigene und fremde Profilvideos sehen exakt so aus wie im Feed (gleiche Seite, Aktionsleiste, Kommentare, Menü).
                 else if item.isVideo {
-                    ShortsPagerView(items:vm.videos,user:user,vm:vm,isFeedActive:active && voiceCall.groupId==nil,onAuthorTap:{author=$0})
+                    ShortsPagerView(items:vm.videos,user:user,vm:vm,isFeedActive:active && voiceCall.groupId==nil && author==nil && !overlay.covered,onAuthorTap:{author=$0})
                         .overlay(alignment:.topLeading){
                             Button{dismiss()}label:{Image(systemName:"chevron.left").font(.body.weight(.semibold)).foregroundColor(.white).frame(width:40,height:40).background(Color.black.opacity(0.35),in:Circle())}
                                 .padding(.leading,RVSpacing.m).padding(.top,RVSpacing.s).accessibilityLabel(Text(featureText("Zurück","Back")))

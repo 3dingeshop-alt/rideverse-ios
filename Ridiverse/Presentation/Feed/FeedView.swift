@@ -47,6 +47,7 @@ struct FeedView: View {
     @ObservedObject private var createRequest = CreateRequest.shared
     /// Offenes Funk-Fenster (Tipp auf die Mitteilung) liegt über dem Feed: Video und Ton halten so lange an.
     @ObservedObject private var voiceCall = GroupVoiceCallRouter.shared
+    @ObservedObject private var overlay = OverlayState.shared
     @State private var uploadBanner: String?
     /// Beim Verbrauchen der `createRequest` aus „Diesen Sound verwenden“ übernommen (siehe unten).
     @State private var reuseSoundURL: URL?
@@ -245,7 +246,7 @@ struct FeedView: View {
                 } else if stream.isEmpty {
                     EmptyStateView(message:vm.followingOnly ? featureText(vm.followingUids.isEmpty ? "Du folgst noch keinem Profil. Folge Personen, deren Videos du hier sehen möchtest.":"Deine gefolgten Profile haben hier noch nichts Passendes.",vm.followingUids.isEmpty ? "You are not following anyone yet. Follow profiles to see their videos here.":"Your followed profiles have nothing matching here yet."):featureText("Noch nichts in dieser Kategorie.","Nothing in this category yet."),systemImage:"play.square.stack")
                 } else {
-                    ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate && !showWeeklyTop && !showShowcase && voiceCall.groupId == nil,
+                    ShortsPagerView(items: stream, user: user, vm: vm, isFeedActive: isActive && !showSearch && !showCreate && !showWeeklyTop && !showShowcase && voiceCall.groupId == nil && openUid == nil && chatUid == nil && !overlay.covered,
                                     ads: feedAds, adTopInset: headerHeight + DeviceSafeArea.top, onAuthorTap: openAuthor)
                 }
             }
