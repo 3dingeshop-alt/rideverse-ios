@@ -257,6 +257,7 @@ struct UserProfileView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if session.currentUser?.role == .admin { AvatarEffectDiagnosis(uid: user.uid) }
                 VStack(alignment: .leading, spacing: 2) {
                     UsernameLabel(username: user.username, isVerified: user.isVerified, font: RVType.person, color: AppColor.textPrimary, prefix: "", uid: user.uid, greenBadgeUntilEpochMillis: user.greenBadgeUntilEpochMillis)
                     Text("@" + user.username).font(.subheadline).foregroundColor(AppColor.textSecondary)
