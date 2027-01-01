@@ -88,7 +88,10 @@ private struct PostCard: View {
                 } label: {
                     HStack(spacing: 10) {
                         AuthorAvatar(avatarUrl: post.authorAvatarUrl, username: post.authorUsername, size: 38, uid: post.authorUid)
-                        UsernameLabel(username: post.authorUsername, isVerified: post.authorIsVerified, font: .subheadline.weight(.bold),uid: post.authorUid, showHandle: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            UsernameLabel(username: post.authorUsername, isVerified: post.authorIsVerified, font: .subheadline.weight(.bold),uid: post.authorUid, showHandle: true)
+                            Text(rvPostAge(post.createdAtEpochMillis)).font(.caption2).foregroundColor(AppColor.textSecondary)
+                        }
                     }
                 }
                 .buttonStyle(.plain)

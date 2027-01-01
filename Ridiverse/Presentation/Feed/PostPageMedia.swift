@@ -79,6 +79,8 @@ struct PostPageMedia: View {
         CachedAsyncImage(url: url) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: RVRadius.l, style: .continuous))
+                    .padding(.horizontal, RVSpacing.s)
             } else if phase.error != nil {
                 Image(systemName: "photo").font(.largeTitle).foregroundColor(AppColor.onMediaMuted)
             } else {
@@ -138,6 +140,7 @@ struct PostPageCaption: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RVSpacing.s) {
+            Text(rvPostAge(post.createdAtEpochMillis)).font(.caption).foregroundColor(AppColor.onMediaMuted)
             if !post.mediaUrls.isEmpty && !post.text.isEmpty { ExpandableCaption(text: post.text) }
             if isLong {
                 Button { showsFullText = true } label: {

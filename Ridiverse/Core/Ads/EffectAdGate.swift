@@ -15,11 +15,11 @@ enum EffectAdGate {
     }
 
     /// Zeigt das Video. `unavailable`: Google hatte keine Anzeige.
-    static func watch(user: User, unitID: String = AdConfig.rewardedEffectID) async -> Result {
+    static func watch(user: User, unitID: String = AdConfig.rewardedEffectID, customData: String? = nil) async -> Result {
         let isAdmin = user.role == .admin
         guard await AdService.shared.prepare(for: user, allowPlus: true) else { return .unavailable }
         let unit = isAdmin ? AdConfig.rewardedTestID : unitID
-        switch await RewardedAdPresenter().present(unitID: unit, userID: user.uid, customData: nil) {
+        switch await RewardedAdPresenter().present(unitID: unit, userID: user.uid, customData: customData) {
         case .rewarded: return .watched
         case .cancelled: return .cancelled
         case .unavailable: return .unavailable

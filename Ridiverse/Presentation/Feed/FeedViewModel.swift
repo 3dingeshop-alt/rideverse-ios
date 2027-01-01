@@ -1046,22 +1046,22 @@ final class FeedViewModel: ObservableObject {
         // Ein Video am Tag ist ohne Werbung, jedes weitere braucht ein Werbevideo mit Prämie. Ob eins nötig ist, sagt und prüft der Server.
         // Sponsor-Videos belasten weder das Freivideo noch lösen sie Werbung aus (Vertrag §2.3).
         var adRewardNonce: String?
+        // Admin-Konten: der Server verlangt nichts, ab dem zweiten Video am Tag kommt zur Kontrolle die Testanzeige.
+        let videoKey = "rideverse.video.freeDay.\(user.uid)"
+        let adminRepeat = user.role == .admin && UserDefaults.standard.string(forKey: videoKey) == Self.adDay
         if !user.isPlus, !sponsored {
             let allowance = (try? await feedRepo.uploadAllowance()) ?? [:]
-            if allowance["adRequired"] as? Bool ?? true {
+            if adminRepeat || (allowance["adRequired"] as? Bool ?? true) {
                 uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
-                var result = RewardedAdPresenter.Outcome.unavailable
                 let nonce = UUID().uuidString
-                if AdConfig.uploadAdsEnabled, await AdService.shared.prepare(for: user) {
-                    result = await uploadAd.present(unitID: AdConfig.rewardedUploadID, userID: user.uid, customData: nonce)
-                }
-                switch result {
-                case .rewarded: adRewardNonce = nonce
+                switch await EffectAdGate.watch(user: user, customData: nonce) {
+                case .watched: adRewardNonce = nonce
                 // Werbung blockiert nie: Es zählt der Versuch (leerer Wert = versucht, keine Prämie).
                 case .cancelled, .unavailable: adRewardNonce = ""
                 }
             }
         }
+        UserDefaults.standard.set(Self.adDay, forKey: videoKey)
         var draft = ShortVideo(id: shortId, authorUid: user.uid, caption: caption,
             createdAtEpochMillis: .nowMillis, processingStatus: "preparing")
         VideoUploadStatus.shared.update(draft)
@@ -1153,16 +1153,19 @@ final class FeedViewModel: ObservableObject {
         }
     }
 
+    private static var adDay: String {
+        ISO8601DateFormatter.string(from: Date(), timeZone: TimeZone(identifier: "Europe/Berlin") ?? .current, formatOptions: [.withFullDate])
+    }
+
     func createPost(category: VehicleCategory, type: PostType, text: String, imageJpegData: Data?, user: User,
                     extraImages: [Data] = [], soundFile: URL? = nil, soundTitle: String = "", draftStamp: String) async {
         lastUploadWasVideo = false
         // Bilder wie Videos: ein Bild-Beitrag am Tag ohne Werbung, jeder weitere mit Werbevideo. Werbung blockiert nie.
-        let day = ISO8601DateFormatter.string(from: Date(), timeZone: TimeZone(identifier: "Europe/Berlin") ?? .current, formatOptions: [.withFullDate])
+        let day = Self.adDay
         let freeKey = "rideverse.post.freeDay.\(user.uid)"
-        if imageJpegData != nil, user.role != .admin, UserDefaults.standard.string(forKey: freeKey) == day,
-           AdConfig.uploadAdsEnabled, await AdService.shared.prepare(for: user) {
+        if imageJpegData != nil, UserDefaults.standard.string(forKey: freeKey) == day {
             uploadState = .working(featureText("Werbung wird geladen …", "Loading ad …"))
-            _ = await uploadAd.present(unitID: AdConfig.rewardedUploadID, userID: user.uid, customData: UUID().uuidString)
+            _ = await EffectAdGate.watch(user: user)
         }
         uploadState = .working(featureText("Beitrag wird veröffentlicht …", "Publishing post …"))
         do {

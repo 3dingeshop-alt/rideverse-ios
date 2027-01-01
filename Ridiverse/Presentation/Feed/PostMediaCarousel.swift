@@ -66,7 +66,9 @@ struct PostMediaCarousel: View {
                         TabView(selection: $index) {
                             ForEach(Array(urls.enumerated()), id: \.offset) { offset, url in
                                 CachedAsyncImage(url: url) { phase in
-                                    if let image = phase.image { image.resizable().scaledToFit() } else { AppColor.surfaceElevated }
+                                    if let image = phase.image {
+                                        image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
+                                    } else { AppColor.surfaceElevated }
                                 }.tag(offset)
                             }
                         }
@@ -112,7 +114,9 @@ struct PostMediaCarousel: View {
         // .fit: das ganze Bild bleibt sichtbar, die Höhe passt sich dem Bild an.
         CachedAsyncImage(url: url) { phase in
             switch phase {
+            // Rundung am Bild selbst, damit auch schmale Bilder runde Ecken haben.
             case .success(let image): image.resizable().aspectRatio(contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: RVRadius.m, style: .continuous))
             default: Rectangle().fill(AppColor.surfaceElevated).frame(height: 220)
             }
         }
