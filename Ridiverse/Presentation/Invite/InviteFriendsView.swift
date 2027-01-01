@@ -22,9 +22,8 @@ final class InviteModel: ObservableObject {
         defer { busy = false }
         do {
             let result = try await repository.redeem(code: clean, deviceHash: InviteDeviceSignals.deviceHash(), cell: InviteDeviceSignals.locationCell())
-            message = result.plusGranted
-                ? featureText("Geschafft! Du hast 24 Stunden Plus.", "Done! You have 24 hours of Plus.")
-                : featureText("Code eingelöst. Du hast schon Plus, dein Freund bekommt seine 24 Stunden.", "Code redeemed. You already have Plus, your friend gets their 24 hours.")
+            _ = result
+            message = featureText("Code eingelöst. Schön, dass du dabei bist!", "Code redeemed. Great to have you!")
             await load()
         } catch let error as InviteError {
             message = Self.text(for: error.reason)
@@ -59,15 +58,15 @@ struct InviteFriendsView: View {
         let code = model.info?.code ?? ""
         let link = "https://cellystudio.de/rideverse/share/invite/\(code)"
         return featureText(
-            "Komm zu RideVerse! Mit meinem Link bekommen wir beide 24 Stunden Plus:\n\(link)\nOder gib den Code \(code) unter Profil ☰ → Freunde einladen ein.",
-            "Join RideVerse! With my link we both get 24 hours of Plus:\n\(link)\nOr enter the code \(code) under Profile ☰ → Invite friends.")
+            "Komm zu RideVerse! Hier ist mein Link:\n\(link)\nOder gib den Code \(code) unter Profil ☰ → Freunde einladen ein.",
+            "Join RideVerse! Here is my link:\n\(link)\nOr enter the code \(code) under Profile ☰ → Invite friends.")
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(featureText("Du und dein Freund bekommt je 24 Stunden Plus. Lädst du an einem Tag zwei Freunde ein, sind es zwei Tage. Pro Tag zählen bis zu drei Einladungen.",
-                                 "You and your friend each get 24 hours of Plus. Invite two friends in a day and you get two days. Up to three invites count per day."))
+                Text(featureText("Lade deine Freunde zu RideVerse ein. Teile deinen Code oder Link.",
+                                 "Invite your friends to RideVerse. Share your code or link."))
                     .font(.subheadline).foregroundColor(AppColor.textSecondary).padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.m)
                 if let message = model.message {
                     Text(message).font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent).padding(.horizontal, RVSpacing.l).padding(.vertical, RVSpacing.s)
@@ -86,10 +85,6 @@ struct InviteFriendsView: View {
                             .font(.subheadline.weight(.semibold)).foregroundColor(AppColor.accent).padding(.vertical, RVSpacing.xs)
                         Text(featureText("Heute eingeladen: \(info.usedToday) von \(info.dailyLimit) · Insgesamt: \(info.invitedTotal)", "Invited today: \(info.usedToday) of \(info.dailyLimit) · Total: \(info.invitedTotal)"))
                             .font(.footnote).foregroundColor(AppColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
-                        if let until = info.plusUntil {
-                            Text(featureText("Dein Einladungs-Plus läuft bis \(until.formatted(date: .abbreviated, time: .shortened)).", "Your invite Plus runs until \(until.formatted(date: .abbreviated, time: .shortened))."))
-                                .font(.footnote).foregroundColor(AppColor.accent).frame(maxWidth: .infinity, alignment: .leading)
-                        }
                     }
                     .padding(.horizontal, RVSpacing.l)
                     RVSectionHeader(title: featureText("Code von einem Freund?", "Got a friend's code?"))

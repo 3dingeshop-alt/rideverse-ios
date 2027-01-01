@@ -40,8 +40,6 @@ enum AvatarEffect: String, CaseIterable, Identifiable {
     /// damit Animationen anderer ohne App-Neustart erscheinen.
     private var loadedAt: [String: Date] = [:]
     private static let maxAge: TimeInterval = 60
-    /// Vorübergehend (Testbau): letzter Ladefehler je Konto für die Diagnosezeile im Profil.
-    private(set) var errors: [String: String] = [:]
 
     func effect(_ uid: String) -> AvatarEffect? { effects[uid].flatMap(AvatarEffect.init) }
     func value(_ uid: String) -> String { effects[uid] ?? "" }
@@ -53,16 +51,12 @@ enum AvatarEffect: String, CaseIterable, Identifiable {
         let data: [String: Any]
         do {
             guard let found = try await Firestore.firestore().collection("users").document(uid).getDocument(source: .server).data() else {
-                errors[uid] = "kein Dokument"
                 loadedAt[uid] = nil
                 return
             }
             data = found
-            errors[uid] = nil
         } catch {
-            errors[uid] = error.localizedDescription
             loadedAt[uid] = nil
-            objectWillChange.send()
             return
         }
         let value = data["avatarEffect"] as? String ?? ""
@@ -140,16 +134,5 @@ struct AvatarEffectView: View {
             painter.draw(effect)
         }
         .frame(width: size * 1.8, height: size * 1.8)
-    }
-}
-
-/// Vorübergehend (Testbau, nur Admin): zeigt, was für die Animation eines Kontos angekommen ist.
-struct AvatarEffectDiagnosis: View {
-    let uid: String
-    @ObservedObject private var store = AvatarEffectStore.shared
-
-    var body: some View {
-        Text("Diagnose: wert=\(store.value(uid)) erkannt=\(store.effect(uid) == nil ? "nein" : "ja") fehler=\(store.errors[uid] ?? "-")")
-            .font(.caption2).foregroundColor(AppColor.textSecondary)
     }
 }

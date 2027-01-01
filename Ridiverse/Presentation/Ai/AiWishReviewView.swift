@@ -35,7 +35,6 @@ struct AiWishReviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(featureText("Die KI empfiehlt nur. Plus auf Zeit gibt es erst, wenn du zustimmst. Die Dauer kannst du ändern.", "The AI only recommends. Time-limited Plus is granted only when you approve. You can change the duration."))
                     .font(.footnote).foregroundColor(AppColor.textSecondary)
                 if let error = vm.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
                 if vm.loading { ProgressView().tint(AppColor.accent) }
@@ -76,16 +75,7 @@ private struct AiWishReviewCard: View {
             if item.imageCount > 0 {
                 Text(featureText("\(item.imageCount) Screenshot(s) wurden ausgewertet, aber nicht gespeichert.", "\(item.imageCount) screenshot(s) were evaluated but not stored.")).font(.caption).foregroundColor(AppColor.textSecondary)
             }
-            if item.alreadyPlus { Text(featureText("Dieses Konto hat inzwischen Plus.", "This account now has Plus.")).font(.caption).foregroundColor(AppColor.textSecondary) }
-            HStack {
-                Button("−12 h") { hours = max(12, hours - 12) }.disabled(!enabled)
-                Text(featureText("\(hours) Stunden Plus (Empfehlung \(item.recommendedHours))", "\(hours) hours of Plus (recommended \(item.recommendedHours))")).font(.subheadline).foregroundColor(AppColor.textPrimary).frame(maxWidth: .infinity)
-                Button("+12 h") { hours = min(168, hours + 12) }.disabled(!enabled)
-            }
-            HStack(spacing: 16) {
-                Button(featureText("Ablehnen", "Reject"), role: .destructive) { onDecide(false, hours) }.disabled(!enabled || busy)
-                Button(featureText("Zustimmen · \(hours) h", "Approve · \(hours) h")) { onDecide(true, hours) }.disabled(!enabled || busy || item.alreadyPlus)
-            }
+            Button(featureText("Abschließen", "Close")) { onDecide(false, hours) }.disabled(!enabled || busy)
         }
         .padding(RVSpacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -503,7 +503,6 @@ private struct InviteCard: View {
                 Image(systemName: "person.badge.plus").font(.system(size: 22)).foregroundColor(AdventColor.gold)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(featureText("Freunde einladen", "Invite friends")).font(.subheadline.weight(.semibold)).foregroundColor(AdventColor.snow)
-                    Text(featureText("Ihr beide bekommt 24 Stunden Plus.", "You both get 24 hours of Plus.")).font(.caption).foregroundColor(AdventColor.snow.opacity(0.75))
                 }
                 Spacer(minLength: 4)
             }

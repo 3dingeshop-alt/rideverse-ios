@@ -107,8 +107,8 @@ final class AiRepository {
         let followUp = wish["followUp"] as? [String: Any] ?? [:]
         let question = (followUp["question"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         return AiStatus(
-            available: d["available"] as? Bool ?? false, isPlus: d["isPlus"] as? Bool ?? false,
-            chatAvailable: d["chatAvailable"] as? Bool ?? (d["isPlus"] as? Bool ?? false),
+            available: d["available"] as? Bool ?? false, isPlus: false,
+            chatAvailable: d["chatAvailable"] as? Bool ?? false,
             adForText: ads["text"] as? Bool ?? false, adForImage: ads["image"] as? Bool ?? false,
             chatTokenLimit: int(d, "chatTokenLimit"), messageMaxChars: int(d, "messageMaxChars"),
             messagesLeftToday: int(d, "messagesLeftToday"), imagesLeft: int(d, "imagesLeft"), maxImagesPerMessage: int(d, "maxImagesPerMessage"),

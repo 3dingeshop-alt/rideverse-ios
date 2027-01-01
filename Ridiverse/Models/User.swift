@@ -105,7 +105,7 @@ struct User: Identifiable, Equatable {
             let matching=categoryDetails.filter { $0.wireValue==category.rawValue }
             return matching.isEmpty ? [category] : matching
         }
-        self.isPlus = data["isPlus"] as? Bool ?? false
+        self.isPlus = false // Es gibt kein Plus.
         self.longVideoEligible = data["longVideoEligible"] as? Bool ?? false
         self.plusExpiresAtEpochMillis = (data["plusExpiresAtEpochMillis"] as? NSNumber)?.int64Value
         self.plusAutoRenewing = data["plusAutoRenewing"] as? Bool ?? false

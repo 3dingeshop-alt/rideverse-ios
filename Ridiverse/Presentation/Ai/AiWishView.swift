@@ -54,7 +54,7 @@ final class AiWishViewModel: ObservableObject {
 }
 
 /// „Vorschlag der Woche“: einmal pro Kalenderwoche Idee, Fehler oder Frage genau beschreiben (bis zu 2 Screenshots).
-/// Die KI bewertet, wie hilfreich die Beschreibung ist; bei guter Bewertung gibt es befristet Plus. Entscheidung und Zeitraum legt der Server fest.
+/// Die KI bewertet, wie hilfreich die Beschreibung ist; eine Belohnung gibt es nicht.
 /// Gleiche Aufteilung wie Android `AiWishScreen`. Erreichbar für alle Nutzer über „Hilfe & Über RideVerse“.
 struct AiWishView: View {
     @StateObject private var vm = AiWishViewModel()
