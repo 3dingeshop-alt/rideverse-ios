@@ -35,7 +35,6 @@ struct AiWishReviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                    .font(.footnote).foregroundColor(AppColor.textSecondary)
                 if let error = vm.error { Text(error).font(.footnote).foregroundColor(AppColor.error) }
                 if vm.loading { ProgressView().tint(AppColor.accent) }
                 else if vm.items.isEmpty { Text(featureText("Keine offenen Vorschläge.", "No open suggestions.")).foregroundColor(AppColor.textSecondary) }
